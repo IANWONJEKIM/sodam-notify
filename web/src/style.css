@@ -201,7 +201,7 @@ button {
   display: grid;
   grid-template-columns: 64px 260px minmax(0, 1fr);
   height: 100%;
-  height: 100dvh;
+  height: calc(100dvh / var(--z, 1));
 }
 .shell.thr {
   grid-template-columns: 64px 260px minmax(0, 1fr) minmax(300px, 380px);
@@ -1296,6 +1296,10 @@ button.trow:hover,
 .acts button.on {
   background: var(--accent-soft);
 }
+.mmenu.up {
+  top: auto;
+  bottom: 30px;
+}
 .mmenu {
   position: absolute;
   right: 14px;
@@ -2227,11 +2231,13 @@ div.si {
 }
 /* 읽음 숫자 (카카오톡처럼: 안 읽은 사람 수) */
 .m .rdn {
-  font-size: 11.5px;
+  font-size: 10.5px;
   white-space: nowrap;
-  font-weight: 800;
-  color: #d4a200;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.75;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 /* ── 캔버스: 같이 쓰는 문서 (PC 오른쪽 칸 · 휴대폰 한 화면) ── */
 .btn.on {
@@ -2396,4 +2402,25 @@ div.si {
 }
 .cvempty p {
   margin: 4px 0;
+}
+/* 휴대폰: 누르는 곳 44px (뒤로 ‹ · 머리 버튼 · 반응 칩) */
+@media (max-width: 899px) {
+  .top .back {
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    margin-left: -8px;
+  }
+  .top .btn.sm {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .page .btn,
+  .main .btn {
+    min-height: 44px;
+  }
+  .m .rx button {
+    min-height: 34px;
+  }
 }

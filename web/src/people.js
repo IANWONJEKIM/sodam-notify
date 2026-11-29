@@ -124,6 +124,11 @@ function prefs() {
 }
 /* 화면에 바로 적용 (테마 · 글자 크기) */
 var lastApplied = '';
+/* 글자 크기 = 화면 확대. 화면 높이(100dvh)도 같이 커지니 --z로 나눠서 아래 탭이 밀려나지 않게 */
+function setZoom(z) {
+  document.body.style.zoom = z;
+  document.documentElement.style.setProperty('--z', z || '1');
+}
 function applyPrefs() {
   var p = prefs(),
     key = p.theme + '|' + p.fs;
@@ -132,7 +137,7 @@ function applyPrefs() {
   var r = document.documentElement;
   if (p.theme === 'system') r.removeAttribute('data-theme');
   else r.setAttribute('data-theme', p.theme);
-  document.body.style.zoom = p.fs === 's' ? '0.92' : p.fs === 'l' ? '1.12' : '';
+  setZoom(p.fs === 's' ? '0.92' : p.fs === 'l' ? '1.12' : '');
   try {
     localStorage.setItem('sodam.look', key); /* 다음에 열 때 깜빡임 없이 먼저 적용 */
   } catch (e) {}
@@ -143,7 +148,7 @@ function applyPrefs() {
     if (k[0] && k[0] !== 'system') document.documentElement.setAttribute('data-theme', k[0]);
     if (k[1] === 's' || k[1] === 'l')
       document.addEventListener('DOMContentLoaded', function () {
-        document.body.style.zoom = k[1] === 's' ? '0.92' : '1.12';
+        setZoom(k[1] === 's' ? '0.92' : '1.12');
       });
   } catch (e) {}
 })();

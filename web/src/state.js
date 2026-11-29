@@ -94,12 +94,17 @@ function dmOthers(d) {
   return o.length ? o : [S.u.uid];
 }
 function dmName(d) {
-  return dmOthers(d)
-    .map(nameOf)
-    .sort(function (a, b) {
-      return String(a).localeCompare(String(b), 'ko');
-    })
-    .join(', ');
+  var o = dmOthers(d);
+  return (
+    o
+      .map(nameOf)
+      .sort(function (a, b) {
+        return String(a).localeCompare(String(b), 'ko');
+      })
+      .join(', ') +
+    /* 그룹 DM에서 사람들이 나가 한 명만 남으면 1:1 DM과 헷갈리지 않게 */
+    (d.g && o.length < 2 ? ' (그룹)' : '')
+  );
 }
 /* 내가 들어간 채널 (공개 채널도 mem = 들어간 사람) */
 function joined(c) {

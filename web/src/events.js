@@ -57,11 +57,14 @@ import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
 import { canvasActs } from './canvas.js';
 
-/* 서식 막대·이모지 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게 */
-document.addEventListener('mousedown', function (ev) {
-  if (ev.target.closest && ev.target.closest('.fbar button, [data-act="emopick"], [data-act="fbar"]'))
-    ev.preventDefault();
-});
+/* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
+   (휴대폰: 보내기를 눌러도 키보드가 내려가지 않아 바로 이어서 보낼 수 있어요) */
+var KEEPF = '.fbar button, [data-act="emopick"], [data-act="fbar"], .send';
+function keepFocus(ev) {
+  if (ev.target.closest && ev.target.closest(KEEPF)) ev.preventDefault();
+}
+document.addEventListener('mousedown', keepFocus);
+document.addEventListener('pointerdown', keepFocus);
 
 function isComp(id) {
   return id === 'ta' || id === 'tta' || id === 'tkc';
@@ -196,8 +199,10 @@ document.addEventListener('click', function (ev) {
   }
   if (S.menu && (!b || b.getAttribute('data-act') !== 'menu')) {
     S.menu = null;
+    S.menuKeep = true;
     renderMsgs();
     renderThread();
+    S.menuKeep = false;
   }
   /* 길게 누른 직후 손을 뗄 때 생기는 클릭은 무시해요 */
   if (Date.now() - LP.fired < 600 && !(b && b.closest('#ov'))) return;
@@ -542,8 +547,10 @@ function msgActs(a, b, id, rid, v) {
   if (a === 'menu') {
     var mk = rid || id;
     S.menu = S.menu === mk ? null : mk;
+    S.menuKeep = true;
     renderMsgs();
     renderThread();
+    S.menuKeep = false;
     return true;
   }
   if (a === 'save') {

@@ -282,6 +282,14 @@ function renderMsgs() {
   var oh = el.scrollHeight,
     ot = el.scrollTop;
   el.innerHTML = h;
+  /* ⋯ 메뉴를 열고 닫을 때는 채팅을 움직이지 않아요 */
+  if (S.menuKeep) {
+    el.scrollTop = ot;
+    fitMenu(el);
+    doJump(el, false);
+    jumpBtn();
+    return;
+  }
   var nlEl = document.getElementById('newline');
   if (S.divScroll && nlEl && S.msgs.length) {
     /* 처음 열 때 안 읽은 곳부터 보여요 */
@@ -352,14 +360,23 @@ function renderThread() {
   var root = S.msgs.filter(function (x) {
       return x.id === S.thread;
     })[0],
-    near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    near = el.scrollHeight - el.scrollTop - el.clientHeight < 80 && !S.menuKeep,
+    ot = el.scrollTop;
   el.innerHTML =
     (root ? '<div class="troot">' + msgHTML(root, null, null, 1) + '</div>' : '') +
     (S.replies.length
       ? '<div class="tcnt">답글 ' + S.replies.length + '개</div>' + listHTML(S.replies, true)
       : '<div class="empty" style="padding:20px">첫 답글을 달아 보세요.</div>');
   if (near) el.scrollTop = el.scrollHeight;
+  else if (S.menuKeep) el.scrollTop = ot;
+  fitMenu(el);
   doJump(el, true);
+}
+/* 메뉴가 화면 아래로 넘치면 위로 열어요 (채팅을 밀어 올리지 않게) */
+function fitMenu(el) {
+  var mn = el.querySelector('.mmenu');
+  if (!mn) return;
+  if (mn.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom - 4) mn.classList.add('up');
 }
 
 export { msgHTML, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn };
