@@ -2424,3 +2424,10 @@ div.si {
     min-height: 34px;
   }
 }
+/* 관리: 직원 줄의 직급 칸 */
+.srow .srank {
+  width: 130px;
+  flex: 0 1 130px;
+  padding: 7px 10px;
+  font-size: 14px;
+}

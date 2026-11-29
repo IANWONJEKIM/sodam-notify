@@ -98,6 +98,7 @@ var CK = [
   'sq',
   'sf-name',
   'sf-email',
+  'sf-rank',
   'pf-dname',
   'pf-title',
   'pf-phone',

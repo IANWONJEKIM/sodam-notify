@@ -85,6 +85,10 @@ describe('입장 (직원 명단)', () => {
     await assertSucceeds(setDoc(doc(as(P.boss), 'staff', 'new@sodam.test'), { name: '새 사람', active: true }));
     await assertSucceeds(setDoc(doc(as(P.owner), 'staff', OWNER), { name: '원제', admin: true, active: true }));
   });
+  it('소속·직급은 관리자만 정해요 (본인도 못 바꿔요)', async () => {
+    await assertFails(updateDoc(doc(as(P.a), 'staff', P.a.email), { rank: '점장', teams: ['MANAGER'] }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'staff', P.a.email), { rank: '매니저', teams: ['MD'] }));
+  });
 });
 
 describe('프로필 · 읽음 기록', () => {

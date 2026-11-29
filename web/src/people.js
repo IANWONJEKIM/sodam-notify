@@ -170,9 +170,6 @@ function saveProfile(f) {
       dname: String(f.dname || '')
         .trim()
         .slice(0, 20),
-      title: String(f.title || '')
-        .trim()
-        .slice(0, 20),
       phone: String(f.phone || '')
         .trim()
         .slice(0, 20),
@@ -189,6 +186,12 @@ function saveProfile(f) {
     );
 }
 /* 이 사람 팀 (관리자가 정한 것) */
+/* 직급: 관리자가 직원 명단(staff)에 적어요 */
+function rankOf(uid) {
+  var u = S.users[uid],
+    st = u && S.staff[u.email];
+  return (st && st.rank) || '';
+}
 function teamsOf(uid) {
   var u = S.users[uid],
     st = u && S.staff[u.email];
@@ -219,6 +222,7 @@ export {
   setPref,
   saveProfile,
   teamsOf,
+  rankOf,
   lastSeenLabel,
   nameOf,
 };

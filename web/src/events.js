@@ -766,7 +766,7 @@ function peopleActs(a, b, id, v) {
   }
   if (a === 'mesave') {
     var f = {};
-    ['dname', 'title', 'phone'].forEach(function (k) {
+    ['dname', 'phone'].forEach(function (k) {
       var x = document.getElementById('pf-' + k);
       f[k] = x ? x.value : '';
     });

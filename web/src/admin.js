@@ -18,7 +18,10 @@ function adminHTML() {
     '"><input class="inp" id="sf-email" type="email" placeholder="Gmail 주소" style="flex:2 1 220px" value="' +
     esc(f.email || '') +
     '" autocomplete="off"></div>' +
-    '<div class="row"><span class="small muted">팀</span><div class="chips">' +
+    '<div class="row"><input class="inp" id="sf-rank" maxlength="20" placeholder="직급 (예: 매니저, 사원)" style="flex:1 1 160px" value="' +
+    esc(f.rank || '') +
+    '"></div>' +
+    '<div class="row"><span class="small muted">소속</span><div class="chips">' +
     TEAMS.map(function (t) {
       return (
         '<button class="chip" data-act="sfteam" data-v="' +
@@ -50,7 +53,13 @@ function adminHTML() {
         esc(e) +
         ' · ' +
         (uid ? '로그인 함' : '아직 로그인 안 함') +
-        '</span></div><div class="chips">' +
+        '</span></div><input class="inp sm srank" data-e="' +
+        esc(e) +
+        '" maxlength="20" placeholder="직급" aria-label="' +
+        esc(s.name || e) +
+        ' 직급" value="' +
+        esc(s.rank || '') +
+        '"><div class="chips">' +
         TEAMS.map(function (t) {
           return (
             '<button class="chip" data-act="steam" data-e="' +
@@ -185,6 +194,9 @@ function adminAct(a, b) {
       .doc(em)
       .set({
         name: f.name.trim(),
+        rank: String(f.rank || '')
+          .trim()
+          .slice(0, 20),
         teams: TEAMS.filter(function (t) {
           return f.teams.indexOf(t) >= 0;
         }),
@@ -567,12 +579,32 @@ function csBack() {
 }
 function keepSf() {
   var f = S.sf || (S.sf = { teams: [] });
-  ['name', 'email'].forEach(function (k) {
+  ['name', 'email', 'rank'].forEach(function (k) {
     var x = document.getElementById('sf-' + k);
     if (x) f[k] = x.value;
   });
   var ad = document.getElementById('sf-admin');
   if (ad) f.admin = ad.checked;
 }
+
+/* 직급: 칸에서 나오면(또는 Enter) 저장 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t.classList || !t.classList.contains('srank') || !isAdmin()) return;
+  var e = t.getAttribute('data-e'),
+    v = t.value.trim().slice(0, 20);
+  if (!S.staff[e] || (S.staff[e].rank || '') === v) return;
+  db.collection('staff')
+    .doc(e)
+    .update({ rank: v })
+    .then(
+      function () {
+        toast((S.staff[e].name || e) + '님 직급을 저장했어요');
+      },
+      function (x) {
+        toast(errMsg(x));
+      },
+    );
+});
 
 export { adminHTML, newdmHTML, adminAct, openCset, keepCf, csetHTML, csetSave, csBack, keepSf };

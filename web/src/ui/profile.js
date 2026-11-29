@@ -11,6 +11,7 @@ import {
   isOnline,
   prefs,
   teamsOf,
+  rankOf,
   lastSeenLabel,
 } from '../people.js';
 
@@ -49,9 +50,9 @@ function profHTML(uid) {
     '">' +
     (seen ? '<i></i>' + esc(seen) : '') +
     '</div><div class="card"><dl class="pdl">' +
-    (u.title ? '<dt>직책</dt><dd>' + esc(u.title) + '</dd>' : '') +
+    (rankOf(uid) ? '<dt>직급</dt><dd>' + esc(rankOf(uid)) + '</dd>' : '') +
     (tm.length
-      ? '<dt>팀</dt><dd class="chips">' +
+      ? '<dt>소속</dt><dd class="chips">' +
         tm
           .map(function (t) {
             return '<span class="chip" aria-pressed="true">' + esc(t) + '</span>';
@@ -87,13 +88,13 @@ function meEditHTML() {
     '"><p class="small muted" style="margin:4px 0 0">비워 두면 등록된 이름(' +
     esc(st.name || u.name || '') +
     ')으로 보여요. @멘션도 이 이름으로 해요.</p></div>' +
-    '<div><p class="lbl">직책</p><input class="inp" id="pf-title" maxlength="20" placeholder="예: 매니저, MD 담당" value="' +
-    esc(u.title || '') +
-    '"></div>' +
     '<div><p class="lbl">연락처 (선택)</p><input class="inp" id="pf-phone" type="tel" maxlength="20" placeholder="010-0000-0000" value="' +
     esc(u.phone || '') +
     '"><p class="small muted" style="margin:4px 0 0">넣으면 직원 모두가 프로필에서 볼 수 있어요.</p></div>' +
-    '<div><p class="lbl">팀</p><div class="chips">' +
+    '<div><p class="lbl">직급</p><p style="margin:0">' +
+    (st.rank ? esc(st.rank) : '<span class="small muted">없음</span>') +
+    '</p></div>' +
+    '<div><p class="lbl">소속</p><div class="chips">' +
     ((st.teams || []).length
       ? st.teams
           .map(function (t) {
@@ -101,7 +102,7 @@ function meEditHTML() {
           })
           .join('')
       : '<span class="small muted">없음</span>') +
-    '</div><p class="small muted" style="margin:4px 0 0">팀은 관리자가 정해요.</p></div>' +
+    '</div><p class="small muted" style="margin:4px 0 0">소속과 직급은 관리자가 정해요.</p></div>' +
     '<div class="row"><span class="sp"></span><button class="btn ghost" data-act="back">취소</button><button class="btn" data-act="mesave">저장</button></div></div></div>'
   );
 }
