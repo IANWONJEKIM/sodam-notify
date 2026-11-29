@@ -3163,3 +3163,316 @@ span.sbt {
   min-width: 0;
   font-size: 13.5px;
 }
+
+/* ══ 사진·파일 ══ */
+.pend {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+}
+.pf {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.pf img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pf.err {
+  border-color: var(--bad);
+}
+.pfi {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.pfn {
+  font-size: 10.5px;
+  color: var(--muted);
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pfp {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+.pfp i {
+  display: block;
+  height: 100%;
+  background: var(--accent-hi);
+  transition: width 0.2s;
+}
+.pfe {
+  position: absolute;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--bad);
+  font-weight: 700;
+}
+.pfx {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(10, 14, 25, 0.7);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+/* 휴대폰: 빼기 버튼을 누르기 쉽게 (보이는 원은 24px, 누르는 곳은 넓게) */
+.pfx::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+body.dropping .main,
+body.dropping .thread {
+  outline: 2px dashed var(--accent-hi);
+  outline-offset: -6px;
+}
+/* 메시지 안 사진·파일 */
+.att {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 420px;
+}
+.atti {
+  display: grid;
+  gap: 4px;
+}
+.atti.n1 {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 320px;
+}
+.atti.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.atti.n3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ai {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--soft);
+  aspect-ratio: 1;
+  max-height: 320px;
+  display: block;
+  width: 100%;
+}
+.atti.n1 .ai {
+  aspect-ratio: auto;
+  min-height: 80px;
+}
+.ai img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.atti.n1 .ai img {
+  object-fit: contain;
+  max-height: 320px;
+}
+.ai.gone {
+  aspect-ratio: auto;
+  padding: 14px;
+  min-height: 0;
+}
+.af {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px 8px 8px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--surface);
+  min-height: 52px;
+}
+.af:hover {
+  border-color: var(--accent-hi);
+}
+.aft {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.afn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.afn b {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.af .ic {
+  color: var(--muted);
+}
+.cm .att {
+  max-width: 100%;
+}
+/* 크게 보기 */
+#lb {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(5, 7, 12, 0.94);
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+.lbbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px 16px;
+}
+.lbbar .small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c7cdda;
+}
+.lbb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.lbb .ic {
+  width: 22px;
+  height: 22px;
+}
+.lbimg {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px 8px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.lbimg img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.lbp,
+.lbn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lbp {
+  left: 10px;
+}
+.lbn {
+  right: 10px;
+}
+/* 사진·파일 모아보기 */
+.fvp {
+  gap: 10px;
+}
+.fvg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 4px;
+}
+.fvg button {
+  aspect-ratio: 1;
+  border: 0;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--soft);
+}
+.fvg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fvf {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.fvf .af {
+  flex: 1;
+  min-width: 0;
+}
+.fvempty {
+  text-align: center;
+  padding: 30px 0;
+}
+.fvnote {
+  margin-top: 10px;
+}
+.lbimg img {
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+.lbp,
+.lbn {
+  background: rgba(0, 0, 0, 0.5);
+}
+/* 휴대폰: 입력창 버튼도 44px */
+@media (max-width: 899px) {
+  .cbox .cbt,
+  .cbox .send {
+    width: 44px;
+    height: 44px;
+  }
+  .cbox {
+    gap: 2px;
+    padding-left: 4px;
+  }
+}

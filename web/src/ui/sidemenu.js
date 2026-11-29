@@ -1,6 +1,6 @@
 /* 사이드바 메뉴: 채널·DM 메뉴(⋯ · 오른쪽 클릭 · 길게 누르기) · 섹션 메뉴 · 새 섹션 */
 import { esc } from '../util.js';
-import { chan, dm, dmName, joined, S } from '../state.js';
+import { chan, dm, dmName, joined, convKey, S } from '../state.js';
 import { side, secOf } from '../side.js';
 
 function keyName(k) {
@@ -61,6 +61,7 @@ function itemMenuHTML() {
     return h;
   }
   h +=
+    (k === convKey() ? it('fview', '🖼', '사진·파일 모아보기', '') : '') +
     it('simfav', '⭐', fav ? '즐겨찾기에서 빼기' : '즐겨찾기', V) +
     it('simpick', '📁', '섹션으로 옮기기' + (cur ? ' · 지금: ' + esc(sectionName(cur)) : ''), V) +
     it('simmute', mu ? '🔔' : '🔕', mu ? '음소거 풀기' : '음소거', V) +

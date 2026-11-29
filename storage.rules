@@ -1,7 +1,30 @@
 rules_version = '2';
-// 사진·파일(Storage)은 아직 안 써요. 2단계에서 규칙을 만들기 전까지는 모두 막아 둬요.
+// 사진·파일 (2단계 · 2026-11-29)
+// 경로: {chat|keep}/{c|d}/{대화id}/{올린 사람 uid}/{파일id}
+//   chat = 채팅 사진·파일 (보관 규칙으로 90일 뒤 자동 삭제) · keep = 업무 기록(업무 댓글 등, 남겨 둠)
+// 그 대화를 볼 수 있는 사람만 보고, 올리기·지우기는 본인 칸만. Firestore 규칙과 같은 기준이에요.
 service firebase.storage {
   match /b/{bucket}/o {
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function em() { return request.auth.token.email.lower(); }
+    function owner() { return signed() && em() == 'wonjea47@gmail.com'; }
+    function staffDoc() { return /databases/(default)/documents/staff/$(em()); }
+    function isStaff() {
+      return owner() || (signed() && firestore.exists(staffDoc()) && firestore.get(staffDoc()).data.active != false);
+    }
+    function canSee(k, cid) {
+      return isStaff() && (
+        (k == 'c' && (firestore.get(/databases/(default)/documents/channels/$(cid)).data.get('priv', false) == false
+          || em() in firestore.get(/databases/(default)/documents/channels/$(cid)).data.get('mem', [])))
+        || (k == 'd' && request.auth.uid in firestore.get(/databases/(default)/documents/dms/$(cid)).data.m));
+    }
+    match /{kind}/{k}/{cid}/{uid}/{fid} {
+      allow read: if kind in ['chat', 'keep'] && canSee(k, cid);
+      // 본인 칸에만 · 10MB 아래 (본인 칸이라 같은 이름으로 다시 올려도 남의 것은 못 건드려요)
+      allow create: if kind in ['chat', 'keep'] && request.auth.uid == uid && canSee(k, cid)
+        && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

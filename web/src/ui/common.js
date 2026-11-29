@@ -1,4 +1,5 @@
 /* 그리기 공통 (아바타·본문·입력창) */
+import { hasPend } from '../files.js';
 import { ic } from './icons.js';
 import { esc, colorOf } from '../util.js';
 import { rich } from './rich.js';
@@ -89,6 +90,9 @@ function compHTML(id, ph) {
     id +
     '-pop" hidden></div>' +
     fbarHTML(id) +
+    '<div class="pend" id="' +
+    id +
+    '-pend" hidden></div>' +
     '<div class="cbox">' +
     (narrow()
       ? '<button class="cbt' +
@@ -97,6 +101,13 @@ function compHTML(id, ph) {
         !!S.fbar +
         '">Aa</button>'
       : '') +
+    '<button class="cbt" data-act="attach" data-v="' +
+    id +
+    '" aria-label="사진·파일 올리기" title="사진·파일">' +
+    ic('clip') +
+    '</button><input type="file" id="' +
+    id +
+    '-file" class="fpick" multiple hidden>' +
     '<textarea id="' +
     id +
     '" rows="1" placeholder="' +
@@ -165,7 +176,7 @@ function grow(e) {
   e.style.height = 'auto';
   e.style.height = Math.min(180, e.scrollHeight) + 'px';
   var b = e.parentNode.querySelector('.send');
-  if (b) b.disabled = !e.value.trim();
+  if (b) b.disabled = !e.value.trim() && !hasPend(e.id);
 }
 
 export { av, fmt, pav, gav, compHTML, grow, applyFmt, insertAt };

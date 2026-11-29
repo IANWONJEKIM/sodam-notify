@@ -1,0 +1,300 @@
+/* 사진·파일 올리기 (2단계 · 2026-11-29)
+   - 고르면 바로 올리기 시작 → 보내기를 누르면 메시지에 붙어요 (올리는 중이면 기다려요)
+   - 사진은 긴 변 1600px · 300KB 안팎 JPEG로 줄여요 (GIF는 그대로)
+   - 경로: {chat|keep}/{c|d}/{대화id}/{내 uid}/{파일id}  · keep = 업무 댓글(업무 기록, 남겨 둠)
+   - 메시지: files: [{k:'img'|'file', n 이름, t 종류, s 크기, w, h, p 경로, b 버킷, u 주소}], hasF: true */
+import { stor } from './firebase.js';
+import { toast, errMsg } from './util.js';
+import { S } from './state.js';
+
+var MAXF = 10, // 한 번에 10개
+  MAXB = 10 * 1024 * 1024; // 파일 하나 10MB
+var seq = 0;
+
+function pend(w) {
+  var P = S.pend || (S.pend = {});
+  return P[w] || (P[w] = []);
+}
+function hasPend(w) {
+  return pend(w).length > 0;
+}
+function busy(w) {
+  return pend(w).some(function (x) {
+    return !x.u && !x.err;
+  });
+}
+function ext(name, type) {
+  var m = /\.([A-Za-z0-9]{1,8})$/.exec(name || '');
+  if (m) return '.' + m[1].toLowerCase();
+  return type === 'image/jpeg' ? '.jpg' : type === 'image/png' ? '.png' : '';
+}
+function sizeLabel(n) {
+  return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+}
+
+/* 사진 줄이기: 실패하면 원본 그대로 (파일로) */
+function shrink(file) {
+  if (!/^image\//.test(file.type) || file.type === 'image/gif' || file.type === 'image/svg+xml')
+    return Promise.resolve(null);
+  var load = window.createImageBitmap
+    ? createImageBitmap(file, { imageOrientation: 'from-image' })
+    : Promise.reject(new Error('no bitmap'));
+  return load
+    .then(function (bm) {
+      var long = Math.max(bm.width, bm.height),
+        tries = [
+          [1600, 0.82],
+          [1600, 0.7],
+          [1280, 0.7],
+          [1080, 0.62],
+        ];
+      function go(i) {
+        var t = tries[i],
+          sc = Math.min(1, t[0] / long),
+          w = Math.round(bm.width * sc),
+          h = Math.round(bm.height * sc),
+          cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#fff';
+        cx.fillRect(0, 0, w, h);
+        cx.drawImage(bm, 0, 0, w, h);
+        return new Promise(function (ok) {
+          cv.toBlob(ok, 'image/jpeg', t[1]);
+        }).then(function (b) {
+          if (b && b.size > 360 * 1024 && i < tries.length - 1) return go(i + 1);
+          return { blob: b, w: w, h: h };
+        });
+      }
+      return go(0);
+    })
+    .catch(function () {
+      return null;
+    });
+}
+/* 사진 크기(GIF 등 줄이지 않은 사진) */
+function dims(file) {
+  return new Promise(function (ok) {
+    var im = new Image(),
+      u = URL.createObjectURL(file);
+    im.onload = function () {
+      ok({ w: im.naturalWidth, h: im.naturalHeight });
+      URL.revokeObjectURL(u);
+    };
+    im.onerror = function () {
+      ok({});
+      URL.revokeObjectURL(u);
+    };
+    im.src = u;
+  });
+}
+
+function addFiles(w, list) {
+  var v = S.view;
+  if (!v || (v.k !== 'c' && v.k !== 'd') || !list || !list.length) return;
+  var L = pend(w),
+    arr = Array.prototype.slice.call(list);
+  if (L.length + arr.length > MAXF) {
+    toast('한 번에 ' + MAXF + '개까지 올릴 수 있어요');
+    arr = arr.slice(0, Math.max(0, MAXF - L.length));
+  }
+  arr.forEach(function (f) {
+    var img = /^image\//.test(f.type);
+    if (!img && f.size > MAXB) return toast(f.name + ' · 10MB가 넘어서 올릴 수 없어요');
+    var x = {
+      id: Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6),
+      n: (f.name || (img ? '사진' : '파일')).slice(0, 120),
+      t: f.type || 'application/octet-stream',
+      k: img ? 'img' : 'file',
+      s: f.size,
+      prog: 0,
+      th: img ? URL.createObjectURL(f) : '',
+    };
+    L.push(x);
+    start(w, x, f, v);
+  });
+  renderPend(w);
+}
+function start(w, x, f, v) {
+  (x.k === 'img' ? shrink(f) : Promise.resolve(null))
+    .then(function (sm) {
+      if (x.gone) return;
+      var blob = f,
+        type = x.t;
+      if (sm && sm.blob) {
+        blob = sm.blob;
+        type = 'image/jpeg';
+        x.w = sm.w;
+        x.h = sm.h;
+        x.t = type;
+        x.s = blob.size;
+        if (!/\.jpe?g$/i.test(x.n)) x.n = x.n.replace(/\.[^.]+$/, '') + '.jpg';
+        return { blob: blob, type: type };
+      }
+      if (x.k === 'img')
+        return dims(f).then(function (d) {
+          x.w = d.w;
+          x.h = d.h;
+          if (f.size > MAXB) throw new Error('10MB가 넘는 사진이에요');
+          return { blob: blob, type: type };
+        });
+      return { blob: blob, type: type };
+    })
+    .then(function (r) {
+      if (!r || x.gone) return;
+      x.p = (w === 'tkc' ? 'keep' : 'chat') + '/' + v.k + '/' + v.id + '/' + S.u.uid + '/' + x.id + ext(x.n, r.type);
+      var ref = stor.ref(x.p),
+        task = ref.put(r.blob, { contentType: r.type, cacheControl: 'private, max-age=31536000' });
+      x.task = task;
+      return new Promise(function (ok, no) {
+        task.on(
+          'state_changed',
+          function (s) {
+            x.prog = s.totalBytes ? s.bytesTransferred / s.totalBytes : 0;
+            progOne(w, x);
+          },
+          no,
+          ok,
+        );
+      }).then(function () {
+        x.b = ref.bucket;
+        return ref.getDownloadURL();
+      });
+    })
+    .then(function (u) {
+      if (!u) return;
+      x.u = u;
+      x.task = null;
+      if (x.gone) return drop(x);
+      renderPend(w);
+    })
+    .catch(function (e) {
+      if (x.gone) return;
+      x.err = true;
+      toast('올리지 못했어요 · ' + (e && e.message && !e.code ? e.message : errMsg(e)));
+      renderPend(w);
+    });
+}
+/* 올린 파일 지우기 (보내기 전에 뺐을 때) */
+function drop(x) {
+  if (x.task)
+    try {
+      x.task.cancel();
+    } catch (e) {}
+  if (x.p && x.u)
+    stor
+      .ref(x.p)
+      .delete()
+      .catch(function () {});
+  if (x.th) URL.revokeObjectURL(x.th);
+}
+function removePend(w, id) {
+  var L = pend(w);
+  for (var i = 0; i < L.length; i++)
+    if (L[i].id === id) {
+      L[i].gone = true;
+      drop(L[i]);
+      L.splice(i, 1);
+      break;
+    }
+  renderPend(w);
+}
+/* 보내기 직전: 다 올라갔으면 메시지에 넣을 목록, 아니면 null */
+/* 보내기 눌렀을 때: 아직 올리는 중이면 기다리라고 알려요 */
+function ready(w) {
+  if (busy(w)) {
+    toast('사진·파일을 올리는 중이에요. 잠시만요');
+    return false;
+  }
+  return true;
+}
+function takeFiles(w) {
+  var L = pend(w);
+  if (!L.length) return [];
+  if (busy(w)) {
+    toast('사진·파일을 올리는 중이에요. 잠시만요');
+    return null;
+  }
+  var out = L.filter(function (x) {
+    return x.u;
+  }).map(function (x) {
+    var o = { k: x.k, n: x.n, t: x.t, s: x.s, p: x.p, b: x.b || '', u: x.u };
+    if (x.w) o.w = x.w;
+    if (x.h) o.h = x.h;
+    return o;
+  });
+  L.forEach(function (x) {
+    if (x.th) URL.revokeObjectURL(x.th);
+  });
+  S.pend[w] = [];
+  renderPend(w);
+  return out;
+}
+/* 대화를 바꾸면 보내지 않은 파일은 지워요 */
+function clearPend() {
+  Object.keys(S.pend || {}).forEach(function (w) {
+    pend(w).forEach(function (x) {
+      x.gone = true;
+      drop(x);
+    });
+    S.pend[w] = [];
+  });
+}
+
+/* 입력창 위 올리는 중인 목록 */
+function pendHTML(w) {
+  return pend(w)
+    .map(function (x) {
+      var pct = Math.round((x.prog || 0) * 100);
+      return (
+        '<div class="pf' +
+        (x.err ? ' err' : '') +
+        (x.u ? ' ok' : '') +
+        '" data-pid="' +
+        x.id +
+        '">' +
+        (x.k === 'img' && x.th
+          ? '<img src="' + x.th + '" alt="">'
+          : '<span class="pfi">' + escTxt(fileTag(x.n)) + '</span><span class="pfn">' + escTxt(x.n) + '</span>') +
+        (x.u || x.err ? '' : '<span class="pfp"><i style="width:' + pct + '%"></i></span>') +
+        (x.err ? '<span class="pfe">실패</span>' : '') +
+        '<button type="button" class="pfx" data-act="pfx" data-v="' +
+        w +
+        '" data-id="' +
+        x.id +
+        '" aria-label="' +
+        escTxt(x.n) +
+        ' 빼기">×</button></div>'
+      );
+    })
+    .join('');
+}
+function escTxt(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fileTag(n) {
+  var m = /\.([A-Za-z0-9]{1,5})$/.exec(n || '');
+  return m ? m[1].toUpperCase() : 'FILE';
+}
+function renderPend(w) {
+  var el = document.getElementById(w + '-pend');
+  if (el) {
+    el.innerHTML = pendHTML(w);
+    el.hidden = !hasPend(w);
+  }
+  var t = document.getElementById(w),
+    b = t && t.parentNode.querySelector('.send');
+  if (b) b.disabled = !(t.value.trim() || hasPend(w));
+}
+function renderAllPend() {
+  ['ta', 'tta', 'tkc'].forEach(renderPend);
+}
+function progOne(w, x) {
+  var el = document.querySelector('#' + w + '-pend [data-pid="' + x.id + '"] .pfp i');
+  if (el) el.style.width = Math.round((x.prog || 0) * 100) + '%';
+}
+
+export { ready, addFiles, removePend, takeFiles, clearPend, hasPend, renderPend, renderAllPend, sizeLabel, fileTag };

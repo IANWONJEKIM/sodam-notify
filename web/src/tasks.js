@@ -5,25 +5,12 @@
    └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
      subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
 import { db, FV } from './firebase.js';
-import { toast, errMsg } from './util.js';
+import { toast, errMsg, ST5, PRI } from './util.js';
 import { convRef, soon, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
 import { render } from './ui/render.js';
 
-var ST5 = [
-  ['req', '요청'],
-  ['prog', '진행'],
-  ['fb', '피드백'],
-  ['done', '완료'],
-  ['hold', '보류'],
-];
-var PRI = [
-  ['low', '낮음'],
-  ['mid', '보통'],
-  ['high', '높음'],
-  ['urg', '긴급'],
-];
 function stOf(t) {
   var s = (t && t.st) || 'req';
   return s === 'todo' ? 'req' : s === 'doing' ? 'prog' : s;

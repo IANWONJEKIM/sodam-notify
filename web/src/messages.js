@@ -1,11 +1,12 @@
 /* 보내기 · 반응 · 수정/삭제 */
-import { FV } from './firebase.js';
+import { FV, stor } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { nameOf, convRef, S } from './state.js';
 import { tkRef } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
 import { findMsg, actMention, actReply, actReact } from './msgact.js';
 import { touchThread } from './threads.js';
+import { takeFiles } from './files.js';
 
 function mentions(text) {
   var out = [];
@@ -16,12 +17,26 @@ function mentions(text) {
   if (/@(전체|channel|모두)/.test(text)) out.push('*');
   return out;
 }
+/* 글 없이 사진만 보낼 때 목록·알림에 보이는 말 */
+function filesLabel(fs) {
+  var n = fs.filter(function (f) {
+    return f.k === 'img';
+  }).length;
+  return n === fs.length ? '사진 ' + n + '장' : fs.length === 1 ? '파일: ' + fs[0].n : '파일 ' + fs.length + '개';
+}
 function send(text, which) {
   text = text.replace(/\s+$/, '');
-  if (!text.trim()) return;
+  var fs = takeFiles(which);
+  if (fs === null) return;
+  if (!text.trim() && !fs.length) return;
   var v = S.view,
     ref = convRef(v),
     m = { uid: S.u.uid, text: text.slice(0, 4000), at: FV.serverTimestamp(), men: mentions(text) };
+  if (fs.length) {
+    m.files = fs;
+    m.hasF = true;
+  }
+  var lastText = text.trim() ? text : filesLabel(fs);
   if (which === 'tkc') {
     var tr = tkRef(S.task);
     tr.collection('cmts')
@@ -60,7 +75,7 @@ function send(text, which) {
     .add(m)
     .then(function (r) {
       if (S.view === v) actMention(m.men, r.id, '', text);
-      return ref.update({ last: { text: text.slice(0, 80), by: S.u.uid }, lastAt: FV.serverTimestamp() });
+      return ref.update({ last: { text: lastText.slice(0, 80), by: S.u.uid }, lastAt: FV.serverTimestamp() });
     })
     .catch(function (e) {
       toast('보내지 못했어요 · ' + errMsg(e));
@@ -96,8 +111,17 @@ function delMsg(id, rid) {
   })[0];
   if (!x) return;
   var r = msgRef(id, rid);
+  /* 내가 올린 사진·파일도 같이 지워요 (실패해도 메시지는 지워요) */
+  if (x.files && x.uid === S.u.uid)
+    x.files.forEach(function (f) {
+      if (f.p)
+        stor
+          .ref(f.p)
+          .delete()
+          .catch(function () {});
+    });
   (!rid && x.rc > 0
-    ? r.update({ text: '', del: true })
+    ? r.update({ text: '', del: true, files: FV.delete(), hasF: FV.delete() })
     : r.delete().then(function () {
         if (rid)
           return convRef()

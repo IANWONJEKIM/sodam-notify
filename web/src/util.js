@@ -93,4 +93,18 @@ function md(d) {
   return p.length === 3 ? +p[1] + '/' + +p[2] : '';
 }
 
-export { esc, pad, ms, hm, dayKey, dayLabel, toast, errMsg, colorOf, today, md, OWNER, TEAMS, EMO, EMOM, WD };
+/* 프로젝트 업무 상태·우선순위 (다른 파일을 부르지 않는 여기에 둬야 시작 순서 문제가 없어요) */
+var ST5 = [
+  ['req', '요청'],
+  ['prog', '진행'],
+  ['fb', '피드백'],
+  ['done', '완료'],
+  ['hold', '보류'],
+];
+var PRI = [
+  ['low', '낮음'],
+  ['mid', '보통'],
+  ['high', '높음'],
+  ['urg', '긴급'],
+];
+export { esc, pad, ms, hm, dayKey, dayLabel, toast, errMsg, colorOf, today, md, OWNER, TEAMS, EMO, EMOM, WD, ST5, PRI };

@@ -13,6 +13,8 @@ import { applyPrefs } from '../people.js';
 import { keepSf, keepCf } from '../admin.js';
 import { isMuted } from '../side.js';
 import { canvasHTML, renderCanvas } from './canvas.js';
+import { renderAllPend } from '../files.js';
+import { filesPanelHTML } from './files.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -46,7 +48,17 @@ function render() {
     return;
   }
   var side = sideHTML(),
-    side2 = S.thread ? threadHTML() : S.task ? taskHTML() : S.prof ? profHTML(S.prof) : S.cv ? canvasHTML() : '';
+    side2 = S.thread
+      ? threadHTML()
+      : S.task
+        ? taskHTML()
+        : S.prof
+          ? profHTML(S.prof)
+          : S.cv
+            ? canvasHTML()
+            : S.fv
+              ? filesPanelHTML()
+              : '';
   app.innerHTML =
     '<div class="shell' +
     (side2 && !narrow() ? ' thr' : '') +
@@ -65,6 +77,7 @@ function render() {
   renderCmts();
   restoreComposer(keep);
   if (S.cv) renderCanvas();
+  renderAllPend();
   renderOverlay();
   var n = 0;
   S.channels.forEach(function (c) {

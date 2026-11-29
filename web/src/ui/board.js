@@ -1,10 +1,11 @@
 /* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 상세
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
-import { esc, ms, hm, dayLabel, today, md } from '../util.js';
+import { esc, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, sname, narrow, S } from '../state.js';
-import { tk, ST5, PRI, stOf, progOf } from '../tasks.js';
+import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
+import { filesHTML } from './files.js';
 
 var STL = {},
   PRL = {};
@@ -381,7 +382,9 @@ function renderCmts() {
               : '') +
             '</div><div class="tx">' +
             fmt(x.text) +
-            '</div></div></div>'
+            '</div>' +
+            filesHTML(x.files, 'cm_' + x.id) +
+            '</div></div>'
           );
         })
         .join('')

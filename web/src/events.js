@@ -56,6 +56,8 @@ import {
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
 import { canvasActs } from './canvas.js';
+import { ready, hasPend, addFiles, removePend } from './files.js';
+import { filesActs } from './ui/files.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
    (휴대폰: 보내기를 눌러도 키보드가 내려가지 않아 바로 이어서 보낼 수 있어요) */
@@ -155,7 +157,8 @@ document.addEventListener('keydown', function (ev) {
   if (isComp(t.id) && ev.key === 'Enter' && sendKey && !ev.isComposing && !narrow()) {
     ev.preventDefault();
     var v = t.value;
-    if (!v.trim()) return;
+    if (!v.trim() && !hasPend(t.id)) return;
+    if (!ready(t.id)) return;
     t.value = '';
     grow(t);
     S.cmScroll = t.id === 'tkc';
@@ -296,7 +299,8 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'send') {
     var t = document.getElementById(v);
-    if (!t || !t.value.trim()) return;
+    if (!t || (!t.value.trim() && !hasPend(v))) return;
+    if (!ready(v)) return;
     var val = t.value;
     t.value = '';
     grow(t);
@@ -452,6 +456,13 @@ document.addEventListener('click', function (ev) {
   if (a === 'mpick') return mpPick(v);
   if (a === 'thread') return openThread(id);
   if (canvasActs(a, b, id, v, ev)) return;
+  if (filesActs(a, b, id, v, ev)) return;
+  if (a === 'attach') {
+    var fp = document.getElementById(v + '-file');
+    if (fp) fp.click();
+    return;
+  }
+  if (a === 'pfx') return removePend(v, id);
   if (msgActs(a, b, id, rid, v)) return;
   if (a === 'tclose') return closeThread();
   if (a === 'more') {
@@ -1197,5 +1208,47 @@ function addSub(tid) {
   if (d) d.value = '';
   n.focus();
 }
+
+/* 사진·파일 고르기 · 붙여 넣기 · 끌어 놓기 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t.classList || !t.classList.contains('fpick')) return;
+  var w = t.id.replace(/-file$/, '');
+  addFiles(w, t.files);
+  t.value = '';
+  var ta = document.getElementById(w);
+  if (ta && !narrow()) ta.focus();
+});
+document.addEventListener('paste', function (ev) {
+  var t = ev.target;
+  if (!t || !isComp(t.id) || !ev.clipboardData) return;
+  var fs = ev.clipboardData.files;
+  if (fs && fs.length) {
+    ev.preventDefault();
+    addFiles(t.id, fs);
+  }
+});
+function dropTarget(ev) {
+  var sec = ev.target.closest && ev.target.closest('.main, .thread');
+  if (!sec) return null;
+  var ta = sec.querySelector('#ta, #tta, #tkc');
+  return ta ? ta.id : null;
+}
+document.addEventListener('dragover', function (ev) {
+  if (ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0 && dropTarget(ev)) {
+    ev.preventDefault();
+    document.body.classList.add('dropping');
+  }
+});
+document.addEventListener('dragleave', function (ev) {
+  if (!ev.relatedTarget) document.body.classList.remove('dropping');
+});
+document.addEventListener('drop', function (ev) {
+  document.body.classList.remove('dropping');
+  var w = dropTarget(ev);
+  if (!w || !ev.dataTransfer || !ev.dataTransfer.files.length) return;
+  ev.preventDefault();
+  addFiles(w, ev.dataTransfer.files);
+});
 
 export { isComp };

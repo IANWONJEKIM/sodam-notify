@@ -9,6 +9,7 @@ import { render } from './ui/render.js';
 import { listenPins, stopPins } from './msgact.js';
 import { seenThread } from './threads.js';
 import { stopCanvas } from './canvas.js';
+import { clearPend } from './files.js';
 
 function stopConv() {
   if (LS.CUN) {
@@ -21,6 +22,7 @@ function stopConv() {
   }
   stopPins();
   stopRd();
+  clearPend();
   S.tasks = [];
   stopSubs();
   S.tkx = null;
@@ -200,6 +202,7 @@ function closeThread(silent) {
   S.task = null;
   S.prof = null;
   S.tcm = [];
+  S.fv = false;
   stopCanvas();
   if (S.pane === 'thread') S.pane = S.view ? 'conv' : 'list';
   if (!silent) render();

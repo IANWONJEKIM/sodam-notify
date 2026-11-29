@@ -12,7 +12,7 @@
   - `web/src/`: `main.js`(시작) · `firebase.js`(연결, 에뮬레이터 전환) · `state.js`(상태 S, 구독 해제 LS) · `util.js` · `auth.js` · `data.js`(구독) · `conv.js`(대화·스레드 열기) · `messages.js`(보내기·반응·수정/삭제) · `tasks.js` · `unread.js` · `mention.js` · `admin.js`(관리·새 DM·채널 설정) · `events.js`(클릭·키 입력) · `ui/`(그리기) · `style.css`
   - 빌드 결과는 `dist/app/` → 사이트의 `/app/`. 저장소에는 빌드 결과를 넣지 않아요.
 - `firestore.rules`: Firestore 보안 규칙(저장소 맨 위). 콘솔에 게시된 것과 같아야 해요. 테스트: `tests/firestore.rules.test.js`
-- `storage.rules`: 아직 Storage를 안 써서 전부 막아 둠.
+- `storage.rules`: 사진·파일 규칙(대화를 볼 수 있는 사람만, 본인 칸에만 올리기, 10MB). 테스트: `tests/storage.rules.test.js`. `npm run test:rules`는 firestore+storage 에뮬레이터로 돌아요.
 - 배포: GitHub Pages (https://ianwonjekim.github.io/sodam-notify/), **GitHub Actions**(`.github/workflows/deploy.yml`)가 main 푸시 때 규칙 테스트 → 빌드 → 루트 파일 + `/app/` 를 함께 배포. 테스트가 실패하면 배포 안 됨.
 
 ## 명령어 (Java 21 이상 필요: 에뮬레이터)
@@ -84,7 +84,10 @@
 - ✅ 단축키: Ctrl/⌘+K 빠른 이동, ↑ 마지막 글 고치기, Esc 읽음 처리, '새 메시지' 구분선과 '안 읽은 곳으로' 버튼
 
 ### 2. Firebase 서버(Cloud Functions·Storage) 필요 (B)
-- 사진·파일 올리기(사진은 300KB 안팎으로 줄여서, 채팅 사진은 90일 뒤 자동 삭제 — 업무 기록 사진은 남김), 파일 모아보기
+- ✅ 사진·파일 올리기(2026-11-29, 코드 완료): Storage 지역 = 미국(무료 범위, 원제님 결정). 나중에 바꾸려면 다른 지역 버킷을 추가하고 새 파일만 그쪽으로(메시지마다 버킷·경로를 저장해 둠).
+  - 경로 `{chat|keep}/{c|d}/{대화id}/{uid}/{파일id}` — chat = 채팅(버킷 보관 규칙으로 90일 뒤 자동 삭제), keep = 업무 댓글(남김).
+  - 메시지 `files: [{k:'img'|'file', n, t, s, w, h, p 경로, b 버킷, u 주소}]`, `hasF: true`(모아보기 조회용). 글 없이 사진만 보내면 목록에 '사진 n장'.
+  - 사진은 긴 변 1600px·약 300KB JPEG로 줄임(GIF 그대로). 한 번에 10개, 파일 10MB. 클립 버튼·붙여 넣기·끌어 놓기. 크게 보기(←→·밀어 넘기기), ⋯ 메뉴 '사진·파일 모아보기'(최근 300개 메시지). 내 메시지를 지우면 파일도 지움. 전달할 때 파일은 아직 안 따라감.
 - 즉시 푸시 알림(@멘션·DM·스레드 답글·키워드). 토큰은 새 앱 사용자별 저장.
 - 개인 알림 설정이 실제로 동작: 전체/멘션만/끄기, 채널별 음소거, 알림 일정.
 - 알림 일정(원제님 결정 2026-11-29, 슬랙 방식 그대로):
