@@ -36,6 +36,11 @@ function send(text, which, files, ctx) {
     m.files = fs;
     m.hasF = true;
   }
+  /* DM '그래도 알리기': 이번 한 번만 */
+  if (S.urg && v.k === 'd' && which === 'ta') {
+    m.urg = true;
+    S.urg = false;
+  }
   var lastText = text.trim() ? text : filesLabel(fs);
   if (which === 'tkc') {
     var tr = ref.collection('tasks').doc(ctx ? ctx.tk : S.task);

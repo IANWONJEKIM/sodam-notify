@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { off, isAdmin, chan, narrow, S } from './state.js';
@@ -468,6 +469,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'thread') return openThread(id);
   if (canvasActs(a, b, id, v, ev)) return;
   if (filesActs(a, b, id, v, ev)) return;
+  if (ntActs(a, b, id, v)) return;
   if (a === 'attach') {
     openPicker(v);
     return;

@@ -3491,3 +3491,83 @@ body.dropping .thread {
   background: rgba(10, 14, 25, 0.65);
   padding: 2px 0;
 }
+
+/* ══ 알림 설정 · 💤 · 그래도 알리기 ══ */
+.ntcard .lbl {
+  margin-top: 6px;
+}
+.ntdev {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.ntdev .btn {
+  min-height: 40px;
+}
+.ntt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ntt .inp {
+  width: auto;
+  flex: 1 1 0;
+}
+.ntck {
+  gap: 8px;
+  align-items: flex-start;
+  min-height: 32px;
+}
+.ntck input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: none;
+}
+.ntnow {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.zz {
+  font-size: 0.85em;
+  margin-left: 2px;
+}
+.urgbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 14px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--soft);
+  font-size: 13px;
+  color: var(--muted);
+}
+.urgbar .chip {
+  min-height: 36px;
+}
+.urgbar .chip[aria-pressed='true'] {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #fff;
+}
+.ntck {
+  display: flex;
+  flex-wrap: nowrap;
+  line-height: 1.45;
+}
+.ntck span {
+  flex: 1;
+  min-width: 0;
+}

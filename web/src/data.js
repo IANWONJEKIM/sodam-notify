@@ -1,4 +1,5 @@
 /* 데이터 구독 */
+import { refreshPush } from './push.js';
 import { auth, db, FV } from './firebase.js';
 import { ms, toast, errMsg } from './util.js';
 import { isAdmin, chan, vis, joined, soon, narrow, S, UN } from './state.js';
@@ -21,6 +22,8 @@ function start() {
   S.thAdded = {};
   /* 메시지 링크로 들어왔으면 목록이 오면 그 메시지로 가요 */
   S.pendJump = readHash();
+  /* 이 기기에서 알림을 켜 둔 적 있으면 토큰을 새로 고쳐요 */
+  setTimeout(refreshPush, 3000);
   UN.push(
     db.collection('staff').onSnapshot(function (s) {
       S.staff = {};

@@ -19,6 +19,8 @@ if (EMU) {
   stor.useEmulator(EH, 9199);
   console.info('[소담] 에뮬레이터에 연결했어요 (진짜 데이터 아님)');
   /* 에뮬레이터 전용: 시험 계정으로 바로 바꿔 들어가기 · __as('mina@sodam.test') */
+  window.__db = db; /* 에뮬레이터 시험용 */
+  window.__auth = auth;
   window.__as = function (email, name) {
     var c = firebase.auth.GoogleAuthProvider.credential(
       JSON.stringify({ sub: 'g-' + email, email: email, email_verified: true, name: name || email.split('@')[0] }),

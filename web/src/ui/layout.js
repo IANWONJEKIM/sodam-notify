@@ -1,4 +1,5 @@
 /* 사이드바 · 가운데 화면 */
+import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
 import { db } from '../firebase.js';
 import { esc, md, ms } from '../util.js';
@@ -44,7 +45,9 @@ function convTitle(v) {
   }
   var d = dm(v.id);
   if (d && d.g) return esc(dmName(d)) + '<small>그룹 DM · ' + (d.m || []).length + '명</small>';
-  return d ? esc(nameOf(dmOther(d))) + (dmOther(d) === S.u.uid ? ' <small>나에게 메모</small>' : '') : 'DM';
+  return d
+    ? esc(nameOf(dmOther(d))) + zzBadge(dmOther(d)) + (dmOther(d) === S.u.uid ? ' <small>나에게 메모</small>' : '')
+    : 'DM';
 }
 /* 나 (사진·이름·로그아웃) */
 /* 나: 누르면 '나' 메뉴 (상태·프로필·설정·로그아웃) */
@@ -387,7 +390,7 @@ function mainHTML() {
       esc(c.id) +
       '">들어가기</button></div></div>'
     );
-  return h + '<div class="msgs" id="msgs"></div>' + compHTML('ta', ph);
+  return h + '<div class="msgs" id="msgs"></div>' + (d0 ? urgBarHTML(d0) : '') + compHTML('ta', ph);
 }
 /* 공개 채널 전체 목록 · 검색 (검색할 땐 아래 목록만 바꿔요: 한글 입력이 끊기지 않게) */
 function browseHTML() {

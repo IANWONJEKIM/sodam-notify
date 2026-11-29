@@ -438,3 +438,17 @@ describe('캔버스', () => {
     await assertFails(deleteDoc(doc(as(P.c), 'dms', 'uA_uB', 'canvas', 'b1')));
   });
 });
+
+describe('알림 기기(토큰)', () => {
+  it('본인만 넣고 보고 지워요', async () => {
+    const tok = { t: 'fcm-token-a', at: serverTimestamp(), dev: 'PC' };
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'tokens', 't1'), tok));
+    await assertSucceeds(getDocs(collection(as(P.a), 'users', P.a.uid, 'tokens')));
+    await assertFails(getDocs(collection(as(P.b), 'users', P.a.uid, 'tokens')));
+    await assertFails(getDocs(collection(as(P.owner), 'users', P.a.uid, 'tokens')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'tokens', 't2'), tok));
+    await assertFails(setDoc(doc(as(P.a), 'users', P.a.uid, 'tokens', 't3'), { ...tok, x: 1 }));
+    await assertFails(setDoc(doc(as(P.stranger), 'users', P.stranger.uid, 'tokens', 't4'), tok));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'users', P.a.uid, 'tokens', 't1')));
+  });
+});

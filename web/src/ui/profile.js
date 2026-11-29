@@ -1,4 +1,5 @@
 /* 사람 화면: 프로필 패널 · 내 프로필 고치기 · 설정 · 상태 고르기 · '나' 메뉴 */
+import { ntCardHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
 import { esc } from '../util.js';
 import { isAdmin, nameOf, narrow, S } from '../state.js';
@@ -34,6 +35,7 @@ function profHTML(uid) {
     av(uid) +
     '</div><div class="pname"><b>' +
     esc(nameOf(uid)) +
+    zzBadge(uid) +
     '</b>' +
     (u.dname && S.staff[u.email] && S.staff[u.email].name !== u.dname
       ? '<span class="small muted">' + esc(S.staff[u.email].name) + '</span>'
@@ -160,15 +162,7 @@ function setHTML() {
     '<p class="small muted" style="margin:0">' +
     (p.enter === 'send' ? 'Shift+Enter로 줄을 바꿔요.' : 'Ctrl+Enter(맥은 ⌘+Enter)로 보내요.') +
     ' 휴대폰은 늘 보내기 버튼으로 보내요.</p></div>' +
-    '<div class="card"><h3>알림</h3><div class="notice">실제 알림은 다음 단계(즉시 푸시 알림)에서 켜져요. 지금 골라 두면 그때 그대로 적용돼요.</div>' +
-    seg('nt.mode', p.nt.mode, [
-      ['all', '모든 새 메시지'],
-      ['men', '멘션·DM만'],
-      ['off', '끄기'],
-    ]) +
-    '<label class="row small"><input type="checkbox" data-act="prefck" data-k="nt.dnd"' +
-    (p.nt.dnd ? ' checked' : '') +
-    '> 방해 금지 시간에는 알림 안 받기 (시간은 다음 단계에서 정해요)</label></div>' +
+    ntCardHTML(seg) +
     '<p class="small muted">설정은 계정에 저장돼서 다른 기기에서도 똑같이 적용돼요.</p></div>'
   );
 }
