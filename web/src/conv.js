@@ -3,7 +3,7 @@ import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
 import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S, LS } from './state.js';
 import { unread } from './unread.js';
-import { listenTasks } from './tasks.js';
+import { listenTasks, stopSubs } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
 import { render } from './ui/render.js';
 import { listenPins, stopPins } from './msgact.js';
@@ -22,6 +22,9 @@ function stopConv() {
   stopPins();
   stopRd();
   S.tasks = [];
+  stopSubs();
+  S.tkx = null;
+  S.tks = '';
   S.pins = [];
   S.menu = null;
   S.sheet = null;

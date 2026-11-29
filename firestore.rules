@@ -142,12 +142,26 @@ service cloud.firestore {
         allow read, delete: if chOk(cid);
         allow create, update: if chOk(cid) && cvOk();
       }
-      // 프로젝트 할 일: 멤버 누구나 만들고 고쳐요. 지우기는 만든 사람이나 관리자
+      // 프로젝트 업무: 멤버 누구나 만들고 고쳐요. 지우기는 만든 사람이나 관리자
       match /tasks/{tid} {
         allow read: if chOk(cid);
         allow create: if chOk(cid) && request.resource.data.by == request.auth.uid;
         allow update: if chOk(cid) && request.resource.data.by == resource.data.by;
         allow delete: if chOk(cid) && (isAdmin() || resource.data.by == request.auth.uid);
+        // 세부업무: 멤버 누구나 만들고·체크하고·지워요 (체크한 사람은 나로만)
+        match /subs/{sid} {
+          function subOk() {
+            let d = request.resource.data;
+            return d.keys().hasOnly(['title', 'who', 'due', 'done', 'doneBy', 'doneAt', 'ord', 'by', 'at'])
+              && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+              && d.ord is number && d.done is bool
+              && (!('doneBy' in d) || d.doneBy == null || d.doneBy == request.auth.uid
+                || (resource != null && d.doneBy == resource.data.get('doneBy', null)));
+          }
+          allow read, delete: if chOk(cid);
+          allow create: if chOk(cid) && subOk() && request.resource.data.by == request.auth.uid;
+          allow update: if chOk(cid) && subOk() && request.resource.data.by == resource.data.by;
+        }
         match /cmts/{xid} {
           allow read: if chOk(cid);
           allow create: if chOk(cid) && mine();

@@ -1,10 +1,38 @@
-/* 할 일 (데이터) */
-import { FV } from './firebase.js';
+/* 프로젝트 업무 (데이터) · Flow 참고: 업무(큰 틀) → 세부업무
+   channels/{cid}/tasks/{tid} {title, memo, who[Gmail], start, due(YYYY-MM-DD), st, pri, subN, subD, doneAt, by, at, cc}
+     st: req 요청 · prog 진행 · fb 피드백 · done 완료 · hold 보류 (예전 todo→요청, doing→진행으로 보여요)
+     pri: low 낮음 · mid 보통 · high 높음 · urg 긴급
+   └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
+     subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
+import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convRef, soon, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
 import { render } from './ui/render.js';
+
+var ST5 = [
+  ['req', '요청'],
+  ['prog', '진행'],
+  ['fb', '피드백'],
+  ['done', '완료'],
+  ['hold', '보류'],
+];
+var PRI = [
+  ['low', '낮음'],
+  ['mid', '보통'],
+  ['high', '높음'],
+  ['urg', '긴급'],
+];
+function stOf(t) {
+  var s = (t && t.st) || 'req';
+  return s === 'todo' ? 'req' : s === 'doing' ? 'prog' : s;
+}
+/* 진척률: 세부업무가 있으면 끝난 비율, 없으면 완료면 100 */
+function progOf(t) {
+  if (t.subN > 0) return Math.round(((t.subD || 0) / t.subN) * 100);
+  return stOf(t) === 'done' ? 100 : 0;
+}
 
 function tk(id) {
   for (var i = 0; i < S.tasks.length; i++) if (S.tasks[i].id === id) return S.tasks[i];
@@ -32,9 +60,51 @@ function listenTasks() {
         soon();
       },
       function (e) {
-        toast('할 일을 불러오지 못했어요 · ' + errMsg(e));
+        toast('업무를 불러오지 못했어요 · ' + errMsg(e));
       },
     );
+}
+/* 세부업무 듣기: 펼친 업무·열어 둔 업무만 */
+function listenSubs(tid) {
+  LS.SB = LS.SB || {};
+  if (LS.SB[tid]) return;
+  var v = S.view;
+  S.subs = S.subs || {};
+  LS.SB[tid] = tkRef(tid)
+    .collection('subs')
+    .orderBy('ord')
+    .onSnapshot(
+      function (s) {
+        if (S.view !== v) return;
+        S.subs[tid] = s.docs.map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        });
+        soon();
+      },
+      function (e) {
+        toast(errMsg(e));
+      },
+    );
+}
+function stopSubs(tid) {
+  LS.SB = LS.SB || {};
+  Object.keys(LS.SB).forEach(function (k) {
+    if (tid && k !== tid) return;
+    LS.SB[k]();
+    delete LS.SB[k];
+    if (S.subs) delete S.subs[k];
+  });
+}
+/* 지금 보이는 곳(펼친 업무 + 열어 둔 업무)만 남기고 듣기를 멈춰요 */
+function keepSubs() {
+  LS.SB = LS.SB || {};
+  Object.keys(LS.SB).forEach(function (k) {
+    if (k !== S.task && k !== S.tkx) stopSubs(k);
+  });
+  if (S.task) listenSubs(S.task);
+  if (S.tkx) listenSubs(S.tkx);
 }
 function openTask(id) {
   if (LS.TUN) {
@@ -46,9 +116,11 @@ function openTask(id) {
     LS.TCUN = null;
   }
   S.thread = null;
+  S.prof = null;
   S.task = id;
   S.tcm = [];
   S.pane = 'thread';
+  keepSubs();
   var v = S.view;
   LS.TCUN = tkRef(id)
     .collection('cmts')
@@ -67,6 +139,7 @@ function openTask(id) {
         toast(errMsg(e));
       },
     );
+  if (S.view !== v) return;
   render();
 }
 function tkUp(id, d) {
@@ -78,18 +151,20 @@ function tkUp(id, d) {
 }
 function tkAdd() {
   var t = document.getElementById('tk-title'),
-    w = document.getElementById('tk-who'),
-    du = document.getElementById('tk-due'),
     title = ((t && t.value) || '').trim();
-  if (!title) return toast('할 일을 적어 주세요.');
-  convRef()
-    .collection('tasks')
-    .add({
+  if (!title) return toast('업무 이름을 적어 주세요.');
+  var ref = convRef().collection('tasks').doc();
+  ref
+    .set({
       title: title.slice(0, 200),
       memo: '',
-      who: w && w.value ? [w.value] : [],
-      due: (du && du.value) || '',
-      st: 'todo',
+      who: [],
+      start: '',
+      due: '',
+      st: 'req',
+      pri: 'mid',
+      subN: 0,
+      subD: 0,
       by: S.u.uid,
       at: FV.serverTimestamp(),
       cc: 0,
@@ -98,11 +173,99 @@ function tkAdd() {
       toast('추가하지 못했어요 · ' + errMsg(e));
     });
   t.value = '';
-  if (du) du.value = '';
   t.focus();
+  return ref.id;
 }
 function tkSt(id, st) {
   tkUp(id, { st: st, doneAt: st === 'done' ? FV.serverTimestamp() : null });
 }
 
-export { tk, tkRef, listenTasks, openTask, tkUp, tkAdd, tkSt };
+/* 세부업무 */
+function subRef(tid, sid) {
+  return tkRef(tid).collection('subs').doc(sid);
+}
+function subAdd(tid, title, who, due) {
+  title = String(title || '').trim();
+  if (!title) return toast('세부업무를 적어 주세요.');
+  var L = (S.subs && S.subs[tid]) || [],
+    ord = L.length ? L[L.length - 1].ord + 1 : 1,
+    b = db.batch();
+  b.set(tkRef(tid).collection('subs').doc(), {
+    title: title.slice(0, 200),
+    who: who || '',
+    due: due || '',
+    done: false,
+    ord: ord,
+    by: S.u.uid,
+    at: FV.serverTimestamp(),
+  });
+  b.update(tkRef(tid), { subN: FV.increment(1) });
+  return b.commit().catch(function (e) {
+    toast('추가하지 못했어요 · ' + errMsg(e));
+  });
+}
+function subToggle(tid, sid) {
+  var r = subRef(tid, sid),
+    tr = tkRef(tid);
+  return db
+    .runTransaction(function (x) {
+      return x.get(r).then(function (d) {
+        if (!d.exists) return;
+        var on = !d.data().done;
+        x.update(r, {
+          done: on,
+          doneBy: on ? S.u.uid : null,
+          doneAt: on ? FV.serverTimestamp() : null,
+        });
+        x.update(tr, { subD: FV.increment(on ? 1 : -1) });
+      });
+    })
+    .catch(function (e) {
+      toast('저장하지 못했어요 · ' + errMsg(e));
+    });
+}
+function subUp(tid, sid, d) {
+  subRef(tid, sid)
+    .update(d)
+    .catch(function (e) {
+      toast('저장하지 못했어요 · ' + errMsg(e));
+    });
+}
+function subDel(tid, sid) {
+  var r = subRef(tid, sid),
+    tr = tkRef(tid);
+  return db
+    .runTransaction(function (x) {
+      return x.get(r).then(function (d) {
+        if (!d.exists) return;
+        x.delete(r);
+        var up = { subN: FV.increment(-1) };
+        if (d.data().done) up.subD = FV.increment(-1);
+        x.update(tr, up);
+      });
+    })
+    .catch(function (e) {
+      toast('지우지 못했어요 · ' + errMsg(e));
+    });
+}
+
+export {
+  ST5,
+  PRI,
+  stOf,
+  progOf,
+  tk,
+  tkRef,
+  listenTasks,
+  listenSubs,
+  stopSubs,
+  keepSubs,
+  openTask,
+  tkUp,
+  tkAdd,
+  tkSt,
+  subAdd,
+  subToggle,
+  subUp,
+  subDel,
+};

@@ -220,6 +220,23 @@ describe('비공개 채널 · 프로젝트', () => {
     await assertFails(deleteDoc(doc(db, 'channels', 'proj', 'tasks', 't1')));
     await assertSucceeds(deleteDoc(doc(as(P.a), 'channels', 'proj', 'tasks', 't1')));
   });
+  it('세부업무: 멤버는 만들고 체크하고 지우지만, 체크한 사람을 남으로 적진 못해요', async () => {
+    const sub = (p, extra = {}) => ({ title: '조명 구매', who: '', due: '', done: false, ord: 1, by: p.uid, ...extra });
+    const s1 = doc(as(P.b), 'channels', 'proj', 'tasks', 't1', 'subs', 's1');
+    await assertSucceeds(setDoc(s1, sub(P.b)));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 't1', 'subs', 's2'), sub(P.a)));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 't1', 'subs', 's3'), sub(P.b, { x: 1 })));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 't1', 'subs', 's4'), sub(P.b, { title: '' })));
+    const s1a = doc(as(P.a), 'channels', 'proj', 'tasks', 't1', 'subs', 's1');
+    await assertSucceeds(updateDoc(s1a, { done: true, doneBy: P.a.uid }));
+    await assertFails(updateDoc(s1a, { doneBy: P.c.uid }));
+    await assertFails(updateDoc(s1a, { by: P.a.uid }));
+    await assertSucceeds(updateDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 't1'), { subN: 1, subD: 1 }));
+    await assertFails(getDocs(collection(as(P.c), 'channels', 'proj', 'tasks', 't1', 'subs')));
+    await assertFails(setDoc(doc(as(P.c), 'channels', 'proj', 'tasks', 't1', 'subs', 's5'), sub(P.c)));
+    await assertFails(getDocs(collection(as(P.boss), 'channels', 'proj', 'tasks', 't1', 'subs')));
+    await assertSucceeds(deleteDoc(s1a));
+  });
   it('프로젝트 멤버가 아니면 할 일을 못 봐요', async () => {
     await assertFails(getDocs(collection(as(P.c), 'channels', 'proj', 'tasks')));
   });

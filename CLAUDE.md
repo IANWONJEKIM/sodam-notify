@@ -32,9 +32,11 @@
 
 ## 새 앱 1단계 (완료 · 2026-11-27, 비공개 채널·프로젝트 보드 추가)
 - 구글 로그인, `staff/{gmail소문자}` 에 등록된 사람만 입장. 원제님 Gmail은 자동 관리자.
-- 데이터: `staff/{email}` {name, teams[], admin, active} · `users/{uid}` {email, name, photo, seen} · `users/{uid}/reads/{c_채널id|d_dmid}` {at}
+- 데이터: `staff/{email}` {name, teams[](소속), rank(직급, 관리자가 관리 화면에서 적음 · 2026-11-29), admin, active} · `users/{uid}` {email, name, photo, seen} · `users/{uid}/reads/{c_채널id|d_dmid}` {at}
 - `channels/{cid}` {name, topic, ord, priv(bool), mem[Gmail], kind('proj'|없음), start, end, done, last, lastAt} — priv면 mem만 메시지·할 일 접근(관리자는 설정만). 프로젝트 = kind 'proj' + 비공개, 관리자만 만듦
-  - `channels/{cid}/tasks/{tid}` {title, memo, who[Gmail], due(YYYY-MM-DD), st(todo|doing|done), doneAt, by, at, cc} → `cmts/{id}` {uid, text, at, men[]}
+  - 프로젝트 업무 보드(2026-11-29, Flow 참고): `channels/{cid}/tasks/{tid}` {title, memo(설명), who[Gmail], start, due(YYYY-MM-DD), st(req 요청|prog 진행|fb 피드백|done 완료|hold 보류 — 예전 todo→요청, doing→진행으로 보임), pri(low|mid|high|urg), subN·subD(세부업무 수·끝난 수, 세부업무 바꿀 때 트랜잭션으로 같이), doneAt, by, at, cc} → `cmts/{id}` {uid, text, at, men[]}
+    - 세부업무 `tasks/{tid}/subs/{sid}` {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}: 멤버 누구나 만들고·체크하고·지움. 진척률 = subD/subN.
+    - 화면: 업무 목록(펼치면 세부업무) + 업무 상세(상태·우선순위·담당·기간·진척·세부업무·설명·댓글). 가운데 칸 너비 640px 아래면 카드 모양(컨테이너 쿼리).
   - `channels/{cid}/msgs/{mid}` {uid, text, at, men[], re{like|heart|lol|ok|eyes|pray:[uid]}, rc, ru[], lastReplyAt, ed, del} → `replies/{rid}`
   - 사이드바 안 읽은 개수: 읽은 시각 이후 남이 보낸 메시지를 100개까지 세서 표시(99+)
   - 읽음 숫자(카카오톡처럼, 2026-11-28 원제님 요청): `channels/{cid}/rd/{uid}`·`dms/{did}/rd/{uid}` {at} = 각자 마지막으로 읽은 시각. 그 대화를 볼 수 있는 사람만 읽고 본인 칸만 씀(규칙+테스트). 메시지 글 바로 뒤에 (멤버 − 보낸 사람 − 읽은 사람) 숫자, 모두 읽으면 안 보임. 채널 멤버 = 들어간 사람(mem), 앱에 로그인한 적 있는 사람만 셈. 스레드 답글엔 없음.
@@ -46,6 +48,8 @@
 - 내 활동: 보낸 사람이 받는 사람의 `users/{uid}/act/{men_|rp_|re_…}` {t, from, k, cid, mid, rid, emo, text(120자), at} 에 남김. 받는 사람만 읽음, 규칙이 '받는 사람도 그 대화를 볼 수 있는지' 확인. @전체는 활동에 안 남김. 활동 본 시각 = `users/{uid}/reads/act`.
 - 화면(원제님 결정 2026-11-28): 탭 = 홈 · 활동 · STOCK · VMD · BOARD. PC는 맨 왼쪽 세로, 휴대폰은 아래. DM은 홈 목록에서, 나중에 보기는 활동 안(🔖 칸), 캘린더는 홈 맨 위 항목(오늘 근무·휴무 같은 띠는 넣지 않음). STOCK·VMD = 워크툴에서, BOARD = 성과 대시보드에서 옮겨 올 자리(지금은 준비 중 화면). 메시지 메뉴: PC 마우스 올리기(😀 💬 🔖 ⋯), 휴대폰 길게 누르기 → 아래 메뉴.
 - 팀: MANAGER · MD · OPERATION · VMD · PT
+- 프로필: 직원이 직접 = 표시 이름·연락처·상태(사진은 2단계). 소속·직급 = 관리자만(규칙으로 보장).
+- 디자인(2026-11-29 원제님 확정): 블랙 뼈대(맨 위 검색 줄·탭 막대 `--rail`, 사이드바 `--side`) + 다크 블루 포인트(`--accent` #1E3A8A, 다크 모드 #3B5FD0, 글자용 `--accent-text`). 글꼴 Pretendard(npm `pretendard`, 필요한 글자만 내려받음). 탭·버튼 아이콘은 `web/src/ui/icons.js`의 선 아이콘 `ic('이름')`, 내용 속 이모지(반응·상태)는 그대로. 시안: docs/design-draft.html
 - 카카오톡 등 앱 안 브라우저는 구글 로그인이 막혀요 → 카카오톡은 `kakaotalk://web/openExternal`로 기본 브라우저로 넘기고, 나머지는 '사파리·크롬에서 열기' 안내.
 - 화면: PC 3단(목록·대화·스레드), 휴대폰 한 화면씩. Enter 보내기, @이름 멘션 자동완성, 이모지 반응, 수정·삭제, 안 읽음 점.
 

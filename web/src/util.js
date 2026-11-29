@@ -92,10 +92,5 @@ function md(d) {
   var p = String(d || '').split('-');
   return p.length === 3 ? +p[1] + '/' + +p[2] : '';
 }
-var TST = [
-  ['todo', '할 일'],
-  ['doing', '진행 중'],
-  ['done', '완료'],
-];
 
-export { esc, pad, ms, hm, dayKey, dayLabel, toast, errMsg, colorOf, today, md, OWNER, TEAMS, EMO, EMOM, WD, TST };
+export { esc, pad, ms, hm, dayKey, dayLabel, toast, errMsg, colorOf, today, md, OWNER, TEAMS, EMO, EMOM, WD };

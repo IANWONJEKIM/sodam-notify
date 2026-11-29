@@ -16,7 +16,7 @@ import {
   openGroup,
   leaveGroup,
 } from './conv.js';
-import { tk, tkRef, openTask, tkUp, tkAdd, tkSt } from './tasks.js';
+import { tk, tkRef, openTask, tkUp, tkAdd, tkSt, keepSubs, subAdd, subToggle, subUp, subDel } from './tasks.js';
 import { send, react, delMsg, saveEdit } from './messages.js';
 import { grow, applyFmt, insertAt } from './ui/common.js';
 import { renderMsgs, renderThread, jumpBtn } from './ui/messages.js';
@@ -111,6 +111,22 @@ document.addEventListener('change', function (ev) {
   }
   if (t.id === 'td-memo' && t.value !== (x.memo || '')) tkUp(id, { memo: t.value.slice(0, 2000) });
   if (t.id === 'td-due' && t.value !== (x.due || '')) tkUp(id, { due: t.value });
+  if (t.id === 'td-start' && t.value !== (x.start || '')) tkUp(id, { start: t.value });
+});
+/* 세부업무 칸: 이름 · 담당 · 마감 (칸에서 나오면 저장) */
+document.addEventListener('change', function (ev) {
+  var t = ev.target,
+    cl = t.classList;
+  if (!cl || !(cl.contains('sbt') || cl.contains('sbw') || cl.contains('sbd'))) return;
+  var tid = t.getAttribute('data-id'),
+    sid = t.getAttribute('data-v');
+  if (!tid || !sid) return;
+  if (cl.contains('sbt')) {
+    var v = t.value.trim();
+    if (v) subUp(tid, sid, { title: v.slice(0, 200) });
+  }
+  if (cl.contains('sbw')) subUp(tid, sid, { who: t.value });
+  if (cl.contains('sbd')) subUp(tid, sid, { due: t.value });
 });
 document.addEventListener('keydown', function (ev) {
   var t = ev.target;
@@ -144,6 +160,11 @@ document.addEventListener('keydown', function (ev) {
     grow(t);
     S.cmScroll = t.id === 'tkc';
     send(v, t.id);
+    return;
+  }
+  if (t.id === 'sb-new' && ev.key === 'Enter' && !ev.isComposing) {
+    ev.preventDefault();
+    addSub(t.getAttribute('data-id'));
     return;
   }
   if (t.id === 'tk-title' && ev.key === 'Enter' && !ev.isComposing) {
@@ -342,14 +363,31 @@ document.addEventListener('click', function (ev) {
     render();
     return;
   }
+  if (a === 'tks') {
+    S.tks = S.tks === v ? '' : v;
+    render();
+    return;
+  }
   if (a === 'tkadd') return tkAdd();
-  if (a === 'tkopen') return S.task === id && !narrow() ? closeThread() : openTask(id);
-  if (a === 'tknext') {
-    var tt = tk(id);
-    if (tt) tkSt(id, (tt.st || 'todo') === 'todo' ? 'doing' : 'done');
+  if (a === 'tkopen') {
+    if (S.task === id && !narrow()) {
+      closeThread();
+      keepSubs();
+      return;
+    }
+    return openTask(id);
+  }
+  if (a === 'tkx') {
+    S.tkx = S.tkx === id ? null : id;
+    keepSubs();
+    render();
     return;
   }
   if (a === 'tkst') return tkSt(id, v);
+  if (a === 'tkpri') return tkUp(id, { pri: v });
+  if (a === 'sbck') return subToggle(id, v);
+  if (a === 'sbdel') return subDel(id, v);
+  if (a === 'sbadd') return addSub(id);
   if (a === 'tkwho') {
     var tw = tk(id);
     if (!tw) return;
@@ -1147,5 +1185,17 @@ document.addEventListener('touchcancel', lpCancel, { passive: true });
 document.addEventListener('contextmenu', function (ev) {
   if (narrow() && ev.target.closest && ev.target.closest('.m[data-id]') && !ev.target.closest('a')) ev.preventDefault();
 });
+
+/* 세부업무 추가: 이름·담당·마감 칸을 읽어서 */
+function addSub(tid) {
+  var n = document.getElementById('sb-new'),
+    w = document.getElementById('sb-new-who'),
+    d = document.getElementById('sb-new-due');
+  if (!n || !n.value.trim()) return;
+  subAdd(tid, n.value, w ? w.value : '', d ? d.value : '');
+  n.value = '';
+  if (d) d.value = '';
+  n.focus();
+}
 
 export { isComp };

@@ -1,0 +1,459 @@
+<title>소담상회 앱 디자인 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 레이아웃: 위에 색·글꼴 기준, 아래에 PC 한 화면 + 휴대폰 세 화면 모형 */
+:root {
+  --font: 'Inter', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  /* 블랙(뼈대) */
+  --rail: #07090d; --side: #0f121a; --side-2: #171b26; --side-ink: #c7cdda; --side-muted: #7a8396; --side-line: #1f2431;
+  /* 다크 블루(포인트) */
+  --accent: #1e3a8a; --accent-hi: #2748a8; --accent-ink: #ffffff; --accent-soft: #e9eefb; --accent-text: #1e3a8a;
+  /* 본문 */
+  --bg: #f5f6f8; --surface: #ffffff; --ink: #0f1420; --muted: #667085; --line: #e5e7ec; --hover: #f2f4f7;
+  --bad: #e5484d; --ok: #22a06b; --warn: #d98b0b; --hold: #98a2b3;
+  --page-bg: #eceef2;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --rail: #050609; --side: #0b0d13; --side-2: #151925; --side-ink: #c7cdda; --side-muted: #7a8396; --side-line: #1c2130;
+  --accent: #3b5fd0; --accent-hi: #4a6fe0; --accent-ink: #ffffff; --accent-soft: #18213b; --accent-text: #8fa8f5;
+  --bg: #0d1017; --surface: #12151d; --ink: #e7eaf1; --muted: #8b93a6; --line: #232836; --hover: #191d28;
+  --bad: #f06b6f; --ok: #3cc488; --warn: #f0a93a; --hold: #6b7385; --page-bg: #08090d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --rail: #050609; --side: #0b0d13; --side-2: #151925; --side-ink: #c7cdda; --side-muted: #7a8396; --side-line: #1c2130;
+  --accent: #3b5fd0; --accent-hi: #4a6fe0; --accent-ink: #ffffff; --accent-soft: #18213b; --accent-text: #8fa8f5;
+  --bg: #0d1017; --surface: #12151d; --ink: #e7eaf1; --muted: #8b93a6; --line: #232836; --hover: #191d28;
+  --bad: #f06b6f; --ok: #3cc488; --warn: #f0a93a; --hold: #6b7385; --page-bg: #08090d; color-scheme: dark }
+
+body { background: var(--page-bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 12px; letter-spacing: -0.01em; }
+.lead { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 0 14px; min-height: 40px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+
+/* 기준표 */
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.box h3 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.sw { display: flex; align-items: center; gap: 10px; font-size: 0.86rem; }
+.sw i { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+.sw code { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; margin-left: auto; }
+.type p { margin: 0; }
+.t1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.t2 { font-size: 15px; font-weight: 600; }
+.t3 { font-size: 14px; }
+.t4 { font-size: 12px; color: var(--muted); }
+.notes { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; font-size: 0.88rem; }
+
+/* 아이콘 */
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.s { width: 16px; height: 16px; }
+
+/* PC 모형 */
+.scroll { overflow-x: auto; border-radius: 14px; }
+.pc { width: 1120px; height: 640px; display: grid; grid-template-columns: 60px 248px 1fr 320px; grid-template-rows: 44px 1fr; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 12px 40px rgba(10, 14, 25, 0.12); }
+.gtop { grid-column: 1 / -1; background: var(--rail); display: flex; align-items: center; justify-content: center; }
+.gsq { width: 440px; height: 28px; border-radius: 7px; background: var(--side-2); color: var(--side-muted); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 13px; }
+.gsq kbd { margin-left: auto; font: inherit; font-size: 11px; border: 1px solid var(--side-line); border-radius: 4px; padding: 0 5px; }
+.rail { background: var(--rail); display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 10px; }
+.ri { width: 44px; display: grid; justify-items: center; gap: 2px; color: var(--side-muted); font-size: 10.5px; font-weight: 500; padding: 6px 0; border-radius: 8px; position: relative; }
+.ri .ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; }
+.ri.on { color: #fff; }
+.ri.on .ic { background: var(--side-2); box-shadow: inset 0 0 0 1px var(--side-line); }
+.ri .dot { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--bad); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+.me { margin-top: auto; margin-bottom: 12px; }
+.side { background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--side-line); }
+.sh { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--side-line); }
+.logo { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg, #2a4bb0, #142a66); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; }
+.sh b { color: #fff; font-size: 15px; letter-spacing: -0.01em; }
+.sl { padding: 10px 8px; display: grid; gap: 1px; overflow: hidden; }
+.grp { font-size: 11.5px; font-weight: 600; color: var(--side-muted); padding: 12px 8px 4px; display: flex; align-items: center; gap: 6px; }
+.it { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 14px; color: var(--side-ink); }
+.it .h { color: var(--side-muted); width: 16px; text-align: center; }
+.it.un { color: #fff; font-weight: 600; }
+.it.on { background: var(--accent); color: #fff; }
+.it.on .h { color: #c9d4f5; }
+.it .n { margin-left: auto; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; min-width: 18px; height: 18px; display: grid; place-items: center; padding: 0 5px; }
+.av { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 600; flex: none; position: relative; }
+.av.on::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--side); }
+.a1 { background: #5b6cff; } .a2 { background: #c2477a; } .a3 { background: #2e8a6e; } .a4 { background: #b07a2a; }
+
+.main { display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
+.top { height: 52px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+.top h3 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 4px; letter-spacing: -0.01em; }
+.top .sub { color: var(--muted); font-size: 12.5px; margin-left: 6px; font-weight: 400; }
+.tb { margin-left: auto; display: flex; gap: 4px; }
+.ib { height: 30px; min-width: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-size: 12.5px; font-weight: 500; background: var(--surface); }
+.tabs { display: flex; gap: 18px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.tabs span { padding: 10px 0 9px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; }
+.tabs span.on { color: var(--ink); border-color: var(--accent-text); font-weight: 600; }
+.msgs { flex: 1; padding: 8px 0; overflow: hidden; display: grid; align-content: end; gap: 2px; }
+.day { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 8px 16px; }
+.day::before, .day::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.m { display: grid; grid-template-columns: 36px 1fr; gap: 10px; padding: 6px 16px; position: relative; }
+.m:hover, .m.hov { background: var(--hover); }
+.m .av { width: 36px; height: 36px; border-radius: 9px; font-size: 14px; }
+.m .nm { font-weight: 700; font-size: 14px; }
+.m .tm { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
+.m .rk { color: var(--muted); font-size: 11.5px; margin-left: 4px; }
+.m p { margin: 1px 0 0; font-size: 14.5px; line-height: 1.55; }
+.m .rd { color: var(--muted); opacity: .75; font-size: 10.5px; margin-left: 6px; }
+.rx { display: flex; gap: 4px; margin-top: 5px; }
+.rx span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+.rx span.me { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); font-weight: 600; }
+.thr { margin-top: 5px; font-size: 12.5px; color: var(--accent-text); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.acts { position: absolute; right: 16px; top: -12px; display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(10, 14, 25, 0.08); padding: 2px; }
+.acts span { width: 30px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.new { display: flex; align-items: center; gap: 8px; color: var(--bad); font-size: 11.5px; font-weight: 700; padding: 4px 16px; }
+.new::after { content: ""; flex: 1; height: 1px; background: var(--bad); opacity: .5; }
+.comp { margin: 8px 16px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.fb { display: flex; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.fb span { width: 28px; height: 26px; display: grid; place-items: center; border-radius: 5px; font-size: 13px; font-weight: 700; }
+.cin { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; color: var(--muted); }
+.cin .snd { margin-left: auto; width: 32px; height: 30px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+
+/* 오른쪽: 업무 상세 (Flow 참고) */
+.panel { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-width: 0; }
+.pb { padding: 14px 16px; display: grid; gap: 12px; overflow: hidden; }
+.pt { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.kv { display: grid; grid-template-columns: 64px 1fr; gap: 8px 10px; font-size: 13px; align-items: center; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+.st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st.req { color: #5b6b8c; background: color-mix(in srgb, #5b6b8c 12%, transparent); }
+.st.prog { color: var(--accent-text); background: var(--accent-soft); }
+.st.fb2 { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.st.done { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.st.hold { color: var(--hold); background: color-mix(in srgb, var(--hold) 16%, transparent); }
+.pri { font-size: 12px; font-weight: 600; }
+.pri.hi { color: var(--bad); }
+.prog { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; flex: 1; }
+.prog i { display: block; height: 100%; background: var(--accent-hi); border-radius: 3px; }
+.pp { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.subs { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.subs .hd { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+.sub { display: grid; grid-template-columns: 18px 1fr auto auto; gap: 8px; align-items: center; padding: 8px 10px; font-size: 13px; border-top: 1px solid var(--line); }
+.sub:first-of-type { border-top: 0; }
+.cb { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--hold); display: grid; place-items: center; }
+.cb.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sub.d span:first-of-type { text-decoration: line-through; color: var(--muted); }
+.due { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.due.late { color: var(--bad); font-weight: 600; }
+.sub .av { width: 20px; height: 20px; font-size: 10px; border-radius: 5px; }
+
+/* 업무 목록 (PC 가운데에 쓰는 두 번째 모형) */
+.board { padding: 12px 16px; display: grid; gap: 8px; overflow: hidden; }
+.filt { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.chip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.row { display: grid; grid-template-columns: 16px 1fr 84px 70px 96px 64px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; background: var(--surface); }
+.row.sel { border-color: var(--accent-hi); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-hi) 18%, transparent); }
+.row .tt { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .cnt { color: var(--muted); font-size: 12px; font-weight: 500; margin-left: 6px; }
+.ppl { display: flex; }
+.ppl .av { width: 22px; height: 22px; font-size: 10px; border-radius: 6px; box-shadow: 0 0 0 2px var(--surface); margin-left: -4px; }
+.ppl .av:first-child { margin-left: 0; }
+.bh { display: grid; grid-template-columns: 16px 1fr 84px 70px 96px 64px; gap: 10px; padding: 0 12px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+/* 휴대폰 모형 */
+.phones { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+.ph { width: 300px; height: 620px; border-radius: 34px; padding: 8px; background: #000; box-shadow: 0 18px 50px rgba(10, 14, 25, 0.25); flex: none; max-width: 100%; }
+.scr { width: 100%; height: 100%; border-radius: 27px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); position: relative; }
+.sb { height: 30px; flex: none; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+.ph .dk { background: var(--side); color: var(--side-ink); }
+.ph .dk .sb { color: #fff; }
+.ph .mh { display: flex; align-items: center; gap: 8px; padding: 6px 14px 10px; }
+.ph .mh b { font-size: 18px; color: #fff; letter-spacing: -0.02em; }
+.ph .mh .ib { margin-left: auto; background: var(--side-2); border-color: var(--side-line); color: var(--side-ink); height: 34px; width: 34px; justify-content: center; }
+.ph .sl { padding: 2px 8px; flex: 1; }
+.ph .it { height: 40px; font-size: 15px; }
+.ph .grp { padding: 10px 8px 2px; }
+.bot { display: flex; justify-content: space-around; border-top: 1px solid var(--side-line); background: var(--rail); padding: 6px 4px 14px; flex: none; }
+.bot span { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--side-muted); width: 52px; position: relative; font-weight: 500; }
+.bot span.on { color: #fff; }
+.bot .dot { position: absolute; top: -3px; right: 8px; min-width: 15px; height: 15px; border-radius: 8px; background: var(--bad); color: #fff; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; padding: 0 3px; }
+.ph .top { height: 48px; padding: 0 8px; }
+.ph .top .bk { width: 34px; height: 34px; display: grid; place-items: center; color: var(--ink); }
+.ph .top h3 { font-size: 15px; }
+.ph .m { padding: 6px 12px; grid-template-columns: 32px 1fr; }
+.ph .m .av { width: 32px; height: 32px; }
+.ph .m p { font-size: 14.5px; }
+.ph .comp { margin: 6px 10px 12px; }
+.ph .cin { padding: 6px 6px 6px 10px; }
+.ph .cin .snd { width: 36px; height: 34px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.2); padding: 8px 12px 16px; display: grid; gap: 2px; }
+.sheet .gr { width: 36px; height: 4px; border-radius: 2px; background: var(--line); justify-self: center; margin-bottom: 6px; }
+.sheet .emo { display: flex; justify-content: space-between; padding: 4px 2px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.sheet .emo span { width: 36px; height: 36px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; font-size: 17px; }
+.sheet .si { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px; font-size: 14.5px; }
+.sheet .si.bad { color: var(--bad); }
+.dim { position: absolute; inset: 0; background: rgba(5, 7, 12, 0.45); }
+.ph .brd { padding: 10px; display: grid; gap: 8px; overflow: hidden; flex: 1; background: var(--bg); }
+.card2 { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.card2 .tt { font-weight: 700; font-size: 14.5px; }
+.card2 .ln { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cap { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+figure { margin: 0; display: grid; justify-items: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="reply" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="fwd" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <h1>소담상회 앱 디자인 시안</h1>
+      <p class="lead">뼈대는 블랙, 포인트는 다크 블루예요. 선은 얇게, 그림자는 꼭 필요한 곳(메뉴·창)에만 썼고, 탭·버튼 아이콘은 이모지 대신 선 아이콘이에요. 내용 속 이모지(반응·상태)는 그대로 둬요.</p>
+    </div>
+    <div class="seg" role="group" aria-label="밝기">
+      <button type="button" data-th="light" aria-pressed="false">라이트</button>
+      <button type="button" data-th="dark" aria-pressed="false">다크</button>
+    </div>
+  </div>
+
+  <div class="spec">
+    <div class="box">
+      <h3>블랙 · 뼈대</h3>
+      <div class="sw"><i style="background:var(--rail)"></i>맨 왼쪽 막대 · 휴대폰 아래 탭<code>#07090D</code></div>
+      <div class="sw"><i style="background:var(--side)"></i>사이드바<code>#0F121A</code></div>
+      <div class="sw"><i style="background:var(--ink)"></i>본문 글자<code>#0F1420</code></div>
+    </div>
+    <div class="box">
+      <h3>다크 블루 · 포인트</h3>
+      <div class="sw"><i style="background:#1e3a8a"></i>버튼 · 고른 채널<code>#1E3A8A</code></div>
+      <div class="sw"><i style="background:#3b5fd0"></i>다크 모드 포인트<code>#3B5FD0</code></div>
+      <div class="sw"><i style="background:var(--accent-soft)"></i>연한 강조(내 반응 등)<code>#E9EEFB</code></div>
+    </div>
+    <div class="box type">
+      <h3>글꼴 · Pretendard</h3>
+      <p class="t1">오픈 체크리스트</p>
+      <p class="t2">이번 주 VMD 교체 일정</p>
+      <p class="t3">오늘 입고 박스 3개 들어와요. 검수 후 창고에 넣어 주세요.</p>
+      <p class="t4">오후 2:14 · 답글 3개</p>
+    </div>
+    <div class="box">
+      <h3>바뀌는 점</h3>
+      <ul class="notes">
+        <li>초록 → 블랙 + 다크 블루</li>
+        <li>글꼴 Pretendard(시안은 비슷한 글꼴로 보여요)</li>
+        <li>버튼·칸 모서리 6~10px, 선 1px</li>
+        <li>안 읽음은 빨간 숫자, 읽음 숫자는 작고 연하게</li>
+        <li>업무 상태는 색 점 + 글자</li>
+      </ul>
+    </div>
+  </div>
+
+  <section>
+    <h2>PC · 프로젝트 채널(업무 목록 + 업무 상세)</h2>
+    <div class="scroll">
+      <div class="pc">
+        <div class="gtop"><div class="gsq"><svg class="i s"><use href="#search"/></svg>소담상회 검색<kbd>Ctrl K</kbd></div></div>
+        <nav class="rail">
+          <div class="ri on"><div class="ic"><svg class="i"><use href="#home"/></svg></div>홈</div>
+          <div class="ri"><div class="ic"><svg class="i"><use href="#bell"/></svg></div>활동<span class="dot">2</span></div>
+          <div class="ri"><div class="ic"><svg class="i"><use href="#box"/></svg></div>STOCK</div>
+          <div class="ri"><div class="ic"><svg class="i"><use href="#layout"/></svg></div>VMD</div>
+          <div class="ri"><div class="ic"><svg class="i"><use href="#chart"/></svg></div>BOARD</div>
+          <div class="ri me"><span class="av a2 on" style="width:32px;height:32px;border-radius:9px;font-size:13px">원</span></div>
+        </nav>
+        <aside class="side">
+          <div class="sh"><span class="logo">소</span><b>소담상회</b></div>
+          <div class="sl">
+            <div class="it"><svg class="i s"><use href="#cal"/></svg>캘린더</div>
+            <div class="grp"><svg class="i s"><use href="#chev"/></svg>채널</div>
+            <div class="it un"><span class="h">#</span>전체<span class="n">3</span></div>
+            <div class="it"><span class="h">#</span>매장공지</div>
+            <div class="it un"><span class="h">#</span>입고·발주</div>
+            <div class="grp"><svg class="i s"><use href="#chev"/></svg>프로젝트</div>
+            <div class="it on"><svg class="i s"><use href="#layout"/></svg>12월 팝업 준비</div>
+            <div class="it"><svg class="i s"><use href="#layout"/></svg>겨울 VMD 교체</div>
+            <div class="grp"><svg class="i s"><use href="#chev"/></svg>다이렉트 메시지</div>
+            <div class="it"><span class="av a1 on">민</span>김민아</div>
+            <div class="it un"><span class="av a3">수</span>이수아<span class="n">1</span></div>
+            <div class="it"><span class="av a4">준</span>박준</div>
+          </div>
+        </aside>
+        <main class="main">
+          <div class="top"><h3><svg class="i s"><use href="#layout"/></svg>12월 팝업 준비<span class="sub">12/1 – 12/20 · 멤버 4명</span></h3>
+            <div class="tb"><span class="ib"><svg class="i s"><use href="#doc"/></svg>캔버스</span><span class="ib"><svg class="i s"><use href="#pin"/></svg>2</span><span class="ib"><svg class="i s"><use href="#users"/></svg>4</span><span class="ib"><svg class="i s"><use href="#more"/></svg></span></div>
+          </div>
+          <div class="tabs"><span class="on">업무 6</span><span>대화</span><span>캔버스</span></div>
+          <div class="board">
+            <div class="filt"><span class="chip on">전체</span><span class="chip">내 담당</span><span class="chip">마감 임박</span><span class="chip">요청</span><span class="chip">진행</span><span class="chip">피드백</span><span class="chip">완료</span></div>
+            <div class="bh"><span></span><span>업무</span><span>상태</span><span>우선순위</span><span>진척</span><span>마감</span></div>
+            <div class="row sel"><svg class="i s" style="color:var(--muted)"><use href="#chev"/></svg><span class="tt">팝업 공간 집기 준비<span class="cnt">2/5</span></span><span class="st prog">진행</span><span class="pri hi">긴급</span><span class="pp"><span class="prog"><i style="width:40%"></i></span>40%</span><span class="due late">12/3</span></div>
+            <div class="row"><svg class="i s" style="color:var(--muted)"><use href="#chev"/></svg><span class="tt">셀러 상품 입고 일정<span class="cnt">1/4</span></span><span class="st fb2">피드백</span><span class="pri">높음</span><span class="pp"><span class="prog"><i style="width:25%"></i></span>25%</span><span class="due">12/6</span></div>
+            <div class="row"><svg class="i s" style="color:var(--muted)"><use href="#chev"/></svg><span class="tt">인스타 홍보물 제작<span class="cnt">0/3</span></span><span class="st req">요청</span><span class="pri">보통</span><span class="pp"><span class="prog"><i style="width:0%"></i></span>0%</span><span class="due">12/8</span></div>
+            <div class="row"><svg class="i s" style="color:var(--muted)"><use href="#chev"/></svg><span class="tt">현장 결제 포스 세팅<span class="cnt">3/3</span></span><span class="st done">완료</span><span class="pri">보통</span><span class="pp"><span class="prog"><i style="width:100%"></i></span>100%</span><span class="due">11/28</span></div>
+            <div class="row"><svg class="i s" style="color:var(--muted)"><use href="#chev"/></svg><span class="tt">포장재 추가 주문<span class="cnt">0/2</span></span><span class="st hold">보류</span><span class="pri">낮음</span><span class="pp"><span class="prog"><i style="width:0%"></i></span>0%</span><span class="due">-</span></div>
+          </div>
+        </main>
+        <aside class="panel">
+          <div class="top"><h3 style="font-size:14px">업무 상세</h3><div class="tb"><span class="ib">닫기</span></div></div>
+          <div class="pb">
+            <p class="pt">팝업 공간 집기 준비</p>
+            <dl class="kv">
+              <dt>상태</dt><dd><span class="st prog">진행</span></dd>
+              <dt>우선순위</dt><dd><span class="pri hi">긴급</span></dd>
+              <dt>담당자</dt><dd><span class="ppl"><span class="av a1">민</span><span class="av a4">준</span></span>김민아, 박준</dd>
+              <dt>기간</dt><dd>12/1 – <span class="due late">12/3</span></dd>
+              <dt>진척</dt><dd class="pp" style="width:100%"><span class="prog"><i style="width:40%"></i></span>40%</dd>
+            </dl>
+            <div class="subs">
+              <div class="hd"><span>세부업무 2/5</span><span style="color:var(--accent-text)">＋ 추가</span></div>
+              <div class="sub d"><span class="cb on"><svg class="i s" style="width:12px;height:12px;stroke-width:3"><use href="#check"/></svg></span><span>행거 2개 대여</span><span class="av a4">준</span><span class="due">11/30</span></div>
+              <div class="sub d"><span class="cb on"><svg class="i s" style="width:12px;height:12px;stroke-width:3"><use href="#check"/></svg></span><span>테이블 사이즈 재기</span><span class="av a1">민</span><span class="due">12/1</span></div>
+              <div class="sub"><span class="cb"></span><span>조명 3개 구매</span><span class="av a1">민</span><span class="due late">12/2</span></div>
+              <div class="sub"><span class="cb"></span><span>가격표 거치대</span><span class="av a3">수</span><span class="due">12/3</span></div>
+              <div class="sub"><span class="cb"></span><span>설치 동선 그리기</span><span class="av a4">준</span><span class="due">12/3</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>휴대폰 · 홈 목록, 대화, 길게 누른 메뉴, 업무</h2>
+    <div class="phones">
+      <figure>
+        <div class="ph"><div class="scr dk">
+          <div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="mh"><span class="logo">소</span><b>소담상회</b><span class="ib"><svg class="i s"><use href="#search"/></svg></span></div>
+          <div class="sl">
+            <div class="it"><svg class="i s"><use href="#cal"/></svg>캘린더</div>
+            <div class="grp">채널</div>
+            <div class="it un"><span class="h">#</span>전체<span class="n">3</span></div>
+            <div class="it"><span class="h">#</span>매장공지</div>
+            <div class="grp">프로젝트</div>
+            <div class="it"><svg class="i s"><use href="#layout"/></svg>12월 팝업 준비</div>
+            <div class="grp">다이렉트 메시지</div>
+            <div class="it un"><span class="av a3">수</span>이수아<span class="n">1</span></div>
+            <div class="it"><span class="av a1 on">민</span>김민아</div>
+          </div>
+          <div class="bot">
+            <span class="on"><svg class="i"><use href="#home"/></svg>홈</span>
+            <span><svg class="i"><use href="#bell"/></svg>활동<i class="dot">2</i></span>
+            <span><svg class="i"><use href="#box"/></svg>STOCK</span>
+            <span><svg class="i"><use href="#layout"/></svg>VMD</span>
+            <span><svg class="i"><use href="#chart"/></svg>BOARD</span>
+          </div>
+        </div></div>
+        <figcaption class="cap">홈 목록</figcaption>
+      </figure>
+
+      <figure>
+        <div class="ph"><div class="scr">
+          <div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="top"><span class="bk"><svg class="i"><use href="#back"/></svg></span><h3><span style="color:var(--muted)">#</span>매장공지</h3><div class="tb"><span class="ib"><svg class="i s"><use href="#doc"/></svg></span><span class="ib"><svg class="i s"><use href="#more"/></svg></span></div></div>
+          <div class="msgs">
+            <div class="day">오늘</div>
+            <div class="m"><span class="av a1">민</span><div><span class="nm">김민아</span><span class="rk">매니저</span><span class="tm">오전 10:02</span><p>오늘 오픈 체크 끝났어요. 포스 켜 뒀어요.<span class="rd">1</span></p><div class="rx"><span class="me">👍 2</span><span>🙏 1</span></div></div></div>
+            <div class="new">새 메시지</div>
+            <div class="m"><span class="av a3">수</span><div><span class="nm">이수아</span><span class="tm">오전 11:40</span><p>입고 박스 3개 왔어요. 검수 같이 해요!</p><div class="thr"><svg class="i s"><use href="#reply"/></svg>답글 2개</div></div></div>
+          </div>
+          <div class="comp"><div class="cin">매장공지에 메시지 보내기<span class="snd"><svg class="i s"><use href="#send"/></svg></span></div></div>
+        </div></div>
+        <figcaption class="cap">대화</figcaption>
+      </figure>
+
+      <figure>
+        <div class="ph"><div class="scr">
+          <div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="top"><span class="bk"><svg class="i"><use href="#back"/></svg></span><h3><span style="color:var(--muted)">#</span>매장공지</h3></div>
+          <div class="msgs">
+            <div class="m"><span class="av a1">민</span><div><span class="nm">김민아</span><span class="tm">오전 10:02</span><p>오늘 오픈 체크 끝났어요.</p></div></div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <span class="gr"></span>
+            <div class="emo"><span>👍</span><span>❤️</span><span>😂</span><span>✅</span><span>👀</span><span><svg class="i s"><use href="#plus"/></svg></span></div>
+            <div class="si"><svg class="i"><use href="#reply"/></svg>답글 달기</div>
+            <div class="si"><svg class="i"><use href="#bookmark"/></svg>나중에 보기</div>
+            <div class="si"><svg class="i"><use href="#pin"/></svg>채널에 고정</div>
+            <div class="si"><svg class="i"><use href="#fwd"/></svg>전달하기</div>
+            <div class="si"><svg class="i"><use href="#link"/></svg>링크 복사</div>
+            <div class="si"><svg class="i"><use href="#edit"/></svg>고치기</div>
+            <div class="si bad"><svg class="i"><use href="#trash"/></svg>지우기</div>
+          </div>
+        </div></div>
+        <figcaption class="cap">길게 누른 메뉴</figcaption>
+      </figure>
+
+      <figure>
+        <div class="ph"><div class="scr">
+          <div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="top"><span class="bk"><svg class="i"><use href="#back"/></svg></span><h3>12월 팝업 준비</h3></div>
+          <div class="tabs"><span class="on">업무 6</span><span>대화</span><span>캔버스</span></div>
+          <div class="brd">
+            <div class="filt"><span class="chip on">전체</span><span class="chip">내 담당</span><span class="chip">마감 임박</span></div>
+            <div class="card2">
+              <span class="tt">팝업 공간 집기 준비</span>
+              <div class="ln"><span class="st prog">진행</span><span class="pri hi">긴급</span><span class="due late" style="margin-left:auto">12/3 마감</span></div>
+              <div class="pp"><span class="prog"><i style="width:40%"></i></span>세부 2/5</div>
+              <div class="ln"><span class="ppl"><span class="av a1">민</span><span class="av a4">준</span></span></div>
+            </div>
+            <div class="card2">
+              <span class="tt">셀러 상품 입고 일정</span>
+              <div class="ln"><span class="st fb2">피드백</span><span class="pri">높음</span><span class="due" style="margin-left:auto">12/6 마감</span></div>
+              <div class="pp"><span class="prog"><i style="width:25%"></i></span>세부 1/4</div>
+            </div>
+            <div class="card2">
+              <span class="tt">인스타 홍보물 제작</span>
+              <div class="ln"><span class="st req">요청</span><span class="pri">보통</span><span class="due" style="margin-left:auto">12/8 마감</span></div>
+            </div>
+          </div>
+        </div></div>
+        <figcaption class="cap">프로젝트 업무 (누르면 상세 한 화면)</figcaption>
+      </figure>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, btns = document.querySelectorAll('[data-th]');
+  function cur() {
+    var t = root.getAttribute('data-theme');
+    if (t) return t;
+    return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function sync() { var c = cur(); btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-th') === c)); }); }
+  btns.forEach(function (b) { b.addEventListener('click', function () { root.setAttribute('data-theme', b.getAttribute('data-th')); sync(); }); });
+  sync();
+})();
+</script>

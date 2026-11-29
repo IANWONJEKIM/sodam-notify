@@ -368,7 +368,7 @@ function mainHTML() {
     h +=
       '<div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="task" aria-selected="' +
       (v.tab === 'task') +
-      '">할 일 ' +
+      '">업무 ' +
       open +
       '</button><button role="tab" data-act="tab" data-v="chat" aria-selected="' +
       (v.tab === 'chat') +
