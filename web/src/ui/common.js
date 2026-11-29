@@ -1,4 +1,5 @@
 /* 그리기 공통 (아바타·본문·입력창) */
+import { ic } from './icons.js';
 import { esc, colorOf } from '../util.js';
 import { rich } from './rich.js';
 import { isOnline, prefs } from '../people.js';
@@ -102,9 +103,13 @@ function compHTML(id, ph) {
     esc(ph) +
     '" enterkeyhint="send"></textarea><button class="cbt" data-act="emopick" data-v="' +
     id +
-    '" aria-label="이모지 넣기" title="이모지">😀</button><button class="send" data-act="send" data-v="' +
+    '" aria-label="이모지 넣기" title="이모지">' +
+    ic('smile') +
+    '</button><button class="send" data-act="send" data-v="' +
     id +
-    '" aria-label="보내기" disabled>➤</button></div>' +
+    '" aria-label="보내기" disabled>' +
+    ic('send') +
+    '</button></div>' +
     (narrow()
       ? ''
       : '<p class="hint">' +

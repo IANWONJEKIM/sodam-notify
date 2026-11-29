@@ -1,4 +1,5 @@
 /* 메시지 목록 · 스레드 그리기 */
+import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
@@ -130,7 +131,9 @@ function msgHTML(x, prev, rid, root) {
         ? ''
         : '<button class="rxadd" data-act="epre"' +
           ids +
-          ' title="반응 더하기" aria-label="반응 더하기">😀+</button>') +
+          ' title="반응 더하기" aria-label="반응 더하기">' +
+          ic('smile') +
+          '+</button>') +
       '</div>';
   if (!rid && !root && x.rc > 0)
     h +=
@@ -153,17 +156,29 @@ function msgHTML(x, prev, rid, root) {
     h +=
       '<div class="acts"><button data-act="emo"' +
       ids +
-      ' title="반응" aria-label="반응">😀</button>' +
-      (rid ? '' : '<button data-act="thread" data-id="' + esc(x.id) + '" title="답글" aria-label="답글">💬</button>') +
+      ' title="반응" aria-label="반응">' +
+      ic('smile') +
+      '</button>' +
+      (rid
+        ? ''
+        : '<button data-act="thread" data-id="' +
+          esc(x.id) +
+          '" title="답글" aria-label="답글">' +
+          ic('reply') +
+          '</button>') +
       '<button data-act="save"' +
       ids +
       ' title="' +
       (sv ? '나중에 보기에서 빼기' : '나중에 보기') +
       '" aria-label="나중에 보기"' +
       (sv ? ' class="on"' : '') +
-      '>🔖</button><button data-act="menu"' +
+      '>' +
+      ic('bookmark') +
+      '</button><button data-act="menu"' +
       ids +
-      ' title="더 보기" aria-label="더 보기">⋯</button></div>';
+      ' title="더 보기" aria-label="더 보기">' +
+      ic('more') +
+      '</button></div>';
   if (S.menu === key && !narrow()) h += '<div class="mmenu" role="menu">' + menuItems(x, rid, ids) + '</div>';
   if (S.emo === x.id)
     h +=
@@ -194,12 +209,12 @@ function menuItems(x, rid, ids) {
       );
     };
   return (
-    (rid ? '' : it('pin', '📌', x.pinAt ? '고정 풀기' : '채널에 고정')) +
-    it('fwd', '↪', '전달하기') +
-    it('link', '🔗', '링크 복사') +
-    (x.text ? it('copy', '📋', '글 복사') : '') +
-    (mine && !x.fwd ? it('edit', '✏️', '고치기') : '') +
-    (mine || (isAdmin() && S.view.k === 'c') ? it('del', '🗑', '지우기', 'bad') : '')
+    (rid ? '' : it('pin', ic('pin'), x.pinAt ? '고정 풀기' : '채널에 고정')) +
+    it('fwd', ic('fwd'), '전달하기') +
+    it('link', ic('link'), '링크 복사') +
+    (x.text ? it('copy', ic('copy'), '글 복사') : '') +
+    (mine && !x.fwd ? it('edit', ic('edit'), '고치기') : '') +
+    (mine || (isAdmin() && S.view.k === 'c') ? it('del', ic('trash'), '지우기', 'bad') : '')
   );
 }
 function fwdHTML(f) {
@@ -261,7 +276,9 @@ function threadHTML() {
     return x.id === S.thread;
   })[0];
   return (
-    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">‹</button><h2>스레드 <small>' +
+    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>스레드 <small>' +
     convTitle(S.view).replace(/<small>.*<\/small>/, '') +
     '</small></h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +

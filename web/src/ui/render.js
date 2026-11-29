@@ -1,4 +1,5 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
+import { ic } from './icons.js';
 import { vis, joined, narrow, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
@@ -16,7 +17,9 @@ import { canvasHTML, renderCanvas } from './canvas.js';
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
   return (
-    '<header class="gtop"><button class="gsq" data-act="search"><span>🔍</span>소담상회 검색<kbd>' +
+    '<header class="gtop"><button class="gsq" data-act="search">' +
+    ic('search') +
+    '소담상회 검색<kbd>' +
     (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') +
     '</kbd></button></header>'
   );

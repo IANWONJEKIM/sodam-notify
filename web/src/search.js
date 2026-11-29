@@ -2,6 +2,7 @@
    Firestore엔 글자 검색이 없어서, 내가 들어간 대화마다 최근 메시지 500개를 한 번 불러와
    이 기기 안에서 찾아요 (5분 동안 다시 안 불러요). 메시지가 아주 많아지면 색인 방식으로 바꿔요.
    스레드 답글은 아직 안 찾아요. */
+import { ic } from './ui/icons.js';
 import { db } from './firebase.js';
 import { esc, ms, hm, dayLabel } from './util.js';
 import { nameOf, chan, dm, dmName, joined, vis, S } from './state.js';
@@ -207,7 +208,9 @@ function searchHTML() {
       return nameOf(a).localeCompare(nameOf(b), 'ko');
     });
   return (
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>🔍 검색</h2></div><div class="page srp">' +
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>🔍 검색</h2></div><div class="page srp">' +
     '<input class="inp" id="sq" type="search" placeholder="메시지·사람·채널 찾기" autocomplete="off" value="' +
     esc(f.q) +
     '"><div class="row srf"><select class="inp" id="sq-from" aria-label="보낸 사람"><option value="">보낸 사람: 모두</option>' +

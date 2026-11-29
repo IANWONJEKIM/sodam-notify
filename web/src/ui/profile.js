@@ -1,4 +1,5 @@
 /* 사람 화면: 프로필 패널 · 내 프로필 고치기 · 설정 · 상태 고르기 · '나' 메뉴 */
+import { ic } from './icons.js';
 import { esc } from '../util.js';
 import { isAdmin, nameOf, narrow, S } from '../state.js';
 import { av } from './common.js';
@@ -23,7 +24,9 @@ function profHTML(uid) {
     tm = teamsOf(uid),
     seen = lastSeenLabel(uid);
   var h =
-    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">‹</button><h2>프로필</h2><button class="btn sm ghost" data-act="tclose" style="' +
+    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>프로필</h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +
     '">닫기</button></div><div class="page prof">';
   h +=
@@ -77,7 +80,9 @@ function meEditHTML() {
   var u = S.users[S.u.uid] || {},
     st = S.staff[S.email] || {};
   return (
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>내 프로필</h2></div><div class="page"><div class="card">' +
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>내 프로필</h2></div><div class="page"><div class="card">' +
     '<div class="row">' +
     av(S.u.uid) +
     '<span class="small muted">사진은 구글 계정 사진을 써요. (사진 올리기는 2단계에서)</span></div>' +
@@ -132,7 +137,9 @@ function seg(name, cur, opts) {
 function setHTML() {
   var p = prefs();
   return (
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>설정</h2></div><div class="page">' +
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>설정</h2></div><div class="page">' +
     '<div class="card"><h3>화면</h3>' +
     seg('theme', p.theme, [
       ['system', '시스템'],
@@ -152,7 +159,7 @@ function setHTML() {
     ]) +
     '<p class="small muted" style="margin:0">' +
     (p.enter === 'send' ? 'Shift+Enter로 줄을 바꿔요.' : 'Ctrl+Enter(맥은 ⌘+Enter)로 보내요.') +
-    ' 휴대폰은 늘 ➤ 버튼으로 보내요.</p></div>' +
+    ' 휴대폰은 늘 보내기 버튼으로 보내요.</p></div>' +
     '<div class="card"><h3>알림</h3><div class="notice">실제 알림은 다음 단계(즉시 푸시 알림)에서 켜져요. 지금 골라 두면 그때 그대로 적용돼요.</div>' +
     seg('nt.mode', p.nt.mode, [
       ['all', '모든 새 메시지'],

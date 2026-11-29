@@ -1,4 +1,5 @@
 /* 프로젝트 할 일 보드 · 할 일 상세 */
+import { ic } from './icons.js';
 import { esc, ms, hm, dayLabel, today, md, TST } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, sname, narrow, S } from '../state.js';
 import { tk } from '../tasks.js';
@@ -99,7 +100,9 @@ function taskHTML() {
   var st = t.st || 'todo',
     canDel = isAdmin() || t.by === S.u.uid;
   var h =
-    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">‹</button><h2>할 일</h2><button class="btn sm ghost" data-act="tclose" style="' +
+    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>할 일</h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +
     '">닫기</button></div><div class="msgs" id="tkd"><div class="tkd">';
   h +=

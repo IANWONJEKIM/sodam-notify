@@ -2,6 +2,7 @@
    - DM은 홈 목록에서, 나중에 보기는 활동 안에서 봐요. 캘린더는 홈 안에.
    - STOCK·VMD·BOARD는 워크툴·성과 대시보드를 옮겨 올 매장 도구 화면이에요.
    PC는 맨 왼쪽 좁은 세로 막대, 휴대폰은 아래 탭 막대 */
+import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
 import { unread, UC } from '../unread.js';
@@ -11,17 +12,17 @@ import { threadList, threadNew } from '../threads.js';
 import { isMuted } from '../side.js';
 
 var TABS = [
-  ['home', '홈', '🏠'],
-  ['act', '활동', '🔔'],
-  ['stock', 'STOCK', '📦'],
-  ['vmd', 'VMD', '🖼️'],
-  ['board', 'BOARD', '📊'],
+  ['home', '홈', ic('home')],
+  ['act', '활동', ic('bell')],
+  ['stock', 'STOCK', ic('box')],
+  ['vmd', 'VMD', ic('layout')],
+  ['board', 'BOARD', ic('chart')],
 ];
 /* 매장 도구 탭 (목록 없이 화면 전체를 써요) */
 var TOOLS = {
-  stock: ['STOCK', '📦', '워크툴의 STOCK(재고 찾기·위치·유통기한), 발주, 입고·이슈를 옮겨 올 자리예요.'],
-  vmd: ['VMD', '🖼️', '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
-  board: ['BOARD', '📊', '성과 대시보드(매출·성과 숫자)를 옮겨 올 자리예요.'],
+  stock: ['STOCK', ic('box'), '워크툴의 STOCK(재고 찾기·위치·유통기한), 발주, 입고·이슈를 옮겨 올 자리예요.'],
+  vmd: ['VMD', ic('layout'), '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
+  board: ['BOARD', ic('chart'), '성과 대시보드(매출·성과 숫자)를 옮겨 올 자리예요.'],
 };
 function isTool(t) {
   return !!TOOLS[t || S.tab];

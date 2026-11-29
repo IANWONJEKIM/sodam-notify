@@ -81,7 +81,9 @@ function colorOf(s) {
   var h = 0;
   s = String(s || '');
   for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return 'hsl(' + (Math.abs(h) % 360) + ',38%,38%)';
+  /* 새 디자인에 맞춘 차분한 색 9가지 중 하나 */
+  var C = ['#3b5bdb', '#5b6cff', '#c2477a', '#2e8a6e', '#b07a2a', '#7048c8', '#1f7a99', '#a8443a', '#4a5878'];
+  return C[Math.abs(h) % C.length];
 }
 function today() {
   return dayKey(Date.now());

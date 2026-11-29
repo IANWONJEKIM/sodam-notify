@@ -1,4 +1,5 @@
 /* 사이드바 · 가운데 화면 */
+import { ic } from './icons.js';
 import { db } from '../firebase.js';
 import { esc, md, ms } from '../util.js';
 import {
@@ -67,7 +68,7 @@ var GK = {};
 function sideHTML() {
   var ws =
       '<div class="ws"><img src="../icon-192.png" alt=""><b>소담상회</b>' +
-      (narrow() ? '<button class="wsq" data-act="search" aria-label="검색">🔍</button>' : '') +
+      (narrow() ? '<button class="wsq" data-act="search" aria-label="검색">' + ic('search') + '</button>' : '') +
       '</div>',
     foot = narrow() ? botHTML() : meHTML();
   if (S.tab === 'act') return ws + '<div class="slist tab">' + actTabHTML() + '</div>' + foot;
@@ -268,12 +269,16 @@ function mainHTML() {
   if (!v) return '<div class="top"><h2>소담상회</h2></div><div class="empty">왼쪽에서 채널이나 DM을 골라 주세요.</div>';
   if (v.k === 'admin')
     return (
-      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>직원 · 채널 관리</h2></div>' +
+      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+      ic('back') +
+      '</button><h2>직원 · 채널 관리</h2></div>' +
       adminHTML()
     );
   if (v.k === 'newdm')
     return (
-      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>새 DM</h2><button class="btn sm" data-act="dmgo"' +
+      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+      ic('back') +
+      '</button><h2>새 DM</h2><button class="btn sm" data-act="dmgo"' +
       ((S.nd || []).length ? '' : ' disabled') +
       '>대화하기</button></div>' +
       newdmHTML()
@@ -281,7 +286,9 @@ function mainHTML() {
   if (v.k === 'cset') return csetHTML();
   if (v.k === 'browse')
     return (
-      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>채널 찾아보기</h2></div>' +
+      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+      ic('back') +
+      '</button><h2>채널 찾아보기</h2></div>' +
       browseHTML()
     );
   if (v.k === 'cinfo') return cinfoHTML(chan(v.id));
@@ -291,7 +298,9 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal')
     return (
-      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h2>📅 캘린더</h2></div>' +
+      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+      ic('back') +
+      '</button><h2>📅 캘린더</h2></div>' +
       '<div class="page"><div class="card"><h3>준비 중이에요</h3><p class="muted" style="margin:0">직원별 근무·휴무와 매장 이벤트를 달력으로 보는 화면이 들어올 자리예요.</p></div></div>'
     );
   var c = v.k === 'c' ? chan(v.id) : null,
@@ -305,7 +314,9 @@ function mainHTML() {
   var pinb =
     '<button class="btn sm ghost" data-act="pins" title="고정된 메시지"' +
     (S.pins.length ? '' : ' hidden') +
-    '>📌 <span class="n">' +
+    '>' +
+    ic('pin') +
+    ' <span class="n">' +
     S.pins.length +
     '</span></button>';
   /* 📝 캔버스: 이 대화에서 같이 쓰는 문서 (휴대폰은 그림만) */
@@ -315,7 +326,8 @@ function mainHTML() {
         (S.cv ? ' on' : '') +
         '" data-act="' +
         (S.cv ? 'tclose' : 'cvopen') +
-        '" aria-label="캔버스" title="캔버스 · 같이 쓰는 문서">📝' +
+        '" aria-label="캔버스" title="캔버스 · 같이 쓰는 문서">' +
+        ic('doc') +
         (narrow() ? '' : ' 캔버스') +
         '</button>'
       : '';
@@ -325,7 +337,9 @@ function mainHTML() {
     (c
       ? '<button class="btn sm ghost" data-act="cinfo" data-id="' +
         esc(c.id) +
-        '" title="멤버 · 채널 정보">👥 ' +
+        '" title="멤버 · 채널 정보">' +
+        ic('users') +
+        ' ' +
         (c.mem || []).length +
         '</button>' +
         (isAdmin() ? '<button class="btn sm ghost" data-act="cset" data-id="' + esc(c.id) + '">설정</button>' : '')
@@ -334,10 +348,14 @@ function mainHTML() {
     (v.k === 'c' || v.k === 'd'
       ? '<button class="btn sm ghost" data-act="convmenu" data-v="' +
         esc(v.k + '_' + v.id) +
-        '" aria-label="대화 메뉴" title="대화 메뉴">⋯</button>'
+        '" aria-label="대화 메뉴" title="대화 메뉴">' +
+        ic('more') +
+        '</button>'
       : '');
   var h =
-    '<div class="top"><button class="back" data-act="back" aria-label="목록으로">‹</button><h2>' +
+    '<div class="top"><button class="back" data-act="back" aria-label="목록으로">' +
+    ic('back') +
+    '</button><h2>' +
     convTitle(v) +
     '</h2>' +
     tool +
@@ -427,7 +445,9 @@ function pinsHTML(v) {
     v.ck +
     '" data-id="' +
     esc(v.id) +
-    '" aria-label="대화로">‹</button>';
+    '" aria-label="대화로">' +
+    ic('back') +
+    '</button>';
   var h =
     '<div class="top">' +
     back +
@@ -467,7 +487,9 @@ function cinfoHTML(c) {
   var h =
     '<div class="top"><button class="back" data-act="open" data-k="c" data-id="' +
     esc(c.id) +
-    '" aria-label="채널로">‹</button><h2>' +
+    '" aria-label="채널로">' +
+    ic('back') +
+    '</button><h2>' +
     (proj ? '▦' : c.priv ? '🔒' : '#') +
     ' ' +
     esc(c.name) +

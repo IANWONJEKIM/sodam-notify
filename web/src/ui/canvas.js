@@ -1,4 +1,5 @@
 /* 캔버스 그리기: PC 오른쪽 칸 · 휴대폰 한 화면 */
+import { ic } from './icons.js';
 import { esc, ms, hm, dayLabel } from '../util.js';
 import { nameOf, narrow, chan, dm, dmName, S } from '../state.js';
 import { fmt, grow } from './common.js';
@@ -127,7 +128,9 @@ function blockHTML(b, i) {
     id +
     '" aria-label="줄 메뉴" aria-expanded="' +
     (S.cvMenu === b.id) +
-    '">⋯</button></div>';
+    '">' +
+    ic('more') +
+    '</button></div>';
   if (S.cvMenu === b.id) h += menuHTML(b, i);
   return h;
 }
@@ -144,7 +147,9 @@ function bodyHTML() {
 }
 function canvasHTML() {
   return (
-    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">‹</button><h2>📝 캔버스 <span class="small muted">' +
+    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>캔버스 <span class="small muted">' +
     esc(cvTitle()) +
     '</span></h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +

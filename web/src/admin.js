@@ -1,4 +1,5 @@
 /* 관리 · 새 DM · 채널 설정 */
+import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER, TEAMS } from './util.js';
 import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, S } from './state.js';
@@ -376,7 +377,9 @@ function csetHTML() {
         ? '새 비공개 채널'
         : '새 채널';
   var h =
-    '<div class="top"><button class="back" data-act="csback" aria-label="뒤로">‹</button><h2>' +
+    '<div class="top"><button class="back" data-act="csback" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>' +
     title +
     '</h2></div><div class="page"><div class="card">';
   h +=

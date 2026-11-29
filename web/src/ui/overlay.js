@@ -1,4 +1,5 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
+import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
 import { nameOf, S } from '../state.js';
 import { findMsg, isSaved, fwdTargets } from '../msgact.js';
@@ -84,11 +85,17 @@ function sheetHTML() {
     }).join('') +
     '<button data-act="epre"' +
     ids +
-    ' aria-label="다른 이모지">➕</button></div><div class="sheet-list">' +
-    (sh.rid ? '' : '<button data-act="thread" data-id="' + esc(sh.id) + '"><span>💬</span>답글 달기</button>') +
+    ' aria-label="다른 이모지">' +
+    ic('plus') +
+    '</button></div><div class="sheet-list">' +
+    (sh.rid
+      ? ''
+      : '<button data-act="thread" data-id="' + esc(sh.id) + '"><span>' + ic('reply') + '</span>답글 달기</button>') +
     '<button data-act="save"' +
     ids +
-    '><span>🔖</span>' +
+    '><span>' +
+    ic('bookmark') +
+    '</span>' +
     (sv ? '나중에 보기에서 빼기' : '나중에 보기') +
     '</button>' +
     menuItems(x, sh.rid, ids) +
