@@ -105,9 +105,7 @@ function compHTML(id, ph) {
     id +
     '" aria-label="사진·파일 올리기" title="사진·파일">' +
     ic('clip') +
-    '</button><input type="file" id="' +
-    id +
-    '-file" class="fpick" multiple hidden>' +
+    '</button>' +
     '<textarea id="' +
     id +
     '" rows="1" placeholder="' +

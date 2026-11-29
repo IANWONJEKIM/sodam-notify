@@ -56,7 +56,7 @@ import {
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
 import { canvasActs } from './canvas.js';
-import { ready, hasPend, addFiles, removePend } from './files.js';
+import { ready, hasPend, addFiles, removePend, openPicker } from './files.js';
 import { filesActs } from './ui/files.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
@@ -458,8 +458,7 @@ document.addEventListener('click', function (ev) {
   if (canvasActs(a, b, id, v, ev)) return;
   if (filesActs(a, b, id, v, ev)) return;
   if (a === 'attach') {
-    var fp = document.getElementById(v + '-file');
-    if (fp) fp.click();
+    openPicker(v);
     return;
   }
   if (a === 'pfx') return removePend(v, id);
@@ -1210,15 +1209,6 @@ function addSub(tid) {
 }
 
 /* 사진·파일 고르기 · 붙여 넣기 · 끌어 놓기 */
-document.addEventListener('change', function (ev) {
-  var t = ev.target;
-  if (!t.classList || !t.classList.contains('fpick')) return;
-  var w = t.id.replace(/-file$/, '');
-  addFiles(w, t.files);
-  t.value = '';
-  var ta = document.getElementById(w);
-  if (ta && !narrow()) ta.focus();
-});
 document.addEventListener('paste', function (ev) {
   var t = ev.target;
   if (!t || !isComp(t.id) || !ev.clipboardData) return;

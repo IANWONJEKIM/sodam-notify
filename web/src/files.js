@@ -32,14 +32,51 @@ function sizeLabel(n) {
   return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
 }
 
-/* 사진 줄이기: 실패하면 원본 그대로 (파일로) */
+/* 사진인지: 휴대폰 갤러리에 따라 종류(type)가 비어 올 때가 있어서 이름도 봐요 */
+function isImg(f) {
+  return /^image\//.test(f.type || '') || (!f.type && /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name || ''));
+}
+/* 사진 읽기: createImageBitmap이 안 되면(일부 휴대폰) <img>로 읽어요 */
+function decode(file) {
+  function viaImg() {
+    return new Promise(function (ok, no) {
+      var im = new Image(),
+        u = URL.createObjectURL(file);
+      im.onload = function () {
+        ok({
+          src: im,
+          width: im.naturalWidth,
+          height: im.naturalHeight,
+          done: function () {
+            URL.revokeObjectURL(u);
+          },
+        });
+      };
+      im.onerror = function () {
+        URL.revokeObjectURL(u);
+        no(new Error('decode'));
+      };
+      im.src = u;
+    });
+  }
+  if (!window.createImageBitmap) return viaImg();
+  return createImageBitmap(file, { imageOrientation: 'from-image' })
+    .then(function (bm) {
+      return {
+        src: bm,
+        width: bm.width,
+        height: bm.height,
+        done: function () {
+          if (bm.close) bm.close();
+        },
+      };
+    })
+    .catch(viaImg);
+}
+/* 사진 줄이기: 실패하면 원본 그대로 */
 function shrink(file) {
-  if (!/^image\//.test(file.type) || file.type === 'image/gif' || file.type === 'image/svg+xml')
-    return Promise.resolve(null);
-  var load = window.createImageBitmap
-    ? createImageBitmap(file, { imageOrientation: 'from-image' })
-    : Promise.reject(new Error('no bitmap'));
-  return load
+  if (!isImg(file) || file.type === 'image/gif' || file.type === 'image/svg+xml') return Promise.resolve(null);
+  return decode(file)
     .then(function (bm) {
       var long = Math.max(bm.width, bm.height),
         tries = [
@@ -59,12 +96,13 @@ function shrink(file) {
         var cx = cv.getContext('2d');
         cx.fillStyle = '#fff';
         cx.fillRect(0, 0, w, h);
-        cx.drawImage(bm, 0, 0, w, h);
+        cx.drawImage(bm.src, 0, 0, w, h);
         return new Promise(function (ok) {
           cv.toBlob(ok, 'image/jpeg', t[1]);
         }).then(function (b) {
           if (b && b.size > 360 * 1024 && i < tries.length - 1) return go(i + 1);
-          return { blob: b, w: w, h: h };
+          bm.done();
+          return b ? { blob: b, w: w, h: h } : null;
         });
       }
       return go(0);
@@ -100,7 +138,7 @@ function addFiles(w, list) {
     arr = arr.slice(0, Math.max(0, MAXF - L.length));
   }
   arr.forEach(function (f) {
-    var img = /^image\//.test(f.type);
+    var img = isImg(f);
     if (!img && f.size > MAXB) return toast(f.name + ' · 10MB가 넘어서 올릴 수 없어요');
     var x = {
       id: Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6),
@@ -188,6 +226,27 @@ function drop(x) {
       .delete()
       .catch(function () {});
   if (x.th) URL.revokeObjectURL(x.th);
+}
+/* 파일 고르기 칸: 화면을 다시 그려도 사라지지 않게 #app 밖에 하나만 둬요
+   (휴대폰은 사진첩을 여는 동안 앱이 가려졌다 돌아오면서 화면을 다시 그려서, 안에 두면 고른 사진을 놓쳐요) */
+var PK = { el: null, w: null };
+function openPicker(w) {
+  if (!PK.el) {
+    var i = document.createElement('input');
+    i.type = 'file';
+    i.multiple = true;
+    i.tabIndex = -1;
+    i.setAttribute('aria-hidden', 'true');
+    i.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    i.addEventListener('change', function () {
+      if (PK.w && i.files && i.files.length) addFiles(PK.w, i.files);
+      i.value = '';
+    });
+    document.body.appendChild(i);
+    PK.el = i;
+  }
+  PK.w = w;
+  PK.el.click();
 }
 function removePend(w, id) {
   var L = pend(w);
@@ -297,4 +356,16 @@ function progOne(w, x) {
   if (el) el.style.width = Math.round((x.prog || 0) * 100) + '%';
 }
 
-export { ready, addFiles, removePend, takeFiles, clearPend, hasPend, renderPend, renderAllPend, sizeLabel, fileTag };
+export {
+  openPicker,
+  ready,
+  addFiles,
+  removePend,
+  takeFiles,
+  clearPend,
+  hasPend,
+  renderPend,
+  renderAllPend,
+  sizeLabel,
+  fileTag,
+};
