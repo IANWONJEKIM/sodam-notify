@@ -52,6 +52,7 @@ var LS = {
   TKUN: null,
   TCUN: null,
   PUN: null,
+  CVUN: null,
 }; /* 지금 듣고 있는 구독 해제 함수 (대화·스레드·할 일·댓글) */
 function isAdmin() {
   return S.email === OWNER || !!(S.me && S.me.admin);

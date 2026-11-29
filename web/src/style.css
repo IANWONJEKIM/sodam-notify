@@ -2233,3 +2233,167 @@ div.si {
   color: #d4a200;
   line-height: 1;
 }
+/* ── 캔버스: 같이 쓰는 문서 (PC 오른쪽 칸 · 휴대폰 한 화면) ── */
+.btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.page.canvas {
+  gap: 2px;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+}
+.cvlast {
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+.cvb {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 2px 0 2px 4px;
+}
+.cvb.ed {
+  background: var(--accent-soft);
+}
+.cvbody {
+  flex: 1;
+  min-width: 0;
+}
+.cvtx {
+  min-height: 40px;
+  padding: 9px 4px;
+  cursor: text;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.cvtx:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.cvb.t-h1 .cvtx {
+  font-size: 1.45em;
+  font-weight: 800;
+  padding-top: 14px;
+}
+.cvb.t-h2 .cvtx {
+  font-size: 1.15em;
+  font-weight: 700;
+  padding-top: 12px;
+}
+.cvb.t-h1 .cve {
+  font-size: 1.3em;
+  font-weight: 800;
+}
+.cvb.t-h2 .cve {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.cvb.done .cvtx {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.cvdot {
+  width: 20px;
+  text-align: center;
+  padding-top: 9px;
+  font-weight: 800;
+}
+.cvck {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 8px 2px 0;
+  border: 2px solid var(--muted);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  position: relative;
+}
+/* 눌리는 곳은 44px (보이는 상자는 26px) */
+.cvck::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.cvck[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cvwho {
+  padding: 0 4px 6px;
+}
+.cvb hr {
+  border: 0;
+  border-top: 2px solid var(--line);
+  margin: 20px 4px;
+}
+.cvmore {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  border-radius: 8px;
+}
+.cvmore[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.cve {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+  line-height: 1.5;
+}
+.cvedbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0 8px;
+}
+.cvmenu,
+.cvadd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 10px;
+}
+.cvadd {
+  margin-top: 14px;
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+}
+.cvmenu .btn,
+.cvadd .btn,
+.cvedbar .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.cvi {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 4px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.cvempty {
+  padding: 24px 8px;
+  text-align: center;
+}
+.cvempty p {
+  margin: 4px 0;
+}

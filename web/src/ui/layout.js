@@ -308,7 +308,19 @@ function mainHTML() {
     '>📌 <span class="n">' +
     S.pins.length +
     '</span></button>';
+  /* 📝 캔버스: 이 대화에서 같이 쓰는 문서 (휴대폰은 그림만) */
+  var cvb =
+    v.k === 'c' || v.k === 'd'
+      ? '<button class="btn sm ghost' +
+        (S.cv ? ' on' : '') +
+        '" data-act="' +
+        (S.cv ? 'tclose' : 'cvopen') +
+        '" aria-label="캔버스" title="캔버스 · 같이 쓰는 문서">📝' +
+        (narrow() ? '' : ' 캔버스') +
+        '</button>'
+      : '';
   var tool =
+    cvb +
     pinb +
     (c
       ? '<button class="btn sm ghost" data-act="cinfo" data-id="' +

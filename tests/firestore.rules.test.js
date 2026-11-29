@@ -371,3 +371,49 @@ describe('내 활동', () => {
     await assertSucceeds(deleteDoc(doc(as(P.a), 'users', P.b.uid, 'act', 'x1')));
   });
 });
+
+describe('캔버스', () => {
+  const blk = (p, extra = {}) => ({ t: 'p', text: '메모', ord: 1, by: p.uid, at: serverTimestamp(), ...extra });
+  it('공개 채널은 직원 누구나 쓰고, 고친 사람은 나로만 남겨요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'b1'), blk(P.b)));
+    await assertSucceeds(getDocs(collection(as(P.c), 'channels', 'pub', 'canvas')));
+    await assertSucceeds(updateDoc(doc(as(P.c), 'channels', 'pub', 'canvas', 'b1'), { text: '고침', by: P.c.uid }));
+    await assertFails(updateDoc(doc(as(P.c), 'channels', 'pub', 'canvas', 'b1'), { text: '사칭', by: P.b.uid }));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'b2'), blk(P.b, { t: 'img' })));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'b3'), blk(P.b, { x: 1 })));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'b4'), blk(P.b, { text: 'x'.repeat(2001) })));
+    await assertFails(setDoc(doc(as(P.stranger), 'channels', 'pub', 'canvas', 'b5'), blk(P.stranger)));
+    await assertFails(getDocs(collection(as(P.gone), 'channels', 'pub', 'canvas')));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'channels', 'pub', 'canvas', 'b1')));
+  });
+  it('체크한 사람은 나로만 바꾸고, 남이 글만 고치면 그대로 둬요', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(P.a), 'channels', 'pub', 'canvas', 'k1'), blk(P.a, { t: 'ck', done: true, doneBy: P.a.uid })),
+    );
+    await assertSucceeds(updateDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'k1'), { text: '고침', by: P.b.uid }));
+    await assertFails(updateDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'k1'), { by: P.b.uid, doneBy: P.c.uid }));
+    await assertSucceeds(
+      updateDoc(doc(as(P.b), 'channels', 'pub', 'canvas', 'k1'), { by: P.b.uid, done: false, doneBy: P.b.uid }),
+    );
+  });
+  it('비공개 채널·프로젝트 캔버스는 멤버만 (관리자도 못 봐요)', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'channels', 'sec', 'canvas', 'b1'), blk(P.a)));
+    await assertSucceeds(getDocs(collection(as(P.a), 'channels', 'sec', 'canvas')));
+    await assertFails(getDocs(collection(as(P.b), 'channels', 'sec', 'canvas')));
+    await assertFails(getDocs(collection(as(P.boss), 'channels', 'sec', 'canvas')));
+    await assertFails(getDocs(collection(as(P.owner), 'channels', 'sec', 'canvas')));
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'sec', 'canvas', 'b2'), blk(P.b)));
+    await assertFails(deleteDoc(doc(as(P.b), 'channels', 'sec', 'canvas', 'b1')));
+    await assertSucceeds(setDoc(doc(as(P.b), 'channels', 'proj', 'canvas', 'b1'), blk(P.b)));
+    await assertFails(getDocs(collection(as(P.c), 'channels', 'proj', 'canvas')));
+  });
+  it('DM 캔버스는 대화에 든 사람만 (관리자·원제님도 못 봐요)', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'dms', 'uA_uB', 'canvas', 'b1'), blk(P.a)));
+    await assertSucceeds(getDocs(collection(as(P.b), 'dms', 'uA_uB', 'canvas')));
+    await assertFails(getDocs(collection(as(P.c), 'dms', 'uA_uB', 'canvas')));
+    await assertFails(getDocs(collection(as(P.boss), 'dms', 'uA_uB', 'canvas')));
+    await assertFails(getDocs(collection(as(P.owner), 'dms', 'uA_uB', 'canvas')));
+    await assertFails(setDoc(doc(as(P.c), 'dms', 'uA_uB', 'canvas', 'b2'), blk(P.c)));
+    await assertFails(deleteDoc(doc(as(P.c), 'dms', 'uA_uB', 'canvas', 'b1')));
+  });
+});

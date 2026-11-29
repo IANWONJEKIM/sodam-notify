@@ -55,6 +55,7 @@ import {
 } from './side.js';
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
+import { canvasActs } from './canvas.js';
 
 /* 서식 막대·이모지 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게 */
 document.addEventListener('mousedown', function (ev) {
@@ -407,6 +408,7 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'mpick') return mpPick(v);
   if (a === 'thread') return openThread(id);
+  if (canvasActs(a, b, id, v, ev)) return;
   if (msgActs(a, b, id, rid, v)) return;
   if (a === 'tclose') return closeThread();
   if (a === 'more') {

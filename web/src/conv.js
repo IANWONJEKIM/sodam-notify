@@ -8,6 +8,7 @@ import { renderMsgs, renderThread } from './ui/messages.js';
 import { render } from './ui/render.js';
 import { listenPins, stopPins } from './msgact.js';
 import { seenThread } from './threads.js';
+import { stopCanvas } from './canvas.js';
 
 function stopConv() {
   if (LS.CUN) {
@@ -196,6 +197,7 @@ function closeThread(silent) {
   S.task = null;
   S.prof = null;
   S.tcm = [];
+  stopCanvas();
   if (S.pane === 'thread') S.pane = S.view ? 'conv' : 'list';
   if (!silent) render();
 }

@@ -44,6 +44,18 @@ service cloud.firestore {
 
     // 프로필 칸: 정해진 칸만, 글자 수 제한 (표시 이름·직책·연락처·상태·접속·설정·내 사이드바 정리)
     function strMax(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    // 캔버스 한 줄(블록): 종류·글·순서만, 고친 사람은 나, 체크한 사람은 바뀔 때 나로만
+    function cvOk() {
+      let d = request.resource.data;
+      let old = resource == null ? {} : resource.data;
+      return d.keys().hasOnly(['t', 'text', 'ord', 'done', 'doneBy', 'doneAt', 'by', 'at'])
+        && d.t in ['h1', 'h2', 'p', 'li', 'ck', 'hr']
+        && d.text is string && d.text.size() <= 2000
+        && d.ord is number
+        && d.by == request.auth.uid
+        && (!('done' in d) || d.done is bool)
+        && (!('doneBy' in d) || d.doneBy == request.auth.uid || d.doneBy == old.get('doneBy', null));
+    }
     function profileOk(d) {
       return d.keys().hasOnly(['email', 'name', 'photo', 'seen', 'chInit', 'dname', 'title', 'phone', 'st', 'on', 'prefs', 'side'])
         && strMax(d, 'dname', 20) && strMax(d, 'title', 20) && strMax(d, 'phone', 20)
@@ -125,6 +137,11 @@ service cloud.firestore {
         allow read: if chOk(cid);
         allow write: if chOk(cid) && ruid == request.auth.uid && request.resource.data.keys().hasOnly(['at']);
       }
+      // 캔버스: 채널을 볼 수 있는 사람이 같이 쓰는 문서. 한 줄 = 문서 하나라 동시에 고쳐도 다른 줄을 덮어쓰지 않아요
+      match /canvas/{bid} {
+        allow read, delete: if chOk(cid);
+        allow create, update: if chOk(cid) && cvOk();
+      }
       // 프로젝트 할 일: 멤버 누구나 만들고 고쳐요. 지우기는 만든 사람이나 관리자
       match /tasks/{tid} {
         allow read: if chOk(cid);
@@ -164,6 +181,11 @@ service cloud.firestore {
       match /rd/{ruid} {
         allow read: if inDm();
         allow write: if inDm() && ruid == request.auth.uid && request.resource.data.keys().hasOnly(['at']);
+      }
+      // 캔버스: 대화에 든 사람만
+      match /canvas/{bid} {
+        allow read, delete: if inDm();
+        allow create, update: if inDm() && cvOk();
       }
       match /msgs/{mid} {
         allow read: if inDm();

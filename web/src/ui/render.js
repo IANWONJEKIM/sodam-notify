@@ -11,6 +11,7 @@ import { profHTML } from './profile.js';
 import { applyPrefs } from '../people.js';
 import { keepSf, keepCf } from '../admin.js';
 import { isMuted } from '../side.js';
+import { canvasHTML, renderCanvas } from './canvas.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -42,7 +43,7 @@ function render() {
     return;
   }
   var side = sideHTML(),
-    side2 = S.thread ? threadHTML() : S.task ? taskHTML() : S.prof ? profHTML(S.prof) : '';
+    side2 = S.thread ? threadHTML() : S.task ? taskHTML() : S.prof ? profHTML(S.prof) : S.cv ? canvasHTML() : '';
   app.innerHTML =
     '<div class="shell' +
     (side2 && !narrow() ? ' thr' : '') +
@@ -60,6 +61,7 @@ function render() {
   renderMsgs();
   renderCmts();
   restoreComposer(keep);
+  if (S.cv) renderCanvas();
   renderOverlay();
   var n = 0;
   S.channels.forEach(function (c) {
@@ -73,7 +75,7 @@ function render() {
 }
 function vkey() {
   var v = S.view;
-  return v ? [v.k, v.id, v.tab, S.thread, S.task, S.cf && S.cf._t].join('|') : '';
+  return v ? [v.k, v.id, v.tab, S.thread, S.task, S.cf && S.cf._t, S.cv && S.cvEdit].join('|') : '';
 }
 /* 다시 그려도 쓰던 글이 지워지지 않게 */
 var CK = [
@@ -99,6 +101,7 @@ var CK = [
   'pf-dname',
   'pf-title',
   'pf-phone',
+  'cve',
 ];
 function snapComposer() {
   var o = { __k: S.lastVk };
