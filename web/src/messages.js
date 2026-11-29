@@ -2,7 +2,6 @@
 import { FV, stor } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { nameOf, convRef, S } from './state.js';
-import { tkRef } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
 import { findMsg, actMention, actReply, actReact } from './msgact.js';
 import { touchThread } from './threads.js';
@@ -24,12 +23,13 @@ function filesLabel(fs) {
   }).length;
   return n === fs.length ? '사진 ' + n + '장' : fs.length === 1 ? '파일: ' + fs[0].n : '파일 ' + fs.length + '개';
 }
-function send(text, which) {
+/* ctx: 사진이 다 올라간 뒤 자동으로 보낼 때 (누른 때의 대화·스레드·업무), files: 그때 붙일 파일 */
+function send(text, which, files, ctx) {
   text = text.replace(/\s+$/, '');
-  var fs = takeFiles(which);
+  var fs = files || takeFiles(which);
   if (fs === null) return;
   if (!text.trim() && !fs.length) return;
-  var v = S.view,
+  var v = ctx ? ctx.v : S.view,
     ref = convRef(v),
     m = { uid: S.u.uid, text: text.slice(0, 4000), at: FV.serverTimestamp(), men: mentions(text) };
   if (fs.length) {
@@ -38,7 +38,7 @@ function send(text, which) {
   }
   var lastText = text.trim() ? text : filesLabel(fs);
   if (which === 'tkc') {
-    var tr = tkRef(S.task);
+    var tr = ref.collection('tasks').doc(ctx ? ctx.tk : S.task);
     tr.collection('cmts')
       .add(m)
       .then(function () {
@@ -50,7 +50,7 @@ function send(text, which) {
     return;
   }
   if (which === 'tta') {
-    var mid = S.thread,
+    var mid = ctx ? ctx.th : S.thread,
       pr = ref.collection('msgs').doc(mid);
     var parent = findMsg(mid);
     pr.collection('replies')
@@ -69,7 +69,7 @@ function send(text, which) {
       });
     return;
   }
-  S.atBottom = true;
+  if (S.view === v) S.atBottom = true;
   ref
     .collection('msgs')
     .add(m)

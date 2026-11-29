@@ -4,7 +4,7 @@ import { esc, toast, errMsg, dayLabel, hm, ms } from '../util.js';
 import { nameOf, convRef, convKey, narrow, S } from '../state.js';
 import { closeThread } from '../conv.js';
 import { render } from './render.js';
-import { sizeLabel, fileTag } from '../files.js';
+import { sizeLabel, fileTag, localUrl } from '../files.js';
 
 /* 메시지마다 붙은 파일 목록 (크게 보기에서 앞뒤로 넘길 때 써요) */
 var REG = {};
@@ -32,7 +32,7 @@ function filesHTML(files, key) {
         '" aria-label="사진 크게 보기"' +
         r +
         '><img src="' +
-        esc(f.u) +
+        esc(localUrl(f.u)) +
         '" alt="' +
         esc(f.n) +
         '" loading="lazy" decoding="async"></button>';
@@ -112,7 +112,7 @@ function lbDraw() {
     '</a><button class="lbb" data-act="lbx" aria-label="닫기">' +
     ic('x') +
     '</button></div><div class="lbimg" data-act="lbx"><img src="' +
-    esc(f.u) +
+    esc(localUrl(f.u)) +
     '" alt="' +
     esc(f.n) +
     '"></div>' +

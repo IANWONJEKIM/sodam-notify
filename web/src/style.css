@@ -3476,3 +3476,18 @@ body.dropping .thread {
     padding-left: 4px;
   }
 }
+.pf.sending img {
+  opacity: 0.55;
+}
+.pfs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: rgba(10, 14, 25, 0.65);
+  padding: 2px 0;
+}

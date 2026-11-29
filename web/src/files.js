@@ -4,6 +4,8 @@
    - 경로: {chat|keep}/{c|d}/{대화id}/{내 uid}/{파일id}  · keep = 업무 댓글(업무 기록, 남겨 둠)
    - 메시지: files: [{k:'img'|'file', n 이름, t 종류, s 크기, w, h, p 경로, b 버킷, u 주소}], hasF: true */
 import { stor } from './firebase.js';
+import { uploadBytes } from 'firebase/storage';
+import { send } from './messages.js';
 import { toast, errMsg } from './util.js';
 import { S } from './state.js';
 
@@ -79,11 +81,10 @@ function shrink(file) {
   return decode(file)
     .then(function (bm) {
       var long = Math.max(bm.width, bm.height),
+        /* 휴대폰에서 여러 번 다시 만들면 느려서 많아야 두 번 */
         tries = [
-          [1600, 0.82],
-          [1600, 0.7],
-          [1280, 0.7],
-          [1080, 0.62],
+          [1600, 0.8],
+          [1280, 0.68],
         ];
       function go(i) {
         var t = tries[i],
@@ -100,7 +101,7 @@ function shrink(file) {
         return new Promise(function (ok) {
           cv.toBlob(ok, 'image/jpeg', t[1]);
         }).then(function (b) {
-          if (b && b.size > 360 * 1024 && i < tries.length - 1) return go(i + 1);
+          if (b && b.size > 480 * 1024 && i < tries.length - 1) return go(i + 1);
           bm.done();
           return b ? { blob: b, w: w, h: h } : null;
         });
@@ -167,6 +168,7 @@ function start(w, x, f, v) {
         x.h = sm.h;
         x.t = type;
         x.s = blob.size;
+        x.lu = URL.createObjectURL(blob); /* 보낸 뒤 내 화면에는 이걸로 바로 보여요 */
         if (!/\.jpe?g$/i.test(x.n)) x.n = x.n.replace(/\.[^.]+$/, '') + '.jpg';
         return { blob: blob, type: type };
       }
@@ -183,7 +185,14 @@ function start(w, x, f, v) {
       if (!r || x.gone) return;
       x.p = (w === 'tkc' ? 'keep' : 'chat') + '/' + v.k + '/' + v.id + '/' + S.u.uid + '/' + x.id + ext(x.n, r.type);
       var ref = stor.ref(x.p),
-        task = ref.put(r.blob, { contentType: r.type, cacheControl: 'private, max-age=31536000' });
+        meta = { contentType: r.type, cacheControl: 'private, max-age=31536000' };
+      x.b = ref.bucket;
+      /* 1MB 아래는 한 번의 요청으로 올려요(빠름), 큰 파일은 나눠 올리며 진행 막대 */
+      if (r.blob.size < 1024 * 1024)
+        return uploadBytes(ref._delegate, r.blob, meta).then(function () {
+          return ref.getDownloadURL();
+        });
+      var task = ref.put(r.blob, meta);
       x.task = task;
       return new Promise(function (ok, no) {
         task.on(
@@ -196,7 +205,6 @@ function start(w, x, f, v) {
           ok,
         );
       }).then(function () {
-        x.b = ref.bucket;
         return ref.getDownloadURL();
       });
     })
@@ -205,13 +213,16 @@ function start(w, x, f, v) {
       x.u = u;
       x.task = null;
       if (x.gone) return drop(x);
+      if (x.lu) LOCAL[u] = x.lu;
       renderPend(w);
+      flushQ();
     })
     .catch(function (e) {
       if (x.gone) return;
       x.err = true;
       toast('올리지 못했어요 · ' + (e && e.message && !e.code ? e.message : errMsg(e)));
       renderPend(w);
+      flushQ();
     });
 }
 /* 올린 파일 지우기 (보내기 전에 뺐을 때) */
@@ -226,6 +237,49 @@ function drop(x) {
       .delete()
       .catch(function () {});
   if (x.th) URL.revokeObjectURL(x.th);
+  if (x.lu) URL.revokeObjectURL(x.lu);
+}
+/* 내가 방금 보낸 사진: 서버에서 다시 받지 않고 휴대폰에 있는 걸로 바로 보여요 */
+var LOCAL = {};
+function localUrl(u) {
+  return LOCAL[u] || u;
+}
+/* 올리는 중에 보내기를 누르면: 글은 바로 비우고, 다 올라가면 그때 자동으로 보내요 */
+var Q = [];
+function queueSend(w, text) {
+  Q.push({ w: w, text: text, items: pend(w).slice(), ctx: { v: S.view, th: S.thread, tk: S.task } });
+  S.pend[w] = [];
+  renderPend(w);
+}
+function flushQ() {
+  Q = Q.filter(function (q) {
+    var wait = q.items.some(function (x) {
+      return !x.u && !x.err && !x.gone;
+    });
+    if (wait) return true;
+    var fs = q.items
+      .filter(function (x) {
+        return x.u && !x.gone;
+      })
+      .map(fileOf);
+    if (fs.length || q.text.trim()) send(q.text, q.w, fs, q.ctx);
+    setTimeout(function () {
+      renderPend(q.w);
+    }, 0);
+    return false;
+  });
+}
+function queued(w) {
+  var v = S.view;
+  return Q.filter(function (q) {
+    return q.w === w && q.ctx.v === v;
+  });
+}
+function fileOf(x) {
+  var o = { k: x.k, n: x.n, t: x.t, s: x.s, p: x.p, b: x.b || '', u: x.u };
+  if (x.w) o.w = x.w;
+  if (x.h) o.h = x.h;
+  return o;
 }
 /* 파일 고르기 칸: 화면을 다시 그려도 사라지지 않게 #app 밖에 하나만 둬요
    (휴대폰은 사진첩을 여는 동안 앱이 가려졌다 돌아오면서 화면을 다시 그려서, 안에 두면 고른 사진을 놓쳐요) */
@@ -277,12 +331,7 @@ function takeFiles(w) {
   }
   var out = L.filter(function (x) {
     return x.u;
-  }).map(function (x) {
-    var o = { k: x.k, n: x.n, t: x.t, s: x.s, p: x.p, b: x.b || '', u: x.u };
-    if (x.w) o.w = x.w;
-    if (x.h) o.h = x.h;
-    return o;
-  });
+  }).map(fileOf);
   L.forEach(function (x) {
     if (x.th) URL.revokeObjectURL(x.th);
   });
@@ -303,31 +352,49 @@ function clearPend() {
 
 /* 입력창 위 올리는 중인 목록 */
 function pendHTML(w) {
-  return pend(w)
-    .map(function (x) {
-      var pct = Math.round((x.prog || 0) * 100);
-      return (
-        '<div class="pf' +
-        (x.err ? ' err' : '') +
-        (x.u ? ' ok' : '') +
-        '" data-pid="' +
-        x.id +
-        '">' +
-        (x.k === 'img' && x.th
-          ? '<img src="' + x.th + '" alt="">'
-          : '<span class="pfi">' + escTxt(fileTag(x.n)) + '</span><span class="pfn">' + escTxt(x.n) + '</span>') +
-        (x.u || x.err ? '' : '<span class="pfp"><i style="width:' + pct + '%"></i></span>') +
-        (x.err ? '<span class="pfe">실패</span>' : '') +
-        '<button type="button" class="pfx" data-act="pfx" data-v="' +
-        w +
-        '" data-id="' +
-        x.id +
-        '" aria-label="' +
-        escTxt(x.n) +
-        ' 빼기">×</button></div>'
-      );
-    })
-    .join('');
+  var sending = [];
+  queued(w).forEach(function (q) {
+    sending = sending.concat(q.items);
+  });
+  return (
+    sendingHTML(sending) +
+    pend(w)
+      .map(function (x) {
+        var pct = Math.round((x.prog || 0) * 100);
+        return (
+          '<div class="pf' +
+          (x.err ? ' err' : '') +
+          (x.u ? ' ok' : '') +
+          '" data-pid="' +
+          x.id +
+          '">' +
+          (x.k === 'img' && x.th
+            ? '<img src="' + x.th + '" alt="">'
+            : '<span class="pfi">' + escTxt(fileTag(x.n)) + '</span><span class="pfn">' + escTxt(x.n) + '</span>') +
+          (x.u || x.err ? '' : '<span class="pfp"><i style="width:' + pct + '%"></i></span>') +
+          (x.err ? '<span class="pfe">실패</span>' : '') +
+          '<button type="button" class="pfx" data-act="pfx" data-v="' +
+          w +
+          '" data-id="' +
+          x.id +
+          '" aria-label="' +
+          escTxt(x.n) +
+          ' 빼기">×</button></div>'
+        );
+      })
+      .join('')
+  );
+}
+function sendingHTML(L) {
+  return L.map(function (x) {
+    return (
+      '<div class="pf sending">' +
+      (x.k === 'img' && x.th
+        ? '<img src="' + x.th + '" alt="">'
+        : '<span class="pfi">' + escTxt(fileTag(x.n)) + '</span>') +
+      '<span class="pfs">보내는 중</span></div>'
+    );
+  }).join('');
 }
 function escTxt(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -342,7 +409,7 @@ function renderPend(w) {
   var el = document.getElementById(w + '-pend');
   if (el) {
     el.innerHTML = pendHTML(w);
-    el.hidden = !hasPend(w);
+    el.hidden = !hasPend(w) && !queued(w).length;
   }
   var t = document.getElementById(w),
     b = t && t.parentNode.querySelector('.send');
@@ -357,6 +424,9 @@ function progOne(w, x) {
 }
 
 export {
+  busy,
+  queueSend,
+  localUrl,
   openPicker,
   ready,
   addFiles,

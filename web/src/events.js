@@ -56,7 +56,7 @@ import {
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
 import { canvasActs } from './canvas.js';
-import { ready, hasPend, addFiles, removePend, openPicker } from './files.js';
+import { busy, queueSend, hasPend, addFiles, removePend, openPicker } from './files.js';
 import { filesActs } from './ui/files.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
@@ -158,7 +158,12 @@ document.addEventListener('keydown', function (ev) {
     ev.preventDefault();
     var v = t.value;
     if (!v.trim() && !hasPend(t.id)) return;
-    if (!ready(t.id)) return;
+    if (busy(t.id)) {
+      queueSend(t.id, v);
+      t.value = '';
+      grow(t);
+      return;
+    }
     t.value = '';
     grow(t);
     S.cmScroll = t.id === 'tkc';
@@ -300,7 +305,13 @@ document.addEventListener('click', function (ev) {
   if (a === 'send') {
     var t = document.getElementById(v);
     if (!t || (!t.value.trim() && !hasPend(v))) return;
-    if (!ready(v)) return;
+    if (busy(v)) {
+      queueSend(v, t.value);
+      t.value = '';
+      grow(t);
+      t.focus();
+      return;
+    }
     var val = t.value;
     t.value = '';
     grow(t);
