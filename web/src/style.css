@@ -4715,3 +4715,62 @@ body.dropping .thread {
     padding: 8px;
   }
 }
+/* 휴대폰 달력: 근무자 이름을 모두 (칸이 아래로 늘어나요) */
+@media (max-width: 899px) {
+  .calmain .ce.shl {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    font-size: 10.5px;
+    line-height: 1.35;
+    padding: 1px 1px 0;
+    letter-spacing: -0.03em;
+  }
+  .calmain .ce.shl i {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+  .calmain .ce.shn {
+    display: none !important;
+  }
+  .mc {
+    min-height: 92px;
+  }
+}
+/* 관리 → 휴게조: 고정 휴게조 줄 */
+.fixl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 20px;
+}
+.fixr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.fixr > span {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fixs {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.fixs .chip {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (max-width: 899px) {
+  .fixs .chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

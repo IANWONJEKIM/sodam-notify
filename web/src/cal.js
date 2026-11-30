@@ -290,6 +290,31 @@ function workers(k) {
       return { id: id, t: a[id], c: crewById(id) };
     });
 }
+/* 그날 휴게조: {m: 사람→1·2·3, manual: 이날 직접 고쳤는지}
+   직접 고친 날 = 저장된 b 를 쓰고(빠진 사람만 자동), 아니면 고정 휴게조 먼저 + 나머지는 고르게 */
+function brkOf(k) {
+  var w = workers(k),
+    b = dayData(k).b || {},
+    manual = w.some((x) => +b[x.id] >= 1 && +b[x.id] <= 3),
+    ord = crewAll().map((c) => c.id),
+    m = {},
+    g = { 1: 0, 2: 0, 3: 0 };
+  w.sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
+  w.forEach(function (x) {
+    var v = manual ? +b[x.id] : x.c && +x.c.fix;
+    if (v >= 1 && v <= 3) {
+      m[x.id] = v;
+      g[v]++;
+    }
+  });
+  w.forEach(function (x) {
+    if (m[x.id]) return;
+    var best = [1, 2, 3].sort((p, q) => g[p] - g[q] || p - q)[0];
+    m[x.id] = best;
+    g[best]++;
+  });
+  return { m: m, manual: manual, w: w };
+}
 function offsOn(k) {
   return (C.off || []).filter(function (o) {
     return o.date === k && o.st !== 'no';
@@ -425,6 +450,10 @@ function calHTML() {
     '</div>';
   return h;
 }
+/* 휴대폰 달력 칸: (지원) 같은 꼬리는 빼고 */
+function shortNm(n) {
+  return narrow() ? n.replace(/\(.*\)$/, '') : n;
+}
 function cellBits(k, V) {
   var b = [],
     me = myCrew();
@@ -439,30 +468,31 @@ function cellBits(k, V) {
     if (w.length) {
       var mine = me && w.some((x) => x.id === me.id);
       var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
-      if (narrow()) b.push(cnt);
-      else
-        b.push(
-          cnt +
-            '<span class="ce sh shl">' +
-            w
-              .slice(0, 8)
-              .map(function (x) {
-                return (
-                  '<i' + (me && x.id === me.id ? ' class="cme"' : '') + '>' + esc((x.c && x.c.name) || '?') + '</i>'
-                );
-              })
-              .join('') +
-            (w.length > 8 ? '<i>+' + (w.length - 8) + '</i>' : '') +
-            '</span>',
-        );
+      var ord = crewAll().map((c) => c.id);
+      w.sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
+      b.push(
+        cnt +
+          '<span class="ce sh shl">' +
+          w
+            .map(function (x) {
+              return (
+                '<i' +
+                (me && x.id === me.id ? ' class="cme"' : '') +
+                '>' +
+                esc(shortNm((x.c && x.c.name) || '?')) +
+                '</i>'
+              );
+            })
+            .join('') +
+          '</span>',
+      );
     }
   }
   if (V.off) {
-    /* 이름은 안 보여요: 내 휴무만 표시, 나머지는 사람 수 */
+    /* 다른 사람 휴무는 안 보여요: 내 휴무만 */
     var o = offsOn(k),
       myo = me && o.filter((x) => x.crew === me.id)[0];
     if (myo) b.push('<span class="ce off cme">내 휴무' + (myo.st === 'wait' ? ' (대기)' : '') + '</span>');
-    else if (o.length) b.push('<span class="ce off">휴무 ' + o.length + '</span>');
   }
   if (V.mine) {
     var L = mineOn(k);
@@ -684,10 +714,39 @@ function shiftAdmHTML() {
 }
 function brkAdmHTML() {
   var k = C.bDay || (C.bDay = today()),
-    w = workers(k),
-    b = dayData(k).b || {};
+    r = brkOf(k);
+  /* 고정 휴게조: 한 번 정하면 매일 그 조로 */
   var h =
-    '<div class="calbar"><div class="calnav"><button class="ib" data-act="bday" data-v="-1" aria-label="전날">' +
+    '<div class="page"><div class="card"><h3>고정 휴게조</h3><p class="small muted" style="margin:0">한 번 정하면 근무하는 날마다 그 조로 들어가요. 정하지 않은 사람은 매일 자동으로 고르게 나눠요.</p><div class="fixl">' +
+    crewOn(today())
+      .map(function (c) {
+        return (
+          '<div class="fixr"><span>' +
+          esc(c.name) +
+          '</span><div class="fixs">' +
+          [1, 2, 3, 0]
+            .map(function (g) {
+              return (
+                '<button class="chip" data-act="fixset" data-v="' +
+                esc(c.id) +
+                '|' +
+                g +
+                '" aria-pressed="' +
+                ((+c.fix || 0) === g) +
+                '">' +
+                (g ? GL[g] : '자동') +
+                '</button>'
+              );
+            })
+            .join('') +
+          '</div></div>'
+        );
+      })
+      .join('') +
+    '</div></div>';
+  /* 하루씩 확인·예외 */
+  h +=
+    '<div class="card"><h3>날짜별로 보기</h3><div class="calnav"><button class="ib" data-act="bday" data-v="-1" aria-label="전날">' +
     ic('back') +
     '</button><b>' +
     longDay(k) +
@@ -695,12 +754,16 @@ function brkAdmHTML() {
     ic('chev') +
     '</button><input class="inp bdate" type="date" id="b-date" value="' +
     k +
-    '" aria-label="날짜 고르기"></div></div><div class="page">';
-  if (!w.length) return h + '<p class="muted">이날은 근무자가 없어요. "근무 배치"에서 먼저 넣어 주세요.</p></div>';
+    '" aria-label="날짜 고르기"></div>';
+  if (!r.w.length) return h + '<p class="muted">이날은 근무자가 없어요.</p></div></div>';
   h +=
-    '<p class="small muted" style="margin:0">이름을 누르면 A → B → C → 조 없음 순서로 바뀌어요.</p><div class="brkgrid">';
+    '<p class="small ' +
+    (r.manual ? 'warnt' : 'muted') +
+    '" style="margin:0">' +
+    (r.manual ? '이날만 직접 고쳤어요.' : '자동으로 나눴어요.') +
+    ' 이날만 바꾸려면 이름을 눌러요 (A → B → C).</p><div class="brkgrid">';
   [1, 2, 3].forEach(function (g) {
-    var L = w.filter((x) => +b[x.id] === g);
+    var L = r.w.filter((x) => r.m[x.id] === g);
     h +=
       '<div class="brkbox"><b>' +
       GL[g] +
@@ -719,25 +782,8 @@ function brkAdmHTML() {
       '</div></div>';
   });
   h += '</div>';
-  var none = w.filter((x) => !(+b[x.id] >= 1 && +b[x.id] <= 3));
-  if (none.length)
-    h +=
-      '<div class="brkbox none"><b>조 없음</b><div class="brkl">' +
-      none
-        .map(function (x) {
-          return (
-            '<button class="chip" data-act="brkcyc" data-v="' +
-            esc(x.id) +
-            '">' +
-            esc((x.c && x.c.name) || '?') +
-            '</button>'
-          );
-        })
-        .join('') +
-      '</div></div>';
-  h +=
-    '<div class="row"><button class="btn" data-act="brkauto">자동으로 나누기</button><button class="btn ghost" data-act="brkclear">비우기</button></div><p class="small muted" style="margin:0">자동으로 나누면 "근무 명단"의 고정 휴게조를 먼저 지키고, 나머지를 고르게 나눠요.</p></div>';
-  return h;
+  if (r.manual) h += '<div class="row"><button class="btn ghost" data-act="brkclear">자동으로 되돌리기</button></div>';
+  return h + '</div></div>';
 }
 function evAdmHTML() {
   var t = today(),
@@ -882,7 +928,7 @@ function calDayHTML() {
     me = myCrew(),
     w = workers(k),
     offs = offsOn(k),
-    b = dayData(k).b || {};
+    br = brkOf(k);
   var h =
     '<div class="top"><button class="back" data-act="calclose" aria-label="뒤로">' +
     ic('back') +
@@ -921,11 +967,10 @@ function calDayHTML() {
         '<span class="pn' + (me && x.id === me.id ? ' cme' : '') + '">' + esc((x.c && x.c.name) || '?') + '</span>'
       );
     };
-    var grouped = w.some((x) => +b[x.id] >= 1 && +b[x.id] <= 3);
-    if (grouped) {
+    if (w.length) {
       h += '<div class="brkgrid">';
       [1, 2, 3].forEach(function (g) {
-        var L = w.filter((x) => +b[x.id] === g);
+        var L = br.w.filter((x) => br.m[x.id] === g);
         h +=
           '<div class="brkbox"><b>' +
           GL[g] +
@@ -934,19 +979,12 @@ function calDayHTML() {
           '</div></div>';
       });
       h += '</div>';
-      var none = w.filter((x) => !(+b[x.id] >= 1 && +b[x.id] <= 3));
-      if (none.length)
-        h +=
-          '<p class="small muted" style="margin:0">조 없음: ' +
-          none.map((x) => esc((x.c && x.c.name) || '?')).join(', ') +
-          '</p>';
-    } else h += '<div class="brkl">' + w.map(nm).join('') + '</div>';
+    }
   }
   h += '</section>';
-  /* 휴무: 내 것만 · 나머지는 사람 수 */
-  var myo = me && offs.filter((o) => o.crew === me.id)[0],
-    others = offs.length - (myo ? 1 : 0);
-  if (myo || others) {
+  /* 휴무: 내 것만 */
+  var myo = me && offs.filter((o) => o.crew === me.id)[0];
+  if (myo) {
     h += '<section><p class="lbl">휴무</p>';
     if (myo)
       h +=
@@ -961,7 +999,6 @@ function calDayHTML() {
           ? '<button class="btn sm ghost" data-act="offdel" data-v="' + esc(myo.id) + '">신청 취소</button>'
           : '') +
         '</div>';
-    if (others) h += '<p class="small muted" style="margin:0">' + (myo ? '나 말고 ' : '') + others + '명 휴무</p>';
     h += '</section>';
   }
   /* 내 일정 */
@@ -1253,7 +1290,14 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'brkclear') {
-    brkSet(C.bDay, {});
+    /* 이날 직접 고친 것 지우기 → 다시 자동 */
+    var cref = dref('shifts/' + C.bDay.slice(0, 7));
+    cref.update(new firebase.firestore.FieldPath('d', C.bDay, 'b'), FV.delete()).catch(fail);
+    return true;
+  }
+  if (a === 'fixset') {
+    var fp = v.split('|');
+    saveCrew(crewAll().map((c) => (c.id === fp[0] ? Object.assign({}, c, { fix: +fp[1] || 0 }) : c)));
     return true;
   }
   if (a === 'offokall') {
@@ -1300,31 +1344,10 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'brkcyc') {
-    /* A → B → C → 조 없음 */
-    var bm = Object.assign({}, dayData(C.bDay).b || {}),
-      nx = ((+bm[v] || 0) + 1) % 4;
-    if (nx) bm[v] = nx;
-    else delete bm[v];
+    /* 이날만: 지금 자동 결과를 그대로 저장하고 그 사람만 A → B → C */
+    var bm = Object.assign({}, brkOf(C.bDay).m);
+    bm[v] = (bm[v] % 3) + 1;
     brkSet(C.bDay, bm);
-    return true;
-  }
-  if (a === 'brkauto') {
-    var ws = workers(C.bDay),
-      g = { 1: 0, 2: 0, 3: 0 },
-      m = {};
-    ws.forEach(function (x) {
-      if (x.c && x.c.fix) {
-        m[x.id] = +x.c.fix;
-        g[x.c.fix]++;
-      }
-    });
-    ws.forEach(function (x) {
-      if (m[x.id]) return;
-      var best = [1, 2, 3].sort((p, q) => g[p] - g[q])[0];
-      m[x.id] = best;
-      g[best]++;
-    });
-    brkSet(C.bDay, m);
     return true;
   }
   if (a === 'evnew') {
