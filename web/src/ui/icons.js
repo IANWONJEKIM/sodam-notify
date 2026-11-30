@@ -30,6 +30,7 @@ var P = {
   file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
 };
 function ic(name, cls) {
   return (
