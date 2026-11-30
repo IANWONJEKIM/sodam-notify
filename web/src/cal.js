@@ -62,7 +62,6 @@ var HOL = {
 var VIS_DEF = { shift: true, off: true, ev: true, mine: true };
 var VIS_L = [
   ['shift', '근무'],
-  ['off', '휴무'],
   ['ev', '매장 이벤트'],
   ['mine', '내 일정'],
 ];
@@ -478,7 +477,7 @@ function calHTML() {
     (C.sel || today()) +
     '">' +
     ic('plus') +
-    ' 일정</button>' +
+    ' 내 일정</button>' +
     (me ? '<button class="btn ghost" data-act="calmode" data-v="off">휴무 신청</button>' : '') +
     '</div>';
   return h;
@@ -519,12 +518,9 @@ function cellBits(k, V) {
       );
     }
   }
-  if (V.off) {
-    /* 다른 사람 휴무는 안 보여요: 내 휴무만 */
-    var o = offsOn(k),
-      myo = me && o.filter((x) => x.crew === me.id)[0];
-    if (myo) b.push('<span class="ce off cme">내 휴무' + (myo.st === 'wait' ? ' (대기)' : '') + '</span>');
-  }
+  /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */
+  var myo = me && offsOn(k).filter((x) => x.crew === me.id)[0];
+  if (myo) b.push('<span class="ce off cme">내 휴무' + (myo.st === 'wait' ? ' (대기)' : '') + '</span>');
   if (V.mine) {
     var L = mineOn(k);
     if (L.length)
@@ -1190,7 +1186,7 @@ function todoHTML() {
 }
 /* 왼쪽 끝 기한 칸: 날짜 + D-n */
 function dueCell(x) {
-  if (!x.due) return '<span class="tdd none">기한<br>없음</span>';
+  if (!x.due) return '<span class="tdd none">기한 없음</span>';
   var n = Math.round((pk(x.due) - pk(today())) / 86400000),
     lab = x.done ? '' : n < 0 ? n * -1 + '일 지남' : n === 0 ? '오늘' : 'D-' + n;
   return (
