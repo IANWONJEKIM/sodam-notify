@@ -1,5 +1,5 @@
 /* 메시지 목록 · 스레드 그리기 */
-import { filesHTML } from './files.js';
+import { filesHTML, lpHTML } from './files.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
@@ -89,6 +89,7 @@ function msgHTML(x, prev, rid, root) {
           ? '<div class="tx">' + fmt(x.text) + (x.ed ? ' <span class="ed">(수정됨)</span>' : '') + rnh + '</div>'
           : '') + (x.fwd ? fwdHTML(x.fwd) + (x.text ? '' : '<div class="tx">' + rnh + '</div>') : '');
     if (!x.del && x.files) h += filesHTML(x.files, x.id);
+    if (!x.del && x.lp && x.lp.length && !x.lpOff) h += lpHTML(x.lp, x.uid === S.u.uid ? ids : '');
   }
   /* 반응: 예전 6개 먼저, 그 밖의 이모지는 그 뒤에 */
   var re = x.re || {},

@@ -5,6 +5,7 @@ import { nameOf, convRef, convKey, narrow, S } from '../state.js';
 import { closeThread } from '../conv.js';
 import { render } from './render.js';
 import { sizeLabel, fileTag, localUrl } from '../files.js';
+import { msgRef } from '../messages.js';
 
 /* 메시지마다 붙은 파일 목록 (크게 보기에서 앞뒤로 넘길 때 써요) */
 var REG = {};
@@ -73,6 +74,38 @@ document.addEventListener(
   },
   true,
 );
+
+/* 링크 미리보기 카드 (서버가 붙인 lp) · ids가 있으면 내 메시지라 숨기기 버튼 */
+function lpHTML(L, ids) {
+  return L.map(function (p) {
+    return (
+      '<div class="lp"><a class="lpt" href="' +
+      esc(p.u) +
+      '" target="_blank" rel="noopener"><span class="lps">' +
+      esc(p.s || '') +
+      '</span><b>' +
+      esc(p.t || p.u) +
+      '</b>' +
+      (p.d ? '<span class="lpd">' + esc(p.d) + '</span>' : '') +
+      '</a>' +
+      (p.i
+        ? '<a class="lpi" href="' +
+          esc(p.u) +
+          '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="' +
+          esc(p.i) +
+          '" alt="" loading="lazy" referrerpolicy="no-referrer"></a>'
+        : '') +
+      (ids
+        ? '<button class="lpx" data-act="lpoff"' +
+          ids +
+          ' aria-label="미리보기 숨기기" title="미리보기 숨기기">' +
+          ic('x') +
+          '</button>'
+        : '') +
+      '</div>'
+    );
+  }).join('');
+}
 
 /* 크게 보기 */
 function lbOpen(key, i) {
@@ -282,6 +315,14 @@ function filesPanelHTML() {
 
 /* 클릭 처리 (events.js) */
 function filesActs(a, b, id, v) {
+  if (a === 'lpoff') {
+    msgRef(id, b.getAttribute('data-rid') || '')
+      .update({ lpOff: true })
+      .catch(function (e) {
+        toast(errMsg(e));
+      });
+    return true;
+  }
   if (a === 'lb') {
     lbOpen(id, +v);
     return true;
@@ -307,4 +348,4 @@ function filesActs(a, b, id, v) {
   return false;
 }
 
-export { filesHTML, filesPanelHTML, filesActs, openFiles };
+export { lpHTML, filesHTML, filesPanelHTML, filesActs, openFiles };

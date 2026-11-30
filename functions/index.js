@@ -11,6 +11,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
+import { findUrls, fetchPreview } from './preview.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -122,13 +123,23 @@ async function sendTo(to, title, body, link, tag) {
   return res.successCount;
 }
 
+/* 링크 미리보기: 글에 링크가 있으면 페이지 정보를 읽어 메시지에 lp로 붙여요 (최대 2개) */
+async function addPreview(ref, m) {
+  if (!m || m.lp || m.lpOff || m.del) return;
+  const urls = findUrls(m.text, 2);
+  if (!urls.length) return;
+  const got = (await Promise.all(urls.map((u) => fetchPreview(u).catch(() => null)))).filter(Boolean);
+  if (got.length) await ref.update({ lp: got }).catch(() => {});
+}
+
 /* 채널 메시지 */
 export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async (ev) => {
   const m = ev.data && ev.data.data();
   if (!m || m.sys || m.del) return;
   const { cid, mid } = ev.params;
+  const lp = addPreview(ev.data.ref, m);
   const c = (await db.doc('channels/' + cid).get()).data();
-  if (!c) return;
+  if (!c) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
   const who = await nameOf(m.uid);
   const n = await deliver(
@@ -140,14 +151,16 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
     'c_' + cid,
   );
   logger.info('채널 알림', { cid, n });
+  await lp;
 });
 /* DM · 그룹 DM */
 export const onDmMsg = onDocumentCreated('dms/{did}/msgs/{mid}', async (ev) => {
   const m = ev.data && ev.data.data();
   if (!m || m.sys || m.del) return;
   const { did, mid } = ev.params;
+  const lp = addPreview(ev.data.ref, m);
   const d = (await db.doc('dms/' + did).get()).data();
-  if (!d) return;
+  if (!d) return lp;
   const users = await activeStaff(await usersByUid(d.m || []));
   const who = await nameOf(m.uid);
   const n = await deliver(
@@ -159,12 +172,14 @@ export const onDmMsg = onDocumentCreated('dms/{did}/msgs/{mid}', async (ev) => {
     'd_' + did,
   );
   logger.info('DM 알림', { did, n });
+  await lp;
 });
 /* 스레드 답글: 원래 글쓴이·답글 단 사람(ru)·나를 부른 사람 */
-async function onReply(k, cid, mid, rid, m) {
+async function onReply(k, cid, mid, rid, m, ref) {
   if (!m || m.del) return;
+  const lp = addPreview(ref, m);
   const conv = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid).get()).data();
-  if (!conv) return;
+  if (!conv) return lp;
   const root = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid + '/msgs/' + mid).get()).data() || {};
   const users = await activeStaff(k === 'c' ? await usersByEmail(conv.mem || []) : await usersByUid(conv.m || []));
   const who = await nameOf(m.uid);
@@ -184,12 +199,13 @@ async function onReply(k, cid, mid, rid, m) {
     'th_' + mid,
   );
   logger.info('스레드 알림', { cid, mid, n });
+  await lp;
 }
 export const onChannelReply = onDocumentCreated('channels/{cid}/msgs/{mid}/replies/{rid}', (ev) =>
-  onReply('c', ev.params.cid, ev.params.mid, ev.params.rid, ev.data && ev.data.data()),
+  onReply('c', ev.params.cid, ev.params.mid, ev.params.rid, ev.data && ev.data.data(), ev.data && ev.data.ref),
 );
 export const onDmReply = onDocumentCreated('dms/{did}/msgs/{mid}/replies/{rid}', (ev) =>
-  onReply('d', ev.params.did, ev.params.mid, ev.params.rid, ev.data && ev.data.data()),
+  onReply('d', ev.params.did, ev.params.mid, ev.params.rid, ev.data && ev.data.data(), ev.data && ev.data.ref),
 );
 
 /* ══ 예약 보내기 · 나중에 알려줘 (1분마다) ══

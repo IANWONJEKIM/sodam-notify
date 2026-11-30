@@ -3692,3 +3692,110 @@ body.dropping .thread {
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* ══ 링크 미리보기 ══ */
+.lp {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  max-width: 480px;
+  margin-top: 6px;
+  padding: 8px 10px 8px 12px;
+  border-left: 3px solid var(--line);
+  border-radius: 2px 8px 8px 2px;
+  background: var(--soft);
+}
+.lpt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.lpt:hover b {
+  text-decoration: underline;
+}
+.lps {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.lpt b {
+  font-size: 14px;
+  color: var(--accent-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lpd {
+  font-size: 13px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lpi {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+}
+.lpi img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lpx {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  display: none;
+  place-items: center;
+}
+.lp:hover .lpx,
+.m.act .lpx {
+  display: grid;
+}
+.lpx .ic {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 899px) {
+  .lpx {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    top: -4px;
+    right: -4px;
+  }
+  .lpi {
+    width: 64px;
+    height: 64px;
+  }
+}
+/* 숨기기 버튼: 사진 위에 겹쳐도 잘 보이게 (보이는 원 24px, 누르는 곳 36px) */
+.lpx::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  z-index: -1;
+}
+.lpx {
+  z-index: 1;
+}
