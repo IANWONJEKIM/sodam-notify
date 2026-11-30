@@ -45,6 +45,27 @@ service cloud.firestore {
         allow write: if false;
       }
     }
+    // STOCK 발주: 발주 담당 = 관리자 + MD 팀
+    function isOrderer() { return isAdmin() || (isStaff() && 'MD' in get(staffPath()).data.get('teams', [])); }
+    // 발주 요청: 직원 누구나 '진행 중(open)'으로 요청 · 요청한 사람은 발주 전까지 수량·메모 고치기(확인이 풀려요)·취소
+    //           확인·발주 변경·발주 불가·발주 완료는 발주 담당만
+    match /oreq/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid && request.resource.data.st == 'open'
+        && request.resource.data.keys().hasOnly(['ch', 'lines', 'memo', 'st', 'by', 'at'])
+        && request.resource.data.lines is list && request.resource.data.lines.size() > 0 && request.resource.data.lines.size() <= 100
+        && request.resource.data.get('memo', '').size() <= 300;
+      allow update: if isOrderer()
+        || (isStaff() && resource.data.by == request.auth.uid && resource.data.st in ['open', 'checked']
+            && request.resource.data.st == 'open' && onlyKeys(['lines', 'memo', 'edits', 'st', 'chkBy', 'chkAt'])
+            && request.resource.data.lines.size() > 0 && request.resource.data.lines.size() <= 100);
+      allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid && resource.data.st in ['open', 'checked']);
+    }
+    // 발주서(엑셀에서 읽은 줄): 직원 읽기 · 발주 담당만 올리고 고치기 (검수는 다음 단계에서)
+    match /po/{id} {
+      allow read: if isStaff();
+      allow write: if isOrderer();
+    }
     // STOCK: 상품별 최소 재고·유통기한·메모 (직원 누구나, 고친 사람=나)
     match /stockx/{pid} {
       allow read: if isStaff();

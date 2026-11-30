@@ -10,6 +10,7 @@ import { S, UN, narrow } from './state.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
+import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
 var ON = false,
@@ -27,7 +28,7 @@ var FILTERS = [
   ['exp', '유통기한 임박'],
 ];
 var SORTS = [
-  ['urg', '급한 순'],
+  ['urg', '부족한 순'],
   ['sold', '많이 팔린 순'],
   ['qty', '재고 많은 순'],
   ['name', '이름 순'],
@@ -106,6 +107,7 @@ function startStock() {
     }, noop),
   );
   loadSales();
+  startOrder(UN, soon);
 }
 function soon() {
   if (S.tab === 'stock') render();
@@ -227,7 +229,7 @@ function hit(it, q) {
     .every((w) => t.indexOf(w) >= 0);
 }
 function rank(it, c) {
-  /* 급한 순: 품절 → 최소 재고 아래 → 남은 날 적은 순 → 나머지 */
+  /* 부족한 순: 품절 → 최소 재고 아래 → 다 팔리기까지 남은 날 적은 순 → 나머지 */
   var r = it.m && it.q <= 0 ? 0 : c.min && it.q <= c.min ? 1 : 2;
   return [r, isFinite(c.left) ? c.left : 1e9];
 }
@@ -276,17 +278,50 @@ function stockHTML() {
     K.opened = true;
     pull();
   }
+  var ob = orderBadge(),
+    tabs =
+      '<div class="stsub"><button class="chip" data-act="stsub" data-v="list" aria-pressed="' +
+      (K.sub !== 'order') +
+      '">상품</button><button class="chip" data-act="stsub" data-v="order" aria-pressed="' +
+      (K.sub === 'order') +
+      '">발주' +
+      (ob ? ' <b class="cnt">' + ob + '</b>' : '') +
+      '</button></div>';
+  if (K.sub === 'order')
+    return (
+      '<div class="top"><h2>' +
+      ic('box') +
+      '<span class="sttl"> STOCK</span></h2>' +
+      tabs +
+      '</div><div class="stwrap"><div class="stmain ord">' +
+      orderHTML() +
+      '</div></div>'
+    );
   if (K.sel && narrow()) return detailPage();
   var h =
     '<div class="top"><h2>' +
     ic('box') +
-    ' STOCK</h2><span class="sp"></span><span class="small muted stupd">' +
+    '<span class="sttl"> STOCK</span></h2>' +
+    tabs +
+    '<span class="sp"></span><span class="small muted stupd">' +
     (K.pulling ? '재고 새로 읽는 중…' : updLabel() ? '재고 기준 ' + updLabel() : '') +
     '</span><button class="btn sm ghost" data-act="stpull" aria-label="재고 새로 읽기"' +
     (K.pulling ? ' disabled' : '') +
     '>새로고침</button></div>';
   var res = resHTML();
-  h += '<div class="stwrap"><div class="stmain">' + toolbarHTML() + '<div id="stres">' + res + '</div></div>';
+  var cc = cartCount();
+  h +=
+    '<div class="stwrap"><div class="stmain">' +
+    toolbarHTML() +
+    '<div id="stres">' +
+    res +
+    '</div>' +
+    (cc
+      ? '<div class="stcart"><span>발주 요청에 담은 상품 <b>' +
+        cc +
+        '</b>개</span><button class="btn sm" data-act="stgoorder">요청 쓰기</button></div>'
+      : '') +
+    '</div>';
   if (!narrow())
     h +=
       '<aside class="stside">' +
@@ -506,6 +541,13 @@ function detailHTML() {
   });
   h +=
     '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">더하기</button></div></section>';
+  /* 발주 요청에 담기 */
+  h +=
+    '<section class="stsec"><p class="lbl">발주 요청</p><div class="row"><input class="inp stmin" type="number" inputmode="numeric" min="1" id="st-oq" value="' +
+    Math.max(1, (x.min || 0) - it.q > 0 ? (x.min || 0) - it.q : 1) +
+    '" aria-label="담을 수량"><button class="btn sm" data-act="stcart">발주 요청에 담기</button>' +
+    (cartCount() ? '<button class="btn sm ghost" data-act="stgoorder">담은 ' + cartCount() + '개 보기</button>' : '') +
+    '</div></section>';
   /* 메모 */
   h +=
     '<section class="stsec"><p class="lbl">메모</p><textarea class="inp" id="st-memo" rows="2" maxlength="300" placeholder="예: 창고 위 선반, 다음 입고 12/10">' +
@@ -529,6 +571,24 @@ function saveX(key, patch) {
 
 /* ── 클릭 ── */
 function stockActs(a, b, id, v) {
+  if (orderActs(a, b, id, v)) return true;
+  if (a === 'stsub') {
+    K.sub = v;
+    render();
+    return true;
+  }
+  if (a === 'stgoorder') {
+    K.sub = 'order';
+    orderGo('req');
+    return orderActs('onew', b, id, v);
+  }
+  if (a === 'stcart') {
+    var it0 = (K.items || []).filter((x) => x.key === K.sel)[0],
+      oq = Math.max(1, Math.round(+(document.getElementById('st-oq') || {}).value || 1));
+    if (it0) cartAdd(it0, oq);
+    render();
+    return true;
+  }
   if (a === 'stpull') {
     pull();
     render();
@@ -616,4 +676,28 @@ document.addEventListener('change', function (ev) {
 function stockOpened() {
   if (ON) pull();
 }
-export { stockHTML, stockActs, stockOpened, startStock };
+function invItems() {
+  return K.items;
+}
+/* 바코드(없으면 이름)로 재고 상품 찾기 */
+function findItem(b, n) {
+  var L = K.items || [],
+    bb = String(b || '').trim();
+  if (bb)
+    for (var i = 0; i < L.length; i++)
+      if (
+        String(L[i].b || '')
+          .split(/[,\s]+/)
+          .indexOf(bb) >= 0
+      )
+        return L[i];
+  var k = nn(n);
+  return L.filter((x) => x.nn === k)[0] || null;
+}
+/* 링크(#stock/order)로 들어올 때 */
+function stockGo(sub) {
+  S.tab = 'stock';
+  K.sub = sub === 'order' ? 'order' : 'list';
+  if (K.sub === 'order') orderGo('req');
+}
+export { stockHTML, stockActs, stockOpened, startStock, invItems, findItem, stockGo };

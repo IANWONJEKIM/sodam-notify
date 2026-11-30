@@ -471,3 +471,44 @@ export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
   );
   logger.info('휴무 결과 알림', { n });
 });
+
+/* ══ STOCK 발주 알림 ══ 새 요청 → 발주 담당(관리자·MD) · 변경·불가·완료 → 요청한 사람 (알림 시간과 상관없이) */
+async function ordererUids() {
+  const s = await db.collection('staff').get();
+  const emails = s.docs
+    .filter((d) => {
+      const x = d.data();
+      return x.active !== false && (x.admin === true || (x.teams || []).indexOf('MD') >= 0);
+    })
+    .map((d) => d.id);
+  if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
+  return Object.keys(await usersByEmail(emails));
+}
+function oreqTitle(o) {
+  const bs = [];
+  (o.lines || []).forEach((l) => {
+    const b = l.br || l.m || '';
+    if (b && bs.indexOf(b) < 0) bs.push(b);
+  });
+  return (bs.slice(0, 2).join(', ') || '발주 요청') + (bs.length > 2 ? ' 외' : '') + ' · ' + (o.lines || []).length + '품목';
+}
+export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
+  const o = ev.data && ev.data.data();
+  if (!o || o.st !== 'open') return;
+  const to = (await ordererUids()).filter((u) => u !== o.by);
+  const n = await sendTo(to, '🛒 발주 요청', oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''), APP + '#stock/order', 'oreq_' + ev.params.id);
+  logger.info('발주 요청 알림', { n });
+});
+export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev) => {
+  const a = ev.data.before.data(),
+    b = ev.data.after.data();
+  if (!b || !b.by) return;
+  let title = '';
+  if (a.st !== b.st && b.st === 'ordered') title = '✅ 발주했어요';
+  else if (a.st !== b.st && b.st === 'rejected') title = '⛔ 발주 불가';
+  else if ((b.changes || []).length > (a.changes || []).length) title = '✏️ 발주 수량이 바뀌었어요';
+  if (!title) return;
+  const why = b.st === 'rejected' ? b.rejWhy : title.indexOf('바뀌') >= 0 ? (b.changes[b.changes.length - 1] || {}).why : b.ordMemo;
+  const n = await sendTo([b.by], title, oreqTitle(b) + (why ? ' · ' + String(why).slice(0, 80) : ''), APP + '#stock/order', 'oreqd_' + ev.params.id);
+  logger.info('발주 결과 알림', { n });
+});

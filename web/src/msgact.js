@@ -1,5 +1,6 @@
 /* 메시지 다루기: 고정 · 나중에 보기 · 전달 · 링크 · 내 활동 기록 */
 import { openTask } from './tasks.js';
+import { stockGo } from './stock.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convKey, convRef, chan, dm, dmName, joined, S, LS } from './state.js';
@@ -173,12 +174,21 @@ function copyText(id, rid) {
 function readHash() {
   var h = location.hash || '',
     t = /^#t\/([^/]+)\/([^/]+)$/.exec(h); /* 업무 댓글 알림: #t/프로젝트/업무 */
+  var st = /^#stock(?:\/(order))?$/.exec(h); /* STOCK·발주 알림: #stock/order */
+  if (st) return { k: 'tool', tab: 'stock', sub: st[1] || '' };
   if (t) return { k: 'c', id: t[1], task: t[2] };
   var m = /^#m\/(c|d)\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/.exec(h);
   return m ? { k: m[1], id: m[2], mid: m[3], rid: m[4] || '' } : null;
 }
 function jump(t) {
   if (!t) return;
+  if (t.k === 'tool') {
+    S.pendJump = null;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    stockGo(t.sub);
+    render();
+    return;
+  }
   var c = t.k === 'c' ? chan(t.id) : dm(t.id);
   if (!c && !(t.k === 'd' ? S.loaded.dm : S.loaded.ch)) {
     S.pendJump = t; /* 목록이 아직 안 왔으면 오면 다시 */

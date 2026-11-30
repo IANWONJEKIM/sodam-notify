@@ -560,6 +560,48 @@ describe('STOCK', () => {
   });
 });
 
+describe('STOCK 발주', () => {
+  const req = (p, extra = {}) => ({
+    ch: '소담상회',
+    lines: [{ n: '머그컵', q: 2 }],
+    memo: '',
+    st: 'open',
+    by: p.uid,
+    at: 1,
+    ...extra,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'staff', 'md@sodam.test'), { name: 'MD', teams: ['MD'], active: true });
+      await setDoc(doc(db, 'oreq', 'r1'), req(P.a));
+    });
+  });
+  const md = { uid: 'uM', email: 'md@sodam.test' };
+  it('직원 누구나 진행 중으로 요청, 남의 이름·다른 상태는 안 돼요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.b), 'oreq', 'n1'), req(P.b)));
+    await assertFails(setDoc(doc(as(P.b), 'oreq', 'n2'), req(P.a)));
+    await assertFails(setDoc(doc(as(P.b), 'oreq', 'n3'), req(P.b, { st: 'ordered' })));
+    await assertFails(setDoc(doc(as(P.b), 'oreq', 'n4'), req(P.b, { lines: [] })));
+    await assertFails(setDoc(doc(as(P.stranger), 'oreq', 'n5'), req(P.stranger)));
+  });
+  it('요청한 사람은 발주 전까지 고치고 취소, 다른 직원은 못 해요', async () => {
+    await assertSucceeds(updateDoc(doc(as(P.a), 'oreq', 'r1'), { lines: [{ n: '머그컵', q: 3 }], memo: '급해요' }));
+    await assertFails(updateDoc(doc(as(P.a), 'oreq', 'r1'), { st: 'ordered' }));
+    await assertFails(updateDoc(doc(as(P.b), 'oreq', 'r1'), { memo: 'x' }));
+    await assertFails(deleteDoc(doc(as(P.b), 'oreq', 'r1')));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'oreq', 'r1')));
+  });
+  it('확인·발주 완료·발주서는 발주 담당(관리자·MD)만', async () => {
+    await assertSucceeds(updateDoc(doc(as(md), 'oreq', 'r1'), { st: 'checked', chkBy: md.uid }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'oreq', 'r1'), { st: 'ordered' }));
+    await assertFails(updateDoc(doc(as(P.a), 'oreq', 'r1'), { lines: [{ n: '머그컵', q: 9 }] }));
+    await assertSucceeds(setDoc(doc(as(md), 'po', 'p1'), { title: '발주서', lines: [] }));
+    await assertFails(setDoc(doc(as(P.b), 'po', 'p2'), { title: '발주서', lines: [] }));
+    await assertSucceeds(getDoc(doc(as(P.b), 'po', 'p1')));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

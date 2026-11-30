@@ -143,7 +143,11 @@
   - `inv/meta` {cols(INV_COLS), n, chunks, hash, upd, src, at, pull} + `inv/meta/rows/{i}` {j}: 서버 `buildInv`가 재고 시트 + 상품 DB(제조사=브랜드, 상품 ID로) + 셀러관리(업체명, 상품명으로)를 **정해진 모양**으로 (sheetparse.normStock). 화면은 이것만 읽음 → 나중에 포스 API로 바꿔도 서버만 고치면 됨.
   - 판매 = `sales/{날짜}.prods` 상품명으로 맞춤. `stockx/{상품ID}` {min, exp[{d,q,memo}], memo, by, at} 직원 누구나(규칙+테스트).
   - 예전 워크툴 옮김: 최소 재고 34개(0은 뺌)·끝나지 않은 유통기한 120개 → 상품 140개 (바코드로, 못 맞춘 것 0). stockhold(잠깐 빼기) 4개는 안 옮김.
-- 순서: 데이터 연동 ✅ → 1) 캘린더+할 일 ✅ → 2) STOCK 1단계 ✅ (다음: 발주 → 입고·검수·이슈·로스) → 2) STOCK(한 목록+필터) → 3) VMD(구역 등급·ABC·'무엇을 어디로' 지시) → 4) BOARD
+- ✅ STOCK 2단계 발주(2026-12-01, `web/src/order.js`): STOCK 위 [상품 | 발주] · 발주 안 [발주 요청 | 발주서 | 히스토리]. 상품 상세 "발주 요청에 담기"(담기 = 이 기기 localStorage) → 요청 쓰기(구분 소담상회·소담이츠·로컬팝업·기타 행사, 상품 찾아 담기, 목록에 없는 상품 직접, 메모).
+  - **발주 담당 = 관리자 + MD 팀**(규칙 isOrderer): 내용 확인 · 발주 변경(수량+사유, q0 남김) · 발주 불가(사유)·취소 · 엑셀 발주서 올리기(SheetJS CDN, 머리글·열 자동 맞춤, 업체명·입고 예정일 읽기, 관련 요청 자동 선택 → 발주 완료) · 발주서 지우기. 요청한 사람: 발주 전까지 수정(확인 풀림)·취소.
+  - `oreq/{id}` {ch, lines[{id,n,b,br,q,q0,x}], memo, st open|checked|ordered|rejected, by, at, chkBy/At, changes[], edits[], rejWhy/By/At, prevSt, poId, poTitle, ordMemo, ordBy, ordAt} · `po/{id}` {ch,title,vendor,file,date,eta,memo,phone,email,lines[{id,n,b,o,m,e,p,q,got,st}],st open|checking|issue|wait|done,by,at}. 알림: onOreq(새 요청→담당) · onOreqUpd(변경·불가·완료→요청자), 링크 `#stock/order`.
+  - 예전 워크툴 옮김: 발주 요청 47 · 발주서 118(줄 283, 상품 ID 238 맞춤) · 같은 문서 id. 앱 계정이 없는 사람(OM·영·JI UNG·inbornguy·Jin)은 `byN` 등 이름으로 보여 줌. 엑셀 속 상품 사진은 아직 안 옮김.
+- 순서: 데이터 연동 ✅ → 1) 캘린더+할 일 ✅ → 2) STOCK 1·2단계 ✅ (다음: 입고·검수·이슈·로스) → 2) STOCK(한 목록+필터) → 3) VMD(구역 등급·ABC·'무엇을 어디로' 지시) → 4) BOARD
 아티팩트를 참고해서 조금 더 발전된 버전으로 만든다(원제님). 기존 아티팩트 데이터는 옮길 때 함께 이전.
 1. 📅 캘린더(홈 안) = 근무표 + 휴무 신청 + 매장 이벤트. 월 달력, 날짜 누르면 이벤트·근무자·휴무 신청자, 각자 휴무 신청/취소, 관리자가 근무표·이벤트 작성. "오늘 근무·휴무" 띠는 넣지 않음(원제님). 근무표의 휴게 조·캡틴은 필요하면 나중에.
 2. 업무 지시(프로젝트 할 일 보드와 합치기)
