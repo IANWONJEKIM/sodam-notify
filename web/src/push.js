@@ -65,6 +65,7 @@ function enablePush(quiet) {
           if (!t) throw new Error('토큰을 받지 못했어요');
           S.pushOn = true;
           S.pushTok = t;
+          foreground(r[1], r[0]);
           try {
             localStorage.setItem('sodam.push', hash(t));
           } catch (e) {}
@@ -124,5 +125,31 @@ if ('serviceWorker' in navigator)
     var i = d.link.indexOf('#');
     if (i >= 0) location.hash = d.link.slice(i);
   });
+
+/* 앱 탭이 화면에 떠 있을 때 온 알림 (PC에서 탭을 열어 둔 채 다른 창을 쓰는 경우)
+   - 앱 창을 보고 있지 않으면(다른 창·다른 프로그램) → 알림을 띄워요 (슬랙 PC 앱처럼)
+   - 앱 창을 보고 있으면서 바로 그 대화를 보는 중이면 → 생략
+   - 앱 창을 보고 있지만 다른 대화면 → 띄워요 */
+var FG = false;
+function sameConv(link) {
+  var m = /#m\/(c|d)\/([^/]+)/.exec(link || '');
+  return !!(m && S.view && S.view.k === m[1] && S.view.id === m[2]);
+}
+function foreground(msg, reg) {
+  if (FG) return;
+  FG = true;
+  msg.onMessage(function (p) {
+    var d = (p && p.data) || {};
+    if (document.hasFocus() && !document.hidden && sameConv(d.link)) return;
+    reg.showNotification(d.title || '소담상회', {
+      body: d.body || '',
+      icon: '../icon-192.png',
+      badge: '../icon-192.png',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      data: { link: d.link || './' },
+    });
+  });
+}
 
 export { pushState, enablePush, disablePush, refreshPush };
