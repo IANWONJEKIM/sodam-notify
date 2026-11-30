@@ -34,6 +34,7 @@ function stopConv() {
 }
 function openConv(v) {
   stopConv();
+  S.urg = false; /* 그래도 알리기는 그 DM에서 한 번만 */
   if (v.k === 'c') {
     var c = chan(v.id);
     if (c && c.kind === 'proj' && !v.tab) v.tab = unread('c_' + c.id, c) ? 'chat' : 'task';

@@ -3686,3 +3686,9 @@ body.dropping .thread {
   border-color: var(--side-line);
   min-height: 36px;
 }
+/* 휴대폰: 보내기 길게 누를 때 글자 선택·복사 메뉴가 뜨지 않게 */
+.cbox .send {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

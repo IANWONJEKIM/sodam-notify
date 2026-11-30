@@ -240,6 +240,11 @@ function forward(target, note) {
         at: src.at || null,
       },
     };
+  /* 사진·파일도 같이 전달 (같은 파일을 가리켜요) */
+  if (src.files && src.files.length) {
+    m.files = src.files;
+    m.hasF = true;
+  }
   S.fwd = null;
   ref
     .collection('msgs')
