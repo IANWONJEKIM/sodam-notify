@@ -119,6 +119,11 @@
 - 루트 아이콘(소담상회 앱)이 `/app/`을 열도록 전환 — 직원들 재설치 불필요하게.
 
 ### 5. 매장 도구 옮기기 — 2단계 다음 (자리는 탭으로 이미 만들어 둠)
+원제님 방향(2026-11-30): 기존 아티팩트를 그대로 옮기지 않고 다시 설계한다. 상품화(다른 기업도 쓰는 앱)까지 염두에 둔다.
+- 기존 아티팩트: 워크툴 R8UVAgDG69jYDSNshtKEDw(오늘·STOCK·발주·입고·이슈·VMD·관리자) · 대시보드 J5v57R5ZDsLMVSRqUr3pmR · 근무표 4GuojiaKgBg1iZv7UyuajP · 휴무 신청 Cqe1jk9L866EzQUbr9WfqZ (claude.ai/artifact/…)
+- 데이터 출처(구글 시트): 상품 DB 1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y · 셀러관리 보드 1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU(둘 다 읽기만) · 실시간 재고 1d2Pgcqbzd1VPB_pBpbkBTIWItr2C4dzDnbQ7NdD7hsA · 실시간 매출(토스 포스 플러그인) 1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY · 날씨 1_uB-b1sq9GH4ZwRynQjVpE669R4WDTSqtidI1f8jSG8 · 방문자 DB 1fcspHHwyzJNYxdhMu-ZlwG-hebZ9FfipBRR8IlOpjoY. 지금 아티팩트는 원제님 화면이 열려 있을 때만 시트를 읽음 → 새 앱은 서버가 늘 가져오게.
+- 결정: 캘린더에서 직급(매니저·리더·스태프)과 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30).
+- 순서 제안: 0) 회사(워크스페이스) 단위 구조 + 데이터 통로 → 1) 캘린더+할 일 → 2) STOCK(한 목록+필터) → 3) VMD(구역 등급·ABC·'무엇을 어디로' 지시) → 4) BOARD
 아티팩트를 참고해서 조금 더 발전된 버전으로 만든다(원제님). 기존 아티팩트 데이터는 옮길 때 함께 이전.
 1. 📅 캘린더(홈 안) = 근무표 + 휴무 신청 + 매장 이벤트. 월 달력, 날짜 누르면 이벤트·근무자·휴무 신청자, 각자 휴무 신청/취소, 관리자가 근무표·이벤트 작성. "오늘 근무·휴무" 띠는 넣지 않음(원제님). 근무표의 휴게 조·캡틴은 필요하면 나중에.
 2. 업무 지시(프로젝트 할 일 보드와 합치기)
