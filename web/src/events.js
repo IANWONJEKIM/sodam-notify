@@ -1,5 +1,6 @@
 /* 입력 · 클릭 */
 import { calActs } from './cal.js';
+import { stockActs, stockOpened } from './stock.js';
 import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
@@ -489,6 +490,7 @@ document.addEventListener('click', function (ev) {
   if (schedActs(a, b, id, v)) return;
   if (connActs(a, b, id, v)) return;
   if (calActs(a, b, id, v)) return;
+  if (stockActs(a, b, id, v)) return;
   if (a === 'attach') {
     openPicker(v);
     return;
@@ -588,6 +590,7 @@ function msgActs(a, b, id, rid, v) {
   if (a === 'tabgo') {
     if (S.tab === 'act' && v !== 'act') S.actPrev = null;
     S.tab = v;
+    if (v === 'stock') stockOpened();
     if (v === 'act') {
       S.actPrev = actSeenAt(); /* 이번에 본 것 전까지만 '새 활동'으로 보여요 */
       actSeen();

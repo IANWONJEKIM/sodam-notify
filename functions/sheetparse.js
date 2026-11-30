@@ -176,3 +176,87 @@ export function parseSales(orderRows, lineRows) {
   });
   return days;
 }
+
+/* ── 재고 → 정해진 모양 (화면은 이것만 읽어요 · 나중에 포스 API로 바꿔도 이 모양 그대로) ──
+   한 줄 = [상품ID, 이름, 바코드, 옵션, 카테고리, 재고, 판매가, 재고관리(1|0), 최종변경, 브랜드, 업체]
+   브랜드 = 상품 DB '제조사'(상품 ID로) · 업체 = 셀러관리 '업체명'(상품명으로) */
+export const INV_COLS = ['id', 'n', 'b', 'o', 'c', 'q', 'p', 'm', 't', 'br', 'v'];
+function colIdx(cols, names) {
+  for (const nm of names) {
+    const i = cols.findIndex((c) => String(c || '').replace(/\s+/g, '') === nm.replace(/\s+/g, ''));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+const normName = (s) =>
+  String(s || '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+export function normStock(stock, pdb, seller) {
+  const sc = stock.cols,
+    S = {
+      id: colIdx(sc, ['상품 ID', '상품ID']),
+      n: colIdx(sc, ['상품명', '상품이름']),
+      b: colIdx(sc, ['바코드']),
+      o: colIdx(sc, ['옵션']),
+      c: colIdx(sc, ['카테고리']),
+      q: colIdx(sc, ['현재 재고', '재고']),
+      p: colIdx(sc, ['판매가', '가격']),
+      m: colIdx(sc, ['재고 관리']),
+      t: colIdx(sc, ['재고 최종 변경 시각']),
+      u: colIdx(sc, ['갱신 시각']),
+    };
+  if (S.n < 0 || S.q < 0) throw new Error("재고 시트에 '상품명'·'현재 재고' 칸이 필요해요");
+  const brand = {};
+  if (pdb) {
+    const pi = colIdx(pdb.cols, ['상품 ID']),
+      pm = colIdx(pdb.cols, ['제조사']),
+      pn = colIdx(pdb.cols, ['상품이름']);
+    pdb.rows.forEach((r) => {
+      const br = pm >= 0 ? String(r[pm] || '').trim() : '';
+      if (!br) return;
+      if (pi >= 0 && /^\d+$/.test(String(r[pi] || '').trim())) brand['i' + String(r[pi]).trim()] = br;
+      if (pn >= 0 && r[pn]) brand['n' + normName(r[pn])] = br;
+    });
+  }
+  const vend = {};
+  if (seller) {
+    const vn = colIdx(seller.cols, ['업체명']),
+      vb = colIdx(seller.cols, ['브랜드명']),
+      vp = colIdx(seller.cols, ['상품명']);
+    seller.rows.forEach((r) => {
+      if (vp < 0 || !r[vp]) return;
+      vend[normName(r[vp])] = [vn >= 0 ? String(r[vn] || '').trim() : '', vb >= 0 ? String(r[vb] || '').trim() : ''];
+    });
+  }
+  const g = (r, i) => (i >= 0 && r[i] != null ? String(r[i]).trim() : '');
+  const num = (v) => {
+    const x = parseFloat(String(v || '').replace(/[,\s원]/g, ''));
+    return isFinite(x) ? x : 0;
+  };
+  let upd = '';
+  const out = stock.rows
+    .filter((r) => g(r, S.n))
+    .map((r) => {
+      const id = g(r, S.id),
+        n = g(r, S.n),
+        k = normName(n),
+        sv = vend[k] || ['', ''],
+        u = g(r, S.u);
+      if (u > upd) upd = u;
+      return [
+        id,
+        n,
+        g(r, S.b),
+        g(r, S.o),
+        g(r, S.c),
+        num(g(r, S.q)),
+        num(g(r, S.p)),
+        g(r, S.m).toUpperCase() === 'N' ? 0 : 1,
+        g(r, S.t),
+        brand['i' + id] || brand['n' + k] || sv[1] || '',
+        sv[0],
+      ];
+    });
+  return { rows: out, upd };
+}

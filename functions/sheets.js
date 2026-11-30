@@ -5,11 +5,12 @@
    - conn/{key}        {sheetId, title, tab, at, n, err, by}  · 관리자만
    - tables/{key}      {cols, n, chunks, at, hash, title, tab} · 직원 읽기
      tables/{key}/rows/{i} {j: JSON(1,000줄)}
+   - inv/meta {cols, n, chunks, hash, upd(시트 갱신 시각), src, at, pull} + inv/meta/rows/{i} {j}: 재고를 정해진 모양으로 (STOCK 화면은 이것만 읽어요)
    - sales/{YYYY-MM-DD} 하루 매출 요약 (sheetparse.parseSales) · tables/sales {at, last, days, h{날짜:지문}} */
 import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { sheetIdOf, tableOf, parseSales, hashOf } from './sheetparse.js';
+import { sheetIdOf, tableOf, parseSales, hashOf, normStock, INV_COLS } from './sheetparse.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
 export function dataPath(p) {
@@ -178,6 +179,40 @@ async function syncSales(c) {
   return ks.length;
 }
 
+/* 저장해 둔 표 읽기 */
+async function readTable(key) {
+  const m = (await dref('tables/' + key).get()).data();
+  if (!m) return null;
+  let rows = [];
+  for (let i = 0; i < (m.chunks || 0); i++) {
+    const d = (await dref('tables/' + key + '/rows/' + i).get()).data();
+    if (d) rows = rows.concat(JSON.parse(d.j));
+  }
+  return { cols: m.cols || [], rows };
+}
+/* 재고 → inv (브랜드·업체를 붙여 정해진 모양으로 · 바뀐 때만 줄을 씀) */
+export async function buildInv() {
+  const [st, pdb, sel] = await Promise.all([readTable('stock'), readTable('pdb'), readTable('seller')]);
+  if (!st) return 0;
+  const { rows, upd } = normStock(st, pdb, sel);
+  const chunks = [];
+  for (let i = 0; i < rows.length; i += 1000) chunks.push(rows.slice(i, i + 1000));
+  const h = hashOf(rows);
+  const meta = dref('inv/meta');
+  const old = (await meta.get()).data() || {};
+  const b = getFirestore().batch();
+  if (old.hash !== h) {
+    chunks.forEach((c, i) => b.set(dref('inv/meta/rows/' + i), { j: JSON.stringify(c) }));
+    for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(dref('inv/meta/rows/' + i));
+  }
+  b.set(
+    meta,
+    { cols: INV_COLS, n: rows.length, chunks: chunks.length, hash: h, upd, src: 'sheet', at: FieldValue.serverTimestamp() },
+    { merge: true },
+  );
+  await b.commit();
+  return rows.length;
+}
 /* 하나 가져오기 (연동 문서에 결과·오류 남김) */
 export async function syncOne(key) {
   const ref = dref('conn/' + key);
@@ -185,6 +220,7 @@ export async function syncOne(key) {
   if (!c || !c.sheetId) return null;
   try {
     const n = key === 'sales' ? await syncSales(c) : await syncTable(key, c);
+    if (key === 'stock' || key === 'pdb' || key === 'seller') await buildInv();
     await ref.update({ at: FieldValue.serverTimestamp(), n, err: '' });
     return { ok: true, n };
   } catch (e) {

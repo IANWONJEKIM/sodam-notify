@@ -4884,3 +4884,320 @@ body.dropping .thread {
     min-height: 44px;
   }
 }
+/* ══ 📦 STOCK ══ */
+.stupd {
+  white-space: nowrap;
+}
+.stwrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.stmain {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  padding: 12px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stside {
+  flex: none;
+  width: 400px;
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 14px 16px 40px;
+}
+.stsel0 {
+  margin-top: 40px;
+  text-align: center;
+}
+.sttool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stq {
+  width: 100%;
+  font-size: 16px;
+}
+.stsel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.stsel .inp {
+  width: 100%;
+  min-width: 0;
+}
+.stf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stf .chip {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 13.5px;
+}
+.stf .chip b {
+  font-weight: 700;
+  margin-left: 2px;
+}
+.stf .chip.f-out b {
+  color: var(--bad);
+}
+.stf .chip.f-soon b,
+.stf .chip.f-min b,
+.stf .chip.f-exp b {
+  color: var(--warn);
+}
+.stf .chip[aria-pressed='true'] b {
+  color: inherit;
+}
+.stcnt {
+  margin: 4px 0 0;
+}
+.sth,
+.str {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 44px 84px;
+  gap: 8px;
+  align-items: center;
+}
+.sth {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sth span:not(:first-child) {
+  text-align: right;
+}
+.str {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  min-height: 44px;
+  padding: 4px 6px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.str:hover {
+  background: var(--soft);
+}
+.str.on {
+  background: var(--accent-soft);
+}
+.stn {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.stn b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.stn small {
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stqn,
+.sts {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.stqn.zero {
+  color: var(--bad);
+}
+.sts {
+  font-weight: 500;
+}
+.sts i {
+  font-style: normal;
+  color: var(--muted);
+}
+.stst {
+  text-align: right;
+  white-space: nowrap;
+}
+.stb {
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.stb.out {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+.stb.soon,
+.stb.min {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+.stb.dead {
+  background: var(--soft);
+  color: var(--muted);
+}
+.stl {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.stmore {
+  align-self: center;
+  margin-top: 8px;
+  min-height: 44px;
+}
+.stempty {
+  padding: 30px 0;
+  text-align: center;
+}
+.std {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stdn {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.stdn small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.stdm {
+  margin: 0;
+}
+.bcd b {
+  color: var(--ink);
+  font-weight: 800;
+}
+.stkpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.stkpi > div {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+}
+.stkpi span {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.stkpi b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.stkpi b.bad,
+.stex b.bad {
+  color: var(--bad);
+}
+.stex b.warn {
+  color: var(--warn);
+}
+.stspark {
+  width: 100%;
+  height: 72px;
+  display: block;
+}
+.stspark rect {
+  fill: var(--accent-hi);
+}
+.stspark text {
+  font-size: 10px;
+  fill: var(--muted);
+}
+.stsec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.stsec .lbl {
+  margin: 0;
+}
+.stmin {
+  width: 96px;
+}
+.stex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.stexadd .inp {
+  width: auto;
+  flex: 1 1 120px;
+}
+.stdp {
+  max-width: none;
+}
+@media (max-width: 899px) {
+  .stmain {
+    padding: 10px 12px calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  .stsel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stsel .inp {
+    font-size: 14px !important;
+    padding: 8px 6px;
+  }
+  .sth,
+  .str {
+    grid-template-columns: minmax(0, 1fr) 40px 34px 70px;
+    gap: 6px;
+  }
+  .stn {
+    flex-direction: row;
+  }
+  .stn small {
+    display: none;
+  }
+  .stf {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stf .chip {
+    flex: none;
+    min-height: 40px;
+  }
+  .stkpi b {
+    font-size: 18px;
+  }
+  .stupd {
+    display: none;
+  }
+}
+.str {
+  width: 100%;
+}
+#stres {
+  display: flex;
+  flex-direction: column;
+}

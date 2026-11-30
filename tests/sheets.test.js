@@ -1,6 +1,6 @@
 // 시트 연동: 링크 → ID, 표 머리글, 실시간 매출 하루 요약 (functions/sheetparse.js)
 import { describe, it, expect } from 'vitest';
-import { sheetIdOf, tableOf, parseSales, cellDate, hashOf } from '../functions/sheetparse.js';
+import { sheetIdOf, tableOf, parseSales, cellDate, hashOf, normStock } from '../functions/sheetparse.js';
 
 describe('시트 연동', () => {
   it('시트 링크에서 ID를 뽑아요', () => {
@@ -44,5 +44,50 @@ describe('시트 연동', () => {
     expect(d.cats['벨리곰']).toBeTruthy();
     expect(d.hours[14]).toEqual([10000, 1]);
     expect(d.multi).toBe(1);
+  });
+});
+
+describe('재고 → 정해진 모양', () => {
+  it('브랜드(상품 DB 제조사)·업체(셀러관리)를 붙이고 숫자로 바꿔요', () => {
+    const stock = {
+      cols: [
+        '상품 ID',
+        '상품명',
+        '바코드',
+        '옵션',
+        '카테고리',
+        '현재 재고',
+        '판매가',
+        '재고 관리',
+        '재고 최종 변경 시각',
+        '갱신 시각',
+      ],
+      rows: [
+        ['11', '머그컵 그린', '880123', '', 'LIVING', '3', '12,000', 'Y', '2026-11-29 10:00', '2026-11-30 23:01:54'],
+        ['12', '키링', '880456', '', 'ACC', '0', '5000', 'N', '', '2026-11-30 23:01:54'],
+      ],
+    };
+    const pdb = { cols: ['상품 ID', '상품이름', '제조사'], rows: [['11', '머그컵 그린', '소담공방']] };
+    const seller = { cols: ['업체명', '브랜드명', '상품명'], rows: [['배추상회', '복온당', '키링']] };
+    const r = normStock(stock, pdb, seller);
+    expect(r.upd).toBe('2026-11-30 23:01:54');
+    expect(r.rows[0]).toEqual([
+      '11',
+      '머그컵 그린',
+      '880123',
+      '',
+      'LIVING',
+      3,
+      12000,
+      1,
+      '2026-11-29 10:00',
+      '소담공방',
+      '',
+    ]);
+    expect(r.rows[1].slice(5, 8)).toEqual([0, 5000, 0]);
+    expect(r.rows[1].slice(9)).toEqual(['복온당', '배추상회']);
+  });
+  it('필요한 칸이 없으면 알려 줘요', () => {
+    expect(() => normStock({ cols: ['a'], rows: [] })).toThrow();
   });
 });

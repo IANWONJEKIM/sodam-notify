@@ -38,6 +38,7 @@ function render() {
   if (!narrow() && S.pane === 'list' && S.view) S.pane = 'conv';
   /* 매장 도구 탭(STOCK·VMD·BOARD): 목록 없이 화면 전체 · 휴대폰은 아래 탭을 같이 */
   if (isTool()) {
+    var sct = keepScroll();
     app.innerHTML =
       '<div class="shell tool" data-pane="tool">' +
       (narrow() ? '' : topHTML() + railHTML()) +
@@ -45,6 +46,7 @@ function render() {
       toolHTML(S.tab) +
       (narrow() ? botHTML() : '') +
       '</main></div>';
+    sct();
     renderOverlay();
     return;
   }
@@ -100,12 +102,12 @@ function keepScroll() {
   var key = vkey(),
     pos = {};
   if (key === SCK)
-    document.querySelectorAll('#app .page, #app .side').forEach(function (p, i) {
+    document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       if (p.scrollTop) pos[p.className + '#' + i] = p.scrollTop;
     });
   SCK = key;
   return function () {
-    document.querySelectorAll('#app .page, #app .side').forEach(function (p, i) {
+    document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       var t = pos[p.className + '#' + i];
       if (t) p.scrollTop = t;
     });
@@ -113,7 +115,7 @@ function keepScroll() {
 }
 function vkey() {
   var v = S.view;
-  return v ? [v.k, v.id, v.tab, S.thread, S.task, S.cf && S.cf._t, S.cv && S.cvEdit].join('|') : '';
+  return [S.tab, v && v.k, v && v.id, v && v.tab, S.thread, S.task, S.cf && S.cf._t, S.cv && S.cvEdit].join('|');
 }
 /* 다시 그려도 쓰던 글이 지워지지 않게 */
 var CK = [

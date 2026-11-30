@@ -534,6 +534,32 @@ describe('시트 연동 데이터', () => {
   });
 });
 
+describe('STOCK', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'inv', 'meta'), { n: 1, chunks: 1 });
+      await setDoc(doc(db, 'inv', 'meta', 'rows', '0'), { j: '[]' });
+    });
+  });
+  it('재고는 직원만 읽고 아무도 앱에서 못 써요', async () => {
+    await assertSucceeds(getDoc(doc(as(P.a), 'inv', 'meta')));
+    await assertSucceeds(getDocs(collection(as(P.a), 'inv', 'meta', 'rows')));
+    await assertFails(getDoc(doc(as(P.stranger), 'inv', 'meta')));
+    await assertFails(setDoc(doc(as(P.boss), 'inv', 'meta'), { n: 2 }));
+  });
+  it('최소 재고·유통기한은 직원 누구나, 정해진 칸만', async () => {
+    const ok = { min: 3, exp: [{ d: '2026-12-31', q: 2 }], memo: '창고 위', by: P.a.uid, at: 1 };
+    await assertSucceeds(setDoc(doc(as(P.a), 'stockx', '123'), ok));
+    await assertSucceeds(getDoc(doc(as(P.b), 'stockx', '123')));
+    await assertFails(setDoc(doc(as(P.a), 'stockx', '124'), { ...ok, by: P.b.uid }));
+    await assertFails(setDoc(doc(as(P.a), 'stockx', '125'), { ...ok, min: -1 }));
+    await assertFails(setDoc(doc(as(P.a), 'stockx', '126'), { ...ok, x: 1 }));
+    await assertFails(setDoc(doc(as(P.stranger), 'stockx', '127'), { min: 1, by: P.stranger.uid }));
+    await assertSucceeds(deleteDoc(doc(as(P.b), 'stockx', '123')));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

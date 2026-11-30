@@ -3,6 +3,7 @@
    - STOCK·VMD·BOARD는 워크툴·성과 대시보드를 옮겨 올 매장 도구 화면이에요.
    PC는 맨 왼쪽 좁은 세로 막대, 휴대폰은 아래 탭 막대 */
 import { schedListHTML } from '../sched.js';
+import { stockHTML } from '../stock.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
@@ -29,6 +30,7 @@ function isTool(t) {
   return !!TOOLS[t || S.tab];
 }
 function toolHTML(t) {
+  if (t === 'stock') return stockHTML();
   var x = TOOLS[t];
   return (
     '<div class="top"><h2>' +

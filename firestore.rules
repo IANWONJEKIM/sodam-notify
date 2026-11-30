@@ -36,6 +36,26 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if false;
     }
+    // STOCK: 재고(정해진 모양, 서버가 씀) · 직원 읽기만
+    match /inv/{d} {
+      allow read: if isStaff();
+      allow write: if false;
+      match /rows/{i} {
+        allow read: if isStaff();
+        allow write: if false;
+      }
+    }
+    // STOCK: 상품별 최소 재고·유통기한·메모 (직원 누구나, 고친 사람=나)
+    match /stockx/{pid} {
+      allow read: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(['min', 'exp', 'memo', 'by', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && (!('min' in request.resource.data) || (request.resource.data.min is number && request.resource.data.min >= 0 && request.resource.data.min <= 99999))
+        && (!('exp' in request.resource.data) || (request.resource.data.exp is list && request.resource.data.exp.size() <= 30))
+        && (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 300));
+      allow delete: if isStaff();
+    }
 
     // 캘린더: 근무 명단·근무 종류·휴게 규칙·매장 이벤트(cal/*), 월별 근무 배치·휴게조(shifts/{YYYY-MM})
     // 직원은 보기만, 관리자만 고쳐요

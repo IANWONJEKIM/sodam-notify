@@ -1,0 +1,619 @@
+/* 📦 STOCK 1단계 · 상품 목록 (2026-11-30)
+   - 재고: inv/meta + inv/meta/rows/{i} (서버가 시트·나중엔 포스에서 정해진 모양으로 · 줄 = INV_COLS)
+     STOCK을 열 때마다 서버 stockNow 가 시트를 다시 읽어요(1분 안 중복은 한 번)
+   - 판매: sales/{날짜}.prods{상품명: [금액, 수량, 카테고리]} 최근 30일
+   - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
+   데이터 위치는 store.js dataPath() 한 곳에서 */
+import { fns, firebase } from './firebase.js';
+import { esc, toast, errMsg } from './util.js';
+import { S, UN, narrow } from './state.js';
+import { dref, dcol } from './store.js';
+import { render } from './ui/render.js';
+import { ic } from './ui/icons.js';
+
+var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
+var ON = false,
+  CU = [];
+var WD = ['일', '월', '화', '수', '목', '금', '토'];
+var SOON = 7; /* 곧 품절: 남은 날 7일 안 */
+var EXP_SOON = 30; /* 유통기한 임박: 30일 안 */
+var PAGE = 150;
+var FILTERS = [
+  ['all', '전체'],
+  ['out', '품절'],
+  ['soon', '곧 품절'],
+  ['min', '최소 재고 아래'],
+  ['dead', '안 팔림'],
+  ['exp', '유통기한 임박'],
+];
+var SORTS = [
+  ['urg', '급한 순'],
+  ['sold', '많이 팔린 순'],
+  ['qty', '재고 많은 순'],
+  ['name', '이름 순'],
+];
+
+/* ── 날짜 ── */
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+function dk(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function pk(k) {
+  var p = k.split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]);
+}
+function addD(k, n) {
+  var d = pk(k);
+  d.setDate(d.getDate() + n);
+  return dk(d);
+}
+function today() {
+  return dk(new Date());
+}
+function md(k) {
+  var d = pk(k);
+  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
+}
+function won(n) {
+  return Math.round(n || 0).toLocaleString('ko-KR');
+}
+function nn(s) {
+  return String(s || '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+function noop() {}
+function fail(e) {
+  toast('저장하지 못했어요 · ' + errMsg(e));
+}
+
+/* ── 데이터 듣기 ── */
+function startStock() {
+  if (ON) return;
+  ON = true;
+  UN.push(function () {
+    CU.forEach(function (f) {
+      try {
+        f();
+      } catch (e) {}
+    });
+    CU = [];
+    ON = false;
+    K = {};
+  });
+  K.items = null;
+  K.x = {};
+  K.sales = {};
+  K.f = K.f || 'all';
+  K.sort = K.sort || 'urg';
+  CU.push(
+    dref('inv/meta').onSnapshot(function (d) {
+      var m = d.data() || {};
+      K.meta = m;
+      if (m.hash && m.hash !== K.hash) loadRows(m);
+      else soon();
+    }, noop),
+  );
+  CU.push(
+    dcol('stockx').onSnapshot(function (s) {
+      K.x = {};
+      s.forEach(function (d) {
+        K.x[d.id] = d.data();
+      });
+      soon();
+    }, noop),
+  );
+  loadSales();
+}
+function soon() {
+  if (S.tab === 'stock') render();
+}
+function loadRows(m) {
+  var jobs = [];
+  for (var i = 0; i < (m.chunks || 0); i++) jobs.push(dref('inv/meta/rows/' + i).get());
+  Promise.all(jobs).then(function (ds) {
+    var rows = [];
+    ds.forEach(function (d) {
+      if (d.exists) rows = rows.concat(JSON.parse(d.data().j));
+    });
+    var cols = m.cols || [];
+    K.items = rows.map(function (r) {
+      var o = {};
+      cols.forEach(function (c, i) {
+        o[c] = r[i];
+      });
+      o.key = o.id || 'n_' + o.n;
+      o.nn = nn(o.n);
+      return o;
+    });
+    K.hash = m.hash;
+    soon();
+  }, noop);
+}
+/* 최근 30일 판매 (상품명 → 날짜별 수량) */
+function loadSales() {
+  var from = addD(today(), -30);
+  dcol('sales')
+    .where(firebase.firestore.FieldPath.documentId(), '>=', from)
+    .get()
+    .then(function (s) {
+      var by = {};
+      s.forEach(function (d) {
+        var p = d.data().prods || {};
+        Object.keys(p).forEach(function (n) {
+          var k = nn(n);
+          (by[k] || (by[k] = {}))[d.id] = (by[k][d.id] || 0) + (+p[n][1] || 0);
+        });
+      });
+      K.sales = by;
+      K.salesAt = Date.now();
+      soon();
+    }, noop);
+}
+/* 열 때마다: 서버가 재고 시트를 다시 읽어요 */
+function pull() {
+  if (K.pulling) return;
+  K.pulling = true;
+  fns
+    .httpsCallable('stockNow', { timeout: 130000 })()
+    .then(
+      function (r) {
+        K.pulling = false;
+        var d = r.data || {};
+        if (d.fresh && d.ok === false) toast('재고를 새로 읽지 못했어요 · ' + (d.err || ''));
+        soon();
+      },
+      function () {
+        K.pulling = false;
+        soon();
+      },
+    );
+  if (!K.salesAt || Date.now() - K.salesAt > 60000) loadSales();
+}
+
+/* ── 계산 ── */
+function calc(it) {
+  var by = K.sales[it.nn] || {},
+    t = today(),
+    s7 = 0,
+    s30 = 0,
+    days = [];
+  for (var i = 29; i >= 0; i--) {
+    var k = addD(t, -i),
+      q = by[k] || 0;
+    days.push([k, q]);
+    s30 += q;
+    if (i < 7) s7 += q;
+  }
+  var rate = s7 > 0 ? s7 / 7 : s30 / 30,
+    left = rate > 0 ? it.q / rate : Infinity,
+    x = K.x[it.key] || {},
+    exp = (x.exp || [])
+      .map((e) => e.d)
+      .filter(Boolean)
+      .sort()[0],
+    expD = exp ? Math.round((pk(exp) - pk(t)) / 86400000) : null;
+  var st = '';
+  if (it.m && it.q <= 0) st = 'out';
+  else if (x.min && it.q <= x.min) st = 'min';
+  else if (it.m && left <= SOON) st = 'soon';
+  else if (s30 === 0 && it.q > 0) st = 'dead';
+  return { s7: s7, s30: s30, rate: rate, left: left, min: x.min || 0, exp: exp, expD: expD, st: st, days: days };
+}
+function pass(it, c, f) {
+  if (f === 'all') return true;
+  if (f === 'out') return it.m && it.q <= 0;
+  if (f === 'soon') return it.m && it.q > 0 && c.left <= SOON;
+  if (f === 'min') return c.min > 0 && it.q <= c.min;
+  if (f === 'dead') return c.s30 === 0 && it.q > 0;
+  if (f === 'exp') return c.expD !== null && c.expD <= EXP_SOON;
+  return true;
+}
+function hit(it, q) {
+  q = String(q || '').trim();
+  if (!q) return true;
+  var dq = q.replace(/\s+/g, '');
+  if (/^\d{3,}$/.test(dq))
+    return String(it.b || '')
+      .split(/[,\s]+/)
+      .some((b) => b.slice(-dq.length) === dq || (dq.length >= 8 && b === dq));
+  var t = (it.n + ' ' + (it.br || '') + ' ' + (it.v || '') + ' ' + (it.c || '')).toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => t.indexOf(w) >= 0);
+}
+function rank(it, c) {
+  /* 급한 순: 품절 → 최소 재고 아래 → 남은 날 적은 순 → 나머지 */
+  var r = it.m && it.q <= 0 ? 0 : c.min && it.q <= c.min ? 1 : 2;
+  return [r, isFinite(c.left) ? c.left : 1e9];
+}
+function listOf() {
+  var L = (K.items || []).map((it) => ({ it: it, c: calc(it) })),
+    cnt = {};
+  FILTERS.forEach((f) => (cnt[f[0]] = 0));
+  var base = L.filter((x) => (!K.cat || x.it.c === K.cat) && (!K.brand || x.it.br === K.brand) && hit(x.it, K.q));
+  base.forEach(function (x) {
+    FILTERS.forEach(function (f) {
+      if (pass(x.it, x.c, f[0])) cnt[f[0]]++;
+    });
+  });
+  var out = base.filter((x) => pass(x.it, x.c, K.f));
+  out.sort(function (a, b) {
+    if (K.sort === 'sold') return b.c.s7 - a.c.s7 || b.c.s30 - a.c.s30 || a.it.n.localeCompare(b.it.n, 'ko');
+    if (K.sort === 'qty') return b.it.q - a.it.q || a.it.n.localeCompare(b.it.n, 'ko');
+    if (K.sort === 'name') return a.it.n.localeCompare(b.it.n, 'ko');
+    var ra = rank(a.it, a.c),
+      rb = rank(b.it, b.c);
+    return ra[0] - rb[0] || ra[1] - rb[1] || b.c.s7 - a.c.s7 || a.it.n.localeCompare(b.it.n, 'ko');
+  });
+  return { out: out, cnt: cnt };
+}
+
+/* ── 그리기 ── */
+function updLabel() {
+  var u = (K.meta && K.meta.upd) || '';
+  if (!u) return '';
+  var m = u.match(/^\d{4}-(\d\d)-(\d\d)\s+(\d\d):(\d\d)/);
+  return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
+}
+function badge(it, c) {
+  if (c.st === 'out') return '<b class="stb out">품절</b>';
+  if (c.st === 'min') return '<b class="stb min">최소 ' + c.min + '</b>';
+  if (c.st === 'soon') return '<b class="stb soon">' + Math.max(0, Math.floor(c.left)) + '일 남음</b>';
+  if (c.st === 'dead') return '<b class="stb dead">안 팔림</b>';
+  if (!it.m) return '<span class="stl muted">관리 안 함</span>';
+  return isFinite(c.left)
+    ? '<span class="stl">' + Math.floor(c.left) + '일</span>'
+    : '<span class="stl muted">—</span>';
+}
+function stockHTML() {
+  startStock();
+  if (!K.opened) {
+    K.opened = true;
+    pull();
+  }
+  if (K.sel && narrow()) return detailPage();
+  var h =
+    '<div class="top"><h2>' +
+    ic('box') +
+    ' STOCK</h2><span class="sp"></span><span class="small muted stupd">' +
+    (K.pulling ? '재고 새로 읽는 중…' : updLabel() ? '재고 기준 ' + updLabel() : '') +
+    '</span><button class="btn sm ghost" data-act="stpull" aria-label="재고 새로 읽기"' +
+    (K.pulling ? ' disabled' : '') +
+    '>새로고침</button></div>';
+  var res = resHTML();
+  h += '<div class="stwrap"><div class="stmain">' + toolbarHTML() + '<div id="stres">' + res + '</div></div>';
+  if (!narrow())
+    h +=
+      '<aside class="stside">' +
+      (K.sel ? detailHTML() : '<p class="small muted stsel0">상품을 누르면 여기에 자세히 보여요.</p>') +
+      '</aside>';
+  return h + '</div>';
+}
+function toolbarHTML() {
+  var cats = {},
+    brs = {};
+  (K.items || []).forEach(function (it) {
+    if (it.c) cats[it.c] = 1;
+    if (it.br) brs[it.br] = 1;
+  });
+  var opt = function (o, v, label) {
+    return (
+      '<option value="">' +
+      label +
+      '</option>' +
+      Object.keys(o)
+        .sort((a, b) => a.localeCompare(b, 'ko'))
+        .map((x) => '<option value="' + esc(x) + '"' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>')
+        .join('')
+    );
+  };
+  return (
+    '<div class="sttool"><input class="inp stq" id="st-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="바코드 끝 4자리 · 상품명 · 브랜드" value="' +
+    esc(K.q || '') +
+    '"><div class="stsel"><select class="inp" id="st-cat" aria-label="카테고리">' +
+    opt(cats, K.cat, '카테고리 전체') +
+    '</select><select class="inp" id="st-brand" aria-label="브랜드">' +
+    opt(brs, K.brand, '브랜드 전체') +
+    '</select><select class="inp" id="st-sort" aria-label="정렬">' +
+    SORTS.map(
+      (s) => '<option value="' + s[0] + '"' + (K.sort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>',
+    ).join('') +
+    '</select></div><div class="stf" id="st-f">' +
+    chipsHTML(K.cnt || {}) +
+    '</div></div>'
+  );
+}
+function chipsHTML(cnt) {
+  return FILTERS.map(function (f) {
+    return (
+      '<button class="chip' +
+      (f[0] !== 'all' && cnt[f[0]] ? ' f-' + f[0] : '') +
+      '" data-act="stf" data-v="' +
+      f[0] +
+      '" aria-pressed="' +
+      (K.f === f[0]) +
+      '">' +
+      f[1] +
+      ' <b>' +
+      (cnt[f[0]] || 0) +
+      '</b></button>'
+    );
+  }).join('');
+}
+function resHTML() {
+  if (!K.items)
+    return (
+      '<p class="muted stempty">' +
+      (K.meta && K.meta.n === 0 ? '재고 데이터가 없어요.' : '재고를 불러오는 중…') +
+      '</p>'
+    );
+  var r = listOf(),
+    n = K.more || PAGE,
+    L = r.out.slice(0, n);
+  K.cnt = r.cnt;
+  var h =
+    '<div class="sth"><span>상품</span><span>재고</span><span>7일</span><span>상태</span></div>' +
+    (L.length
+      ? L.map(function (x) {
+          var it = x.it,
+            c = x.c;
+          return (
+            '<button class="str' +
+            (K.sel === it.key ? ' on' : '') +
+            '" data-act="stsel" data-v="' +
+            esc(it.key) +
+            '"><span class="stn"><b>' +
+            esc(it.n) +
+            '</b>' +
+            (it.br ? '<small>' + esc(it.br) + '</small>' : '') +
+            '</span><span class="stqn' +
+            (it.q <= 0 ? ' zero' : '') +
+            '">' +
+            it.q +
+            '</span><span class="sts">' +
+            (c.s7 || '<i>0</i>') +
+            '</span><span class="stst">' +
+            badge(it, c) +
+            '</span></button>'
+          );
+        }).join('')
+      : '<p class="muted stempty">맞는 상품이 없어요.</p>');
+  if (r.out.length > n)
+    h += '<button class="btn ghost stmore" data-act="stmore">' + (r.out.length - n) + '개 더 보기</button>';
+  return '<p class="small muted stcnt">' + r.out.length + '개</p>' + h;
+}
+function detailPage() {
+  return (
+    '<div class="top"><button class="back" data-act="stback" aria-label="목록으로">' +
+    ic('back') +
+    '</button><h2>상품</h2></div><div class="page stdp">' +
+    detailHTML() +
+    '</div>'
+  );
+}
+function spark(days) {
+  var mx = Math.max.apply(
+      null,
+      days.map((d) => d[1]),
+    ),
+    w = 300,
+    hh = 56,
+    bw = w / days.length;
+  if (!mx) return '<p class="small muted" style="margin:0">최근 30일 판매가 없어요.</p>';
+  return (
+    '<svg class="stspark" viewBox="0 0 ' +
+    w +
+    ' ' +
+    (hh + 14) +
+    '" preserveAspectRatio="none" role="img" aria-label="최근 30일 판매 수량">' +
+    days
+      .map(function (d, i) {
+        var h = d[1] ? Math.max(2, (d[1] / mx) * hh) : 0;
+        return (
+          '<rect x="' +
+          (i * bw + 1) +
+          '" y="' +
+          (hh - h) +
+          '" width="' +
+          (bw - 2) +
+          '" height="' +
+          h +
+          '" rx="1.5"><title>' +
+          md(d[0]) +
+          ' · ' +
+          d[1] +
+          '개</title></rect>'
+        );
+      })
+      .join('') +
+    '<text x="0" y="' +
+    (hh + 12) +
+    '">' +
+    md(days[0][0]).replace(/ \(.\)/, '') +
+    '</text><text x="' +
+    w +
+    '" y="' +
+    (hh + 12) +
+    '" text-anchor="end">오늘</text></svg>'
+  );
+}
+function detailHTML() {
+  var it = (K.items || []).filter((x) => x.key === K.sel)[0];
+  if (!it) return '<p class="muted">상품을 찾지 못했어요.</p>';
+  var c = calc(it),
+    x = K.x[it.key] || {},
+    bc = String(it.b || '').split(/[,\s]+/)[0] || '';
+  var h =
+    '<div class="std">' +
+    (narrow()
+      ? ''
+      : '<div class="row"><span class="sp"></span><button class="btn sm ghost" data-act="stback">닫기</button></div>') +
+    '<h3 class="stdn">' +
+    esc(it.n) +
+    (it.o ? ' <small>' + esc(it.o) + '</small>' : '') +
+    '</h3><p class="small muted stdm">' +
+    [it.br, it.v && it.v !== it.br ? it.v : '', it.c, it.p ? won(it.p) + '원' : '']
+      .filter(Boolean)
+      .map(esc)
+      .join(' · ') +
+    (bc ? ' · <span class="bcd">' + esc(bc.slice(0, -4)) + '<b>' + esc(bc.slice(-4)) + '</b></span>' : '') +
+    '</p>';
+  h +=
+    '<div class="stkpi"><div><span>재고</span><b class="' +
+    (it.q <= 0 ? 'bad' : '') +
+    '">' +
+    it.q +
+    '</b></div><div><span>7일 판매</span><b>' +
+    c.s7 +
+    '</b></div><div><span>30일 판매</span><b>' +
+    c.s30 +
+    '</b></div><div><span>남은 날</span><b>' +
+    (isFinite(c.left) ? Math.floor(c.left) + '일' : '—') +
+    '</b></div></div>' +
+    '<p class="small muted" style="margin:0">' +
+    badge(it, c) +
+    (c.rate ? ' 하루 평균 ' + Math.round(c.rate * 10) / 10 + '개 팔려요' : '') +
+    (updLabel() ? ' · 재고 기준 ' + updLabel() : '') +
+    '</p>' +
+    spark(c.days);
+  /* 최소 재고 */
+  h +=
+    '<section class="stsec"><p class="lbl">최소 재고</p><div class="row"><input class="inp stmin" type="number" inputmode="numeric" min="0" max="99999" id="st-min" value="' +
+    (x.min || '') +
+    '" placeholder="없음"><span class="small muted">개 이하가 되면 "최소 재고 아래"에 보여요</span></div></section>';
+  /* 유통기한 */
+  var ex = (x.exp || []).slice().sort((a, b) => (a.d || '').localeCompare(b.d || ''));
+  h += '<section class="stsec"><p class="lbl">유통기한</p>';
+  ex.forEach(function (e, i) {
+    var dd = Math.round((pk(e.d) - pk(today())) / 86400000);
+    h +=
+      '<div class="stex"><b class="' +
+      (dd < 0 ? 'bad' : dd <= EXP_SOON ? 'warn' : '') +
+      '">' +
+      md(e.d) +
+      '</b><span class="small muted">' +
+      (dd < 0 ? -dd + '일 지남' : dd === 0 ? '오늘' : 'D-' + dd) +
+      (e.q ? ' · ' + e.q + '개' : '') +
+      (e.memo ? ' · ' + esc(e.memo) : '') +
+      '</span><span class="sp"></span><button class="btn sm ghost" data-act="stexdel" data-v="' +
+      esc(e.d + '|' + i) +
+      '">지우기</button></div>';
+  });
+  h +=
+    '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">더하기</button></div></section>';
+  /* 메모 */
+  h +=
+    '<section class="stsec"><p class="lbl">메모</p><textarea class="inp" id="st-memo" rows="2" maxlength="300" placeholder="예: 창고 위 선반, 다음 입고 12/10">' +
+    esc(x.memo || '') +
+    '</textarea></section>';
+  return h + '</div>';
+}
+
+/* ── 저장 ── */
+function saveX(key, patch) {
+  var cur = Object.assign({}, K.x[key] || {});
+  Object.keys(patch).forEach((k) => (cur[k] = patch[k]));
+  var o = { by: S.u.uid, at: Date.now() };
+  if (cur.min) o.min = +cur.min;
+  if (cur.exp && cur.exp.length) o.exp = cur.exp;
+  if (cur.memo) o.memo = String(cur.memo).slice(0, 300);
+  K.x[key] = o;
+  var ref = dcol('stockx').doc(String(key).replace(/\//g, '_'));
+  return (o.min || o.exp || o.memo ? ref.set(o) : ref.delete()).catch(fail);
+}
+
+/* ── 클릭 ── */
+function stockActs(a, b, id, v) {
+  if (a === 'stpull') {
+    pull();
+    render();
+    return true;
+  }
+  if (a === 'stf') {
+    K.f = v;
+    K.more = 0;
+    redrawList();
+    return true;
+  }
+  if (a === 'stmore') {
+    K.more = (K.more || PAGE) + PAGE;
+    redrawList();
+    return true;
+  }
+  if (a === 'stsel') {
+    var lm = document.querySelector('.stmain');
+    if (narrow() && lm) K.lsc = lm.scrollTop;
+    K.sel = v;
+    render();
+    if (narrow()) {
+      var pg = document.querySelector('.main .page');
+      if (pg) pg.scrollTop = 0;
+    }
+    return true;
+  }
+  if (a === 'stback') {
+    K.sel = null;
+    render();
+    var lm2 = document.querySelector('.stmain');
+    if (narrow() && lm2 && K.lsc) lm2.scrollTop = K.lsc;
+    return true;
+  }
+  if (a === 'stexadd') {
+    var d = document.getElementById('st-exd'),
+      q = document.getElementById('st-exq');
+    if (!d || !d.value) return (toast('유통기한 날짜를 골라 주세요'), true);
+    var L = ((K.x[K.sel] || {}).exp || []).slice();
+    if (L.length >= 30) return (toast('유통기한은 30개까지 적을 수 있어요'), true);
+    var e = { d: d.value };
+    if (q && +q.value > 0) e.q = +q.value;
+    L.push(e);
+    saveX(K.sel, { exp: L });
+    render();
+    return true;
+  }
+  if (a === 'stexdel') {
+    var p = v.split('|'),
+      L2 = ((K.x[K.sel] || {}).exp || []).slice().sort((x, y) => (x.d || '').localeCompare(y.d || ''));
+    L2.splice(+p[1], 1);
+    saveX(K.sel, { exp: L2 });
+    render();
+    return true;
+  }
+  return false;
+}
+/* 목록만 다시 그려요 (검색칸에 쓰던 글·커서를 지키려고) */
+function redrawList() {
+  var r = document.getElementById('stres');
+  if (!r) return render();
+  r.innerHTML = resHTML();
+  var f = document.getElementById('st-f');
+  if (f) f.innerHTML = chipsHTML(K.cnt || {});
+}
+document.addEventListener('input', function (ev) {
+  if (ev.target && ev.target.id === 'st-q') {
+    K.q = ev.target.value;
+    K.more = 0;
+    redrawList();
+  }
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t || !t.id) return;
+  if (t.id === 'st-cat' || t.id === 'st-brand' || t.id === 'st-sort') {
+    K[t.id === 'st-cat' ? 'cat' : t.id === 'st-brand' ? 'brand' : 'sort'] = t.value;
+    K.more = 0;
+    redrawList();
+  }
+  if (t.id === 'st-min' && K.sel) saveX(K.sel, { min: Math.max(0, Math.min(99999, +t.value || 0)) });
+  if (t.id === 'st-memo' && K.sel) saveX(K.sel, { memo: t.value.trim() });
+});
+/* STOCK 탭을 다시 열면 재고를 새로 읽어요 */
+function stockOpened() {
+  if (ON) pull();
+}
+export { stockHTML, stockActs, stockOpened, startStock };

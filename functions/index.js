@@ -12,7 +12,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
-import { SOURCES, serverEmail, saveConn, syncOne, syncDue } from './sheets.js';
+import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -404,6 +404,29 @@ export const connSync = onCall({ timeoutSeconds: 300 }, async (req) => {
   const out = {};
   for (const key of Object.keys(SOURCES)) out[key] = await syncOne(key);
   return out;
+});
+/* ══ STOCK: 열 때마다 재고 새로 읽기 ══ 직원 누구나 · 1분 안에 이미 읽었으면 그대로 (여럿이 동시에 열어도 한 번) */
+async function isStaffReq(req) {
+  const e =
+    req.auth && req.auth.token && req.auth.token.email_verified && String(req.auth.token.email || '').toLowerCase();
+  if (!e) return false;
+  if (e === 'wonjea47@gmail.com') return true;
+  const st = (await db.doc('staff/' + e).get()).data();
+  return !!(st && st.active !== false);
+}
+export const stockNow = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 볼 수 있어요');
+  const meta = db.doc(dataPath('inv/meta'));
+  const now = Date.now();
+  const go = await db.runTransaction(async (tx) => {
+    const m = (await tx.get(meta)).data() || {};
+    if (m.pull && now - m.pull < 60000) return false;
+    tx.set(meta, { pull: now }, { merge: true });
+    return true;
+  });
+  if (!go) return { fresh: false };
+  const r = await syncOne('stock');
+  return { fresh: true, ok: !r || r.ok !== false, err: (r && r.err) || '' };
 });
 export const syncSheets = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 240, memory: '512MiB' },
