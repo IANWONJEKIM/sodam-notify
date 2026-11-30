@@ -1,4 +1,5 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
+import { tpHTML } from '../sched.js';
 import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
 import { nameOf, S } from '../state.js';
@@ -52,6 +53,7 @@ function renderOverlay() {
   else if (S.secnew) h = secNewHTML();
   else if (S.secm) h = secMenuHTML();
   else if (S.sim) h = itemMenuHTML();
+  else if (S.tp) h = tpHTML();
   else if (S.sheet) h = sheetHTML();
   o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') : 'ov';
   /* 전달 창이 이미 떠 있으면 입력칸은 그대로 두고 목록만 바꿔요 (한글 입력이 끊기지 않게) */

@@ -3571,3 +3571,118 @@ body.dropping .thread {
   flex: 1;
   min-width: 0;
 }
+
+/* ══ 예약 보내기 · 나중에 알려줘 ══ */
+.cbox .schbtn {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  width: 22px;
+  height: 36px;
+  border-radius: 0 8px 8px 0;
+  margin-left: -7px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-left: 1px solid color-mix(in srgb, var(--accent-ink) 25%, transparent);
+}
+.cbox .schbtn .ic {
+  width: 14px;
+  height: 14px;
+}
+.cbox .send:has(+ .schbtn) {
+  border-radius: 8px 0 0 8px;
+}
+.ic.dn {
+  transform: rotate(90deg);
+}
+.schbar {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  min-height: 36px;
+}
+.sheet.tp .sheet-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet.tp .sheet-list small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.tpc {
+  padding: 6px 4px 10px;
+}
+.tpc .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tpc .inp {
+  flex: 1 1 130px;
+  width: auto;
+}
+.tpc .btn {
+  min-height: 44px;
+}
+.schh {
+  margin: 12px 14px 4px;
+  color: var(--side-muted);
+}
+.schrow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--side-line);
+  color: var(--side-ink);
+}
+.schrow.fail .t1 time {
+  color: var(--bad);
+}
+.schrow .tb {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+.schrow .t1 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.schrow .t1 time {
+  color: var(--side-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.schrow .t2 {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--side-muted);
+}
+.schbtns {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.side .schbtns .btn.ghost {
+  color: var(--side-ink);
+  border-color: var(--side-line);
+  min-height: 36px;
+}

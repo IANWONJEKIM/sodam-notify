@@ -81,6 +81,26 @@ service cloud.firestore {
       match /threads/{key} {
         allow read, write: if isStaff() && request.auth.uid == uid;
       }
+      // 예약 보내기: 본인만. 앱은 '기다림(wait)'으로만 넣고 고쳐요(보내는 건 서버가 1분마다)
+      match /sched/{sid} {
+        allow read, delete: if signed() && request.auth.uid == uid;
+        allow create, update: if isStaff() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['k', 'cid', 'th', 'text', 'men', 'files', 'at', 'st', 'made'])
+          && request.resource.data.st == 'wait'
+          && request.resource.data.k in ['c', 'd']
+          && request.resource.data.cid is string
+          && request.resource.data.at is number
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000;
+      }
+      // 나중에 알려줘(리마인더): 본인만
+      match /rem/{rid} {
+        allow read, delete: if signed() && request.auth.uid == uid;
+        allow create, update: if isStaff() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['k', 'cid', 'mid', 'rid', 'text', 'from', 'at', 'st', 'made'])
+          && request.resource.data.st == 'wait'
+          && request.resource.data.at is number
+          && request.resource.data.text is string && request.resource.data.text.size() <= 120;
+      }
       // 알림 받을 기기(FCM 토큰): 본인만 · 서버(Functions)는 규칙과 상관없이 읽어서 보내요
       match /tokens/{tid} {
         allow read, delete: if signed() && request.auth.uid == uid;

@@ -452,3 +452,58 @@ describe('알림 기기(토큰)', () => {
     await assertSucceeds(deleteDoc(doc(as(P.a), 'users', P.a.uid, 'tokens', 't1')));
   });
 });
+
+describe('예약 보내기 · 나중에 알려줘', () => {
+  const sc = (extra = {}) => ({
+    k: 'c',
+    cid: 'pub',
+    th: '',
+    text: '내일 오픈 전 확인',
+    men: [],
+    at: 1,
+    st: 'wait',
+    ...extra,
+  });
+  const rm = (extra = {}) => ({
+    k: 'c',
+    cid: 'pub',
+    mid: 'm1',
+    rid: '',
+    text: '안녕',
+    from: P.b.uid,
+    at: 1,
+    st: 'wait',
+    ...extra,
+  });
+  it('예약은 본인만 넣고 보고 지우고, 앱은 보냄(sent)으로 못 바꿔요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'sched', 's1'), sc()));
+    await assertSucceeds(getDocs(collection(as(P.a), 'users', P.a.uid, 'sched')));
+    await assertFails(getDocs(collection(as(P.b), 'users', P.a.uid, 'sched')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'sched', 's2'), sc()));
+    await assertFails(setDoc(doc(as(P.a), 'users', P.a.uid, 'sched', 's3'), sc({ st: 'sent' })));
+    await assertFails(setDoc(doc(as(P.a), 'users', P.a.uid, 'sched', 's4'), sc({ uid: P.b.uid })));
+    await assertSucceeds(updateDoc(doc(as(P.a), 'users', P.a.uid, 'sched', 's1'), { at: 2 }));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'users', P.a.uid, 'sched', 's1')));
+  });
+  it('리마인더도 본인만', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'rem', 'r1'), rm()));
+    await assertFails(getDocs(collection(as(P.b), 'users', P.a.uid, 'rem')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'rem', 'r2'), rm()));
+    await assertFails(setDoc(doc(as(P.a), 'users', P.a.uid, 'rem', 'r3'), rm({ text: 'x'.repeat(121) })));
+    await assertFails(setDoc(doc(as(P.a), 'users', P.a.uid, 'rem', 'r4'), rm({ st: 'done' })));
+  });
+  it('앱은 활동에 리마인더(rem)를 직접 못 남겨요 (서버만)', async () => {
+    await assertFails(
+      setDoc(doc(as(P.b), 'users', P.a.uid, 'act', 'rem_x'), {
+        t: 'rem',
+        from: P.b.uid,
+        k: 'c',
+        cid: 'pub',
+        mid: 'm1',
+        rid: '',
+        text: '',
+        at: serverTimestamp(),
+      }),
+    );
+  });
+});

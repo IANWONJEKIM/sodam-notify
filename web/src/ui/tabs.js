@@ -2,6 +2,7 @@
    - DM은 홈 목록에서, 나중에 보기는 활동 안에서 봐요. 캘린더는 홈 안에.
    - STOCK·VMD·BOARD는 워크툴·성과 대시보드를 옮겨 올 매장 도구 화면이에요.
    PC는 맨 왼쪽 좁은 세로 막대, 휴대폰은 아래 탭 막대 */
+import { schedListHTML } from '../sched.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
@@ -133,6 +134,13 @@ function actTabHTML() {
       ['rp', '💬 답글'],
       ['re', '😀 반응'],
       ['sv', '🔖 나중에' + (savedOpen().length ? ' ' + savedOpen().length : '')],
+      [
+        'sch',
+        '⏰ 예약' +
+          ((S.sched || []).length + (S.rems || []).length
+            ? ' ' + ((S.sched || []).length + (S.rems || []).length)
+            : ''),
+      ],
     ]
       .map(function (c) {
         return (
@@ -149,6 +157,7 @@ function actTabHTML() {
     '</div><div class="tlist">';
   if (f === 'th') return h + threadsHTML() + '</div>';
   if (f === 'sv') return h + '</div>' + savedTabHTML();
+  if (f === 'sch') return h + schedListHTML(whereName) + '</div>';
   if (!L.length)
     h += '<p class="tempty">아직 활동이 없어요.<br>누가 나를 @부르거나, 내 글에 반응·답글을 달면 여기 모여요.</p>';
   L.forEach(function (a) {
@@ -158,7 +167,9 @@ function actTabHTML() {
           ? '님이 나를 불렀어요'
           : a.t === 'rp'
             ? '님이 내 글에 답글을 달았어요'
-            : '님이 ' + emoOf(a.emo) + ' 반응했어요';
+            : a.t === 'rem'
+              ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
+              : '님이 ' + emoOf(a.emo) + ' 반응했어요';
     h +=
       '<button class="trow ac' +
       (nw ? ' un' : '') +

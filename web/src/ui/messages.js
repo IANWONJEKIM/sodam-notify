@@ -212,6 +212,7 @@ function menuItems(x, rid, ids) {
     };
   return (
     (rid ? '' : it('pin', ic('pin'), x.pinAt ? '고정 풀기' : '채널에 고정')) +
+    it('remind', ic('clock'), '나중에 알려줘') +
     it('fwd', ic('fwd'), '전달하기') +
     it('link', ic('link'), '링크 복사') +
     (x.text ? it('copy', ic('copy'), '글 복사') : '') +

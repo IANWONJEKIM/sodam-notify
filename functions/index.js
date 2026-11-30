@@ -6,6 +6,9 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onRequest } from 'firebase-functions/v2/https';
+import { FieldValue } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 
@@ -84,6 +87,10 @@ async function deliver(users, info, link, title, body, tag) {
       now,
     ),
   );
+  return sendTo(to, title, body, link, tag);
+}
+/* 이 사람들의 기기로 바로 보내요 (알림 시간 판단은 부르는 쪽에서) */
+async function sendTo(to, title, body, link, tag) {
   if (!to.length) return 0;
   const toks = [];
   await Promise.all(
@@ -184,3 +191,134 @@ export const onChannelReply = onDocumentCreated('channels/{cid}/msgs/{mid}/repli
 export const onDmReply = onDocumentCreated('dms/{did}/msgs/{mid}/replies/{rid}', (ev) =>
   onReply('d', ev.params.did, ev.params.mid, ev.params.rid, ev.data && ev.data.data()),
 );
+
+/* ══ 예약 보내기 · 나중에 알려줘 (1분마다) ══
+   users/{uid}/sched/{id} {k, cid, th(스레드 원래 글 id|''), text, men, files, at(보낼 시각 ms), st 'wait'|'sending'|'sent'|'fail'}
+   users/{uid}/rem/{id}   {k, cid, mid, rid, text, from, at, st 'wait'|'done'}
+   서버가 보낼 때 그 사람이 아직 직원이고 그 대화를 볼 수 있는지 다시 확인해요. */
+async function claim(ref, from, to) {
+  return db.runTransaction(async (t) => {
+    const d = await t.get(ref);
+    if (!d.exists || d.data().st !== from) return null;
+    t.update(ref, { st: to });
+    return d.data();
+  });
+}
+async function canSee(uid, email, k, cid) {
+  if (!email) return null;
+  if (email !== 'wonjea47@gmail.com') {
+    const st = (await db.doc('staff/' + email).get()).data();
+    if (!st || st.active === false) return null;
+  }
+  const conv = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid).get()).data();
+  if (!conv) return null;
+  if (k === 'c' ? conv.priv === true && (conv.mem || []).indexOf(email) < 0 : (conv.m || []).indexOf(uid) < 0)
+    return null;
+  return conv;
+}
+async function sendScheduled(ref, d) {
+  const uid = ref.parent.parent.id;
+  const me = (await db.doc('users/' + uid).get()).data() || {};
+  const conv = await canSee(uid, me.email, d.k, d.cid);
+  if (!conv) return ref.update({ st: 'fail', err: '이 대화를 볼 수 없어요' });
+  const base = (d.k === 'c' ? 'channels/' : 'dms/') + d.cid;
+  const m = { uid, text: String(d.text || '').slice(0, 4000), at: FieldValue.serverTimestamp(), men: d.men || [] };
+  if (d.files && d.files.length) {
+    m.files = d.files;
+    m.hasF = true;
+  }
+  let mid,
+    rid = '';
+  if (d.th) {
+    const pr = db.doc(base + '/msgs/' + d.th);
+    if (!(await pr.get()).exists) return ref.update({ st: 'fail', err: '원래 글이 지워졌어요' });
+    rid = (await pr.collection('replies').add(m)).id;
+    mid = d.th;
+    await pr.update({
+      rc: FieldValue.increment(1),
+      lastReplyAt: FieldValue.serverTimestamp(),
+      ru: FieldValue.arrayUnion(uid),
+    });
+  } else {
+    mid = (await db.collection(base + '/msgs').add(m)).id;
+    const n = (d.files || []).filter((f) => f.k === 'img').length;
+    const last = String(d.text || '').trim() || (n ? '사진 ' + n + '장' : '파일');
+    await db.doc(base).update({ last: { text: last.slice(0, 80), by: uid }, lastAt: FieldValue.serverTimestamp() });
+  }
+  /* 나를 부른 사람의 '내 활동'에도 남겨요 (앱에서 보낼 때와 같게) */
+  await Promise.all(
+    (d.men || [])
+      .filter((to) => to !== '*' && to !== uid)
+      .map(async (to) => {
+        const u = (await db.doc('users/' + to).get()).data();
+        if (!u || !(await canSee(to, u.email, d.k, d.cid))) return;
+        return db.doc('users/' + to + '/act/men_' + (rid || mid)).set({
+          t: 'men',
+          from: uid,
+          k: d.k,
+          cid: d.cid,
+          mid,
+          rid,
+          text: String(d.text || '').slice(0, 120),
+          at: FieldValue.serverTimestamp(),
+        });
+      }),
+  );
+  return ref.update({ st: 'sent', mid, rid, sentAt: FieldValue.serverTimestamp() });
+}
+async function sendReminder(ref, d) {
+  const uid = ref.parent.parent.id;
+  const me = (await db.doc('users/' + uid).get()).data() || {};
+  const ok = d.cid ? await canSee(uid, me.email, d.k, d.cid) : true;
+  const who = d.from ? await nameOf(d.from) : '';
+  const link = d.cid ? APP + '#m/' + d.k + '/' + d.cid + '/' + d.mid + (d.rid ? '/' + d.rid : '') : APP;
+  if (ok) {
+    await db.doc('users/' + uid + '/act/rem_' + ref.id).set({
+      t: 'rem',
+      from: d.from || uid,
+      k: d.k || '',
+      cid: d.cid || '',
+      mid: d.mid || '',
+      rid: d.rid || '',
+      text: String(d.text || '').slice(0, 120),
+      at: FieldValue.serverTimestamp(),
+    });
+    /* 내가 정한 시각이라 알림 시간 밖이어도 보내요 */
+    await sendTo([uid], '⏰ 나중에 알려줘', (who ? who + ': ' : '') + (d.text || '메시지'), link, 'rem_' + ref.id);
+  }
+  return ref.update({ st: 'done', doneAt: FieldValue.serverTimestamp() });
+}
+async function runDue(now) {
+  let n = 0;
+  const s = await db.collectionGroup('sched').where('st', '==', 'wait').where('at', '<=', now).limit(50).get();
+  for (const doc of s.docs) {
+    const d = await claim(doc.ref, 'wait', 'sending');
+    if (!d) continue;
+    try {
+      await sendScheduled(doc.ref, d);
+      n++;
+    } catch (e) {
+      logger.error('예약 보내기 실패', { path: doc.ref.path, e: String(e) });
+      await doc.ref.update({ st: 'fail', err: '보내지 못했어요' });
+    }
+  }
+  const r = await db.collectionGroup('rem').where('st', '==', 'wait').where('at', '<=', now).limit(100).get();
+  for (const doc of r.docs) {
+    const d = await claim(doc.ref, 'wait', 'sending');
+    if (!d) continue;
+    try {
+      await sendReminder(doc.ref, d);
+      n++;
+    } catch (e) {
+      logger.error('리마인더 실패', { path: doc.ref.path, e: String(e) });
+      await doc.ref.update({ st: 'done', err: String(e).slice(0, 200) });
+    }
+  }
+  if (n) logger.info('예약·리마인더 처리', { n });
+  return n;
+}
+export const tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0 }, () =>
+  runDue(Date.now()),
+);
+/* 에뮬레이터 전용: 1분을 기다리지 않고 바로 처리 (배포되지 않아요) */
+export const runDueNow = EMU ? onRequest(async (req, res) => res.json({ n: await runDue(Date.now()) })) : undefined;

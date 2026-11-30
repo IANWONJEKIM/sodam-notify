@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
@@ -206,9 +207,21 @@ document.addEventListener('keydown', function (ev) {
   }
   if (
     ev.key === 'Escape' &&
-    (S.sheet || S.fwd || S.menu || S.ep || S.stp || S.mem || S.sim || S.secm || S.secnew || S.qs || S.delc || S.lvc)
+    (S.sheet ||
+      S.fwd ||
+      S.menu ||
+      S.ep ||
+      S.stp ||
+      S.mem ||
+      S.sim ||
+      S.secm ||
+      S.secnew ||
+      S.qs ||
+      S.delc ||
+      S.lvc ||
+      S.tp)
   ) {
-    S.sheet = S.fwd = S.menu = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = null;
+    S.sheet = S.fwd = S.menu = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = S.tp = null;
     renderOverlay();
     renderMsgs();
     renderThread();
@@ -304,6 +317,7 @@ document.addEventListener('click', function (ev) {
     return;
   }
   if (a === 'send') {
+    if (lpSendFired()) return;
     var t = document.getElementById(v);
     if (!t || (!t.value.trim() && !hasPend(v))) return;
     if (busy(v)) {
@@ -470,6 +484,7 @@ document.addEventListener('click', function (ev) {
   if (canvasActs(a, b, id, v, ev)) return;
   if (filesActs(a, b, id, v, ev)) return;
   if (ntActs(a, b, id, v)) return;
+  if (schedActs(a, b, id, v)) return;
   if (a === 'attach') {
     openPicker(v);
     return;
@@ -719,7 +734,7 @@ function msgActs(a, b, id, rid, v) {
     return true;
   }
   if (a === 'ovclose') {
-    S.sheet = S.fwd = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = null;
+    S.sheet = S.fwd = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = S.tp = null;
     renderOverlay();
     return true;
   }

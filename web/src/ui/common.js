@@ -1,4 +1,5 @@
 /* 그리기 공통 (아바타·본문·입력창) */
+import { schedBarHTML } from '../sched.js';
 import { hasPend } from '../files.js';
 import { ic } from './icons.js';
 import { esc, colorOf } from '../util.js';
@@ -90,6 +91,7 @@ function compHTML(id, ph) {
     id +
     '-pop" hidden></div>' +
     fbarHTML(id) +
+    (id === 'tkc' ? '' : schedBarHTML(id)) +
     '<div class="pend" id="' +
     id +
     '-pend" hidden></div>' +
@@ -118,7 +120,15 @@ function compHTML(id, ph) {
     id +
     '" aria-label="보내기" disabled>' +
     ic('send') +
-    '</button></div>' +
+    '</button>' +
+    (id === 'tkc' || narrow()
+      ? ''
+      : '<button class="schbtn" data-act="schopen" data-v="' +
+        id +
+        '" aria-label="예약 보내기" title="예약 보내기">' +
+        ic('chev', 'dn') +
+        '</button>') +
+    '</div>' +
     (narrow()
       ? ''
       : '<p class="hint">' +
