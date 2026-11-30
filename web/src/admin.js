@@ -1,4 +1,5 @@
 /* 관리 · 새 DM · 채널 설정 */
+import { connHTML } from './conn.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER, TEAMS } from './util.js';
@@ -117,6 +118,7 @@ function adminHTML() {
       })
       .join('') +
     '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요.</p></div>';
+  h += connHTML();
   return h + '</div>';
 }
 function newdmHTML() {

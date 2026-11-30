@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
@@ -485,6 +486,7 @@ document.addEventListener('click', function (ev) {
   if (filesActs(a, b, id, v, ev)) return;
   if (ntActs(a, b, id, v)) return;
   if (schedActs(a, b, id, v)) return;
+  if (connActs(a, b, id, v)) return;
   if (a === 'attach') {
     openPicker(v);
     return;

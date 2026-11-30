@@ -18,6 +18,25 @@ service cloud.firestore {
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function mine() { return request.resource.data.uid == request.auth.uid; }
 
+    // 시트 연동(설정 → 연동): 연결 정보는 관리자만 보고, 저장·가져오기는 서버(Functions)만
+    match /conn/{key} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // 시트에서 가져온 표·매출 요약: 직원이 읽기만 (쓰는 건 서버)
+    match /tables/{key} {
+      allow read: if isStaff();
+      allow write: if false;
+      match /rows/{i} {
+        allow read: if isStaff();
+        allow write: if false;
+      }
+    }
+    match /sales/{day} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
     // 직원 명단: 누구나(직원) 보기 · 관리자만 고치기
     match /staff/{email} {
       allow read: if isStaff() || (signed() && email == em());

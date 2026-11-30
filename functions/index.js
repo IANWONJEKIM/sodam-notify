@@ -7,11 +7,12 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { onRequest } from 'firebase-functions/v2/https';
+import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
+import { SOURCES, serverEmail, saveConn, syncOne, syncDue } from './sheets.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -368,3 +369,43 @@ export const onTaskComment = onDocumentCreated('channels/{cid}/tasks/{tid}/cmts/
   );
   logger.info('업무 댓글 알림', { cid, tid, n });
 });
+
+/* ══ 시트 연동 (설정 → 연동) ══ 관리자만 · 5분마다 가져오기 */
+async function isAdminReq(req) {
+  const e =
+    req.auth && req.auth.token && req.auth.token.email_verified && String(req.auth.token.email || '').toLowerCase();
+  if (!e) return false;
+  if (e === 'wonjea47@gmail.com') return true;
+  const st = (await db.doc('staff/' + e).get()).data();
+  return !!(st && st.active !== false && st.admin === true);
+}
+async function adminOnly(req) {
+  if (!(await isAdminReq(req))) throw new HttpsError('permission-denied', '관리자만 할 수 있어요');
+}
+export const connInfo = onCall(async (req) => {
+  await adminOnly(req);
+  return { email: await serverEmail(), sources: SOURCES };
+});
+export const connSave = onCall({ timeoutSeconds: 120 }, async (req) => {
+  await adminOnly(req);
+  const d = req.data || {};
+  try {
+    const r = await saveConn(String(d.key || ''), String(d.link || ''), d.tab ? String(d.tab) : '', req.auth.uid);
+    const s = await syncOne(String(d.key));
+    return Object.assign(r, { sync: s });
+  } catch (e) {
+    throw new HttpsError('failed-precondition', String((e && e.message) || e));
+  }
+});
+export const connSync = onCall({ timeoutSeconds: 300 }, async (req) => {
+  await adminOnly(req);
+  const k = req.data && req.data.key;
+  if (k) return { [k]: await syncOne(String(k)) };
+  const out = {};
+  for (const key of Object.keys(SOURCES)) out[key] = await syncOne(key);
+  return out;
+});
+export const syncSheets = onSchedule(
+  { schedule: 'every 5 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 240, memory: '512MiB' },
+  () => syncDue(Date.now()),
+);

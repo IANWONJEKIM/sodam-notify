@@ -3,6 +3,7 @@ import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
 import 'firebase/compat/storage';
+import 'firebase/compat/functions';
 
 const EMU = import.meta.env.VITE_EMU === '1';
 // 에뮬레이터에서는 진짜 데이터와 섞이지 않게 'demo-' 프로젝트를 써요
@@ -10,13 +11,15 @@ firebase.initializeApp(EMU ? { ...SODAM_CFG.firebase, projectId: 'demo-sodam' } 
 export var auth = firebase.auth(),
   db = firebase.firestore(),
   FV = firebase.firestore.FieldValue,
-  stor = firebase.storage();
+  stor = firebase.storage(),
+  fns = firebase.app().functions('asia-northeast3');
 if (EMU) {
   /* 휴대폰으로 같은 와이파이에서 열면(예: 172.30.1.78:5173) 에뮬레이터도 그 컴퓨터 주소로 찾아요 */
   var EH = location.hostname === 'localhost' ? '127.0.0.1' : location.hostname;
   auth.useEmulator('http://' + EH + ':9099', { disableWarnings: true });
   db.useEmulator(EH, 8080);
   stor.useEmulator(EH, 9199);
+  fns.useEmulator(EH, 5001);
   console.info('[소담] 에뮬레이터에 연결했어요 (진짜 데이터 아님)');
   /* 에뮬레이터 전용: 시험 계정으로 바로 바꿔 들어가기 · __as('mina@sodam.test') */
   window.__db = db; /* 에뮬레이터 시험용 */

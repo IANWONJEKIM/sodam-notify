@@ -1,0 +1,178 @@
+/* 시트 연동: 시트에서 읽은 값 다루기 (다른 파일을 부르지 않아요 · 테스트에서 바로 써요)
+   - 시트 링크 → 시트 ID
+   - 표: 머리글 줄 찾기, 1,000줄씩 나눠 저장
+   - 실시간 매출(토스 포스 플러그인 → '주문'·'주문상품' 탭) → 하루 요약 (예전 성과 대시보드와 같은 계산) */
+
+/* 링크나 ID 그대로 → 시트 ID */
+export function sheetIdOf(s) {
+  s = String(s || '').trim();
+  const m = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/.exec(s);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : '';
+}
+/* 표의 머리글 줄: 처음 10줄 안에서 글자 칸이 가장 많은 줄 (must가 있으면 그 글자들이 다 들어 있는 줄) */
+export function headerRow(rows, must) {
+  let best = -1,
+    bestN = 0;
+  for (let i = 0; i < Math.min(10, rows.length); i++) {
+    const r = (rows[i] || []).map((c) => String(c || '').replace(/\s+/g, ''));
+    if (must && must.length) {
+      if (must.every((m) => r.some((c) => c.indexOf(m) >= 0))) return i;
+      continue;
+    }
+    const n = r.filter((c) => c && isNaN(+c)).length;
+    if (n > bestN) {
+      bestN = n;
+      best = i;
+    }
+  }
+  return best;
+}
+/* 표 → {cols, rows(빈 줄 빼고), chunks: [[줄…] 1,000줄씩]} · 칸 수를 머리글에 맞춰요 */
+export function tableOf(values, must, size = 1000) {
+  const V = values || [];
+  const h = headerRow(V, must);
+  if (h < 0) return null;
+  const cols = (V[h] || []).map((c) => String(c || '').trim());
+  let w = cols.length;
+  while (w > 0 && !cols[w - 1]) w--;
+  const rows = V.slice(h + 1)
+    .map((r) => {
+      const o = [];
+      for (let i = 0; i < w; i++) o.push(r && r[i] != null ? String(r[i]) : '');
+      return o;
+    })
+    .filter((r) => r.some((c) => c.trim() !== ''));
+  const chunks = [];
+  for (let i = 0; i < rows.length; i += size) chunks.push(rows.slice(i, i + size));
+  return { cols: cols.slice(0, w), n: rows.length, chunks };
+}
+/* 바뀌었는지 비교할 짧은 지문 */
+export function hashOf(o) {
+  const s = typeof o === 'string' ? o : JSON.stringify(o);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + s.length.toString(36);
+}
+
+/* ── 실시간 매출 ── */
+const CAT_ALIAS = { 밸리곰: '벨리곰' };
+function n0(v) {
+  if (typeof v === 'number') return v;
+  const x = parseFloat(String(v == null ? '' : v).replace(/[,\s원]/g, ''));
+  return isFinite(x) ? x : 0;
+}
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+export function cellDate(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number') {
+    const d = new Date(Math.round((v - 25569) * 864e5));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  const m = String(v)
+    .trim()
+    .match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  return m ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) : '';
+}
+function cellHour(v) {
+  const m = String(v || '').match(/(\d{1,2}):\d{2}/);
+  return m ? +m[1] : null;
+}
+/* 주문 탭: A 주문ID · D 구분(판매/취소/내부출고/0원) · H 할인 전 · I 할인 · J 매출 · K 수량 · L 취소 금액 · O 주문 시각 · P 영업일
+   주문상품 탭: A 주문ID · E 상품명 · G 카테고리 · H 수량 · I 정가 금액 · J 상품 할인
+   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리]}, internal{n,q,v}, multi}} */
+export function parseSales(orderRows, lineRows) {
+  const L = {},
+    days = {};
+  (lineRows || []).forEach((r) => {
+    const id = String(r[0] || '').trim();
+    if (!id) return;
+    const cat = String(r[6] || '').trim();
+    (L[id] || (L[id] = [])).push({
+      n: String(r[4] || '').trim(),
+      cat: CAT_ALIAS[cat] || cat || '미분류',
+      q: n0(r[7]),
+      net: n0(r[8]) - n0(r[9]),
+    });
+  });
+  const day = (d) =>
+    days[d] ||
+    (days[d] = {
+      d,
+      sales: 0,
+      gross: 0,
+      disc: 0,
+      orders: 0,
+      qty: 0,
+      cancelN: 0,
+      cancelAmt: 0,
+      hours: {},
+      cats: {},
+      prods: {},
+      internal: { n: 0, q: 0, v: 0 },
+      multi: 0,
+    });
+  (orderRows || []).forEach((r) => {
+    const id = String(r[0] || '').trim(),
+      d = cellDate(r[15]);
+    if (!id || !d) return;
+    const D = day(d),
+      k = String(r[3] || '').trim(),
+      s = n0(r[9]),
+      q = n0(r[10]),
+      ls = L[id] || [];
+    D.sales += s;
+    if (k === '내부출고') {
+      if (q > 0) {
+        D.internal.n++;
+        D.internal.q += q;
+        D.internal.v += n0(r[7]);
+      }
+      return;
+    }
+    if (k === '취소') {
+      D.cancelN++;
+      D.cancelAmt += n0(r[11]);
+      return;
+    }
+    /* 상품·카테고리: 줄 금액(정가 − 상품 할인)을 주문 매출에 맞춰 나눠요 */
+    const tn = ls.reduce((a, l) => a + Math.max(0, l.net), 0),
+      f = tn > 0 ? s / tn : 0,
+      cats = {};
+    ls.forEach((l) => {
+      const v = Math.max(0, l.net) * f,
+        cc = D.cats[l.cat] || (D.cats[l.cat] = [0, 0]),
+        pp = D.prods[l.n] || (D.prods[l.n] = [0, 0, l.cat]);
+      cc[0] += v;
+      cc[1] += l.q;
+      pp[0] += v;
+      pp[1] += l.q;
+      if (v > 0) cats[l.cat] = 1;
+    });
+    if (k !== '판매' || s <= 0) return;
+    D.orders++;
+    D.qty += q;
+    D.gross += n0(r[7]);
+    D.disc += n0(r[8]);
+    let h = cellHour(r[14]);
+    h = h == null ? '?' : h;
+    const hh = D.hours[h] || (D.hours[h] = [0, 0]);
+    hh[0] += s;
+    hh[1]++;
+    if (Object.keys(cats).length > 1) D.multi++;
+  });
+  Object.keys(days).forEach((d) => {
+    const D = days[d];
+    D.sales = Math.round(D.sales);
+    D.gross = Math.round(D.gross);
+    D.disc = Math.round(D.disc);
+    [D.cats, D.prods, D.hours].forEach((M) =>
+      Object.keys(M).forEach((x) => {
+        M[x][0] = Math.round(M[x][0]);
+      }),
+    );
+  });
+  return days;
+}

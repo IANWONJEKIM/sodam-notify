@@ -507,3 +507,29 @@ describe('예약 보내기 · 나중에 알려줘', () => {
     );
   });
 });
+
+describe('시트 연동 데이터', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'conn', 'stock'), { sheetId: 'x', title: '재고' });
+      await setDoc(doc(db, 'tables', 'stock'), { cols: ['a'], n: 1 });
+      await setDoc(doc(db, 'tables', 'stock', 'rows', '0'), { j: '[]' });
+      await setDoc(doc(db, 'sales', '2026-11-30'), { sales: 1 });
+    });
+  });
+  it('연결 정보는 관리자만 보고, 아무도 앱에서 못 써요', async () => {
+    await assertSucceeds(getDoc(doc(as(P.boss), 'conn', 'stock')));
+    await assertFails(getDoc(doc(as(P.a), 'conn', 'stock')));
+    await assertFails(setDoc(doc(as(P.boss), 'conn', 'stock'), { sheetId: 'y' }));
+  });
+  it('가져온 표·매출은 직원만 읽고, 쓰기는 막혀요', async () => {
+    await assertSucceeds(getDoc(doc(as(P.a), 'tables', 'stock')));
+    await assertSucceeds(getDocs(collection(as(P.a), 'tables', 'stock', 'rows')));
+    await assertSucceeds(getDoc(doc(as(P.a), 'sales', '2026-11-30')));
+    await assertFails(getDoc(doc(as(P.stranger), 'sales', '2026-11-30')));
+    await assertFails(getDoc(doc(as(P.gone), 'tables', 'stock')));
+    await assertFails(setDoc(doc(as(P.boss), 'sales', '2026-11-30'), { sales: 2 }));
+    await assertFails(setDoc(doc(as(P.boss), 'tables', 'stock', 'rows', '0'), { j: 'x' }));
+  });
+});
