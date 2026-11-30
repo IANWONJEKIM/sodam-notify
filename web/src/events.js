@@ -491,6 +491,11 @@ document.addEventListener('click', function (ev) {
   if (connActs(a, b, id, v)) return;
   if (calActs(a, b, id, v)) return;
   if (stockActs(a, b, id, v)) return;
+  if (a === 'tback') {
+    S.tpane = 'list';
+    render();
+    return;
+  }
   if (a === 'attach') {
     openPicker(v);
     return;
@@ -590,6 +595,7 @@ function msgActs(a, b, id, rid, v) {
   if (a === 'tabgo') {
     if (S.tab === 'act' && v !== 'act') S.actPrev = null;
     S.tab = v;
+    S.tpane = 'list';
     if (v === 'stock') stockOpened();
     if (v === 'act') {
       S.actPrev = actSeenAt(); /* 이번에 본 것 전까지만 '새 활동'으로 보여요 */

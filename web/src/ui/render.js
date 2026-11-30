@@ -5,7 +5,7 @@ import { vis, joined, narrow, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs } from '../ui/messages.js';
-import { sideHTML, mainHTML } from '../ui/layout.js';
+import { sideHTML, mainHTML, toolSideHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
 import { renderOverlay } from '../ui/overlay.js';
@@ -40,9 +40,13 @@ function render() {
   if (isTool()) {
     var sct = keepScroll();
     app.innerHTML =
-      '<div class="shell tool" data-pane="tool">' +
+      '<div class="shell tool" data-pane="' +
+      (narrow() ? S.tpane || 'list' : 'conv') +
+      '">' +
       (narrow() ? '' : topHTML() + railHTML()) +
-      '<main class="main">' +
+      '<aside class="side">' +
+      toolSideHTML(S.tab) +
+      '</aside><main class="main">' +
       toolHTML(S.tab) +
       (narrow() ? botHTML() : '') +
       '</main></div>';

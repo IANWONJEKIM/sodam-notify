@@ -23,6 +23,7 @@ import { ucount, cntHTML } from '../unread.js';
 import { av, pav, gav, compHTML } from '../ui/common.js';
 import { boardHTML } from '../ui/board.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
+import { stockSide } from '../stock.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
 import { side, ordered, isClosed } from '../side.js';
@@ -540,4 +541,12 @@ function cinfoHTML(c) {
   return h;
 }
 
-export { convTitle, sideHTML, mainHTML, browseList, GK };
+/* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
+var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD' };
+function toolSideHTML(t) {
+  var ws = '<div class="ws"><img src="../icon-192.png" alt=""><b>' + TOOLN[t] + '</b></div>',
+    foot = narrow() ? botHTML() : meHTML(),
+    list = t === 'stock' ? stockSide() : '<p class="small muted" style="padding:10px 14px;margin:0">준비 중이에요</p>';
+  return ws + '<div class="slist">' + list + '</div>' + foot;
+}
+export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML };

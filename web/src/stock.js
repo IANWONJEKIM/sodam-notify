@@ -280,47 +280,30 @@ function stockHTML() {
     K.opened = true;
     pull();
   }
-  var ob = orderBadge(),
-    rb = rcvBadge(),
-    tabs =
-      '<div class="stsub"><button class="chip" data-act="stsub" data-v="list" aria-pressed="' +
-      (K.sub !== 'order' && K.sub !== 'rcv') +
-      '">상품</button><button class="chip" data-act="stsub" data-v="order" aria-pressed="' +
-      (K.sub === 'order') +
-      '">발주' +
-      (ob ? ' <b class="cnt">' + ob + '</b>' : '') +
-      '</button><button class="chip" data-act="stsub" data-v="rcv" aria-pressed="' +
-      (K.sub === 'rcv') +
-      '">입고' +
-      (rb ? ' <b class="cnt">' + rb + '</b>' : '') +
-      '</button></div>';
+  var back = narrow()
+    ? '<button class="back" data-act="tback" aria-label="STOCK 메뉴">' + ic('back') + '</button>'
+    : '';
   if (K.sub === 'rcv')
     return (
-      '<div class="top"><h2>' +
-      ic('box') +
-      '<span class="sttl"> STOCK</span></h2>' +
-      tabs +
-      '</div><div class="stwrap"><div class="stmain ord">' +
+      '<div class="top">' +
+      back +
+      '<h2>입고·검수</h2></div><div class="stwrap"><div class="stmain ord">' +
       rcvHTML() +
       '</div></div>'
     );
   if (K.sub === 'order')
     return (
-      '<div class="top"><h2>' +
-      ic('box') +
-      '<span class="sttl"> STOCK</span></h2>' +
-      tabs +
-      '</div><div class="stwrap"><div class="stmain ord">' +
+      '<div class="top">' +
+      back +
+      '<h2>발주</h2></div><div class="stwrap"><div class="stmain ord">' +
       orderHTML() +
       '</div></div>'
     );
   if (K.sel && narrow()) return detailPage();
   var h =
-    '<div class="top"><h2>' +
-    ic('box') +
-    '<span class="sttl"> STOCK</span></h2>' +
-    tabs +
-    '<span class="sp"></span><span class="small muted stupd">' +
+    '<div class="top">' +
+    back +
+    '<h2>상품</h2><span class="sp"></span><span class="small muted stupd">' +
     (K.pulling ? '재고 새로 읽는 중…' : updLabel() ? '재고 기준 ' + updLabel() : '') +
     '</span><button class="btn sm ghost" data-act="stpull" aria-label="재고 새로 읽기"' +
     (K.pulling ? ' disabled' : '') +
@@ -592,17 +575,22 @@ function stockActs(a, b, id, v) {
   if (rcvActs(a, b, id, v)) return true;
   if (a === 'rcvgo') {
     K.sub = 'rcv';
+    S.tpane = 'conv';
     rcvGo('chk', v);
     render();
     return true;
   }
   if (a === 'stsub') {
     K.sub = v;
+    S.tpane = 'conv';
+    if (v === 'order') orderGo('req');
+    if (v === 'rcv') rcvGo('chk');
     render();
     return true;
   }
   if (a === 'stgoorder') {
     K.sub = 'order';
+    S.tpane = 'conv';
     orderGo('req');
     return orderActs('onew', b, id, v);
   }
@@ -700,6 +688,32 @@ document.addEventListener('change', function (ev) {
 function stockOpened() {
   if (ON) pull();
 }
+/* 왼쪽 메뉴: 상품 · 발주 · 입고/검수 (홈 목록과 같은 모양) */
+function stockSide() {
+  startStock();
+  var cur = K.sub === 'order' || K.sub === 'rcv' ? K.sub : 'list',
+    on = S.tpane !== 'list' || !narrow(),
+    it = function (v, icon, name, n) {
+      return (
+        '<button class="si' +
+        (on && cur === v ? ' on' : '') +
+        '" data-act="stsub" data-v="' +
+        v +
+        '"><span class="hash">' +
+        ic(icon) +
+        '</span><span class="nm">' +
+        name +
+        '</span>' +
+        (n ? '<span class="cnt">' + (n > 99 ? '99+' : n) + '</span>' : '') +
+        '</button>'
+      );
+    };
+  return (
+    it('list', 'box', '상품', 0) +
+    it('order', 'doc', '발주', orderBadge()) +
+    it('rcv', 'check', '입고/검수', rcvBadge())
+  );
+}
 function invItems() {
   return K.items;
 }
@@ -722,7 +736,8 @@ function findItem(b, n) {
 function stockGo(sub) {
   S.tab = 'stock';
   K.sub = sub === 'order' || sub === 'rcv' ? sub : 'list';
+  S.tpane = 'conv';
   if (K.sub === 'order') orderGo('req');
   if (K.sub === 'rcv') rcvGo('chk');
 }
-export { stockHTML, stockActs, stockOpened, startStock, invItems, findItem, stockGo };
+export { stockHTML, stockActs, stockOpened, startStock, invItems, findItem, stockGo, stockSide };

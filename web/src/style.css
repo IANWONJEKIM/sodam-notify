@@ -1716,10 +1716,7 @@ button.trow:hover,
 .ep-tabs::-webkit-scrollbar {
   display: none;
 }
-/* 매장 도구 탭: 목록 없이 화면 전체 */
-.shell.tool {
-  grid-template-columns: 64px minmax(0, 1fr);
-}
+/* 매장 도구 탭: 홈처럼 왼쪽 메뉴 + 화면 */
 .shell.tool .main .page {
   flex: 1;
   overflow-y: auto;
