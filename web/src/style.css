@@ -5489,3 +5489,257 @@ body.dropping .thread {
     display: none;
   }
 }
+/* ══ 🚚 STOCK 입고 ══ */
+.cnt.calm {
+  background: var(--muted);
+}
+.rhelp {
+  margin: 0;
+}
+.onames {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ocard .rin,
+.opo.rin {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.rtasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+}
+.tk {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 6px 9px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  gap: 1px;
+}
+.tk small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tk.on {
+  background: var(--accent-soft);
+  border-color: var(--accent-hi);
+  color: var(--accent-text);
+}
+.tk.dp {
+  border-style: dashed;
+}
+.tk.dp2 {
+  grid-column: span 2;
+}
+.tk svg {
+  width: 13px;
+  height: 13px;
+  display: inline;
+  vertical-align: -2px;
+}
+.rprog {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.rprog i {
+  display: block;
+  height: 100%;
+  background: var(--accent-hi);
+}
+.rlines {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rln {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+.rln:first-child {
+  border-top: 0;
+}
+.rln.ok {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+.rln.bad {
+  background: color-mix(in srgb, var(--bad) 7%, transparent);
+}
+.rimg {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--soft);
+  display: block;
+}
+.rimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rlb {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rlb b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rlb small {
+  font-size: 12px;
+}
+.rle {
+  white-space: pre-line;
+}
+.rnum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rnum .oq {
+  width: 64px;
+}
+.rbtn {
+  display: flex;
+  gap: 4px;
+}
+.rbtn .btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.isline {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--ink);
+  margin-top: 3px;
+}
+.rths {
+  display: flex;
+  gap: 6px;
+}
+.rths img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.rph {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rphi {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rphi img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rphi .ib {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.rphi.add {
+  border: 1.5px dashed var(--line);
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+}
+.rform {
+  gap: 10px;
+}
+.rchk {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  color: var(--ink) !important;
+  font-size: 14px !important;
+}
+.rchk input {
+  width: 20px;
+  height: 20px;
+}
+.rsum {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rfoot {
+  padding-bottom: 20px;
+}
+@media (max-width: 899px) {
+  .rln {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .rimg {
+    width: 44px;
+    height: 44px;
+  }
+  .rbtn {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .rbtn .btn {
+    min-height: 44px;
+    flex: 1;
+    justify-content: center;
+  }
+  .rtasks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

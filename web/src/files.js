@@ -424,6 +424,7 @@ function progOne(w, x) {
 }
 
 export {
+  shrink,
   busy,
   queueSend,
   localUrl,

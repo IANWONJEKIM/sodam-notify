@@ -397,7 +397,9 @@ function poDetailHTML() {
   var h =
     '<div class="row"><button class="btn sm ghost" data-act="opoback">' +
     ic('back') +
-    ' 목록</button><span class="sp"></span>' +
+    ' 목록</button><span class="sp"></span><button class="btn sm" data-act="rcvgo" data-v="' +
+    p.id +
+    '">입고·검수에서 열기</button>' +
     (isOrderer()
       ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '정말 지우기' : '발주서 지우기') + '</button>'
       : '') +
@@ -1391,6 +1393,25 @@ function orderGo(sub) {
   O.form = null;
   O.poSel = null;
 }
-export { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo };
+function poAll() {
+  return O.po;
+}
+function reqAll() {
+  return O.req;
+}
+export {
+  orderHTML,
+  orderActs,
+  startOrder,
+  orderBadge,
+  cartAdd,
+  cartCount,
+  orderGo,
+  poAll,
+  reqAll,
+  who,
+  isOrderer,
+  chPill,
+};
 /* 에뮬레이터 시험용: 파일 고르기 창 없이 발주서 읽기 */
 if (typeof window !== 'undefined' && window.__db) window.__poRead = readFiles;

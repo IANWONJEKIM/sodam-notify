@@ -25,6 +25,13 @@ service firebase.storage {
         && request.resource.size < 10 * 1024 * 1024;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // STOCK 입고 사진(이슈·로스·발주서 상품 사진): stock/{iss|loss|po|old}/{uid}/{파일} · 직원이 보고, 본인 칸에만 올리기
+    match /stock/{kind}/{uid}/{fid} {
+      allow read: if isStaff();
+      allow create: if kind in ['iss', 'loss'] && request.auth.uid == uid && isStaff()
+        && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

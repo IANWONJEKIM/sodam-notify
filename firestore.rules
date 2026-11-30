@@ -64,7 +64,28 @@ service cloud.firestore {
     // 발주서(엑셀에서 읽은 줄): 직원 읽기 · 발주 담당만 올리고 고치기 (검수는 다음 단계에서)
     match /po/{id} {
       allow read: if isStaff();
-      allow write: if isOrderer();
+      allow create, delete: if isOrderer();
+      // 검수·작업·업체 확인 결정은 직원 누구나 (추가 입고 발주서도 직원이 만들어요: 부모가 있는 것만)
+      allow update: if isStaff();
+    }
+    match /po/{id} {
+      allow create: if isStaff() && request.resource.data.get('parent', '') != '' && request.resource.data.st == 'open';
+    }
+    // 입고 이슈 · 로스: 직원 누구나 기록·고치기, 지우기는 기록한 사람이나 발주 담당
+    match /iss/{id} {
+      allow read, update: if isStaff();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid;
+      allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
+    }
+    match /loss/{id} {
+      allow read, update: if isStaff();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid;
+      allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
+    }
+    // DP 요청 (입고 → VMD): 직원 누구나
+    match /dpreq/{id} {
+      allow read, create, update: if isStaff();
+      allow delete: if isOrderer();
     }
     // STOCK: 상품별 최소 재고·유통기한·메모 (직원 누구나, 고친 사람=나)
     match /stockx/{pid} {

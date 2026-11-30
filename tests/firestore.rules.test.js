@@ -602,6 +602,34 @@ describe('STOCK 발주', () => {
   });
 });
 
+describe('STOCK 입고', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'po', 'p1'), { title: '발주서', lines: [], st: 'open' });
+    });
+  });
+  it('검수·작업은 직원 누구나, 새 발주서는 담당만(추가 입고분은 직원도)', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(P.a), 'po', 'p1'), { st: 'checking', lines: [{ n: 'x', q: 1, got: 1, st: 'ok' }] }),
+    );
+    await assertFails(setDoc(doc(as(P.a), 'po', 'p2'), { title: 'x', lines: [], st: 'open' }));
+    await assertSucceeds(
+      setDoc(doc(as(P.a), 'po', 'p3'), { title: 'x · 추가 입고 (2차)', parent: 'p1', lines: [], st: 'open' }),
+    );
+    await assertFails(deleteDoc(doc(as(P.a), 'po', 'p1')));
+    await assertFails(updateDoc(doc(as(P.stranger), 'po', 'p1'), { st: 'done' }));
+  });
+  it('이슈·로스는 직원 누구나 기록, 지우기는 기록한 사람·담당', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'iss', 'i1'), { n: 'x', by: P.a.uid, st: 'open' }));
+    await assertFails(setDoc(doc(as(P.a), 'iss', 'i2'), { n: 'x', by: P.b.uid }));
+    await assertSucceeds(updateDoc(doc(as(P.b), 'iss', 'i1'), { st: 'done', res: '교환' }));
+    await assertFails(deleteDoc(doc(as(P.b), 'iss', 'i1')));
+    await assertSucceeds(setDoc(doc(as(P.b), 'loss', 'l1'), { n: 'x', q: 1, by: P.b.uid }));
+    await assertSucceeds(deleteDoc(doc(as(P.b), 'loss', 'l1')));
+    await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd1'), { poId: 'p1', st: 'open' }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

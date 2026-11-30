@@ -10,6 +10,7 @@ import { S, UN, narrow } from './state.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
+import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
 import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
@@ -108,6 +109,7 @@ function startStock() {
   );
   loadSales();
   startOrder(UN, soon);
+  startRcv(UN);
 }
 function soon() {
   if (S.tab === 'stock') render();
@@ -279,14 +281,29 @@ function stockHTML() {
     pull();
   }
   var ob = orderBadge(),
+    rb = rcvBadge(),
     tabs =
       '<div class="stsub"><button class="chip" data-act="stsub" data-v="list" aria-pressed="' +
-      (K.sub !== 'order') +
+      (K.sub !== 'order' && K.sub !== 'rcv') +
       '">상품</button><button class="chip" data-act="stsub" data-v="order" aria-pressed="' +
       (K.sub === 'order') +
       '">발주' +
       (ob ? ' <b class="cnt">' + ob + '</b>' : '') +
+      '</button><button class="chip" data-act="stsub" data-v="rcv" aria-pressed="' +
+      (K.sub === 'rcv') +
+      '">입고' +
+      (rb ? ' <b class="cnt">' + rb + '</b>' : '') +
       '</button></div>';
+  if (K.sub === 'rcv')
+    return (
+      '<div class="top"><h2>' +
+      ic('box') +
+      '<span class="sttl"> STOCK</span></h2>' +
+      tabs +
+      '</div><div class="stwrap"><div class="stmain ord">' +
+      rcvHTML() +
+      '</div></div>'
+    );
   if (K.sub === 'order')
     return (
       '<div class="top"><h2>' +
@@ -572,6 +589,13 @@ function saveX(key, patch) {
 /* ── 클릭 ── */
 function stockActs(a, b, id, v) {
   if (orderActs(a, b, id, v)) return true;
+  if (rcvActs(a, b, id, v)) return true;
+  if (a === 'rcvgo') {
+    K.sub = 'rcv';
+    rcvGo('chk', v);
+    render();
+    return true;
+  }
   if (a === 'stsub') {
     K.sub = v;
     render();
@@ -697,7 +721,8 @@ function findItem(b, n) {
 /* 링크(#stock/order)로 들어올 때 */
 function stockGo(sub) {
   S.tab = 'stock';
-  K.sub = sub === 'order' ? 'order' : 'list';
+  K.sub = sub === 'order' || sub === 'rcv' ? sub : 'list';
   if (K.sub === 'order') orderGo('req');
+  if (K.sub === 'rcv') rcvGo('chk');
 }
 export { stockHTML, stockActs, stockOpened, startStock, invItems, findItem, stockGo };

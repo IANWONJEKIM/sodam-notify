@@ -71,6 +71,14 @@ describe('사진·파일 (Storage)', () => {
     await assertFails(getBytes(ref(st(P.boss), 'chat/d/uA_uB/uA/f1')));
     await assertFails(uploadBytes(ref(st(P.c), 'chat/d/uA_uB/uC/f2'), bytes(), img));
   });
+  it('STOCK 사진: 직원이 보고 본인 칸에만, 사진만', async () => {
+    await assertSucceeds(uploadBytes(ref(st(P.a), 'stock/iss/uA/p1.jpg'), bytes(), img));
+    await assertSucceeds(getBytes(ref(st(P.b), 'stock/iss/uA/p1.jpg')));
+    await assertFails(uploadBytes(ref(st(P.a), 'stock/iss/uB/p2.jpg'), bytes(), img));
+    await assertFails(uploadBytes(ref(st(P.a), 'stock/po/uA/p3.jpg'), bytes(), img));
+    await assertFails(uploadBytes(ref(st(P.a), 'stock/loss/uA/p4.txt'), bytes(), { contentType: 'text/plain' }));
+    await assertFails(getBytes(ref(st(P.stranger), 'stock/iss/uA/p1.jpg')));
+  });
   it('10MB 넘는 파일과 정해지지 않은 곳은 안 돼요', async () => {
     await assertFails(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/big'), bytes(10 * 1024 * 1024 + 1), img));
     await assertFails(uploadBytes(ref(st(P.a), 'other/c/pub/uA/f'), bytes(), img));
