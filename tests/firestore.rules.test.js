@@ -630,6 +630,19 @@ describe('STOCK 입고', () => {
   });
 });
 
+describe('VMD', () => {
+  it('DP 기록은 직원 누구나, 설정은 관리자만', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'dplog', 'd1'), { brand: 'x', by: P.a.uid }));
+    await assertFails(setDoc(doc(as(P.a), 'dplog', 'd2'), { brand: 'x', by: P.b.uid }));
+    await assertSucceeds(updateDoc(doc(as(P.b), 'dplog', 'd1'), { result: '효과 있음' }));
+    await assertFails(deleteDoc(doc(as(P.b), 'dplog', 'd1')));
+    await assertSucceeds(deleteDoc(doc(as(P.boss), 'dplog', 'd1')));
+    await assertSucceeds(getDoc(doc(as(P.a), 'vmd', 'cfg')));
+    await assertFails(setDoc(doc(as(P.a), 'vmd', 'cfg'), { zones: {} }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'vmd', 'cfg'), { zones: {} }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

@@ -82,6 +82,16 @@ service cloud.firestore {
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;
       allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
     }
+    // VMD: DP 기록(직원 누구나 기록·고치기, 지우기는 기록한 사람·관리자) · 설정(구역 목록·VMD 제외·규칙 숫자, 관리자만)
+    match /dplog/{id} {
+      allow read, update: if isStaff();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid;
+      allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid);
+    }
+    match /vmd/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

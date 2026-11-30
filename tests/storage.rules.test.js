@@ -76,6 +76,7 @@ describe('사진·파일 (Storage)', () => {
     await assertSucceeds(getBytes(ref(st(P.b), 'stock/iss/uA/p1.jpg')));
     await assertFails(uploadBytes(ref(st(P.a), 'stock/iss/uB/p2.jpg'), bytes(), img));
     await assertFails(uploadBytes(ref(st(P.a), 'stock/po/uA/p3.jpg'), bytes(), img));
+    await assertSucceeds(uploadBytes(ref(st(P.a), 'stock/dp/uA/p5.jpg'), bytes(), img));
     await assertFails(uploadBytes(ref(st(P.a), 'stock/loss/uA/p4.txt'), bytes(), { contentType: 'text/plain' }));
     await assertFails(getBytes(ref(st(P.stranger), 'stock/iss/uA/p1.jpg')));
   });

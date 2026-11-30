@@ -4,6 +4,7 @@
    PC는 맨 왼쪽 좁은 세로 막대, 휴대폰은 아래 탭 막대 */
 import { schedListHTML } from '../sched.js';
 import { stockHTML } from '../stock.js';
+import { vmdHTML } from '../vmd.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
@@ -31,6 +32,7 @@ function isTool(t) {
 }
 function toolHTML(t) {
   if (t === 'stock') return stockHTML();
+  if (t === 'vmd') return vmdHTML();
   var x = TOOLS[t];
   return (
     '<div class="top"><h2>' +
