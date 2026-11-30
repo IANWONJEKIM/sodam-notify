@@ -90,7 +90,7 @@
   - 메시지 `files: [{k:'img'|'file', n, t, s, w, h, p 경로, b 버킷, u 주소}]`, `hasF: true`(모아보기 조회용). 글 없이 사진만 보내면 목록에 '사진 n장'.
   - 사진은 긴 변 1600px·약 300KB JPEG로 줄임(GIF 그대로). 한 번에 10개, 파일 10MB. 클립 버튼·붙여 넣기·끌어 놓기. 크게 보기(←→·밀어 넘기기), ⋯ 메뉴 '사진·파일 모아보기'(최근 300개 메시지). 내 메시지를 지우면 파일도 지움. 전달할 때 파일은 아직 안 따라감.
 - ✅ 즉시 푸시 알림(2026-11-30, 코드 완료): `functions/`(Cloud Functions v2, 서울 asia-northeast3, Node 22). 채널 메시지·DM·스레드 답글이 생기면 받을 사람을 골라 FCM으로 보냄(에뮬레이터에선 보내지 않고 로그만).
-  - 받을 사람 규칙 = `functions/decide.js`(앱 설정 화면·💤 표시도 같은 파일을 씀, 테스트 `tests/notify.test.js`). 키워드 알림·업무 댓글 알림은 아직.
+  - 받을 사람 규칙 = `functions/decide.js`(앱 설정 화면·💤 표시도 같은 파일을 씀, 테스트 `tests/notify.test.js`). 키워드 알림(설정 `prefs.nt.kw` 단어 20개까지, 음소거 채널 제외)·업무 댓글 알림(`onTaskComment`: 담당자·만든 사람·부른 사람, 누르면 `#t/{프로젝트}/{업무}`로 그 업무 상세) 2026-11-30 추가.
   - 토큰 `users/{uid}/tokens/{id}` {t, at, dev} 본인만(규칙). 앱 설정 '알림 켜기'로 저장, 다음에 열 때 자동 갱신. 안 쓰는 토큰은 서버가 지움.
   - 서비스 워커 `web/public/sw.js`(범위 /app/), `web/public/manifest.webmanifest`. 알림 누르면 `#m/...`로 그 메시지. **아이폰은 /app/을 '홈 화면에 추가'한 앱에서만 알림**(4단계에서 기존 아이콘을 /app/으로 돌리면 해결).
   - 설정값 `users/{uid}.prefs.nt` {mode all|men|off, from, to('HH:MM'), off[요일 0~6], offOK, urgOK, pause(ms)}. DM 메시지 `urg: true` = 그래도 알리기.

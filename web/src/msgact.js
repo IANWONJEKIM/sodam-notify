@@ -1,4 +1,5 @@
 /* 메시지 다루기: 고정 · 나중에 보기 · 전달 · 링크 · 내 활동 기록 */
+import { openTask } from './tasks.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convKey, convRef, chan, dm, dmName, joined, S, LS } from './state.js';
@@ -170,7 +171,10 @@ function copyText(id, rid) {
 
 /* 링크(#m/c/채널/메시지[/답글])로 들어오면 그 메시지로 가요 */
 function readHash() {
-  var m = /^#m\/(c|d)\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/.exec(location.hash || '');
+  var h = location.hash || '',
+    t = /^#t\/([^/]+)\/([^/]+)$/.exec(h); /* 업무 댓글 알림: #t/프로젝트/업무 */
+  if (t) return { k: 'c', id: t[1], task: t[2] };
+  var m = /^#m\/(c|d)\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/.exec(h);
   return m ? { k: m[1], id: m[2], mid: m[3], rid: m[4] || '' } : null;
 }
 function jump(t) {
@@ -185,6 +189,13 @@ function jump(t) {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   /* 활동 탭에서 왔으면 활동 목록을 그대로 두고, 그 밖(도구 탭 등)에서는 홈으로 */
   if (S.tab !== 'act') S.tab = 'home';
+  if (t.task) {
+    /* 업무: 프로젝트의 업무 탭을 열고 그 업무 상세 */
+    if (!(S.view && S.view.k === 'c' && S.view.id === t.id && S.view.tab === 'task'))
+      openConv({ k: 'c', id: t.id, tab: 'task' });
+    openTask(t.task);
+    return;
+  }
   S.jump = { mid: t.mid, rid: t.rid, at: Date.now() };
   if (!(S.view && S.view.k === t.k && S.view.id === t.id))
     openConv({ k: t.k, id: t.id, tab: c.kind === 'proj' ? 'chat' : undefined });

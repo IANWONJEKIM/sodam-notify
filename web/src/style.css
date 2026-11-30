@@ -3799,3 +3799,32 @@ body.dropping .thread {
 .lpx {
   z-index: 1;
 }
+/* 키워드 알림 */
+.kwl:empty {
+  display: none;
+}
+.kwc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+}
+.kwc button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+  border-radius: 50%;
+}
+.kwadd {
+  display: flex;
+  gap: 6px;
+}
+.kwadd .inp {
+  flex: 1;
+}
+.kwadd .btn {
+  min-height: 40px;
+}

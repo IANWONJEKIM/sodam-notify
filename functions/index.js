@@ -83,7 +83,14 @@ async function deliver(users, info, link, title, body, tag) {
   const to = Object.keys(users).filter((uid) =>
     shouldNotify(
       { prefs: users[uid].prefs, mute: !!((users[uid].side || {}).mute || {})[info.key] },
-      { kind: info.kind, men: info.men, urg: info.urg, uid: info.from, mine: (info.mine || []).indexOf(uid) >= 0 },
+      {
+        kind: info.kind,
+        men: info.men,
+        urg: info.urg,
+        uid: info.from,
+        mine: (info.mine || []).indexOf(uid) >= 0,
+        text: info.text,
+      },
       uid,
       now,
     ),
@@ -144,7 +151,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const who = await nameOf(m.uid);
   const n = await deliver(
     users,
-    { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid },
+    { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
     APP + '#m/c/' + cid + '/' + mid,
     (c.kind === 'proj' ? '▦ ' : '# ') + c.name,
     who + ': ' + preview(m),
@@ -165,7 +172,7 @@ export const onDmMsg = onDocumentCreated('dms/{did}/msgs/{mid}', async (ev) => {
   const who = await nameOf(m.uid);
   const n = await deliver(
     users,
-    { key: 'd_' + did, kind: 'd', men: m.men, urg: !!m.urg, from: m.uid },
+    { key: 'd_' + did, kind: 'd', men: m.men, urg: !!m.urg, from: m.uid, text: m.text },
     APP + '#m/d/' + did + '/' + mid,
     d.g ? who + ' (그룹 DM)' : who,
     (d.g ? who + ': ' : '') + preview(m),
@@ -192,6 +199,7 @@ async function onReply(k, cid, mid, rid, m, ref) {
       men: m.men,
       from: m.uid,
       mine: [root.uid].concat(root.ru || []),
+      text: m.text,
     },
     APP + '#m/' + k + '/' + cid + '/' + mid + '/' + rid,
     where + ' · 스레드',
@@ -338,3 +346,25 @@ export const tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Se
 );
 /* 에뮬레이터 전용: 1분을 기다리지 않고 바로 처리 (배포되지 않아요) */
 export const runDueNow = EMU ? onRequest(async (req, res) => res.json({ n: await runDue(Date.now()) })) : undefined;
+
+/* 업무 댓글: 담당자·업무를 만든 사람·댓글에서 부른 사람 (프로젝트 멤버 안에서) · 누르면 그 업무 */
+export const onTaskComment = onDocumentCreated('channels/{cid}/tasks/{tid}/cmts/{xid}', async (ev) => {
+  const m = ev.data && ev.data.data();
+  if (!m) return;
+  const { cid, tid } = ev.params;
+  const c = (await db.doc('channels/' + cid).get()).data();
+  const t = (await db.doc('channels/' + cid + '/tasks/' + tid).get()).data();
+  if (!c || !t) return;
+  const users = await activeStaff(await usersByEmail(c.mem || []));
+  const mine = Object.keys(users).filter((u) => u === t.by || (t.who || []).indexOf(users[u].email) >= 0);
+  const who = await nameOf(m.uid);
+  const n = await deliver(
+    users,
+    { key: 'c_' + cid, kind: 'thread', men: m.men, from: m.uid, mine, text: m.text },
+    APP + '#t/' + cid + '/' + tid,
+    '▦ ' + c.name + ' · ' + String(t.title || '업무').slice(0, 40),
+    who + ': ' + preview(m),
+    'tk_' + tid,
+  );
+  logger.info('업무 댓글 알림', { cid, tid, n });
+});

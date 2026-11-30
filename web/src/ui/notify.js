@@ -83,6 +83,22 @@ function ntCardHTML(seg) {
       ['off', '끄기'],
     ]);
   h +=
+    '<p class="lbl">키워드 알림 <span class="muted">(이 단어가 들어간 메시지가 오면 알려 드려요 · 음소거한 채널 빼고)</span></p><div class="chips kwl">' +
+    n.kw
+      .map(function (k, i) {
+        return (
+          '<span class="chip kwc">' +
+          esc(k) +
+          '<button data-act="kwdel" data-v="' +
+          i +
+          '" aria-label="' +
+          esc(k) +
+          ' 빼기">×</button></span>'
+        );
+      })
+      .join('') +
+    '</div><div class="kwadd"><input class="inp" id="nt-kw" maxlength="20" placeholder="예: 입고, 재고, 포스" autocomplete="off"><button class="btn sm" data-act="kwadd">더하기</button></div>';
+  h +=
     '<p class="lbl">알림 받는 시간 <span class="muted">(최소 ' +
     MIN_HOURS +
     '시간 · 지금 ' +
@@ -162,6 +178,16 @@ function ntActs(a, b, id, v) {
     toast(until ? hhmm(until) + '까지 알림을 꺼요' : '알림을 다시 켰어요');
     return true;
   }
+  if (a === 'kwadd') {
+    addKw();
+    return true;
+  }
+  if (a === 'kwdel') {
+    var L = myNt().kw.slice();
+    L.splice(+v, 1);
+    setPref('nt.kw', L);
+    return true;
+  }
   if (a === 'urg') {
     S.urg = !S.urg;
     render();
@@ -169,6 +195,31 @@ function ntActs(a, b, id, v) {
   }
   return false;
 }
+/* 키워드 더하기 (쉼표로 여러 개 · 20개까지 · 같은 단어는 한 번) */
+function addKw() {
+  var el = document.getElementById('nt-kw');
+  if (!el) return;
+  var L = myNt().kw.slice();
+  el.value.split(/[,，]/).forEach(function (k) {
+    k = k.trim().slice(0, 20);
+    if (
+      k &&
+      L.length < 20 &&
+      !L.some(function (x) {
+        return x.toLowerCase() === k.toLowerCase();
+      })
+    )
+      L.push(k);
+  });
+  el.value = '';
+  setPref('nt.kw', L);
+}
+document.addEventListener('keydown', function (ev) {
+  if (ev.target && ev.target.id === 'nt-kw' && ev.key === 'Enter' && !ev.isComposing) {
+    ev.preventDefault();
+    addKw();
+  }
+});
 /* 알림 시간 고르기: 최소 9시간이 안 되면 되돌려요 */
 document.addEventListener('change', function (ev) {
   var t = ev.target;

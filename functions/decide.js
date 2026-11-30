@@ -18,7 +18,19 @@ export function ntOf(prefs) {
     offOK: !!n.offOK,
     urgOK: n.urgOK !== false,
     pause: +n.pause || 0,
+    kw: Array.isArray(n.kw) ? n.kw : [],
   };
+}
+/* 키워드 알림: 등록한 단어가 글에 들어 있으면 (대소문자 상관없이) */
+export function kwHit(prefs, text) {
+  var t = String(text || '').toLowerCase();
+  if (!t) return false;
+  return ntOf(prefs).kw.some(function (k) {
+    k = String(k || '')
+      .trim()
+      .toLowerCase();
+    return k.length > 0 && t.indexOf(k) >= 0;
+  });
 }
 function mins(hm) {
   var p = String(hm || '0:0').split(':');
@@ -56,19 +68,21 @@ export function ntState(prefs, ms) {
 
 /* 이 사람에게 이 메시지 알림을 보낼지
    r: { prefs, mute(대화 음소거), self }
-   m: { kind:'c'|'d'|'thread', men:[uid|'*'], urg, uid(보낸 사람), mine(받는 사람이 스레드에 참여) } */
+   m: { kind:'c'|'d'|'thread', men:[uid|'*'], urg, uid(보낸 사람), mine(받는 사람이 스레드에 참여·업무 담당), text(키워드용) } */
 export function shouldNotify(r, m, uid, ms) {
   if (!r || uid === m.uid) return false;
   var n = ntOf(r.prefs),
     men = m.men || [],
     direct = men.indexOf(uid) >= 0,
-    all = men.indexOf('*') >= 0;
+    all = men.indexOf('*') >= 0,
+    kw = kwHit(r.prefs, m.text);
   if (n.mode === 'off') return false;
   var want;
+  /* thread = 스레드 답글·업무 댓글(mine = 참여한 사람·담당자) · 음소거한 대화는 나를 직접 부를 때만(키워드도 안 받음, 슬랙처럼) */
   if (m.kind === 'd') want = !r.mute || direct;
-  else if (m.kind === 'thread') want = r.mute ? direct : m.mine || direct || all;
+  else if (m.kind === 'thread') want = r.mute ? direct : m.mine || direct || all || kw;
   else if (r.mute) want = direct;
-  else want = n.mode === 'all' || direct || all;
+  else want = n.mode === 'all' || direct || all || kw;
   if (!want) return false;
   var st = ntState(r.prefs, ms);
   if (st.on) return true;

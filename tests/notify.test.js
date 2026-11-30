@@ -69,3 +69,21 @@ describe('받을 사람', () => {
     expect(shouldNotify(r({ nt: { mode: 'off' } }), msg({ kind: 'd', urg: true }), me, at(12))).toBe(false);
   });
 });
+
+describe('키워드 · 업무 댓글', () => {
+  const r = (prefs = {}, mute = false) => ({ prefs, mute });
+  const kw = { nt: { mode: 'men', kw: ['입고', 'POS'] } };
+  it('멘션·DM만이어도 키워드가 들어 있으면 받아요 (대소문자 상관없이)', () => {
+    expect(shouldNotify(r(kw), msg({ text: '오늘 입고 3박스' }), me, at(12))).toBe(true);
+    expect(shouldNotify(r(kw), msg({ text: 'pos 켜 주세요' }), me, at(12))).toBe(true);
+    expect(shouldNotify(r(kw), msg({ text: '점심 뭐 먹지' }), me, at(12))).toBe(false);
+  });
+  it('음소거한 채널은 키워드로도 안 받아요 · 알림 시간 밖도 안 받아요', () => {
+    expect(shouldNotify(r(kw, true), msg({ text: '입고' }), me, at(12))).toBe(false);
+    expect(shouldNotify(r(kw), msg({ text: '입고' }), me, at(22))).toBe(false);
+  });
+  it('업무 댓글은 담당자·만든 사람(mine)과 부른 사람만', () => {
+    expect(shouldNotify(r(), msg({ kind: 'thread', mine: true, text: '확인했어요' }), me, at(12))).toBe(true);
+    expect(shouldNotify(r(), msg({ kind: 'thread', text: '확인했어요' }), me, at(12))).toBe(false);
+  });
+});
