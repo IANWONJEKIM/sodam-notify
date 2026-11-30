@@ -48,7 +48,8 @@ function render() {
     renderOverlay();
     return;
   }
-  var side = sideHTML(),
+  var sc = keepScroll(),
+    side = sideHTML(),
     side2 = S.thread
       ? threadHTML()
       : S.task
@@ -79,6 +80,7 @@ function render() {
   renderMsgs();
   renderCmts();
   restoreComposer(keep);
+  sc();
   if (S.cv) renderCanvas();
   renderAllPend();
   renderOverlay();
@@ -91,6 +93,23 @@ function render() {
     if (!isMuted('d_' + d.id)) n += UC['d_' + d.id] && unread('d_' + d.id, d) ? UC['d_' + d.id].n : 0;
   });
   document.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + '소담상회';
+}
+/* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
+var SCK = '';
+function keepScroll() {
+  var key = vkey(),
+    pos = {};
+  if (key === SCK)
+    document.querySelectorAll('#app .page, #app .side').forEach(function (p, i) {
+      if (p.scrollTop) pos[p.className + '#' + i] = p.scrollTop;
+    });
+  SCK = key;
+  return function () {
+    document.querySelectorAll('#app .page, #app .side').forEach(function (p, i) {
+      var t = pos[p.className + '#' + i];
+      if (t) p.scrollTop = t;
+    });
+  };
 }
 function vkey() {
   var v = S.view;

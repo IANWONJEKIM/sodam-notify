@@ -84,7 +84,7 @@ function sideHTML() {
       '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>' +
       '<button class="si' +
       (S.view && S.view.k === 'todo' ? ' on' : '') +
-      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">할 일</span></button>';
+      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>';
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {

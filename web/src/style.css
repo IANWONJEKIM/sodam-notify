@@ -4774,3 +4774,111 @@ body.dropping .thread {
     min-height: 44px;
   }
 }
+/* To Do List: 왼쪽 끝 기한 칸 */
+.tddue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.tddue > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tdd {
+  flex: none;
+  width: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
+  padding: 6px 0;
+}
+.tdd b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tdd small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.tdd.none {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tdd.soon small,
+.tdd.soon b {
+  color: var(--warn);
+}
+.tdd.late small,
+.tdd.late b {
+  color: var(--bad);
+  font-weight: 700;
+}
+.tdr.done .tdd {
+  opacity: 0.5;
+}
+.tded {
+  padding-left: 0;
+}
+/* 근무 배치 + 휴무 신청 같이 */
+.ce.off.wait {
+  background: none;
+  border: 1px dashed #e08a2c;
+}
+.offside {
+  flex: none;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+}
+.offside .offr {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+@media (max-width: 899px) {
+  .offside {
+    width: 100%;
+    position: static;
+  }
+  .tdadd {
+    flex-wrap: wrap;
+  }
+  .tdadd .inp:first-child {
+    flex: 1 1 100%;
+  }
+  .tddue {
+    flex: 1;
+  }
+  .tddue .inp {
+    flex: 1;
+  }
+}
+/* 근무 명단: 고정 근무 요일 */
+.wdays {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.wdays .chip {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+@media (max-width: 899px) {
+  .wdays .chip {
+    min-width: 40px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 899px) {
+  .tdr .sbck {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

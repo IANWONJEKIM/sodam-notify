@@ -272,8 +272,36 @@ function dayData(k) {
   var m = C.sh[k.slice(0, 7)] || {};
   return m[k] || {};
 }
+function fixedOn(c, k) {
+  if (!c || !c.dh || !c.dh.length) return false;
+  if ((c.ce && k > c.ce) || (c.gone && k >= c.gone)) return false;
+  var r = null;
+  c.dh.forEach(function (x) {
+    if (x.f <= k) r = x;
+  });
+  return !!(r && r.d && r.d.indexOf(pk(k).getDay()) >= 0);
+}
+function onDay(id, k) {
+  var v = (dayData(k).a || {})[id];
+  if (v === 'x') return false;
+  if (v) return true;
+  return fixedOn(crewById(id), k);
+}
+/* 가나다 순 · 내 이름은 맨 앞 */
+function sortW(w) {
+  var me = myCrew();
+  return w.sort(function (p, q) {
+    if (me && p.id === me.id) return -1;
+    if (me && q.id === me.id) return 1;
+    return ((p.c && p.c.name) || '').localeCompare((q.c && q.c.name) || '', 'ko');
+  });
+}
 function workers(k) {
-  var a = dayData(k).a || {};
+  var a = dayData(k).a || {},
+    ids = Object.keys(a);
+  crewAll().forEach(function (c) {
+    if (ids.indexOf(c.id) < 0 && fixedOn(c, k)) ids.push(c.id);
+  });
   /* 휴무가 승인된 사람은 그날 근무에서 빠져요 */
   var offOk = (C.off || [])
     .filter(function (o) {
@@ -282,13 +310,15 @@ function workers(k) {
     .map(function (o) {
       return o.crew;
     });
-  return Object.keys(a)
-    .filter(function (id) {
-      return a[id] && offOk.indexOf(id) < 0;
-    })
-    .map(function (id) {
-      return { id: id, t: a[id], c: crewById(id) };
-    });
+  return sortW(
+    ids
+      .filter(function (id) {
+        return onDay(id, k) && offOk.indexOf(id) < 0;
+      })
+      .map(function (id) {
+        return { id: id, t: a[id], c: crewById(id) };
+      }),
+  );
 }
 /* 그날 휴게조: {m: 사람→1·2·3, manual: 이날 직접 고쳤는지}
    직접 고친 날 = 저장된 b 를 쓰고(빠진 사람만 자동), 아니면 고정 휴게조 먼저 + 나머지는 고르게 */
@@ -299,7 +329,7 @@ function brkOf(k) {
     ord = crewAll().map((c) => c.id),
     m = {},
     g = { 1: 0, 2: 0, 3: 0 };
-  w.sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
+  w = w.slice().sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
   w.forEach(function (x) {
     var v = manual ? +b[x.id] : x.c && +x.c.fix;
     if (v >= 1 && v <= 3) {
@@ -313,7 +343,7 @@ function brkOf(k) {
     m[x.id] = best;
     g[best]++;
   });
-  return { m: m, manual: manual, w: w };
+  return { m: m, manual: manual, w: sortW(w) };
 }
 function offsOn(k) {
   return (C.off || []).filter(function (o) {
@@ -360,11 +390,14 @@ function weekStart(k) {
 function myDaysIn(ym) {
   var me = myCrew();
   if (!me) return 0;
-  var m = C.sh[ym] || {},
-    n = 0;
-  Object.keys(m).forEach(function (k) {
-    if (m[k].a && m[k].a[me.id]) n++;
-  });
+  var n = 0;
+  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = add(k, 1))
+    if (
+      workers(k).some(function (x) {
+        return x.id === me.id;
+      })
+    )
+      n++;
   return n;
 }
 
@@ -468,8 +501,6 @@ function cellBits(k, V) {
     if (w.length) {
       var mine = me && w.some((x) => x.id === me.id);
       var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
-      var ord = crewAll().map((c) => c.id);
-      w.sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
       b.push(
         cnt +
           '<span class="ce sh shl">' +
@@ -635,10 +666,10 @@ var ATABS = [
   ['shift', '근무 배치'],
   ['brk', '휴게조'],
   ['ev', '매장 이벤트'],
-  ['off', '휴무 승인'],
   ['crew', '근무 명단'],
 ];
 function adminHTML() {
+  if (C.atab === 'off') C.atab = 'shift';
   var tab = C.atab || 'shift',
     wait = (C.off || []).filter((o) => o.st === 'wait').length;
   var h =
@@ -655,7 +686,7 @@ function adminHTML() {
         (tab === x[0]) +
         '">' +
         x[1] +
-        (x[0] === 'off' && wait ? ' <b class="cnt">' + wait + '</b>' : '') +
+        (x[0] === 'shift' && wait ? ' <b class="cnt">' + wait + '</b>' : '') +
         '</button>'
       );
     }).join('') +
@@ -663,7 +694,6 @@ function adminHTML() {
   if (tab === 'shift') h += shiftAdmHTML();
   else if (tab === 'brk') h += brkAdmHTML();
   else if (tab === 'ev') h += evAdmHTML();
-  else if (tab === 'off') h += offAdmHTML();
   else h += '<div class="page">' + crewHTML() + '</div>';
   return h;
 }
@@ -674,8 +704,8 @@ function shiftAdmHTML() {
   h +=
     '<p class="small muted calme">' +
     (p
-      ? '<b>' + esc(crewById(p).name) + '</b>님 근무일을 눌러서 넣고 빼요'
-      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요') +
+      ? '<b>' + esc(crewById(p).name) + '</b>님 근무일을 눌러서 넣고 빼요 · 고정 근무 요일은 "근무 명단"에서'
+      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 오른쪽(휴대폰은 아래)에 보여요') +
     '</p><div class="pickrow">' +
     crew
       .map(function (c) {
@@ -695,21 +725,35 @@ function shiftAdmHTML() {
     '<div class="page calpage"><div class="calmain">' +
     gridHTML(function (k) {
       var w = workers(k),
-        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' : '';
-      if (!p) return { dis: true, body: cnt };
+        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' : '',
+        offs = offsOn(k)
+          .map(function (o) {
+            return (
+              '<span class="ce off' +
+              (o.st === 'wait' ? ' wait' : '') +
+              '">' +
+              esc(o.name) +
+              (o.st === 'wait' ? ' 휴무?' : ' 휴무') +
+              '</span>'
+            );
+          })
+          .join('');
+      if (!p) return { dis: true, body: cnt + offs };
       var c = crewById(p),
         offOk = offsOn(k).filter((o) => o.crew === p && o.st === 'ok')[0];
-      if ((c.ce && k > c.ce) || (c.gone && k >= c.gone)) return { dis: true, cls: ' pk-past', body: cnt };
-      if (offOk) return { dis: true, body: '<span class="ce off">휴무</span>' + cnt };
-      var on = !!(dayData(k).a || {})[p];
+      if ((c.ce && k > c.ce) || (c.gone && k >= c.gone)) return { dis: true, cls: ' pk-past', body: cnt + offs };
+      if (offOk) return { dis: true, body: cnt + offs };
+      var on = onDay(p, k);
       return {
         act: 'ashift',
         cls: on ? ' pk-on' : '',
         pressed: on,
-        body: (on ? '<span class="pkck">' + ic('check') + '</span>' : '') + cnt,
+        body: (on ? '<span class="pkck">' + ic('check') + '</span>' : '') + cnt + offs,
       };
     }) +
-    '</div></div>';
+    '</div>' +
+    offSideHTML() +
+    '</div>';
   return h;
 }
 function brkAdmHTML() {
@@ -825,7 +869,7 @@ function evAdmHTML() {
       '</details>';
   return h + '</div>';
 }
-function offAdmHTML() {
+function offSideHTML() {
   var t = today(),
     L = (C.off || []).slice().sort((a, b) => a.date.localeCompare(b.date)),
     wait = L.filter((o) => o.st === 'wait'),
@@ -851,20 +895,54 @@ function offAdmHTML() {
       '</div>'
     );
   };
-  var h = '<div class="page">';
-  h += '<p class="lbl">승인 기다리는 신청 ' + wait.length + '</p>';
+  var h = '<aside class="offside"><p class="lbl">휴무 신청 · 승인 기다림 ' + wait.length + '</p>';
   h += wait.length ? wait.map(row).join('') : '<p class="small muted">없어요</p>';
   if (wait.length > 1) h += '<button class="btn ghost" data-act="offokall">모두 승인</button>';
-  h += '<p class="lbl">승인된 휴무 (오늘부터) ' + ok.length + '</p>';
-  h += ok.length ? ok.map(row).join('') : '<p class="small muted">없어요</p>';
-  return h + '</div>';
+  if (ok.length)
+    h +=
+      '<details class="tddone"><summary class="lbl">승인된 휴무 (오늘부터) ' +
+      ok.length +
+      '</summary>' +
+      ok.map(row).join('') +
+      '</details>';
+  return h + '</aside>';
 }
 
+function curDays(c) {
+  var t = today(),
+    r = null;
+  (c.dh || []).forEach(function (x) {
+    if (x.f <= t) r = x;
+  });
+  var last = (c.dh || [])[(c.dh || []).length - 1];
+  if (last && last.f > t) r = last;
+  return (r && r.d) || [];
+}
+function daysHTML(c) {
+  var d = curDays(c);
+  return (
+    '<div class="wdays" role="group" aria-label="고정 근무 요일"><span class="small muted">고정 근무</span>' +
+    WD.map(function (w, i) {
+      return (
+        '<button class="chip" data-act="crewday" data-v="' +
+        esc(c.id) +
+        '|' +
+        i +
+        '" aria-pressed="' +
+        (d.indexOf(i) >= 0) +
+        '">' +
+        w +
+        '</button>'
+      );
+    }).join('') +
+    '</div>'
+  );
+}
 /* 근무 명단 (관리자): 이름 · Gmail 연결 · 계약 종료일 · 고정 휴게조 · 퇴사 + 근무 종류 · 최대 휴무 인원 */
 function crewHTML() {
   var staff = Object.keys(S.staff || {}).sort();
   var h =
-    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 올라가는 사람이에요. Gmail을 연결하면 그 사람이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요.</p>';
+    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 올라가는 사람이에요. Gmail을 연결하면 그 사람이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요. 고정 근무 요일을 고르면 계약 종료일까지 그 요일은 자동으로 근무예요(바꾸면 오늘부터 적용).</p>';
   crewAll().forEach(function (c) {
     if (c.gone) return;
     h +=
@@ -900,7 +978,9 @@ function crewHTML() {
       (c.fix == 2 ? ' selected' : '') +
       '>B</option><option value="3"' +
       (c.fix == 3 ? ' selected' : '') +
-      '>C</option></select></label><button class="btn sm ghost" data-act="crewgone" data-v="' +
+      '>C</option></select></label>' +
+      daysHTML(c) +
+      '<button class="btn sm ghost" data-act="crewgone" data-v="' +
       esc(c.id) +
       '">' +
       (C.goneAsk === c.id ? '정말 퇴사 처리' : '퇴사') +
@@ -1063,23 +1143,16 @@ function todoHTML() {
         (a, b) =>
           ((a.due || '9') + (a.dueT || '')).localeCompare((b.due || '9') + (b.dueT || '')) || (a.at || 0) - (b.at || 0),
       ),
-    secs = [
-      ['오늘', sorted.filter((x) => x.due && x.due <= t)],
-      ['예정', sorted.filter((x) => x.due && x.due > t)],
-      ['마감 없음', sorted.filter((x) => !x.due)],
-    ],
     proj = [];
   Object.keys(C.ptask || {}).forEach((cid) => (C.ptask[cid] || []).forEach((x) => proj.push(x)));
   var h =
     '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
     ic('back') +
-    '</button><h2>할 일</h2></div><div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 더하기 (Enter)"><input class="inp" type="date" id="td-new-due" aria-label="마감일"><button class="btn" data-act="tdadd">' +
+    '</button><h2>To Do List</h2></div><div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 적기 (Enter)"><label class="tddue"><span>기한</span><input class="inp" type="date" id="td-new-due" aria-label="기한"></label><button class="btn" data-act="tdadd" aria-label="더하기">' +
     ic('plus') +
     '</button></div>';
-  secs.forEach(function (s) {
-    if (!s[1].length) return;
-    h += '<p class="lbl">' + s[0] + ' ' + s[1].length + '</p>' + s[1].map(todoRow).join('');
-  });
+  /* 기한이 급한 것부터 (지난 것 → 오늘 → 가까운 날 → 기한 없음) */
+  h += sorted.map(todoRow).join('');
   if (!open.length)
     h +=
       '<p class="small muted tdempty">할 일이 없어요. 위 칸에 적고 Enter를 눌러요.<br>메시지 메뉴의 "할 일로 만들기"로도 더할 수 있어요.</p>';
@@ -1115,13 +1188,30 @@ function todoHTML() {
       '</details>';
   return h + '</div>';
 }
+/* 왼쪽 끝 기한 칸: 날짜 + D-n */
+function dueCell(x) {
+  if (!x.due) return '<span class="tdd none">기한<br>없음</span>';
+  var n = Math.round((pk(x.due) - pk(today())) / 86400000),
+    lab = x.done ? '' : n < 0 ? n * -1 + '일 지남' : n === 0 ? '오늘' : 'D-' + n;
+  return (
+    '<span class="tdd' +
+    (!x.done && n < 0 ? ' late' : !x.done && n <= 1 ? ' soon' : '') +
+    '"><b>' +
+    md(x.due).replace(/ \(.\)/, '') +
+    '</b><small>' +
+    (lab || WD[pk(x.due).getDay()]) +
+    '</small></span>'
+  );
+}
 function todoRow(x) {
   var t = today(),
     ed = C.tdEdit === x.id;
   var h =
     '<div class="tdr' +
     (x.done ? ' done' : '') +
-    '"><button class="sbck" data-act="tdck" data-v="' +
+    '">' +
+    dueCell(x) +
+    '<button class="sbck" data-act="tdck" data-v="' +
     esc(x.id) +
     '" role="checkbox" aria-checked="' +
     !!x.done +
@@ -1134,24 +1224,18 @@ function todoRow(x) {
     '"><span>' +
     esc(x.title) +
     '</span>' +
-    (x.due
-      ? '<small class="' +
-        (!x.done && x.due < t ? 'late' : 'muted') +
-        '">' +
-        md(x.due) +
-        (x.dueT ? ' ' + hm12(x.dueT) : '') +
-        (x.rem ? ' 🔔' : '') +
-        '</small>'
+    (x.dueT || x.rem
+      ? '<small class="muted">' + (x.dueT ? hm12(x.dueT) : '') + (x.rem ? ' 🔔' : '') + '</small>'
       : '') +
     (x.link ? '<small class="muted">💬 메시지</small>' : '') +
     '</button></div>';
   if (ed)
     h +=
-      '<div class="tded"><input class="inp" id="tde-title" maxlength="120" value="' +
+      '<div class="tded"><input class="inp" id="tde-title" maxlength="120" aria-label="내용" value="' +
       esc(x.title) +
-      '"><div class="row"><input class="inp" type="date" id="tde-due" value="' +
+      '"><div class="row"><label class="tddue"><span>기한</span><input class="inp" type="date" id="tde-due" value="' +
       esc(x.due || '') +
-      '" aria-label="마감일"><input class="inp" type="time" id="tde-t" value="' +
+      '" aria-label="기한"></label><input class="inp" type="time" id="tde-t" value="' +
       esc(x.dueT || '') +
       '" aria-label="시각"><select class="inp" id="tde-rem" aria-label="알림">' +
       ALARMS.map(
@@ -1259,6 +1343,8 @@ function calActs(a, b, id, v) {
     C.atab = v;
     C.evForm = null;
     render();
+    var pg2 = document.querySelector('.main .page');
+    if (pg2) pg2.scrollTop = 0;
     return true;
   }
   if (a === 'offpick') {
@@ -1279,8 +1365,9 @@ function calActs(a, b, id, v) {
   }
   if (a === 'ashift') {
     if (!C.aPick) return true;
-    var on = !!(dayData(v).a || {})[C.aPick];
-    shiftSet(v, C.aPick, on ? '' : '근무');
+    var on = onDay(C.aPick, v),
+      fx = fixedOn(crewById(C.aPick), v);
+    shiftSet(v, C.aPick, on ? (fx ? 'x' : '') : fx ? '' : '근무');
     return true;
   }
   if (a === 'bday') {
@@ -1293,6 +1380,25 @@ function calActs(a, b, id, v) {
     /* 이날 직접 고친 것 지우기 → 다시 자동 */
     var cref = dref('shifts/' + C.bDay.slice(0, 7));
     cref.update(new firebase.firestore.FieldPath('d', C.bDay, 'b'), FV.delete()).catch(fail);
+    return true;
+  }
+  if (a === 'crewday') {
+    /* 오늘부터 새 규칙 (지난 날은 예전 규칙 그대로) */
+    var dp = v.split('|'),
+      wd = +dp[1],
+      t0 = today();
+    saveCrew(
+      crewAll().map(function (c) {
+        if (c.id !== dp[0]) return c;
+        var d = curDays(c).slice(),
+          i = d.indexOf(wd);
+        if (i >= 0) d.splice(i, 1);
+        else d.push(wd);
+        d.sort();
+        var dh = (c.dh || []).filter((x) => x.f < t0).concat([{ f: t0, d: d }]);
+        return Object.assign({}, c, { dh: dh });
+      }),
+    );
     return true;
   }
   if (a === 'fixset') {
