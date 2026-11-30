@@ -593,8 +593,10 @@ function newFormHTML(f) {
   var h =
     '<div class="ocard"><h3>발주 요청</h3><div class="ochs">' +
     CH.map(
-      (c) =>
-        '<button class="chip" data-act="och" data-v="' +
+      (c, i) =>
+        '<button class="chip chpk ch' +
+        (i + 1) +
+        '" data-act="och" data-v="' +
         esc(c) +
         '" aria-pressed="' +
         (f.ch === c) +
@@ -851,8 +853,10 @@ function upFormHTML(f) {
     (U.sheet ? ' · 시트 「' + esc(U.sheet) + '」' : '') +
     '</p><div class="ochs">' +
     CH.map(
-      (c) =>
-        '<button class="chip" data-act="uch" data-v="' +
+      (c, i) =>
+        '<button class="chip chpk ch' +
+        (i + 1) +
+        '" data-act="uch" data-v="' +
         esc(c) +
         '" aria-pressed="' +
         (U.ch === c) +

@@ -5294,11 +5294,11 @@ body.dropping .thread {
   background: var(--soft);
 }
 .chp.ch1 {
-  background: #e8f7c8;
-  color: #3b5200;
+  background: #c8ff2e;
+  color: #1c2a00;
 }
 .chp.ch2 {
-  background: #ffe6cc;
+  background: #ffe0c2;
   color: #8a3a00;
 }
 .chp.ch3 {
@@ -5739,4 +5739,45 @@ body.dropping .thread {
   .rtasks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* 발주 구분 고르기: 주체마다 색 (예전 워크툴과 같은 색) */
+.chip.chpk {
+  border-width: 1.5px;
+}
+.chip.chpk.ch1 {
+  border-color: #9bcc1f;
+  color: #3b5200;
+}
+.chip.chpk.ch2 {
+  border-color: #f0b27a;
+  color: #8a3a00;
+}
+.chip.chpk.ch3 {
+  border-color: #a9bdf5;
+  color: #1e3fa8;
+}
+.chip.chpk.ch4 {
+  border-color: #eaa8c8;
+  color: #932155;
+}
+.chip.chpk.ch1[aria-pressed='true'] {
+  background: #c8ff2e;
+  color: #1c2a00;
+  border-color: #1c2a00;
+}
+.chip.chpk.ch2[aria-pressed='true'] {
+  background: #ffe0c2;
+  color: #8a3a00;
+  border-color: #8a3a00;
+}
+.chip.chpk.ch3[aria-pressed='true'] {
+  background: #dce6ff;
+  color: #1e3fa8;
+  border-color: #1e3fa8;
+}
+.chip.chpk.ch4[aria-pressed='true'] {
+  background: #f9dceb;
+  color: #932155;
+  border-color: #932155;
 }
