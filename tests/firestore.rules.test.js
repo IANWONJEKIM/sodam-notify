@@ -533,3 +533,42 @@ describe('시트 연동 데이터', () => {
     await assertFails(setDoc(doc(as(P.boss), 'tables', 'stock', 'rows', '0'), { j: 'x' }));
   });
 });
+
+describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
+  const off = (p, extra = {}) => ({
+    email: p.email,
+    crew: 'c1',
+    name: 'A',
+    date: '2026-12-05',
+    memo: '',
+    st: 'wait',
+    at: 1,
+    by: p.uid,
+    ...extra,
+  });
+  it('근무 명단·근무 배치·이벤트는 직원이 보고 관리자만 써요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.boss), 'cal', 'crew'), { list: [] }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'shifts', '2026-12'), { d: {} }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'shifts', '2026-12')));
+    await assertFails(setDoc(doc(as(P.a), 'shifts', '2026-12'), { d: {} }));
+    await assertFails(setDoc(doc(as(P.a), 'cal', 'events'), { list: [] }));
+    await assertFails(getDoc(doc(as(P.stranger), 'cal', 'crew')));
+  });
+  it('휴무 신청: 본인 것만 대기로 신청·취소, 승인은 관리자', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'o1'), off(P.a)));
+    await assertFails(setDoc(doc(as(P.a), 'offreq', 'o2'), off(P.b, { by: P.a.uid })));
+    await assertFails(setDoc(doc(as(P.a), 'offreq', 'o3'), off(P.a, { st: 'ok' })));
+    await assertFails(updateDoc(doc(as(P.a), 'offreq', 'o1'), { st: 'ok' }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'offreq', 'o1'), { st: 'ok', dec: P.boss.uid, decAt: 1 }));
+    await assertFails(updateDoc(doc(as(P.boss), 'offreq', 'o1'), { date: '2026-12-06' }));
+    await assertFails(deleteDoc(doc(as(P.b), 'offreq', 'o1')));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'offreq', 'o1')));
+  });
+  it('내 일정·할 일은 본인만 (관리자도 못 봐요)', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'cal', 'e1'), { title: '병원' }));
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'todo', 't1'), { title: '발주 확인' }));
+    await assertFails(getDocs(collection(as(P.boss), 'users', P.a.uid, 'cal')));
+    await assertFails(getDocs(collection(as(P.owner), 'users', P.a.uid, 'todo')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'todo', 't2'), { title: 'x' }));
+  });
+});

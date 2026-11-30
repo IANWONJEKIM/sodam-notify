@@ -37,6 +37,29 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 캘린더: 근무 명단·근무 종류·휴게 규칙·매장 이벤트(cal/*), 월별 근무 배치·휴게조(shifts/{YYYY-MM})
+    // 직원은 보기만, 관리자만 고쳐요
+    match /cal/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /shifts/{ym} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    // 휴무 신청(승인제): 직원은 본인 것만 '대기'로 신청·취소, 승인·반려는 관리자
+    match /offreq/{id} {
+      allow read: if isStaff();
+      allow create: if (isStaff() && request.resource.data.email == em() && request.resource.data.st == 'wait'
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.keys().hasOnly(['email', 'crew', 'name', 'date', 'memo', 'st', 'at', 'by'])
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.get('memo', '').size() <= 60)
+        || isAdmin();
+      allow update: if isAdmin() && onlyKeys(['st', 'dec', 'decAt', 'decMemo']);
+      allow delete: if isAdmin() || (isStaff() && resource.data.email == em());
+    }
+
     // 직원 명단: 누구나(직원) 보기 · 관리자만 고치기
     match /staff/{email} {
       allow read: if isStaff() || (signed() && email == em());
@@ -119,6 +142,13 @@ service cloud.firestore {
           && request.resource.data.st == 'wait'
           && request.resource.data.at is number
           && request.resource.data.text is string && request.resource.data.text.size() <= 120;
+      }
+      // 내 일정 · 내 할 일: 본인만 (관리자도 못 봐요)
+      match /cal/{eid} {
+        allow read, write: if isStaff() && request.auth.uid == uid;
+      }
+      match /todo/{tid} {
+        allow read, write: if isStaff() && request.auth.uid == uid;
       }
       // 알림 받을 기기(FCM 토큰): 본인만 · 서버(Functions)는 규칙과 상관없이 읽어서 보내요
       match /tokens/{tid} {

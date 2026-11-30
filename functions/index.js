@@ -5,7 +5,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -409,3 +409,42 @@ export const syncSheets = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 240, memory: '512MiB' },
   () => syncDue(Date.now()),
 );
+
+/* ══ 휴무 신청(승인제) 알림 ══ 신청 → 관리자에게 · 승인·반려 → 신청한 사람에게 (알림 시간과 상관없이) */
+async function adminUids() {
+  const s = await db.collection('staff').where('admin', '==', true).get();
+  const emails = s.docs.filter((d) => d.data().active !== false).map((d) => d.id);
+  if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
+  return Object.keys(await usersByEmail(emails));
+}
+function offDay(k) {
+  const p = String(k || '').split('-');
+  const d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return +p[1] + '/' + +p[2] + ' (' + '일월화수목금토'[d.getDay()] + ')';
+}
+export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
+  const o = ev.data && ev.data.data();
+  if (!o || o.st !== 'wait') return;
+  const to = (await adminUids()).filter((u) => u !== o.by);
+  const n = await sendTo(
+    to,
+    '🗓 휴무 신청',
+    (o.name || '') + ' · ' + offDay(o.date) + (o.memo ? ' · ' + o.memo : ''),
+    APP,
+    'off_' + ev.params.id,
+  );
+  logger.info('휴무 신청 알림', { n });
+});
+export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
+  const a = ev.data.before.data(),
+    b = ev.data.after.data();
+  if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by) return;
+  const n = await sendTo(
+    [b.by],
+    b.st === 'ok' ? '✅ 휴무가 승인됐어요' : '휴무 신청이 반려됐어요',
+    offDay(b.date) + (b.decMemo ? ' · ' + b.decMemo : ''),
+    APP,
+    'offd_' + ev.params.id,
+  );
+  logger.info('휴무 결과 알림', { n });
+});

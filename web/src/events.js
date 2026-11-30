@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { calActs } from './cal.js';
 import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
@@ -487,6 +488,7 @@ document.addEventListener('click', function (ev) {
   if (ntActs(a, b, id, v)) return;
   if (schedActs(a, b, id, v)) return;
   if (connActs(a, b, id, v)) return;
+  if (calActs(a, b, id, v)) return;
   if (a === 'attach') {
     openPicker(v);
     return;
@@ -604,6 +606,7 @@ function msgActs(a, b, id, rid, v) {
   if (searchActs(a, b, v)) return true;
   if (a === 'cal') {
     stopConv();
+    S.calDay = false;
     S.view = { k: 'cal' };
     S.pane = 'conv';
     render();
@@ -736,7 +739,7 @@ function msgActs(a, b, id, rid, v) {
     return true;
   }
   if (a === 'ovclose') {
-    S.sheet = S.fwd = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = S.tp = null;
+    S.sheet = S.fwd = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = S.tp = S.calVis = null;
     renderOverlay();
     return true;
   }

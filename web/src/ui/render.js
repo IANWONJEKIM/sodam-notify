@@ -1,4 +1,5 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
+import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
 import { vis, joined, narrow, S } from '../state.js';
 import { unread, UC } from '../unread.js';
@@ -58,7 +59,9 @@ function render() {
             ? canvasHTML()
             : S.fv
               ? filesPanelHTML()
-              : '';
+              : S.calDay && S.view && S.view.k === 'cal'
+                ? calDayHTML()
+                : '';
   app.innerHTML =
     '<div class="shell' +
     (side2 && !narrow() ? ' thr' : '') +

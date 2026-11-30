@@ -128,7 +128,11 @@
   - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit
   - `tables/{key}` {cols, n, chunks, hash, at} + `tables/{key}/rows/{i}` {j: JSON 1,000줄} (직원 읽기) · `sales/{YYYY-MM-DD}` 하루 매출 요약(주문 탭 기준, 예전 대시보드와 같은 계산) + `tables/sales` {last, days, h}
   - 구글 클라우드에서 Google Sheets API를 켜야 해요. 나중에 포스 API 키 연동을 이 화면에 더할 수 있게.
-- 순서: 데이터 연동 ✅ → 1) 캘린더+할 일 → 1) 캘린더+할 일 → 2) STOCK(한 목록+필터) → 3) VMD(구역 등급·ABC·'무엇을 어디로' 지시) → 4) BOARD
+- ✅ 캘린더+할 일(2026-11-30, `web/src/cal.js`): 홈 📅 캘린더(월·근무표(주)·목록·근무 명단) + 사이드바 ✅ 할 일. 휴무 = **승인제**(원제님), 휴게조 남김.
+  - `cal/crew` {list:[{id,name,email,ce,gone,fix}]} · `cal/cfg` {types:[{id,from,to}], maxOff} · `cal/events` {list} · `shifts/{YYYY-MM}` {d:{날짜:{a:{crewId:종류}, b:{crewId:조}}}} — 직원 읽기, 관리자 쓰기.
+  - `offreq/{id}` {email, crew, name, date, memo, st wait|ok|no, by, at, dec, decAt}: 본인이 대기로 신청·취소, 관리자만 승인/반려. 승인되면 그날 근무에서 빠짐. 서버 `onOffReq`(관리자에게 알림)·`onOffDecided`(신청자에게 결과).
+  - 내 일정 `users/{uid}/cal`, 내 할 일 `users/{uid}/todo`(본인만). 알림은 리마인더 `users/{uid}/rem/ev_·td_`. 메시지 메뉴 '할 일로 만들기'. 프로젝트 업무 중 내 담당·마감 있는 것도 캘린더·할 일에 보임.
+- 순서: 데이터 연동 ✅ → 1) 캘린더+할 일 ✅ → 2) STOCK(한 목록+필터) → 3) VMD(구역 등급·ABC·'무엇을 어디로' 지시) → 4) BOARD
 아티팩트를 참고해서 조금 더 발전된 버전으로 만든다(원제님). 기존 아티팩트 데이터는 옮길 때 함께 이전.
 1. 📅 캘린더(홈 안) = 근무표 + 휴무 신청 + 매장 이벤트. 월 달력, 날짜 누르면 이벤트·근무자·휴무 신청자, 각자 휴무 신청/취소, 관리자가 근무표·이벤트 작성. "오늘 근무·휴무" 띠는 넣지 않음(원제님). 근무표의 휴게 조·캡틴은 필요하면 나중에.
 2. 업무 지시(프로젝트 할 일 보드와 합치기)

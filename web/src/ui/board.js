@@ -250,9 +250,9 @@ function subsHTML(t, inList) {
   return h;
 }
 function taskHTML() {
-  var t = tk(S.task),
-    c = chan(S.view.id);
-  if (!t) return '';
+  var t = tk(S.task);
+  if (!t || !S.view) return '';
+  var c = chan(S.view.id);
   var st = stOf(t),
     canDel = isAdmin() || t.by === S.u.uid;
   var h =

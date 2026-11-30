@@ -1,4 +1,5 @@
 /* 사이드바 · 가운데 화면 */
+import { calHTML, todoHTML } from '../cal.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
 import { db } from '../firebase.js';
@@ -80,7 +81,10 @@ function sideHTML() {
       ws +
       '<div class="slist"><button class="si' +
       (S.view && S.view.k === 'cal' ? ' on' : '') +
-      '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>';
+      '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>' +
+      '<button class="si' +
+      (S.view && S.view.k === 'todo' ? ' on' : '') +
+      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">할 일</span></button>';
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {
@@ -299,7 +303,9 @@ function mainHTML() {
   if (v.k === 'me') return meEditHTML();
   if (v.k === 'search') return searchHTML();
   if (v.k === 'set') return setHTML();
-  if (v.k === 'cal')
+  if (v.k === 'cal') return calHTML();
+  if (v.k === 'todo') return todoHTML();
+  if (v.k === 'cal_old')
     return (
       '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
       ic('back') +
