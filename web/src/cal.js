@@ -146,7 +146,7 @@ function startCal() {
   C.todo = [];
   C.ptask = {};
   C.ym = C.ym || today().slice(0, 7);
-  C.mode = C.mode || (narrow() ? 'list' : 'month');
+  C.mode = C.mode === 'crew' ? 'crew' : 'month';
   C.wk = C.wk || weekStart(today());
   var soon = function () {
     if (S.view && (S.view.k === 'cal' || S.view.k === 'todo')) render();
@@ -348,9 +348,9 @@ function myDaysIn(ym) {
 /* ── 그리기: 캘린더 (가운데) ── */
 function calHTML() {
   startCal();
-  watchMonth(C.mode === 'week' ? C.wk.slice(0, 7) : C.ym);
-  if (C.mode === 'week') watchMonth(add(C.wk, 6).slice(0, 7));
-  var V = vis(),
+  if (C.mode !== 'crew') C.mode = 'month';
+  watchMonth(C.ym);
+  var V = VIS_DEF,
     adm = isAdmin(),
     me = myCrew();
   var h =
@@ -358,21 +358,9 @@ function calHTML() {
     ic('back') +
     '</button><h2>캘린더</h2>' +
     (adm ? '<button class="btn sm ghost" data-act="calmode" data-v="crew">근무 명단</button>' : '') +
-    (narrow() ? '<button class="btn sm ghost" data-act="calvis" aria-label="보일 캘린더 고르기">보기</button>' : '') +
     '</div>';
   h += '<div class="calbar">';
-  if (C.mode === 'week')
-    h +=
-      '<div class="calnav"><button class="ib" data-act="calwk" data-v="-7" aria-label="지난주">' +
-      ic('back') +
-      '</button><b>' +
-      md(C.wk) +
-      ' ~ ' +
-      md(add(C.wk, 6)) +
-      '</b><button class="ib" data-act="calwk" data-v="7" aria-label="다음 주">' +
-      ic('chev') +
-      '</button></div>';
-  else if (C.mode !== 'crew')
+  if (C.mode !== 'crew')
     h +=
       '<div class="calnav"><button class="ib" data-act="calym" data-v="-1" aria-label="지난달">' +
       ic('back') +
@@ -381,26 +369,7 @@ function calHTML() {
       '월</b><button class="ib" data-act="calym" data-v="1" aria-label="다음 달">' +
       ic('chev') +
       '</button><button class="chip" data-act="caltoday">오늘</button></div>';
-  h +=
-    '<div class="seg cseg" role="tablist">' +
-    [
-      ['month', '월'],
-      ['week', '근무표'],
-      ['list', '목록'],
-    ]
-      .map(function (m) {
-        return (
-          '<button role="tab" data-act="calmode" data-v="' +
-          m[0] +
-          '" aria-selected="' +
-          (C.mode === m[0]) +
-          '">' +
-          m[1] +
-          '</button>'
-        );
-      })
-      .join('') +
-    '</div></div>';
+  h += '</div>';
   if (me && C.mode !== 'crew')
     h +=
       '<p class="small muted calme">' +
@@ -414,28 +383,8 @@ function calHTML() {
     h +=
       '<p class="small muted calme">근무 명단에 내 Gmail이 연결되지 않았어요. 관리자에게 연결을 요청해 주세요 (휴무 신청에 필요해요).</p>';
   h += '<div class="page calpage">';
-  if (!narrow() && C.mode !== 'crew')
-    h +=
-      '<aside class="calvis">' +
-      VIS_L.map(function (x) {
-        return (
-          '<label class="cvl cv-' +
-          x[0] +
-          '"><input type="checkbox" data-act="calvisck" data-v="' +
-          x[0] +
-          '"' +
-          (V[x[0]] ? ' checked' : '') +
-          '><i></i>' +
-          x[1] +
-          '</label>'
-        );
-      }).join('') +
-      '</aside>';
   h += '<div class="calmain">';
-  if (C.mode === 'month') h += monthHTML(V);
-  else if (C.mode === 'week') h += weekHTML();
-  else if (C.mode === 'crew') h += crewHTML();
-  else h += listHTML(V);
+  h += C.mode === 'crew' ? crewHTML() : monthHTML(V);
   h += '</div></div>';
   if (C.mode !== 'crew')
     h +=
@@ -465,20 +414,17 @@ function cellBits(k, V) {
     var w = workers(k);
     if (w.length) {
       var mine = me && w.some((x) => x.id === me.id);
-      if (narrow()) b.push('<span class="ce sh' + (mine ? ' me' : '') + '">근무 ' + w.length + '</span>');
+      var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
+      if (narrow()) b.push(cnt);
       else
         b.push(
-          '<span class="ce sh">' +
+          cnt +
+            '<span class="ce sh shl">' +
             w
               .slice(0, 6)
               .map(function (x) {
                 return (
-                  '<i' +
-                  (me && x.id === me.id ? ' class="me"' : '') +
-                  '>' +
-                  esc((x.c && x.c.name) || '?') +
-                  (x.t !== '종일' ? '·' + esc(x.t) : '') +
-                  '</i>'
+                  '<i' + (me && x.id === me.id ? ' class="cme"' : '') + '>' + esc((x.c && x.c.name) || '?') + '</i>'
                 );
               })
               .join('') +
@@ -504,8 +450,6 @@ function cellBits(k, V) {
   }
   var dots = [];
   if (V.mine) mineOn(k).forEach((e) => dots.push(['mine', e.title]));
-  if (V.todo) todosOn(k).forEach((t) => dots.push(['todo', t.title]));
-  if (V.proj) projOn(k).forEach((t) => dots.push(['proj', t.title]));
   if (dots.length)
     b.push(
       narrow()
@@ -552,108 +496,6 @@ function monthHTML(V) {
       '</button>';
   }
   return h + '</div>';
-}
-function listHTML(V) {
-  var t = today(),
-    h = '<div class="clist">';
-  for (var i = 0; i < 21; i++) {
-    var k = add(t, i),
-      rows = [];
-    if (V.ev) evsOn(k).forEach((e) => rows.push(['ev', (e.t1 ? hm12(e.t1) + ' ' : '') + e.title]));
-    var me = myCrew();
-    if (V.shift && me) {
-      var a = dayData(k).a || {};
-      if (a[me.id]) rows.push(['sh', '내 근무 · ' + a[me.id]]);
-    }
-    if (V.off) {
-      var o = offsOn(k);
-      var mo = me && o.filter((x) => x.crew === me.id)[0];
-      if (mo) rows.push(['off', '내 휴무 ' + (mo.st === 'wait' ? '(승인 대기)' : '')]);
-      else if (o.length && isAdmin()) rows.push(['off', '휴무 ' + o.length + '명']);
-    }
-    if (V.mine) mineOn(k).forEach((e) => rows.push(['mine', (e.t1 ? hm12(e.t1) + ' ' : '') + e.title]));
-    if (V.todo) todosOn(k).forEach((x) => rows.push(['todo', '할 일 · ' + x.title]));
-    if (V.proj) projOn(k).forEach((x) => rows.push(['proj', '마감 · ' + x.title]));
-    if (!rows.length && i > 1) continue;
-    h +=
-      '<button class="cday" data-act="calday" data-v="' +
-      k +
-      '"><span class="cdh' +
-      (pk(k).getDay() === 0 || HOL[k] ? ' sun' : pk(k).getDay() === 6 ? ' sat' : '') +
-      '"><b>' +
-      (i === 0 ? '오늘' : i === 1 ? '내일' : '') +
-      '</b> ' +
-      longDay(k) +
-      (HOL[k] ? ' · ' + HOL[k] : '') +
-      '</span>' +
-      (rows.length
-        ? rows.map((r) => '<span class="crow r-' + r[0] + '"><i></i>' + esc(r[1]) + '</span>').join('')
-        : '<span class="small muted">일정 없음</span>') +
-      '</button>';
-  }
-  return h + '</div>';
-}
-/* 근무표 (주): 직원 × 요일 · 관리자는 칸을 눌러 근무 종류를 바꿔요 */
-function weekHTML() {
-  var adm = isAdmin(),
-    days = [];
-  for (var i = 0; i < 7; i++) days.push(add(C.wk, i));
-  var crew = crewOn(C.wk),
-    h = '<div class="wkwrap"><table class="wk"><thead><tr><th></th>';
-  days.forEach(function (k) {
-    var d = pk(k);
-    h +=
-      '<th class="' +
-      (d.getDay() === 0 || HOL[k] ? 'sun' : d.getDay() === 6 ? 'sat' : '') +
-      (k === today() ? ' today' : '') +
-      '">' +
-      WD[d.getDay()] +
-      '<br><b>' +
-      d.getDate() +
-      '</b></th>';
-  });
-  h += '</tr></thead><tbody>';
-  if (!crew.length)
-    h +=
-      '<tr><td colspan="8" class="small muted" style="padding:20px">근무 명단이 비어 있어요. 위쪽 "근무 명단"에서 직원을 더해요.</td></tr>';
-  crew.forEach(function (c) {
-    h += '<tr><th class="wkn">' + esc(c.name) + '</th>';
-    days.forEach(function (k) {
-      var t = (dayData(k).a || {})[c.id] || '',
-        off = offsOn(k).filter((o) => o.crew === c.id)[0],
-        blocked = c.ce && k > c.ce;
-      h +=
-        '<td><button class="wkc' +
-        (t ? ' on' : '') +
-        (off ? (off.st === 'ok' ? ' off' : ' offw') : '') +
-        (blocked ? ' blk' : '') +
-        '"' +
-        (adm && !blocked ? ' data-act="shcell" data-v="' + k + '|' + esc(c.id) + '"' : ' disabled') +
-        ' aria-label="' +
-        esc(c.name) +
-        ' ' +
-        md(k) +
-        ' ' +
-        (t || (off ? '휴무' : '없음')) +
-        '">' +
-        (t ? esc(t) : off ? (off.st === 'ok' ? '휴무' : '휴무?') : blocked ? '—' : '') +
-        '</button></td>';
-    });
-    h += '</tr>';
-  });
-  h += '<tr class="wksum"><th>근무</th>';
-  days.forEach(function (k) {
-    h += '<td>' + workers(k).length + '명</td>';
-  });
-  h += '</tr></tbody></table></div>';
-  if (adm)
-    h +=
-      '<div class="row wkbtns"><button class="btn sm ghost" data-act="wkcopy">지난주 그대로 복사</button><span class="small muted">칸을 누르면 ' +
-      types()
-        .map((x) => x.id)
-        .join(' → ') +
-      ' → 비움 순서로 바뀌어요</span></div>';
-  return h;
 }
 /* 근무 명단 (관리자): 이름 · Gmail 연결 · 계약 종료일 · 고정 휴게조 · 퇴사 + 근무 종류 · 최대 휴무 인원 */
 function crewHTML() {
@@ -709,30 +551,11 @@ function crewHTML() {
       '<p class="small muted" style="margin:0">퇴사: ' +
       gone.map((c) => esc(c.name) + '(' + c.gone + ')').join(', ') +
       ' — 지난 근무 기록은 남아요</p>';
-  h += '</div><div class="card"><h3>근무 종류</h3>';
-  types().forEach(function (t, i) {
-    h +=
-      '<div class="crw"><input class="inp" data-ty="' +
-      i +
-      '" data-f="id" value="' +
-      esc(t.id) +
-      '" maxlength="8" aria-label="이름"><input class="inp" type="time" data-ty="' +
-      i +
-      '" data-f="from" value="' +
-      esc(t.from || '') +
-      '" aria-label="시작"><input class="inp" type="time" data-ty="' +
-      i +
-      '" data-f="to" value="' +
-      esc(t.to || '') +
-      '" aria-label="끝">' +
-      (types().length > 1 ? '<button class="btn sm ghost" data-act="tydel" data-v="' + i + '">빼기</button>' : '') +
-      '</div>';
-  });
   h +=
-    '<button class="btn sm ghost" data-act="tyadd">근무 종류 더하기</button></div><div class="card"><h3>휴무 규칙</h3><label class="row small">같은 날 최대 휴무 인원 <input class="inp" type="number" min="0" max="20" id="cfg-maxoff" value="' +
+    '</div><div class="card"><h3>휴무 규칙</h3><label class="row small">같은 날 최대 휴무 인원 <input class="inp" type="number" min="0" max="20" id="cfg-maxoff" value="' +
     (C.cfg.maxOff || '') +
     '" style="width:90px" placeholder="제한 없음"></label><p class="small muted" style="margin:0">넘으면 신청할 때 미리 알려 줘요(신청은 돼요, 승인은 관리자).</p></div>' +
-    '<button class="btn ghost" data-act="calmode" data-v="week">근무표로 돌아가기</button>';
+    '<button class="btn ghost" data-act="calmode" data-v="month">캘린더로 돌아가기</button>';
   return h;
 }
 
@@ -785,7 +608,7 @@ function calDayHTML() {
   h += '</section>';
   /* 근무 · 휴게조 */
   h += '<section><p class="lbl">근무 ' + w.length + '명' + (adm ? ' · 휴게조는 이름을 눌러 바꿔요' : '') + '</p>';
-  if (!w.length) h += '<p class="small muted">근무 배치가 없어요' + (adm ? ' (근무표에서 배치해요)' : '') + '</p>';
+  if (!w.length) h += '<p class="small muted">근무 배치가 없어요</p>';
   else {
     [1, 2, 3, 0].forEach(function (g) {
       var L = w.filter((x) => (+b[x.id] || 0) === g);
@@ -797,19 +620,43 @@ function calDayHTML() {
         L.map(function (x) {
           return (
             '<button class="chip' +
-            (me && x.id === me.id ? ' me' : '') +
+            (me && x.id === me.id ? ' cme' : '') +
             '"' +
             (adm ? ' data-act="brkcyc" data-v="' + esc(x.id) + '"' : ' disabled') +
             '>' +
             esc((x.c && x.c.name) || '?') +
-            ' <small>' +
-            esc(x.t) +
-            '</small></button>'
+            '</button>'
           );
         }).join('') +
         '</div>';
     });
     if (adm) h += '<button class="btn sm ghost" data-act="brkauto">휴게조 자동으로 나누기</button>';
+  }
+  if (adm) {
+    if (C.shEdit === k) {
+      var offIds = offs.filter((o) => o.st === 'ok').map((o) => o.crew);
+      h +=
+        '<p class="small muted" style="margin:0">눌러서 근무를 넣고 빼요</p><div class="brk">' +
+        crewOn(k)
+          .map(function (c) {
+            var on = w.some((x) => x.id === c.id),
+              isOff = offIds.indexOf(c.id) >= 0;
+            return (
+              '<button class="chip' +
+              (on ? ' on' : '') +
+              '" aria-pressed="' +
+              on +
+              '"' +
+              (isOff ? ' disabled' : ' data-act="shtog" data-v="' + esc(c.id) + '"') +
+              '>' +
+              esc(c.name) +
+              (isOff ? ' <small>휴무</small>' : '') +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div><button class="btn sm" data-act="shedit">다 했어요</button>';
+    } else h += '<button class="btn sm ghost" data-act="shedit">근무자 고치기</button>';
   }
   h += '</section>';
   /* 휴무 */
@@ -877,24 +724,6 @@ function calDayHTML() {
     '"><input class="inp" id="my-title" maxlength="80" placeholder="일정 (예: 치과)"><input class="inp" type="time" id="my-t1" aria-label="시각"><select class="inp" id="my-rem" aria-label="알림">' +
     ALARMS.map((a) => '<option value="' + a[0] + '">' + a[1] + '</option>').join('') +
     '</select><button class="btn" data-act="myadd">더하기</button></div></section>';
-  /* 마감 */
-  var due = projOn(k),
-    td = todosOn(k);
-  if (due.length || td.length)
-    h +=
-      '<section><p class="lbl">마감</p>' +
-      due
-        .map(
-          (t) =>
-            '<button class="lkrow" data-act="gotask" data-v="' +
-            esc(t.cid + '/' + t.id) +
-            '">▦ ' +
-            esc(t.title) +
-            '</button>',
-        )
-        .join('') +
-      td.map((t) => '<button class="lkrow" data-act="todogo">✅ ' + esc(t.title) + '</button>').join('') +
-      '</section>';
   return h + '</div>';
 }
 function alarmLabel(m) {
@@ -1104,6 +933,16 @@ function calActs(a, b, id, v) {
     S.pane = 'conv';
     S.calDay = false;
     render();
+    return true;
+  }
+  if (a === 'shedit') {
+    C.shEdit = C.shEdit === C.sel ? null : C.sel;
+    render();
+    return true;
+  }
+  if (a === 'shtog') {
+    var on = !!(dayData(C.sel).a || {})[v];
+    shiftSet(C.sel, v, on ? '' : '근무');
     return true;
   }
   if (a === 'calmode') {

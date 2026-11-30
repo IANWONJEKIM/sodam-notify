@@ -3929,6 +3929,10 @@ body.dropping .thread {
   align-items: flex-start;
   gap: 16px;
   padding-bottom: 90px;
+  max-width: none; /* 캘린더는 가운데 칸을 꽉 채워요 */
+  overflow-x: hidden; /* 휴대폰에서 옆으로 밀려 흔들리지 않게 */
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 .calmain {
   flex: 1;
@@ -4087,19 +4091,19 @@ body.dropping .thread {
   white-space: normal;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 4px;
+  justify-content: flex-start;
+  gap: 0 6px;
   color: var(--muted);
   padding: 0 2px;
 }
 .ce.sh i {
   font-style: normal;
 }
-.ce.sh i.me,
-.ce.sh.me {
-  color: #fff;
-  border-radius: 3px;
-  padding: 0 3px;
-  background: var(--accent-hi);
+/* 내 이름: 배경 없이 글자색만 */
+.ce.sh i.cme,
+.ce.sh.cme {
+  color: var(--accent-text);
+  font-weight: 700;
 }
 .ce.off {
   background: color-mix(in srgb, #e08a2c 16%, transparent);
@@ -4334,7 +4338,7 @@ body.dropping .thread {
 .brk .chip {
   min-height: 36px;
 }
-.brk .chip.me {
+.brk .chip.cme {
   border-color: var(--accent-hi);
 }
 .offr,
@@ -4445,4 +4449,36 @@ body.dropping .thread {
   .tdadd .inp[type='date'] {
     width: 130px;
   }
+}
+
+/* PC: 달력 칸이 좁아지면(날짜 칸을 연 때 등) 이름 대신 '근무 n' */
+.calmain {
+  container-type: inline-size;
+  align-self: stretch;
+  width: 100%;
+}
+.ce.shn {
+  display: none;
+}
+@container (max-width: 640px) {
+  .ce.shl {
+    display: none;
+  }
+  .ce.shn {
+    display: block;
+  }
+}
+@media (max-width: 899px) {
+  .ce.shn {
+    display: block;
+  }
+}
+/* 휴대폰: 날짜 칸·할 일 화면도 옆으로 흔들리지 않게, 달력 두 번 눌러 확대 막기 */
+.page.cdp,
+.page.tdpage {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+.mgrid {
+  touch-action: manipulation;
 }
