@@ -10,10 +10,10 @@ var messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function (p) {
   var d = (p && p.data) || {};
-  return self.registration.showNotification(d.title || '소담상회', {
+  return self.registration.showNotification(d.title || 'SODAM', {
     body: d.body || '',
-    icon: '../icon-192.png',
-    badge: '../icon-192.png',
+    icon: 'sodam-192.png',
+    badge: 'sodam-192.png',
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { link: d.link || './' },

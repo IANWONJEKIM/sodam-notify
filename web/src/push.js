@@ -141,10 +141,10 @@ function foreground(msg, reg) {
   msg.onMessage(function (p) {
     var d = (p && p.data) || {};
     if (document.hasFocus() && !document.hidden && sameConv(d.link)) return;
-    reg.showNotification(d.title || '소담상회', {
+    reg.showNotification(d.title || 'SODAM', {
       body: d.body || '',
-      icon: '../icon-192.png',
-      badge: '../icon-192.png',
+      icon: 'sodam-192.png',
+      badge: 'sodam-192.png',
       tag: d.tag || undefined,
       renotify: !!d.tag,
       data: { link: d.link || './' },
