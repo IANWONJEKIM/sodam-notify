@@ -25,6 +25,7 @@ import { boardHTML } from '../ui/board.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
+import { boardSide } from '../board.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
 import { side, ordered, isClosed } from '../side.js';
@@ -552,7 +553,7 @@ function toolSideHTML(t) {
         ? stockSide()
         : t === 'vmd'
           ? vmdSide()
-          : '<p class="small muted" style="padding:10px 14px;margin:0">준비 중이에요</p>';
+          : boardSide();
   return ws + '<div class="slist">' + list + '</div>' + foot;
 }
 export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML };

@@ -1,0 +1,2526 @@
+/* 📊 BOARD (2026-12-01) — 예전 '성과 대시보드'를 앱 안으로. 직원 모두 봐요(원제님 결정)
+   - 매출 = sales/{날짜} (서버가 실시간 매출 시트에서 5분마다 · 9/30~11/3은 예전 대시보드 기록, old:true)
+   - 방문자·비고 = tables/visit (방문자 DB 시트) · 날씨 = tables/weather (날씨 시트) — 서버가 30분마다
+   - 브랜드 = 상품 DB 제조사 (STOCK 재고 목록의 br, 상품 이름으로 맞춤)
+   - kpi/{YYYY-MM} {t{지표:값}(직접 입력), auto(keep|grow|chal|adv), lvSrc(rule|manual), why, at, fin{at, dt{날짜:[매출,건수,구매율]}, lvl}} 관리자만 씀
+     · 자동 목표 = 목표 달 직전 3개월(+작년 같은 달) 평균 × 수준(유지 1 · 성장 1.1 · 도전 1.2 · 모험 1.5)
+     · 자동 수준 = 지난달 하루 목표 매출 달성일 70%↑ 한 단계 올림 · 50~70% 그대로 · 50%↓ 내림 (관리자가 그 달 처음 열 때 정해 저장)
+     · 하루 목표 매출 = 월 목표 × (그 요일 평소 매출 ÷ 그 달 영업일 평소 매출 합) × 날씨 보정(12월부터)
+     · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
+   - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
+import { S, UN, isAdmin, narrow } from './state.js';
+import { esc, toast, errMsg } from './util.js';
+import { dref, dcol } from './store.js';
+import { render } from './ui/render.js';
+import { ic } from './ui/icons.js';
+import { invItems, startStock } from './stock.js';
+
+var B = { v: 'home', pre: '28', dtf: '', cmpv: 'm', achv: 'm', psq: '', brs: 's', brc: '' };
+var ON = false,
+  CU = [];
+var POS = {},
+  SH = {},
+  WX = null,
+  KPI = {},
+  SET = { closed: [1], hol: [] },
+  LD = { pos: false, kpi: false, cfg: false, sh: false };
+var VER = 0,
+  RC = {},
+  RCV = -1;
+var WD = ['일', '월', '화', '수', '목', '금', '토'];
+var KR_HOLI = {};
+[
+  '2026-01-01',
+  '2026-02-16',
+  '2026-02-17',
+  '2026-02-18',
+  '2026-03-01',
+  '2026-03-02',
+  '2026-05-05',
+  '2026-05-24',
+  '2026-05-25',
+  '2026-06-03',
+  '2026-06-06',
+  '2026-08-15',
+  '2026-08-17',
+  '2026-09-24',
+  '2026-09-25',
+  '2026-09-26',
+  '2026-10-03',
+  '2026-10-05',
+  '2026-10-09',
+  '2026-12-25',
+  '2027-01-01',
+  '2027-02-06',
+  '2027-02-07',
+  '2027-02-08',
+  '2027-02-09',
+  '2027-03-01',
+  '2027-05-01',
+  '2027-05-03',
+  '2027-05-05',
+  '2027-05-13',
+  '2027-06-06',
+  '2027-07-17',
+  '2027-07-19',
+  '2027-08-15',
+  '2027-08-16',
+  '2027-09-14',
+  '2027-09-15',
+  '2027-09-16',
+  '2027-10-03',
+  '2027-10-04',
+  '2027-10-09',
+  '2027-10-11',
+  '2027-12-25',
+  '2027-12-27',
+].forEach((d) => (KR_HOLI[d] = 1));
+
+/* ── 작은 도구 ── */
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+function key(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function pk(k) {
+  var p = k.split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]);
+}
+function addD(k, n) {
+  var d = pk(k);
+  d.setDate(d.getDate() + n);
+  return key(d);
+}
+function dDiff(a, b) {
+  return Math.round((pk(b) - pk(a)) / 864e5);
+}
+function TODAY() {
+  return key(new Date());
+}
+function md(k) {
+  var d = pk(k);
+  return d.getMonth() + 1 + '/' + d.getDate() + '(' + WD[d.getDay()] + ')';
+}
+function won(n) {
+  return n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('ko-KR');
+}
+function wonS(n) {
+  if (n == null || !isFinite(n)) return '—';
+  var a = Math.abs(n);
+  if (a >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, '') + '억';
+  if (a >= 1e4) return (n / 1e4).toFixed(a >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '만';
+  return Math.round(n).toLocaleString('ko-KR');
+}
+function pct(n, dg) {
+  return n == null || !isFinite(n) ? '—' : (n * 100).toFixed(dg == null ? 1 : dg) + '%';
+}
+function num(n, dg) {
+  return n == null || !isFinite(n)
+    ? '—'
+    : (+n).toLocaleString('ko-KR', { maximumFractionDigits: dg || 0, minimumFractionDigits: dg || 0 });
+}
+function div(a, b) {
+  return b ? a / b : null;
+}
+function q(arr, p) {
+  if (!arr.length) return null;
+  var a = arr.slice().sort((x, y) => x - y),
+    i = (a.length - 1) * p,
+    lo = Math.floor(i),
+    hi = Math.ceil(i);
+  return a[lo] + (a[hi] - a[lo]) * (i - lo);
+}
+function mean(a) {
+  return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+}
+function dmax(a) {
+  var m = 0;
+  a.forEach((v) => v > m && (m = v));
+  return m;
+}
+function nn(s) {
+  return String(s || '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+function noop() {}
+function soon() {
+  VER++;
+  if (S.tab === 'board') render();
+}
+function cache(k, f) {
+  if (RCV !== VER) {
+    RC = {};
+    RCV = VER;
+  }
+  if (!(k in RC)) RC[k] = f();
+  return RC[k];
+}
+
+/* ── 데이터 ── */
+function loadTable(k) {
+  return dref('tables/' + k)
+    .get()
+    .then(function (m) {
+      var x = m.data();
+      if (!x || !x.chunks) return { cols: [], rows: [] };
+      var jobs = [];
+      for (var i = 0; i < x.chunks; i++) jobs.push(dref('tables/' + k + '/rows/' + i).get());
+      return Promise.all(jobs).then(function (L) {
+        var rows = [];
+        L.forEach((d) => (rows = rows.concat(JSON.parse((d.data() || {}).j || '[]'))));
+        return { cols: x.cols || [], rows: rows };
+      });
+    });
+}
+function n0(v) {
+  if (typeof v === 'number') return v;
+  var x = parseFloat(String(v == null ? '' : v).replace(/[,\s원%]/g, ''));
+  return isFinite(x) ? x : 0;
+}
+function nOrNull(v) {
+  if (v === '' || v == null) return null;
+  var x = parseFloat(String(v).replace(/[,\s]/g, ''));
+  return isFinite(x) ? x : null;
+}
+/* 방문자 DB: A 날짜 · C 방문자 · D 구매건수 · E 매출(소담상회) · J 매출(소담이츠) · N 비고 */
+function setVisit(t) {
+  SH = {};
+  t.rows.forEach(function (r) {
+    var d = String(r[0] || '').trim();
+    if (!/^\d{4}-\d\d-\d\d$/.test(d)) return;
+    var vis = n0(r[2]),
+      buy = n0(r[3]),
+      off = n0(r[4]),
+      onl = n0(r[9]),
+      note = String(r[13] || '')
+        .replace(/^[\s\-–·]+/, '')
+        .trim();
+    if (!vis && !buy && !off && !onl && !note) return;
+    SH[d] = { vis: vis || null, buy: buy || null, sales: off + onl || null, note: note };
+  });
+}
+function setWeather(t) {
+  var H = t.cols.map((c) => String(c || '').trim()),
+    ix = (n) => H.indexOf(n),
+    iD = ix('날짜');
+  WX = {};
+  if (iD < 0) return;
+  var C = {
+    lab: ix('날씨'),
+    tmax: ix('최고기온'),
+    tmin: ix('최저기온'),
+    fmax: ix('체감최고'),
+    bmm: ix('영업중 강수량(mm)'),
+    bh: ix('영업중 비온시간(h)'),
+    pp: ix('강수확률(%)'),
+    kind: ix('구분'),
+  };
+  t.rows.forEach(function (r) {
+    var d = String(r[iD] || '');
+    if (!/^\d{4}-\d\d-\d\d$/.test(d)) return;
+    var o = {};
+    Object.keys(C).forEach(function (k) {
+      var v = C[k] < 0 ? '' : r[C[k]];
+      o[k] = k === 'lab' || k === 'kind' ? String(v || '') : nOrNull(v);
+    });
+    WX[d] = o;
+  });
+}
+function startBoard() {
+  if (ON) return;
+  ON = true;
+  startStock();
+  UN.push(function () {
+    CU.forEach(function (f) {
+      try {
+        f();
+      } catch (e) {}
+    });
+    CU = [];
+    ON = false;
+    POS = {};
+    KPI = {};
+    LD = { pos: false, kpi: false, cfg: false, sh: false };
+    FROZE = {};
+  });
+  CU.push(
+    dcol('sales').onSnapshot(function (s) {
+      s.docChanges().forEach(function (c) {
+        if (c.type === 'removed') delete POS[c.doc.id];
+        else POS[c.doc.id] = c.doc.data();
+      });
+      LD.pos = true;
+      soon();
+      freezeKPI();
+    }, noop),
+  );
+  CU.push(
+    dcol('kpi').onSnapshot(function (s) {
+      KPI = {};
+      s.forEach((d) => (KPI[d.id] = d.data()));
+      LD.kpi = true;
+      soon();
+      freezeKPI();
+    }, noop),
+  );
+  CU.push(
+    dref('board/cfg').onSnapshot(function (d) {
+      var x = d.data() || {};
+      SET = { closed: x.closed || [1], hol: x.hol || [] };
+      LD.cfg = true;
+      soon();
+    }, noop),
+  );
+  Promise.all([loadTable('visit'), loadTable('weather')]).then(
+    function (r) {
+      setVisit(r[0]);
+      setWeather(r[1]);
+      LD.sh = true;
+      soon();
+      freezeKPI();
+    },
+    function () {
+      LD.sh = true;
+      WX = {};
+      soon();
+    },
+  );
+}
+
+/* ── 평일 / 주말·공휴일 ── */
+function isHol(d) {
+  return !!KR_HOLI[d] || (SET.hol || []).indexOf(d) >= 0;
+}
+function isWE(d) {
+  var w = pk(d).getDay();
+  return w === 0 || w === 6 || isHol(d);
+}
+function dtype(d) {
+  return isWE(d) ? 'we' : 'wd';
+}
+var DTN = { wd: '평일', we: '주말·공휴일' };
+function bkt(d) {
+  var w = pk(d).getDay();
+  return w >= 1 && w <= 5 && isHol(d) ? 'H' : String(w);
+}
+function closedSet() {
+  var s = {};
+  (SET.closed || []).forEach((w) => (s[w] = 1));
+  return s;
+}
+function datesIn(f, t) {
+  var out = [],
+    k = f;
+  while (k <= t) {
+    out.push(k);
+    k = addD(k, 1);
+  }
+  return out;
+}
+function mEnd(mon) {
+  return key(new Date(+mon.slice(0, 4), +mon.slice(5), 0));
+}
+function openDays(mon) {
+  var cl = closedSet();
+  return datesIn(mon + '-01', mEnd(mon)).filter((k) => !cl[pk(k).getDay()]);
+}
+
+/* ── 날씨: 비(영업시간 1mm·3시간 이상) > 추위(체감최고 2° 이하) > 보통 · 하루 목표 보정은 12월부터 ── */
+var WX_FROM = '2026-12',
+  WX_RAIN_MM = 1,
+  WX_RAIN_H = 3,
+  WX_COLD = 2,
+  WX_K = 3,
+  WX_MINN = 5;
+function wxCls(d) {
+  var w = WX && WX[d];
+  if (!w || w.bmm == null) return null;
+  if (w.bmm >= WX_RAIN_MM || (w.bh != null && w.bh >= WX_RAIN_H)) return 'rain';
+  if (w.fmax != null && w.fmax <= WX_COLD) return 'cold';
+  return 'ok';
+}
+var WXI = { rain: '☔', cold: '🥶', ok: '' };
+function wxFactors(mon) {
+  return cache('W|' + mon, function () {
+    var d0 = mon + '-01',
+      G = { WD: { ok: [], rain: [], cold: [], all: 0 }, WE: { ok: [], rain: [], cold: [], all: 0 } };
+    Object.keys(POS)
+      .sort()
+      .forEach(function (d) {
+        if (d >= d0 || !(POS[d].sales > 0)) return;
+        var c = wxCls(d);
+        if (!c) return;
+        var g = dtype(d) === 'we' ? 'WE' : 'WD';
+        G[g][c].push(POS[d].sales);
+        G[g].all++;
+      });
+    var out = { g: {}, n: 0 };
+    ['WD', 'WE'].forEach(function (g) {
+      var b = q(G[g].ok, 0.5);
+      G[g].r = {};
+      ['rain', 'cold'].forEach((c) => (G[g].r[c] = b ? G[g][c].map((v) => v / b) : []));
+    });
+    ['WD', 'WE'].forEach(function (g) {
+      var o = { f: { ok: 1 }, p: {} },
+        tot = G[g].all;
+      ['rain', 'cold'].forEach(function (c) {
+        var own = G[g].r[c],
+          pool = G.WD.r[c].concat(G.WE.r[c]),
+          arr = own.length >= WX_MINN ? own : pool.length >= 3 ? pool : null;
+        var f = arr ? (arr.length * q(arr, 0.5) + WX_K) / (arr.length + WX_K) : 1;
+        o.f[c] = Math.max(0.5, Math.min(1, f));
+      });
+      ['ok', 'rain', 'cold'].forEach((c) => (o.p[c] = tot ? G[g][c].length / tot : c === 'ok' ? 1 : 0));
+      o.E = o.p.ok + o.p.rain * o.f.rain + o.p.cold * o.f.cold || 1;
+      o.n = tot;
+      out.g[g] = o;
+      out.n += tot;
+    });
+    return out;
+  });
+}
+function wxMul(d) {
+  if (d.slice(0, 7) < WX_FROM) return 1;
+  var c = wxCls(d);
+  if (!c) return 1;
+  var o = wxFactors(d.slice(0, 7)).g[dtype(d) === 'we' ? 'WE' : 'WD'];
+  if (!o || !o.n) return 1;
+  return o.f[c] / o.E;
+}
+function wxTag(d) {
+  var w = WX && WX[d],
+    c = wxCls(d);
+  if (!w) return '';
+  var lab = c === 'ok' && /비|뇌우/.test(w.lab || '') ? '약한 비' : w.lab || '',
+    t =
+      (c && c !== 'ok' ? WXI[c] + ' ' : '') +
+      lab +
+      (w.tmax != null ? ' ' + Math.round(w.tmax) + '°/' + Math.round(w.tmin) + '°' : '');
+  return '<span class="pill' + (c === 'rain' || c === 'cold' ? ' warn' : '') + '">' + esc(t) + '</span>';
+}
+
+/* ── 집계 ── */
+function addMap(a, b) {
+  for (var k in b) {
+    if (Array.isArray(b[k])) {
+      var x = a[k] || (a[k] = b[k].map((v) => (typeof v === 'number' ? 0 : v)));
+      b[k].forEach((v, i) => typeof v === 'number' && (x[i] += v));
+    } else a[k] = (a[k] || 0) + b[k];
+  }
+}
+function agg(f, t, only) {
+  return cache('A|' + f + '|' + t + '|' + (only || ''), function () {
+    var T = {
+        sales: 0,
+        gross: 0,
+        disc: 0,
+        orders: 0,
+        qty: 0,
+        cancelN: 0,
+        cancelAmt: 0,
+        multi: 0,
+        hours: {},
+        cats: {},
+        prods: {},
+        internal: { n: 0, q: 0, v: 0 },
+        size: [0, 0, 0, 0, 0],
+        aovb: [0, 0, 0, 0, 0, 0],
+        posDays: 0,
+        vis: 0,
+        visDays: 0,
+        cDays: 0,
+        cSales: 0,
+        cOrders: 0,
+        jVis: 0,
+        jSales: 0,
+        jOrders: 0,
+        jAll: 0,
+        jDays: 0,
+        eats: 0,
+        days: [],
+        wd: {},
+        hw: {},
+      },
+      td = TODAY();
+    datesIn(f, t).forEach(function (d) {
+      if (only && dtype(d) !== only) return;
+      var p = POS[d],
+        s = SH[d],
+        w = pk(d).getDay();
+      if (p) {
+        T.posDays++;
+        ['sales', 'gross', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach(
+          (k) => (T[k] += p[k] || 0),
+        );
+        addMap(T.hours, p.hours || {});
+        addMap(T.cats, p.cats || {});
+        addMap(T.prods, p.prods || {});
+        ['n', 'q', 'v'].forEach((k) => (T.internal[k] += (p.internal || {})[k] || 0));
+        (p.size || []).forEach((v, i) => (T.size[i] += v));
+        (p.aovb || []).forEach((v, i) => (T.aovb[i] += v));
+        /* 하루 평균에는 마감된 날만 (오늘은 영업 중) */
+        if (d < td) {
+          T.cDays++;
+          T.cSales += p.sales;
+          T.cOrders += p.orders;
+          var W = T.wd[w] || (T.wd[w] = { n: 0, sales: 0, orders: 0 });
+          W.n++;
+          W.sales += p.sales;
+          W.orders += p.orders;
+          Object.keys(p.hours || {}).forEach(function (h) {
+            var c = T.hw[w + '|' + h] || (T.hw[w + '|' + h] = [0, 0]);
+            c[0] += p.hours[h][0];
+            c[1] += p.hours[h][1];
+          });
+        }
+      }
+      if (s) {
+        if (s.vis) {
+          T.vis += s.vis;
+          T.visDays++;
+        }
+        if (p && s.vis) {
+          T.jVis += s.vis;
+          T.jSales += p.sales;
+          T.jOrders += p.orders;
+        }
+        if (p && s.sales) {
+          T.jAll += s.sales;
+          T.jDays++;
+          T.eats += s.sales - p.sales;
+        }
+      }
+      if (p || s) T.days.push(d);
+    });
+    T.aov = div(T.sales, T.orders);
+    T.daily = div(T.cSales, T.cDays);
+    T.conv = div(T.jOrders, T.jVis);
+    T.visD = div(T.vis, T.visDays);
+    T.discRate = div(T.disc, T.gross);
+    T.cancelRate = div(T.cancelN, T.orders + T.cancelN);
+    T.ordersD = div(T.cOrders, T.cDays);
+    return T;
+  });
+}
+function firstDay() {
+  return Object.keys(POS)
+    .filter((d) => POS[d].sales > 0)
+    .sort()[0];
+}
+var PRE = [
+  ['month', '이번 달'],
+  ['last', '지난 달'],
+  ['7', '최근 7일'],
+  ['28', '최근 4주'],
+  ['all', '전체'],
+];
+function period() {
+  var td = TODAY(),
+    f,
+    t,
+    lbl;
+  if (B.pre === 'last') {
+    var d = pk(td.slice(0, 8) + '01');
+    d.setDate(0);
+    t = key(d);
+    f = t.slice(0, 8) + '01';
+    lbl = '지난 달';
+  } else if (B.pre === '7') {
+    t = td;
+    f = addD(t, -6);
+    lbl = '최근 7일';
+  } else if (B.pre === '28') {
+    t = td;
+    f = addD(t, -27);
+    lbl = '최근 4주';
+  } else if (B.pre === 'all') {
+    f = firstDay() || td;
+    t = td;
+    lbl = '전체';
+  } else {
+    f = td.slice(0, 8) + '01';
+    t = td;
+    lbl = '이번 달';
+  }
+  return { f: f, t: t, lbl: lbl };
+}
+function prevOf(P) {
+  if (B.pre === 'month') {
+    var d = pk(P.f);
+    d.setMonth(d.getMonth() - 1);
+    var f = key(d),
+      t = addD(f, dDiff(P.f, P.t)),
+      lp = addD(P.f, -1);
+    return { f: f, t: t > lp ? lp : t, lbl: '지난 달 같은 기간' };
+  }
+  if (B.pre === 'last') {
+    var d2 = pk(P.f);
+    d2.setMonth(d2.getMonth() - 1);
+    return { f: key(d2), t: addD(P.f, -1), lbl: '그 전 달' };
+  }
+  var n = dDiff(P.f, P.t) + 1;
+  return { f: addD(P.f, -n), t: addD(P.f, -1), lbl: '직전 ' + n + '일' };
+}
+
+/* ── KPI ── */
+var KDEF = [
+  { k: 'salesM', nm: '월 매출', u: '원', dir: 1, month: true },
+  { k: 'salesWD', grp: 'sales', ty: 'wd', nm: '평일 하루 매출', u: '원', dir: 1, val: (p) => p.sales },
+  { k: 'salesWE', grp: 'sales', ty: 'we', nm: '주말·공휴일 하루 매출', u: '원', dir: 1, val: (p) => p.sales },
+  { k: 'ordersWD', grp: 'orders', ty: 'wd', nm: '평일 하루 구매 건수', u: '건', dir: 1, val: (p) => p.orders, dg: 1 },
+  {
+    k: 'ordersWE',
+    grp: 'orders',
+    ty: 'we',
+    nm: '주말·공휴일 하루 구매 건수',
+    u: '건',
+    dir: 1,
+    val: (p) => p.orders,
+    dg: 1,
+  },
+  {
+    k: 'convWD',
+    grp: 'conv',
+    ty: 'wd',
+    nm: '평일 구매율',
+    u: '%',
+    dir: 1,
+    pctv: true,
+    val: (p, s) => (s && s.vis ? div(p.orders, s.vis) : null),
+  },
+  {
+    k: 'convWE',
+    grp: 'conv',
+    ty: 'we',
+    nm: '주말·공휴일 구매율',
+    u: '%',
+    dir: 1,
+    pctv: true,
+    val: (p, s) => (s && s.vis ? div(p.orders, s.vis) : null),
+  },
+  { k: 'disc', nm: '할인율 (상한)', u: '%', dir: -1, pctv: true, val: (p) => div(p.disc, p.gross) },
+  { k: 'cancel', nm: '취소율 (상한)', u: '%', dir: -1, pctv: true, val: (p) => div(p.cancelN, p.orders + p.cancelN) },
+];
+var LV = [
+  ['keep', '유지', 1],
+  ['grow', '성장', 1.1],
+  ['chal', '도전', 1.2],
+  ['adv', '모험', 1.5],
+];
+var KMIN = 14;
+function lvIdx(k) {
+  for (var i = 0; i < LV.length; i++) if (LV[i][0] === k) return i;
+  return 0;
+}
+function kfmt(def, v) {
+  if (v == null || !isFinite(v)) return '—';
+  if (def.pctv) return pct(v, 2);
+  if (def.u === '원') return won(v) + '원';
+  return num(v, def.dg || 0) + def.u;
+}
+function kSample(mon) {
+  var a = pk(mon + '-01');
+  a.setMonth(a.getMonth() - 3);
+  var from = key(a),
+    to = addD(mon + '-01', -1),
+    ly = +mon.slice(0, 4) - 1 + mon.slice(4),
+    lyTo = mEnd(ly);
+  var days = Object.keys(POS)
+    .filter((d) => POS[d] && POS[d].sales > 0 && ((d >= from && d <= to) || (d >= ly + '-01' && d <= lyTo)))
+    .sort();
+  return { from: from, to: to, ly: ly, lyN: days.filter((d) => d.slice(0, 7) === ly).length, days: days };
+}
+function monthLevel(mon) {
+  return cache('L|' + mon, function () {
+    var Sm = kSample(mon),
+      by = {},
+      all = [];
+    Sm.days.forEach(function (d) {
+      var b = bkt(d);
+      (by[b] = by[b] || []).push(POS[d].sales);
+      all.push(POS[d].sales);
+    });
+    var mu = mean(all) || 1;
+    var f = function (d) {
+      var b = bkt(d),
+        a = by[b] || [];
+      if (a.length) return mean(a);
+      if (b === 'H') {
+        var we = (by['0'] || []).concat(by['6'] || []);
+        if (we.length) return mean(we);
+      }
+      return mu;
+    };
+    f.by = by;
+    return f;
+  });
+}
+function rnd(def, v) {
+  if (v == null || !isFinite(v)) return null;
+  if (def.pctv) return Math.round(v * 1e4) / 1e4;
+  if (def.u === '원') return v >= 1e4 ? Math.floor(v / 1e4) * 1e4 : Math.floor(v / 100) * 100;
+  return Math.round(v * 10) / 10;
+}
+function recommend(def, mon) {
+  return cache('R|' + def.k + '|' + mon, function () {
+    var Sm = kSample(mon),
+      win = md(Sm.from) + ' ~ ' + md(Sm.to) + (Sm.lyN ? ' + 작년 ' + +Sm.ly.slice(5) + '월 ' + Sm.lyN + '일' : '');
+    if (Sm.days.length < KMIN)
+      return {
+        opts: [],
+        why:
+          '목표 달 직전 3개월 매출 기록이 ' +
+          Sm.days.length +
+          '일뿐이라 자동 계산을 하지 않아요 (최소 ' +
+          KMIN +
+          '일). 직접 넣을 수 있어요.',
+      };
+    var mk = (base) =>
+      LV.map((l) => ({ k: l[0], t: l[1], f: l[2], v: rnd(def, def.dir > 0 ? base * l[2] : base / l[2]) }));
+    if (def.month) {
+      var lv = monthLevel(mon),
+        od = openDays(mon),
+        base = 0;
+      od.forEach((d) => (base += lv(d)));
+      return {
+        opts: mk(base),
+        base: base,
+        why:
+          mon.slice(5) * 1 +
+          '월 영업일 ' +
+          od.length +
+          '일 × 요일별 하루 평균 매출(' +
+          win +
+          ', ' +
+          Sm.days.length +
+          '일) = ' +
+          won(base) +
+          '원',
+      };
+    }
+    var nd = def.ty ? Sm.days.filter((d) => dtype(d) === def.ty) : Sm.days,
+      vals = [];
+    nd.forEach(function (d) {
+      var v = def.val(POS[d], SH[d]);
+      if (v != null && isFinite(v)) vals.push(v);
+    });
+    if (!vals.length)
+      return { opts: [], why: win + '에 ' + (def.ty ? DTN[def.ty] + ' ' : '') + '데이터가 없어요. 직접 넣어 주세요.' };
+    var A = { orders: 0, disc: 0, gross: 0, cancelN: 0, vis: 0, vo: 0 };
+    nd.forEach(function (d) {
+      var p = POS[d],
+        sh = SH[d];
+      A.orders += p.orders || 0;
+      A.disc += p.disc || 0;
+      A.gross += p.gross || 0;
+      A.cancelN += p.cancelN || 0;
+      if (sh && sh.vis) {
+        A.vis += sh.vis;
+        A.vo += p.orders || 0;
+      }
+    });
+    var g = def.grp || def.k,
+      base2 =
+        g === 'conv'
+          ? div(A.vo, A.vis)
+          : g === 'disc'
+            ? div(A.disc, A.gross)
+            : g === 'cancel'
+              ? div(A.cancelN, A.orders + A.cancelN)
+              : mean(vals);
+    return {
+      opts: mk(base2),
+      base: base2,
+      why:
+        '평균 = ' +
+        win +
+        '의 ' +
+        (def.ty ? DTN[def.ty] + ' ' : '') +
+        vals.length +
+        '일 → ' +
+        kfmt(def, base2) +
+        (def.dir < 0 ? ' · 낮을수록 좋아서 수준만큼 나눠요' : ''),
+    };
+  });
+}
+function prevMon(mon) {
+  var y = +mon.slice(0, 4),
+    m = +mon.slice(5) - 1;
+  if (m < 1) {
+    y--;
+    m = 12;
+  }
+  return y + '-' + pad(m);
+}
+function ruleLevel(mon) {
+  return cache('RL|' + mon + '|' + JSON.stringify(KPI[prevMon(mon)] || {}), function () {
+    var pm = prevMon(mon);
+    if (!Object.keys(POS).some((d) => d.slice(0, 7) === pm))
+      return { lv: 'keep', why: +pm.slice(5) + '월 기록이 없어 유지로 시작해요.' };
+    var P = achSum(datesIn(pm + '-01', mEnd(pm)));
+    if (!P.hitN) return { lv: 'keep', why: +pm.slice(5) + '월에는 하루 목표가 없어서 유지로 시작해요.' };
+    var r = P.hit / P.hitN,
+      pl = lvIdx((KPI[pm] && KPI[pm].auto) || (pm < '2026-09' ? 'keep' : ruleLevel(pm).lv)),
+      nl = r >= 0.7 ? Math.min(LV.length - 1, pl + 1) : r >= 0.5 ? pl : Math.max(0, pl - 1);
+    return {
+      lv: LV[nl][0],
+      why:
+        +pm.slice(5) +
+        '월 하루 목표 매출 ' +
+        P.hit +
+        '/' +
+        P.hitN +
+        '일 달성(' +
+        Math.round(r * 100) +
+        '%) → ' +
+        (nl > pl ? LV[pl][1] + '에서 한 단계 올려 ' : nl < pl ? LV[pl][1] + '에서 한 단계 내려 ' : '') +
+        LV[nl][1] +
+        (nl === pl ? ' 그대로' : ''),
+    };
+  });
+}
+function kpiT(mon) {
+  return cache('T|' + mon + '|' + JSON.stringify(KPI[mon] || {}), function () {
+    var K = KPI[mon] || {},
+      man = K.t || {},
+      li = lvIdx(K.auto || ruleLevel(mon).lv),
+      out = { v: {}, src: {}, lvl: LV[li] };
+    KDEF.forEach(function (def) {
+      var m = man[def.k];
+      if (m != null && m !== '' && isFinite(+m)) {
+        out.v[def.k] = +m;
+        out.src[def.k] = '직접';
+        return;
+      }
+      var R = recommend(def, mon);
+      if (R && R.opts.length && R.opts[li].v != null) {
+        out.v[def.k] = R.opts[li].v;
+        out.src[def.k] = '자동';
+      }
+    });
+    return out;
+  });
+}
+function dayTarget(d, k) {
+  var mon = d.slice(0, 7),
+    K = kpiT(mon).v;
+  if (closedSet()[pk(d).getDay()]) return null;
+  var ty = dtype(d) === 'we' ? 'WE' : 'WD',
+    wm = k === 'sales' || k === 'orders' ? wxMul(d) : 1;
+  if (k === 'sales') {
+    if (K.salesM) {
+      var lv = monthLevel(mon),
+        sum = 0;
+      openDays(mon).forEach((x) => (sum += lv(x)));
+      return sum ? Math.floor((K.salesM * lv(d) * wm) / sum / 1e4) * 1e4 : null;
+    }
+    return K['sales' + ty] != null ? Math.floor((K['sales' + ty] * wm) / 1e4) * 1e4 : null;
+  }
+  if (k === 'orders' && K[k + ty] != null) return Math.round(K[k + ty] * wm * 10) / 10;
+  return K[k + ty] != null ? K[k + ty] : null;
+}
+function dayT(d) {
+  var mon = d.slice(0, 7),
+    K = KPI[mon];
+  if (mon < TODAY().slice(0, 7) && K && K.fin && K.fin.dt && (!K.at || K.fin.at >= K.at)) {
+    var x = K.fin.dt[d];
+    return x ? { s: x[0], o: x[1], c: x[2] } : { s: null, o: null, c: null };
+  }
+  return { s: dayTarget(d, 'sales'), o: dayTarget(d, 'orders'), c: dayTarget(d, 'conv') };
+}
+function dayA(d) {
+  var p = POS[d],
+    s = SH[d];
+  if (!p) return null;
+  return { s: p.sales, o: p.orders, v: s && s.vis ? s.vis : 0 };
+}
+function achSum(ds) {
+  var R = { sT: 0, sA: 0, sN: 0, oT: 0, oA: 0, oN: 0, cTV: 0, cV: 0, cO: 0, hit: 0, hitN: 0, data: 0, tAny: false },
+    td = TODAY();
+  ds.forEach(function (d) {
+    if (d >= td) return;
+    var t = dayT(d),
+      a = dayA(d);
+    if (a) R.data++;
+    if (t.s != null) R.tAny = true;
+    if (t.s != null && a) {
+      R.sT += t.s;
+      R.sN++;
+      R.sA += a.s;
+      R.hitN++;
+      if (a.s >= t.s) R.hit++;
+    }
+    if (t.o != null && a) {
+      R.oT += t.o;
+      R.oA += a.o;
+      R.oN++;
+    }
+    if (t.c != null && a && a.v) {
+      R.cTV += t.c * a.v;
+      R.cV += a.v;
+      R.cO += a.o;
+    }
+  });
+  R.sR = R.sT && R.hitN ? R.sA / R.sT : null;
+  R.oR = R.oT ? R.oA / R.oT : null;
+  R.cT = R.cV ? R.cTV / R.cV : null;
+  R.cA = R.cV ? R.cO / R.cV : null;
+  R.cR = R.cT ? R.cA / R.cT : null;
+  return R;
+}
+/* 관리자가 열면: 이번 달 자동 수준을 정해 저장 · 지난달 하루 목표를 고정 */
+var FROZE = {};
+function freezeKPI() {
+  if (!isAdmin() || !LD.pos || !LD.kpi || !LD.sh || !LD.cfg) return;
+  var cm = TODAY().slice(0, 7),
+    ks = Object.keys(POS).sort();
+  if (!ks.length) return;
+  if (!FROZE['d' + cm] && !(KPI[cm] && KPI[cm].auto)) {
+    FROZE['d' + cm] = 1;
+    var RL = ruleLevel(cm);
+    dref('kpi/' + cm)
+      .set(
+        { t: (KPI[cm] && KPI[cm].t) || {}, auto: RL.lv, lvSrc: 'rule', why: RL.why, at: new Date().toISOString() },
+        { merge: true },
+      )
+      .catch(noop);
+  }
+  for (var m = ks[0].slice(0, 7); m < cm; m = nextMon(m)) {
+    if (FROZE[m]) continue;
+    var K = KPI[m] || {};
+    if (K.fin && K.fin.dt && Object.keys(K.fin.dt).length && (!K.at || K.fin.at >= K.at)) continue;
+    FROZE[m] = 1;
+    var dt = {};
+    datesIn(m + '-01', mEnd(m)).forEach(function (d) {
+      var t = { s: dayTarget(d, 'sales'), o: dayTarget(d, 'orders'), c: dayTarget(d, 'conv') };
+      if (t.s != null || t.o != null || t.c != null) dt[d] = [t.s == null ? null : Math.round(t.s), t.o, t.c];
+    });
+    if (!Object.keys(dt).length) continue;
+    dref('kpi/' + m)
+      .set(
+        {
+          t: K.t || {},
+          auto: K.auto || ruleLevel(m).lv,
+          fin: { at: new Date().toISOString(), dt: dt, lvl: kpiT(m).lvl[1] },
+        },
+        { merge: true },
+      )
+      .catch(noop);
+  }
+}
+function nextMon(m) {
+  var y = +m.slice(0, 4),
+    mm = +m.slice(5) + 1;
+  if (mm > 12) {
+    y++;
+    mm = 1;
+  }
+  return y + '-' + pad(mm);
+}
+
+/* ── 그리기 도구 ── */
+function delta(cur, prev, dir, isPct) {
+  if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) || (!isPct && !prev))
+    return '<span class="bd flat">비교 없음</span>';
+  var ch = isPct ? cur - prev : (cur - prev) / Math.abs(prev),
+    good = dir * ch > 0,
+    txt = isPct
+      ? (ch >= 0 ? '+' : '') + (ch * 100).toFixed(2) + '%p'
+      : (ch >= 0 ? '+' : '') + (ch * 100).toFixed(1) + '%';
+  return (
+    '<span class="bd ' +
+    (Math.abs(ch) < 1e-9 ? 'flat' : good ? 'up' : 'down') +
+    '">' +
+    (ch > 0 ? '▲' : ch < 0 ? '▼' : '') +
+    txt +
+    '</span>'
+  );
+}
+function tile(k, v, unit, d, cls) {
+  return (
+    '<div class="btile' +
+    (cls ? ' ' + cls : '') +
+    '"><span class="k">' +
+    k +
+    '</span><span class="v">' +
+    v +
+    (unit ? '<small>' + unit + '</small>' : '') +
+    '</span>' +
+    (d || '') +
+    '</div>'
+  );
+}
+function card(title, sub, body, extra) {
+  return (
+    '<section class="bcard"><div class="bhd"><h3>' +
+    title +
+    (sub ? ' <small>' + sub + '</small>' : '') +
+    '</h3>' +
+    (extra || '') +
+    '</div>' +
+    body +
+    '</section>'
+  );
+}
+function hbars(items, opt) {
+  opt = opt || {};
+  if (!items.length) return '<p class="muted small">' + (opt.empty || '데이터가 없어요.') + '</p>';
+  var mx = dmax(items.map((x) => Math.abs(x.v)));
+  return (
+    '<div class="bhb">' +
+    items
+      .map(
+        (x) =>
+          '<div class="hb"><span class="n">' +
+          esc(x.n) +
+          '</span><span class="tr"><i class="' +
+          (x.c || '') +
+          '" style="width:' +
+          (mx ? (Math.max(0, Math.abs(x.v)) / mx) * 100 : 0) +
+          '%"></i></span><span class="vv">' +
+          x.lab +
+          (x.sub ? ' <small>' + x.sub + '</small>' : '') +
+          '</span></div>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+function seg(act, cur, list) {
+  return (
+    '<div class="stf">' +
+    list
+      .map(
+        (x) =>
+          '<button class="chip" data-act="' +
+          act +
+          '" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          (cur === x[0]) +
+          '">' +
+          x[1] +
+          '</button>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+function niceMax(v) {
+  if (!v) return 1;
+  var e = Math.pow(10, Math.floor(Math.log10(v))),
+    f = v / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
+}
+/* 일별 막대(매출) + 목표 눈금 + 방문자 선 · 막대를 누르면 아래 줄에 그날 값 */
+function dailyChart(days) {
+  var W = narrow() ? 360 : 720,
+    H = narrow() ? 200 : 230,
+    m = { l: 40, r: 34, t: 10, b: 24 },
+    iw = W - m.l - m.r,
+    ih = H - m.t - m.b;
+  var rows = days.map(function (d) {
+    var p = POS[d],
+      s = SH[d];
+    return {
+      d: d,
+      so: p ? p.sales : null,
+      vis: (s && s.vis) || null,
+      note: (s && s.note) || '',
+      tg: dayTarget(d, 'sales'),
+    };
+  });
+  var mx = niceMax(Math.max(dmax(rows.map((r) => r.so || 0)), dmax(rows.map((r) => r.tg || 0)))),
+    vmx = niceMax(dmax(rows.map((r) => r.vis || 0))),
+    bw = iw / Math.max(1, rows.length),
+    g = '';
+  for (var i = 0; i <= 4; i++) {
+    var y = m.t + ih - (ih * i) / 4;
+    g +=
+      '<line class="gl" x1="' +
+      m.l +
+      '" x2="' +
+      (W - m.r) +
+      '" y1="' +
+      y +
+      '" y2="' +
+      y +
+      '"/><text class="ax" x="' +
+      (m.l - 4) +
+      '" y="' +
+      (y + 3) +
+      '" text-anchor="end">' +
+      wonS((mx * i) / 4) +
+      '</text>' +
+      (vmx > 1
+        ? '<text class="ax" x="' + (W - m.r + 4) + '" y="' + (y + 3) + '">' + num((vmx * i) / 4) + '</text>'
+        : '');
+  }
+  var step = Math.ceil(rows.length / (narrow() ? 6 : 12));
+  rows.forEach(function (r, i) {
+    var x = m.l + i * bw,
+      pw = Math.max(1, bw * 0.72),
+      px = x + (bw - pw) / 2,
+      sel = B.sel === r.d;
+    if (isWE(r.d)) g += '<rect x="' + x + '" y="' + m.t + '" width="' + bw + '" height="' + ih + '" class="we"/>';
+    if (sel) g += '<rect x="' + x + '" y="' + m.t + '" width="' + bw + '" height="' + ih + '" class="sel"/>';
+    if (r.so != null) {
+      var h1 = (ih * Math.max(0, r.so)) / mx;
+      g +=
+        '<rect x="' +
+        px +
+        '" y="' +
+        (m.t + ih - h1) +
+        '" width="' +
+        pw +
+        '" height="' +
+        h1 +
+        '" rx="1.5" class="bar' +
+        (r.tg && r.so < r.tg && r.d < TODAY() ? ' miss' : '') +
+        '"/>';
+    }
+    if (r.tg && r.tg <= mx) {
+      var ty = m.t + ih - (ih * r.tg) / mx;
+      g += '<line x1="' + (px - 1) + '" x2="' + (px + pw + 1) + '" y1="' + ty + '" y2="' + ty + '" class="tg"/>';
+    }
+    if (r.note) g += '<circle cx="' + (x + bw / 2) + '" cy="' + (m.t + ih + 5) + '" r="2.5" class="nt"/>';
+    if (i % step === 0)
+      g +=
+        '<text class="ax' +
+        (isWE(r.d) ? ' we' : '') +
+        '" x="' +
+        (x + bw / 2) +
+        '" y="' +
+        (H - 4) +
+        '" text-anchor="middle">' +
+        +r.d.slice(5, 7) +
+        '/' +
+        +r.d.slice(8) +
+        '</text>';
+    g +=
+      '<rect data-act="bdaysel" data-v="' +
+      r.d +
+      '" x="' +
+      x +
+      '" y="' +
+      m.t +
+      '" width="' +
+      bw +
+      '" height="' +
+      (ih + 12) +
+      '" fill="transparent"/>';
+  });
+  if (vmx > 1) {
+    var path = '',
+      on = false;
+    rows.forEach(function (r, i) {
+      if (!r.vis) return (on = false);
+      path += (on ? 'L' : 'M') + (m.l + i * bw + bw / 2).toFixed(1) + ' ' + (m.t + ih - (ih * r.vis) / vmx).toFixed(1);
+      on = true;
+    });
+    g += '<path d="' + path + '" class="vis"/>';
+  }
+  var sr = rows.filter((r) => r.d === B.sel)[0],
+    info = sr
+      ? '<b>' +
+        md(sr.d) +
+        '</b> · 매출 ' +
+        (sr.so != null ? won(sr.so) + '원' : '—') +
+        (sr.tg ? ' · 목표 ' + won(sr.tg) + '원' + (sr.so != null ? ' (' + pct(sr.so / sr.tg, 0) + ')' : '') : '') +
+        (sr.vis ? ' · 방문 ' + num(sr.vis) + '명' : '') +
+        (WX && WX[sr.d] ? ' ' + wxTag(sr.d) : '') +
+        (sr.note ? ' · ' + esc(sr.note) : '')
+      : '막대를 누르면 그날 값이 보여요';
+  return (
+    '<div class="bchart"><svg viewBox="0 0 ' +
+    W +
+    ' ' +
+    H +
+    '" role="img" aria-label="일별 매출">' +
+    g +
+    '</svg></div>' +
+    '<div class="blegend"><span><i class="lb"></i>매출</span><span><i class="lt"></i>하루 목표</span><span><i class="lv"></i>방문자(오른쪽)</span><span><i class="lw"></i>주말·공휴일</span><span><i class="ln"></i>비고</span></div>' +
+    '<p class="bsel small">' +
+    info +
+    '</p>'
+  );
+}
+
+/* ── 화면 ── */
+var MENU = [
+  ['home', 'home', '개요'],
+  ['sales', 'chart', '매출'],
+  ['prod', 'box', '상품·카테고리'],
+  ['brand', 'layout', '브랜드'],
+  ['traffic', 'users', '방문·전환'],
+  ['kpi', 'check', 'KPI'],
+  ['ach', 'clock', '달성 기록'],
+];
+function boardSide() {
+  startBoard();
+  var on = S.tpane !== 'list' || !narrow();
+  return MENU.map(
+    (m) =>
+      '<button class="si' +
+      (on && B.v === m[0] ? ' on' : '') +
+      '" data-act="bsub" data-v="' +
+      m[0] +
+      '"><span class="hash">' +
+      ic(m[1]) +
+      '</span><span class="nm">' +
+      m[2] +
+      '</span></button>',
+  ).join('');
+}
+function top(title, extra) {
+  return (
+    '<div class="top">' +
+    (narrow() ? '<button class="back" data-act="tback" aria-label="BOARD 메뉴">' + ic('back') + '</button>' : '') +
+    '<h2>' +
+    title +
+    '</h2><span class="sp"></span>' +
+    (extra || '') +
+    '</div>'
+  );
+}
+function boardHTML() {
+  startBoard();
+  var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
+    body;
+  if (!LD.pos || !LD.cfg) body = '<p class="muted stempty">매출을 불러오는 중…</p>';
+  else if (!Object.keys(POS).length)
+    body =
+      '<p class="muted stempty">아직 매출 기록이 없어요. 관리 화면 \'데이터 연동\'에서 실시간 매출 시트를 연결해 주세요.</p>';
+  else {
+    var P = period(),
+      pbar =
+        '<div class="bpbar">' +
+        seg('bpre', B.pre, PRE) +
+        '<span class="small muted">' +
+        md(P.f) +
+        ' ~ ' +
+        md(P.t) +
+        '</span></div>';
+    body =
+      B.v === 'sales'
+        ? pbar + salesHTML(P)
+        : B.v === 'prod'
+          ? pbar + prodHTML(P)
+          : B.v === 'brand'
+            ? pbar + brandHTML(P)
+            : B.v === 'traffic'
+              ? pbar + trafficHTML(P)
+              : B.v === 'kpi'
+                ? kpiHTML()
+                : B.v === 'ach'
+                  ? achHTML()
+                  : homeHTML(P, pbar);
+  }
+  return top(title) + '<div class="stwrap"><div class="stmain ord bmain">' + body + '</div></div>';
+}
+
+/* 개요 */
+function dayVals(d) {
+  var p = POS[d],
+    s = SH[d] || {};
+  if (!p) return null;
+  return { sales: p.sales, orders: p.orders, conv: s.vis ? div(p.orders, s.vis) : null };
+}
+function wdAvg(w, before) {
+  var ds = Object.keys(POS).filter(
+      (d) => d < before && pk(d).getDay() === w && POS[d].sales > 0 && !(SH[d] && SH[d].note),
+    ),
+    A = { n: ds.length, sales: 0, orders: 0, vis: 0, vo: 0 };
+  ds.forEach(function (d) {
+    var p = POS[d],
+      s = SH[d];
+    A.sales += p.sales;
+    A.orders += p.orders;
+    if (s && s.vis) {
+      A.vis += s.vis;
+      A.vo += p.orders;
+    }
+  });
+  if (!A.n) return null;
+  return { n: A.n, sales: A.sales / A.n, orders: A.orders / A.n, conv: div(A.vo, A.vis) };
+}
+var DK = [
+  { k: 'sales', nm: '매출', u: '원' },
+  { k: 'orders', nm: '구매 건수', u: '건', dg: 1 },
+  { k: 'conv', nm: '구매율', pctv: true },
+];
+function dfmt(x, v) {
+  if (v == null || !isFinite(v)) return '—';
+  if (x.pctv) return pct(v, 2);
+  if (x.u === '원') return wonS(v);
+  return num(v, x.k === 'orders' && v % 1 ? 1 : 0);
+}
+function todayHTML() {
+  var td = TODAY(),
+    d = B.sd || td,
+    w = pk(d).getDay(),
+    lw = addD(d, -7),
+    L = dayVals(lw),
+    A = wdAvg(w, d),
+    V = d > td ? null : dayVals(d),
+    closed = closedSet()[w],
+    first = Object.keys(POS).sort()[0] || td;
+  var dl = d === td ? '오늘' : d === addD(td, -1) ? '어제' : d === addD(td, 1) ? '내일' : '';
+  var cell = function (x, v, tg) {
+    if (v == null) return '<span class="muted">—</span>';
+    return (
+      '<b>' +
+      dfmt(x, v) +
+      '</b>' +
+      (tg
+        ? '<em class="' +
+          (v >= tg ? 'up' : 'down') +
+          '">' +
+          (v >= tg ? '목표 이상' : Math.floor((v / tg) * 100) + '%') +
+          '</em>'
+        : '')
+    );
+  };
+  var rows = DK.map(function (x) {
+    var tg = dayTarget(d, x.k);
+    return (
+      '<div class="bts"><span class="nm">' +
+      x.nm +
+      '</span><span class="tk">' +
+      (tg == null ? '<span class="muted">—</span>' : '<b>' + dfmt(x, tg) + '</b>') +
+      '</span><span>' +
+      cell(x, V ? V[x.k] : null, tg) +
+      '</span><span>' +
+      cell(x, L ? L[x.k] : null, tg) +
+      '</span><span>' +
+      cell(x, A ? A[x.k] : null, tg) +
+      '</span></div>'
+    );
+  }).join('');
+  return card(
+    (dl ? dl + ' ' : '') + md(d),
+    (isWE(d) ? '주말·공휴일' : '평일') + (closed ? ' · 정기 휴무' : '') + (d === td && POS[d] ? ' · 실시간' : ''),
+    (WX && WX[d] && !closed ? '<div class="bwx">' + wxTag(d) + '</div>' : '') +
+      '<div class="btstrip"><div class="bts hd"><span></span><span class="tk">목표</span><span>실적</span><span>지난주 ' +
+      WD[w] +
+      '</span><span>' +
+      WD[w] +
+      ' 평균</span></div>' +
+      rows +
+      '</div>' +
+      (L && SH[lw] && SH[lw].note ? '<p class="small muted">지난주 비고: ' + esc(SH[lw].note) + '</p>' : ''),
+    '<span class="bnav"><button class="btn sm ghost" data-act="bsd" data-v="-1" aria-label="전날"' +
+      (d <= first ? ' disabled' : '') +
+      '>‹</button>' +
+      (d === td ? '' : '<button class="btn sm ghost" data-act="bsd" data-v="0">오늘</button>') +
+      '<button class="btn sm ghost" data-act="bsd" data-v="1" aria-label="다음 날"' +
+      (d >= addD(td, 30) ? ' disabled' : '') +
+      '>›</button></span>',
+  );
+}
+function kpiProgHTML() {
+  var td = TODAY(),
+    mon = td.slice(0, 7),
+    KT = kpiT(mon),
+    tg = KT.v.salesM;
+  if (tg == null)
+    return card(
+      +mon.slice(5) + '월 KPI',
+      '',
+      '<p class="muted small">아직 이번 달 목표가 없어요. 매출 기록이 쌓이면 자동으로 정해져요.</p>',
+    );
+  var T = agg(mon + '-01', td),
+    od = openDays(mon),
+    done = od.filter((d) => d < td),
+    lvl = monthLevel(mon),
+    totW = 0,
+    doneW = 0,
+    rem = 0;
+  od.forEach(function (d) {
+    var l = lvl(d) * wxMul(d);
+    totW += l;
+    if (d < td) doneW += l;
+    else rem += l;
+  });
+  var exp = totW ? (tg * doneW) / totW : null,
+    ratio = T.sales / tg,
+    pace = exp ? T.sales / exp : null,
+    st = pace == null ? '' : pace >= 1 ? 'ok' : pace >= 0.9 ? 'warn' : 'bad',
+    fc = T.sales + (totW ? (tg * rem) / totW : 0) * (pace || 1),
+    S2 = achSum(datesIn(mon + '-01', td));
+  return card(
+    +mon.slice(5) + '월 매출 목표',
+    '영업일 ' + done.length + '/' + od.length + '일 · ' + KT.lvl[1] + ' · ' + KT.src.salesM,
+    '<div class="bkp"><b>' +
+      won(T.sales) +
+      '원</b><span class="muted"> / ' +
+      won(tg) +
+      '원 · ' +
+      pct(ratio, 0) +
+      '</span>' +
+      (st
+        ? '<span class="pill ' +
+          st +
+          '">' +
+          (st === 'ok' ? '페이스 이상' : st === 'warn' ? '조금 부족' : '부족') +
+          '</span>'
+        : '') +
+      '</div>' +
+      '<div class="bmeter"><i class="' +
+      st +
+      '" style="width:' +
+      Math.min(100, ratio * 100) +
+      '%"></i>' +
+      (exp ? '<b style="left:' + Math.min(100, (exp / tg) * 100) + '%"></b>' : '') +
+      '</div>' +
+      '<p class="small muted">' +
+      (done.length
+        ? '지금까지 목표 페이스 ' +
+          wonS(exp) +
+          '원 · 이대로면 마감 약 ' +
+          wonS(fc) +
+          '원 · 하루 목표 달성 ' +
+          S2.hit +
+          '/' +
+          S2.hitN +
+          '일'
+        : '하루 목표 오늘 ' + wonS(dayTarget(td, 'sales')) + '원부터 시작해요') +
+      '</p>',
+  );
+}
+function homeHTML(P, pbar) {
+  var T = agg(P.f, P.t),
+    Q = prevOf(P),
+    U = agg(Q.f, Q.t);
+  var h =
+    todayHTML() +
+    kpiProgHTML() +
+    pbar +
+    '<div class="btiles">' +
+    tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+    tile('구매 건수', num(T.orders), '건', delta(T.orders, U.orders, 1)) +
+    tile('방문자', num(T.vis), '명', delta(T.visD, U.visD, 1)) +
+    tile('구매율', pct(T.conv, 2), '', delta(T.conv, U.conv, 1, true)) +
+    '</div><p class="small muted">' +
+    Q.lbl +
+    '(' +
+    md(Q.f) +
+    ' ~ ' +
+    md(Q.t) +
+    ')과 비교 · 방문자는 하루 평균으로 비교</p>';
+  var cd = datesIn(P.f, P.t).filter((d) => (POS[d] || (SH[d] && SH[d].vis)) && (!B.dtf || dtype(d) === B.dtf));
+  h += card(
+    '일별 매출과 방문자',
+    '',
+    cd.length ? dailyChart(cd) : '<p class="muted small">이 기간에 데이터가 없어요.</p>',
+    seg('bdtf', B.dtf, [
+      ['', '전체'],
+      ['wd', '평일'],
+      ['we', '주말'],
+    ]),
+  );
+  h += splitHTML(P);
+  var best = null,
+    worst = null;
+  T.days.forEach(function (d) {
+    var p = POS[d];
+    if (!p || !(p.sales > 0) || d >= TODAY()) return;
+    if (!best || p.sales > POS[best].sales) best = d;
+    if (!worst || p.sales < POS[worst].sales) worst = d;
+  });
+  if (best)
+    h += card(
+      '매출 최고·최저일',
+      '',
+      '<div class="brows">' +
+        [
+          ['최고', best],
+          ['최저', worst],
+        ]
+          .map(
+            (x) =>
+              '<div class="brow"><span class="pill">' +
+              x[0] +
+              '</span><span class="nm">' +
+              md(x[1]) +
+              (SH[x[1]] && SH[x[1]].note ? ' <span class="muted small">' + esc(SH[x[1]].note) + '</span>' : '') +
+              '</span><b>' +
+              won(POS[x[1]].sales) +
+              '원</b></div>',
+          )
+          .join('') +
+        '</div>',
+    );
+  return h;
+}
+function splitHTML(P) {
+  var A = agg(P.f, P.t, 'wd'),
+    Bw = agg(P.f, P.t, 'we'),
+    Qp = prevOf(P),
+    A2 = agg(Qp.f, Qp.t, 'wd'),
+    B2 = agg(Qp.f, Qp.t, 'we');
+  var R = [
+    ['하루 매출', (T) => T.daily, '원'],
+    ['하루 구매', (T) => T.ordersD, '건'],
+    ['하루 방문자', (T) => T.visD, '명'],
+    ['구매율', (T) => T.conv, '%'],
+  ];
+  var f = (v, u) =>
+    v == null || !isFinite(v) ? '—' : u === '%' ? pct(v, 2) : u === '원' ? wonS(v) : num(v, u === '건' ? 1 : 0);
+  return card(
+    '평일 vs 주말·공휴일',
+    '하루 평균',
+    '<div class="bgrid4"><span></span><span class="hd">평일 <small>' +
+      A.cDays +
+      '일</small></span><span class="hd">주말·공휴일 <small>' +
+      Bw.cDays +
+      '일</small></span><span class="hd">주말÷평일</span>' +
+      R.map(function (r) {
+        var a = r[1](A),
+          b = r[1](Bw);
+        return (
+          '<span class="nm">' +
+          r[0] +
+          '</span><span><b>' +
+          f(a, r[2]) +
+          '</b> ' +
+          delta(a, r[1](A2), 1, r[2] === '%') +
+          '</span><span><b>' +
+          f(b, r[2]) +
+          '</b> ' +
+          delta(b, r[1](B2), 1, r[2] === '%') +
+          '</span><span>' +
+          (a && b != null ? (b / a).toFixed(2) + '배' : '—') +
+          '</span>'
+        );
+      }).join('') +
+      '</div>',
+  );
+}
+
+/* 매출 */
+function wkStart(d) {
+  var x = pk(d),
+    w = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - w);
+  return key(x);
+}
+function groups(lv) {
+  var td = TODAY(),
+    f = firstDay();
+  if (!f) return [];
+  var G = {},
+    order = [];
+  datesIn(f, td).forEach(function (d) {
+    var k = lv === 'm' ? d.slice(0, 7) : lv === 'w' ? wkStart(d) : d;
+    if (!G[k]) {
+      G[k] = [];
+      order.push(k);
+    }
+    G[k].push(d);
+  });
+  return order.reverse().map((k) => ({ k: k, ds: G[k] }));
+}
+function gLabel(lv, k) {
+  if (lv === 'm') return k.slice(2, 4) + '.' + +k.slice(5) + '월';
+  if (lv === 'w') return +k.slice(5, 7) + '/' + +k.slice(8) + '~';
+  return md(k);
+}
+function cmpSum(ds) {
+  var o = { s: 0, o: 0, n: 0 };
+  ds.forEach(function (d) {
+    var p = POS[d];
+    if (p && p.sales > 0) {
+      o.s += p.sales;
+      o.o += p.orders || 0;
+      o.n++;
+    }
+  });
+  return o;
+}
+function cmpHTML() {
+  var lv = B.cmpv,
+    U = { m: '월', w: '주', d: '일' }[lv],
+    gs = groups(lv).slice(0, lv === 'd' ? 14 : 12),
+    td = TODAY(),
+    yd = addD(td, -1),
+    first = firstDay();
+  var cur = lv === 'm' ? td.slice(0, 7) : lv === 'w' ? wkStart(td) : td;
+  var rows = gs.map(function (g, i) {
+    var live = g.k === cur,
+      A = cmpSum(g.ds),
+      pg = gs[i + 1],
+      P = null,
+      note = '';
+    if (lv === 'd') {
+      pg = null;
+      for (var j = i + 1; j < gs.length; j++)
+        if (POS[gs[j].k] && POS[gs[j].k].sales > 0) {
+          pg = gs[j];
+          break;
+        }
+      if (live) pg = null;
+    }
+    if (pg && pg.ds[0] < first) pg = null;
+    if (pg) {
+      if (live && lv !== 'd') {
+        var past = g.ds.filter((d) => d <= yd),
+          n = past.length;
+        A.cmp = cmpSum(past).s;
+        P = n ? cmpSum(pg.ds.slice(0, n)).s : null;
+        note = n ? '어제까지 ' + n + '일' : '';
+      } else {
+        A.cmp = A.s;
+        var pc = cmpSum(pg.ds);
+        P = lv === 'd' || pc.n >= A.n * 0.5 ? pc.s : null;
+      }
+    }
+    return { g: g, live: live, A: A, P: P, note: note };
+  });
+  var ch = rows.slice().reverse(),
+    mx = dmax(ch.map((r) => r.A.s)) || 1;
+  return card(
+    '기간별 매출',
+    '',
+    '<div class="bcbars">' +
+      ch
+        .map(
+          (r) =>
+            '<div class="cb' +
+            (r.live ? ' live' : '') +
+            '"><span class="v">' +
+            (r.A.s ? wonS(r.A.s) : '') +
+            '</span><i style="height:' +
+            ((r.A.s / mx) * 100).toFixed(1) +
+            '%"></i><span class="l">' +
+            esc(gLabel(lv, r.g.k).replace(/\(.\)/, '')) +
+            '</span></div>',
+        )
+        .join('') +
+      '</div>' +
+      '<div class="brows">' +
+      rows
+        .map(
+          (r) =>
+            '<div class="brow' +
+            (r.live ? ' now' : '') +
+            '"><span class="nm">' +
+            gLabel(lv, r.g.k) +
+            (r.live ? ' <span class="muted small">진행 중</span>' : '') +
+            '</span><span class="muted small w">' +
+            (r.A.o ? num(r.A.o) + '건 · 객단가 ' + wonS(r.A.s / r.A.o) : '') +
+            '</span><b>' +
+            (r.A.n ? won(r.A.s) : '—') +
+            '</b><span class="dl">' +
+            (r.A.n && r.P != null ? delta(r.A.cmp, r.P, 1) : '') +
+            (r.note ? '<small class="muted"> ' + r.note + '</small>' : '') +
+            '</span></div>',
+        )
+        .join('') +
+      '</div><p class="small muted">증감 = 직전 ' +
+      U +
+      ' 대비' +
+      (lv === 'd' ? '(직전 영업일)' : ' · 진행 중인 기간은 어제까지를 직전 기간 같은 날수와 비교') +
+      '</p>',
+    seg('bcmpv', lv, [
+      ['m', '월'],
+      ['w', '주'],
+      ['d', '일'],
+    ]),
+  );
+}
+function salesHTML(P) {
+  var T = agg(P.f, P.t),
+    Q = prevOf(P),
+    U = agg(Q.f, Q.t),
+    h =
+      '<div class="btiles">' +
+      tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+      tile('객단가', won(T.aov), '원', delta(T.aov, U.aov, 1)) +
+      tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
+      tile(
+        '소담이츠 매출',
+        T.jDays ? wonS(T.eats) : '—',
+        T.jDays ? '원' : '',
+        T.jDays ? delta(T.eats, U.jDays ? U.eats : null, 1) : '<span class="bd flat">시트 합계 없음</span>',
+      ) +
+      '</div><p class="small muted">' +
+      Q.lbl +
+      '과 비교 · 소담이츠 = 방문자 DB 합계 매출 − 소담상회</p>';
+  h += cmpHTML();
+  var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
+  h += card(
+    '요일별 하루 평균 매출',
+    '마감된 날',
+    hbars(
+      wdO.map((w) => ({
+        n: WD[w] + ' (' + T.wd[w].n + '일)',
+        v: T.wd[w].sales / T.wd[w].n,
+        lab: wonS(T.wd[w].sales / T.wd[w].n) + '원',
+        sub: '객단가 ' + wonS(div(T.wd[w].sales, T.wd[w].orders)),
+      })),
+    ),
+  );
+  var hk = Object.keys(T.hours)
+    .filter((x) => x !== '?')
+    .map(Number)
+    .sort((a, b) => a - b);
+  if (hk.length) {
+    var hs = hk[0],
+      he = hk[hk.length - 1],
+      mx = 0,
+      g = '<span></span>';
+    wdO.forEach(function (w) {
+      for (var x = hs; x <= he; x++) {
+        var c = T.hw[w + '|' + x];
+        if (c && c[0] / T.wd[w].n > mx) mx = c[0] / T.wd[w].n;
+      }
+    });
+    for (var x = hs; x <= he; x++) g += '<span>' + x + '</span>';
+    wdO.forEach(function (w) {
+      g += '<span>' + WD[w] + '</span>';
+      for (var x2 = hs; x2 <= he; x2++) {
+        var c2 = T.hw[w + '|' + x2],
+          v2 = c2 ? c2[0] / T.wd[w].n : 0,
+          k = w + '|' + x2;
+        g +=
+          '<button class="hc' +
+          (B.hsel === k ? ' on' : '') +
+          '" data-act="bheat" data-v="' +
+          k +
+          '" aria-label="' +
+          WD[w] +
+          ' ' +
+          x2 +
+          '시" style="--a:' +
+          (v2 && mx ? Math.round(12 + (88 * v2) / mx) : 0) +
+          '%"></button>';
+      }
+    });
+    var hp = B.hsel ? B.hsel.split('|') : null,
+      hc = hp && T.wd[hp[0]] ? T.hw[B.hsel] : null;
+    h += card(
+      '요일 × 시간대',
+      '진할수록 매출이 커요',
+      '<div class="bheat" style="--hc:' +
+        (he - hs + 1) +
+        '">' +
+        g +
+        '</div><p class="bsel small">' +
+        (hp && T.wd[hp[0]]
+          ? '<b>' +
+            WD[hp[0]] +
+            '요일 ' +
+            hp[1] +
+            '시대</b> · 하루 평균 ' +
+            won(hc ? hc[0] / T.wd[hp[0]].n : 0) +
+            '원 · ' +
+            (hc ? hc[1] : 0) +
+            '건'
+          : '칸을 누르면 값이 보여요') +
+        '</p>',
+    );
+  }
+  var bk = ['1만 미만', '1~3만', '3~5만', '5~10만', '10~20만', '20만 이상'],
+    bt = T.aovb.reduce((a, b) => a + b, 0);
+  h += card(
+    '구매 금액대',
+    '구매 ' + num(T.orders) + '건',
+    bt
+      ? hbars(T.aovb.map((v, i) => ({ n: bk[i], v: v, lab: num(v) + '건', sub: pct(div(v, bt), 0) })))
+      : '<p class="muted small">이 기간 기록에는 금액대가 없어요.</p>',
+  );
+  h += card(
+    '할인·취소',
+    '',
+    '<div class="brows"><div class="brow"><span class="nm">할인</span><span class="muted small w">할인 전 ' +
+      wonS(T.gross) +
+      '원 중</span><b>' +
+      won(T.disc) +
+      '원</b><span class="dl">' +
+      pct(T.discRate, 2) +
+      '</span></div>' +
+      '<div class="brow"><span class="nm">취소</span><span class="muted small w">' +
+      won(T.cancelAmt) +
+      '원</span><b>' +
+      num(T.cancelN) +
+      '건</b><span class="dl">' +
+      pct(T.cancelRate, 2) +
+      '</span></div>' +
+      (T.internal.n
+        ? '<div class="brow"><span class="nm">매출 아닌 출고</span><span class="muted small w">소담이츠 재고이동·폐기 · 정가 ' +
+          wonS(T.internal.v) +
+          '원</span><b>' +
+          num(T.internal.n) +
+          '건</b><span class="dl">' +
+          num(T.internal.q) +
+          '개</span></div>'
+        : '') +
+      '</div>',
+  );
+  return h;
+}
+
+/* 상품·카테고리 */
+function brandMap() {
+  return cache('BM|' + (invItems() || []).length, function () {
+    var M = {};
+    (invItems() || []).forEach((it) => it.br && (M[it.nn || nn(it.n)] = it.br));
+    return M;
+  });
+}
+function prodRows(T) {
+  return Object.keys(T.prods)
+    .map((n) => ({ n: n, s: T.prods[n][0], q: T.prods[n][1], c: T.prods[n][2] || '' }))
+    .filter((p) => p.s > 0 || p.q > 0);
+}
+function searchRes() {
+  var P = period(),
+    T = agg(P.f, P.t),
+    toks = B.psq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!toks.length)
+    return '<p class="small muted">브랜드·상품 이름 일부를 넣으면 고른 기간의 판매 수량과 매출이 나와요.</p>';
+  var BM = brandMap(),
+    hit = (x) =>
+      toks.every(
+        (t) =>
+          String(x || '')
+            .toLowerCase()
+            .indexOf(t) >= 0,
+      );
+  var L = prodRows(T)
+    .filter((p) => hit(p.n + ' ' + (BM[nn(p.n)] || '')))
+    .sort((a, b) => b.s - a.s);
+  if (!L.length) return '<p class="small muted">이 기간에 팔린 것 중에 찾는 상품이 없어요.</p>';
+  return (
+    '<p class="small"><b>' +
+    L.length +
+    '개</b> · ' +
+    num(L.reduce((a, x) => a + x.q, 0)) +
+    '개 · ' +
+    won(L.reduce((a, x) => a + x.s, 0)) +
+    '원</p><div class="brows">' +
+    L.slice(0, 40)
+      .map(
+        (p) =>
+          '<div class="brow"><span class="nm">' +
+          esc(p.n) +
+          '</span><span class="muted small w">' +
+          esc(BM[nn(p.n)] || p.c) +
+          '</span><b>' +
+          won(p.s) +
+          '</b><span class="dl">' +
+          num(p.q) +
+          '개</span></div>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+function prodHTML(P) {
+  var T = agg(P.f, P.t),
+    Q = prevOf(P),
+    U = agg(Q.f, Q.t),
+    h = card(
+      '상품 찾기',
+      '',
+      '<input class="inp" id="b-psq" type="search" placeholder="브랜드·상품 이름" value="' +
+        esc(B.psq) +
+        '" autocomplete="off" enterkeyhint="search"><div id="b-pres">' +
+        searchRes() +
+        '</div>',
+    );
+  var cats = Object.keys(T.cats)
+    .map((c) => ({ c: c, s: T.cats[c][0], q: T.cats[c][1], ps: U.cats[c] ? U.cats[c][0] : null }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s);
+  h += card(
+    '카테고리',
+    '매출 순 · 증감은 ' + Q.lbl + ' 대비',
+    '<div class="brows">' +
+      cats
+        .map(
+          (x) =>
+            '<div class="brow"><span class="nm">' +
+            esc(x.c) +
+            '</span><span class="muted small w">' +
+            pct(div(x.s, T.sales), 1) +
+            ' · ' +
+            num(x.q) +
+            '개</span><b>' +
+            won(x.s) +
+            '</b><span class="dl">' +
+            delta(x.s, x.ps, 1) +
+            '</span></div>',
+        )
+        .join('') +
+      '</div>',
+  );
+  var prods = prodRows(T)
+    .filter((p) => p.s > 0)
+    .sort((a, b) => b.s - a.s);
+  h += card(
+    '상품 매출 TOP 20',
+    '',
+    '<div class="brows">' +
+      prods
+        .slice(0, 20)
+        .map(
+          (p, i) =>
+            '<div class="brow"><span class="rk">' +
+            (i + 1) +
+            '</span><span class="nm">' +
+            esc(p.n) +
+            '</span><span class="muted small w">' +
+            esc(p.c) +
+            '</span><b>' +
+            won(p.s) +
+            '</b><span class="dl">' +
+            num(p.q) +
+            '개</span></div>',
+        )
+        .join('') +
+      '</div>',
+  );
+  var byQ = prods
+    .slice()
+    .sort((a, b) => b.q - a.q)
+    .slice(0, 10);
+  h += card('수량 TOP 10', '', hbars(byQ.map((p) => ({ n: p.n, v: p.q, lab: num(p.q) + '개' }))));
+  return h;
+}
+
+/* 브랜드 */
+function brAgg(T) {
+  var BM = brandMap(),
+    Bx = {},
+    nd = T.days.filter((d) => POS[d] && POS[d].sales > 0).length || 1;
+  Object.keys(T.prods).forEach(function (n) {
+    var p = T.prods[n],
+      k = BM[nn(n)] || '· 상품 DB에 없음',
+      o = Bx[k] || (Bx[k] = { k: k, s: 0, q: 0, np: 0, cats: {}, ps: [] });
+    o.s += p[0];
+    o.q += p[1];
+    if (p[0] > 0 || p[1] > 0) o.np++;
+    o.cats[p[2]] = (o.cats[p[2]] || 0) + p[0];
+    o.ps.push({ n: n, s: p[0], q: p[1] });
+  });
+  Object.keys(Bx).forEach(function (k) {
+    var o = Bx[k];
+    o.cat = Object.keys(o.cats).sort((a, b) => o.cats[b] - o.cats[a])[0] || '';
+    o.ps.sort((a, b) => b.s - a.s);
+    o.d = o.s / nd;
+  });
+  return Bx;
+}
+function brandHTML(P) {
+  if (!(invItems() || []).length) return '<p class="muted stempty">상품 DB에서 브랜드 정보를 불러오는 중…</p>';
+  var T = agg(P.f, P.t),
+    Q = prevOf(P),
+    U = agg(Q.f, Q.t),
+    first = firstDay() || P.f,
+    cmpOk = Q.f >= first,
+    Bx = brAgg(T),
+    PB = cmpOk ? brAgg(U) : {},
+    unk = '· 상품 DB에 없음';
+  var L = Object.keys(Bx)
+      .map((k) => Object.assign(Bx[k], { ps0: PB[k] ? PB[k].s : null }))
+      .filter((o) => o.s > 0),
+    tot = T.sales || 1,
+    named = L.filter((o) => o.k !== unk),
+    byS = named.slice().sort((a, b) => b.s - a.s),
+    top10 = byS.slice(0, 10).reduce((a, o) => a + o.s, 0),
+    nw = named.filter((o) => !o.ps0).length;
+  var h =
+    '<div class="btiles">' +
+    tile(
+      '판매된 브랜드',
+      num(named.length),
+      '곳',
+      '<span class="bd flat">' +
+        (cmpOk ? Q.lbl + ' ' + Object.keys(PB).filter((k) => PB[k].s > 0 && k !== unk).length + '곳' : '비교 없음') +
+        '</span>',
+      'main',
+    ) +
+    tile(
+      '매출 1위',
+      byS[0] ? esc(byS[0].k) : '—',
+      '',
+      '<span class="bd flat">' + (byS[0] ? pct(div(byS[0].s, tot), 1) : '') + '</span>',
+      'sm',
+    ) +
+    tile('상위 10곳 비중', pct(div(top10, tot), 0), '', '<span class="bd flat">높을수록 몇 곳에 몰림</span>') +
+    tile(
+      '새로 팔린 브랜드',
+      cmpOk ? num(nw) : '—',
+      cmpOk ? '곳' : '',
+      '<span class="bd flat">' + (cmpOk ? Q.lbl + '엔 없음' : '비교 없음') + '</span>',
+    ) +
+    '</div>';
+  var ch = named.filter((o) => o.ps0).map((o) => ({ o: o, v: o.s - o.ps0 })),
+    up = ch
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 5),
+    dn = ch
+      .filter((x) => x.v < 0)
+      .sort((a, b) => a.v - b.v)
+      .slice(0, 5),
+    mv = (arr, c) =>
+      arr.length
+        ? hbars(
+            arr.map((x) => ({
+              n: x.o.k,
+              v: Math.abs(x.v),
+              c: c,
+              lab: (x.v > 0 ? '+' : '−') + wonS(Math.abs(x.v)),
+              sub: delta(x.o.s, x.o.ps0, 1),
+            })),
+          )
+        : '<p class="muted small">해당하는 브랜드가 없어요.</p>';
+  if (cmpOk)
+    h +=
+      card('많이 오른 브랜드', Q.lbl + ' 대비 · 금액', mv(up, '')) +
+      card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 금액', mv(dn, 'neg'));
+  var cats = {};
+  L.forEach((o) => o.cat && (cats[o.cat] = 1));
+  var F = L.filter((o) => !B.brc || o.cat === B.brc).sort(function (a, b) {
+      if (B.brs === 'q') return b.q - a.q;
+      if (B.brs === 'sa') return a.s - b.s;
+      if (B.brs === 'd') {
+        var da = a.ps0 ? a.s / a.ps0 - 1 : 9,
+          db = b.ps0 ? b.s / b.ps0 - 1 : 9;
+        return db - da;
+      }
+      return b.s - a.s;
+    }),
+    lim = B.brAll ? F.length : 30;
+  h += card(
+    '브랜드 성과표',
+    md(P.f) + ' ~ ' + md(P.t),
+    '<div class="bsel2"><select class="inp" id="b-brc" aria-label="카테고리"><option value="">전체 카테고리</option>' +
+      Object.keys(cats)
+        .sort()
+        .map((c) => '<option' + (c === B.brc ? ' selected' : '') + '>' + esc(c) + '</option>')
+        .join('') +
+      '</select>' +
+      '<select class="inp" id="b-brs" aria-label="정렬">' +
+      [
+        ['s', '매출 많은 순'],
+        ['sa', '매출 적은 순'],
+        ['q', '수량 많은 순'],
+        ['d', '증감 순'],
+      ]
+        .map((x) => '<option value="' + x[0] + '"' + (B.brs === x[0] ? ' selected' : '') + '>' + x[1] + '</option>')
+        .join('') +
+      '</select></div>' +
+      '<div class="brows">' +
+      F.slice(0, lim)
+        .map(function (o, i) {
+          var op = B.bro === o.k;
+          return (
+            '<button class="brow tap' +
+            (op ? ' open' : '') +
+            '" data-act="bbro" data-v="' +
+            esc(o.k) +
+            '"><span class="rk">' +
+            (i + 1) +
+            '</span><span class="nm">' +
+            esc(o.k) +
+            '</span><span class="muted small w">' +
+            esc(o.cat) +
+            ' · ' +
+            pct(div(o.s, tot), 1) +
+            ' · ' +
+            num(o.q) +
+            '개</span><b>' +
+            won(o.s) +
+            '</b><span class="dl">' +
+            (o.ps0 ? delta(o.s, o.ps0, 1) : '<span class="bd flat">' + (cmpOk ? '새로' : '—') + '</span>') +
+            '</span></button>' +
+            (op
+              ? '<div class="bsub">' +
+                o.ps
+                  .slice(0, 10)
+                  .map((p) => '<span>' + esc(p.n) + ' <b>' + wonS(p.s) + '</b> · ' + num(p.q) + '개</span>')
+                  .join('') +
+                (o.ps.length > 10 ? '<span class="muted">외 ' + (o.ps.length - 10) + '개</span>' : '') +
+                '<span class="muted">하루 평균 ' +
+                won(o.d) +
+                '원</span></div>'
+              : '')
+          );
+        })
+        .join('') +
+      '</div>' +
+      (F.length > 30
+        ? '<button class="btn sm ghost bmore" data-act="bbrall">' +
+          (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
+          '</button>'
+        : '') +
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 줄을 누르면 상품별 매출이 펼쳐져요.</p>',
+  );
+  return h;
+}
+
+/* 방문·전환 */
+function trafficHTML(P) {
+  var T = agg(P.f, P.t),
+    h =
+      '<div class="btiles">' +
+      tile('방문자', num(T.vis), '명', '<span class="bd flat">하루 평균 ' + num(T.visD) + '명</span>', 'main') +
+      tile('구매율', pct(T.conv, 2), '', '<span class="bd flat">소담상회 구매 ÷ 방문자</span>') +
+      '</div>';
+  var rows = T.days.filter((d) => SH[d] && SH[d].vis),
+    wv = {};
+  rows.forEach(function (d) {
+    var w = pk(d).getDay(),
+      x = wv[w] || (wv[w] = { n: 0, v: 0, o: 0 });
+    x.n++;
+    x.v += SH[d].vis;
+    if (POS[d]) x.o += POS[d].orders;
+  });
+  h += card(
+    '요일별 하루 평균 방문자',
+    '',
+    hbars(
+      [1, 2, 3, 4, 5, 6, 0]
+        .filter((w) => wv[w])
+        .map((w) => ({
+          n: WD[w] + ' (' + wv[w].n + '일)',
+          v: wv[w].v / wv[w].n,
+          lab: num(wv[w].v / wv[w].n) + '명',
+          sub: '구매율 ' + pct(div(wv[w].o, wv[w].v)),
+        })),
+    ),
+  );
+  var norm = Object.keys(POS)
+      .filter((d) => d < TODAY() && POS[d].sales > 0 && !(SH[d] && SH[d].note))
+      .slice(-28),
+    med = q(
+      norm.map((d) => POS[d].sales),
+      0.5,
+    ),
+    vmed = q(
+      norm.filter((d) => SH[d] && SH[d].vis).map((d) => SH[d].vis),
+      0.5,
+    ),
+    ev = T.days.filter((d) => SH[d] && SH[d].note);
+  h += card(
+    '행사·날씨가 있던 날',
+    '평소(최근 4주 보통 날 중앙값) 대비',
+    ev.length
+      ? '<div class="brows">' +
+          ev
+            .map(
+              (d) =>
+                '<div class="brow"><span class="nm">' +
+                md(d) +
+                ' <span class="muted small">' +
+                esc(SH[d].note) +
+                '</span></span><span class="muted small w">방문 ' +
+                num(SH[d].vis) +
+                (vmed && SH[d].vis ? ' ' + delta(SH[d].vis, vmed, 1) : '') +
+                '</span><b>' +
+                (POS[d] ? won(POS[d].sales) : '—') +
+                '</b><span class="dl">' +
+                (med && POS[d] ? delta(POS[d].sales, med, 1) : '') +
+                '</span></div>',
+            )
+            .join('') +
+          '</div>'
+      : '<p class="muted small">이 기간에는 비고가 적힌 날이 없어요.</p>',
+  );
+  h += card(
+    '일별 방문·전환',
+    '',
+    '<div class="brows">' +
+      T.days
+        .slice()
+        .reverse()
+        .filter((d) => !B.dtf || dtype(d) === B.dtf)
+        .map(function (d) {
+          var s = SH[d] || {},
+            p = POS[d];
+          return (
+            '<div class="brow' +
+            (isWE(d) ? ' we' : '') +
+            '"><span class="nm">' +
+            md(d) +
+            (s.note ? ' <span class="pill warn">비고</span>' : '') +
+            '</span><span class="muted small w">방문 ' +
+            num(s.vis) +
+            ' · 구매 ' +
+            (p ? num(p.orders) : '—') +
+            '</span><b>' +
+            (p && s.vis ? pct(div(p.orders, s.vis)) : '—') +
+            '</b><span class="dl muted small">' +
+            (p ? wonS(p.sales) + '원' : '') +
+            '</span></div>'
+          );
+        })
+        .join('') +
+      '</div><p class="small muted">방문자는 매장 전체(소담상회·소담이츠 공용) 입장 수예요. 구매율 = 소담상회 구매 건수 ÷ 방문자.</p>',
+    seg('bdtf', B.dtf, [
+      ['', '전체'],
+      ['wd', '평일'],
+      ['we', '주말'],
+    ]),
+  );
+  return h;
+}
+
+/* KPI */
+function kmon() {
+  return B.kmon || TODAY().slice(0, 7);
+}
+function kpiHTML() {
+  var mon = kmon(),
+    K = KPI[mon] || {},
+    man = K.t || {},
+    KT = kpiT(mon),
+    li = lvIdx(K.auto || ruleLevel(mon).lv),
+    adm = isAdmin(),
+    mons = [],
+    d = pk(TODAY().slice(0, 8) + '01');
+  d.setMonth(d.getMonth() - 2);
+  for (var i = 0; i < 4; i++) {
+    mons.push(key(d).slice(0, 7));
+    d.setMonth(d.getMonth() + 1);
+  }
+  var h =
+    '<div class="bpbar">' +
+    seg(
+      'bkmon',
+      mon,
+      mons.map((m) => [m, +m.slice(5) + '월']),
+    ) +
+    '</div>';
+  var Sm = kSample(mon),
+    rl = ruleLevel(mon);
+  h += card(
+    +mon.slice(5) + '월 목표 수준',
+    K.lvSrc === 'manual' ? '직접 고름' : '자동',
+    (adm
+      ? seg(
+          'bklv',
+          LV[li][0],
+          LV.map((l) => [l[0], l[1] + ' ×' + l[2]]),
+        )
+      : '<p><span class="pill ok">' + LV[li][1] + ' ×' + LV[li][2] + '</span></p>') +
+      '<p class="small muted">' +
+      esc(K.lvSrc === 'manual' ? '자동 규칙으로는: ' + rl.why : K.why || rl.why) +
+      '</p>' +
+      '<p class="small muted">기준(평균) = ' +
+      md(Sm.from) +
+      ' ~ ' +
+      md(Sm.to) +
+      (Sm.lyN ? ' + 작년 같은 달' : '') +
+      ' 매출 기록 ' +
+      Sm.days.length +
+      '일. 규칙: 지난달 하루 목표 매출 달성일 70% 이상 → 한 단계 올림, 50~70% 그대로, 50% 미만 → 내림(유지 아래로는 안 내려감).' +
+      (mon >= WX_FROM ? ' 하루 목표는 날씨(비·추위)만큼 보정해요.' : '') +
+      '</p>',
+  );
+  h += card(
+    +mon.slice(5) + '월 목표',
+    adm ? '칸을 비우면 자동' : '',
+    '<div class="brows">' +
+      KDEF.map(function (def) {
+        var R = recommend(def, mon),
+          m = man[def.k],
+          isMan = m != null && m !== '' && isFinite(+m),
+          autoV = R.opts.length ? R.opts[li].v : null;
+        return (
+          '<div class="bkrow"><div class="nm"><b>' +
+          def.nm +
+          '</b>' +
+          (def.dir < 0 ? ' <span class="pill warn">낮을수록 좋음</span>' : '') +
+          '<p class="small muted">' +
+          esc(R.why) +
+          '</p></div>' +
+          '<div class="kv"><b>' +
+          (KT.v[def.k] != null ? kfmt(def, KT.v[def.k]) : '없음') +
+          '</b> <span class="pill' +
+          (isMan ? ' warn' : '') +
+          '">' +
+          (isMan ? '직접' : '자동') +
+          '</span>' +
+          (adm
+            ? '<label class="kin"><input class="inp" type="number" step="any" inputmode="decimal" id="bk-' +
+              def.k +
+              '" value="' +
+              (isMan ? (def.pctv ? +(+m * 100).toFixed(3) : m) : '') +
+              '" placeholder="' +
+              (autoV != null ? '자동 ' + (def.pctv ? +(autoV * 100).toFixed(2) : autoV) : '숫자') +
+              '"><span class="small muted">' +
+              (def.pctv ? '%' : def.u) +
+              '</span></label>'
+            : '') +
+          '</div></div>'
+        );
+      }).join('') +
+      '</div>' +
+      (adm
+        ? '<div class="obtns"><button class="btn" data-act="bksave">' + +mon.slice(5) + '월 목표 저장</button></div>'
+        : ''),
+  );
+  h += kpiDailyHTML(mon);
+  if (adm) {
+    var cl = closedSet();
+    h += card(
+      '영업 설정',
+      '목표·평균 계산에 써요',
+      '<p class="small"><b>정기 휴무 요일</b></p>' +
+        seg(
+          'bclosed',
+          '',
+          [1, 2, 3, 4, 5, 6, 0].map((w) => [String(w), WD[w]]),
+        )
+          .replace(/aria-pressed="(true|false)"/g, '')
+          .replace(/data-v="(\d)"/g, (a, w) => 'data-v="' + w + '" aria-pressed="' + !!cl[w] + '"') +
+        '<p class="small"><b>임시 공휴일</b> <span class="muted">(법정 공휴일은 이미 들어 있어요)</span></p><div class="stf">' +
+        (SET.hol || [])
+          .map(
+            (d2) =>
+              '<button class="chip" data-act="bholx" data-v="' +
+              d2 +
+              '" aria-label="' +
+              d2 +
+              ' 빼기">' +
+              md(d2) +
+              ' ×</button>',
+          )
+          .join('') +
+        '</div>' +
+        '<div class="bsel2"><input class="inp" type="date" id="b-hol"><button class="btn sm" data-act="bhol">더하기</button></div>',
+    );
+  }
+  return h;
+}
+function achPill(r, live) {
+  if (r == null) return '';
+  if (live) return '<span class="pill">' + (r >= 1 ? '목표 이상' : '진행 중') + '</span>';
+  return (
+    '<span class="pill ' +
+    (r >= 1 ? 'ok' : r >= 0.95 ? 'warn' : 'bad') +
+    '">' +
+    (r >= 1 ? '달성' : r >= 0.95 ? '근접' : '미달') +
+    '</span>'
+  );
+}
+function kpiDailyHTML(mon) {
+  var td = TODAY(),
+    ds = datesIn(mon + '-01', mEnd(mon))
+      .filter((d) => d <= td)
+      .reverse(),
+    cl = closedSet();
+  if (!ds.length) return '';
+  var Sm = achSum(datesIn(mon + '-01', td));
+  return card(
+    '일별 달성',
+    '하루 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
+    '<div class="brows">' +
+      ds
+        .map(function (d) {
+          var t = dayT(d),
+            a = dayA(d),
+            live = d === td;
+          if (cl[pk(d).getDay()] && !a)
+            return (
+              '<div class="brow off"><span class="nm">' +
+              md(d) +
+              '</span><span class="muted small w">정기 휴무</span></div>'
+            );
+          var sr = t.s && a ? a.s / t.s : null,
+            cA = a && a.v ? a.o / a.v : null;
+          return (
+            '<div class="brow' +
+            (live ? ' now' : '') +
+            '"><span class="nm">' +
+            md(d) +
+            (WX && WX[d] ? ' ' + wxTag(d) : '') +
+            '</span><span class="muted small w">목표 ' +
+            (t.s != null ? wonS(t.s) : '—') +
+            (cA != null ? ' · 구매율 ' + pct(cA, 1) + (t.c ? '/' + pct(t.c, 1) : '') : '') +
+            '</span><b>' +
+            (a ? won(a.s) : '—') +
+            '</b><span class="dl">' +
+            achPill(sr, live) +
+            '</span></div>'
+          );
+        })
+        .join('') +
+      '</div><p class="small muted">하루 목표 = 월 목표를 요일별 평소 매출 비중으로 나눈 값' +
+      (mon >= WX_FROM ? '(날씨 보정 포함)' : '') +
+      '. 오늘은 마감 전이라 진행 중이에요.</p>',
+  );
+}
+/* 달성 기록 */
+function achHTML() {
+  var lv = B.achv,
+    gs = groups(lv).slice(0, lv === 'd' ? 60 : 24),
+    td = TODAY(),
+    cur = lv === 'm' ? td.slice(0, 7) : lv === 'w' ? wkStart(td) : td;
+  var done = gs
+      .filter((g) => g.k !== cur)
+      .map((g) => achSum(g.ds))
+      .filter((R) => R.sR != null),
+    hitP = done.filter((R) => R.sR >= 1).length;
+  return card(
+    'KPI 달성 기록',
+    done.length ? '지난 ' + done.length + '개 중 목표 매출 달성 ' + hitP + '개' : '',
+    '<div class="brows">' +
+      gs
+        .map(function (g) {
+          var R = achSum(g.ds),
+            live = g.k === cur;
+          if (lv === 'd' && closedSet()[pk(g.k).getDay()] && !POS[g.k])
+            return (
+              '<div class="brow off"><span class="nm">' +
+              md(g.k) +
+              '</span><span class="muted small w">정기 휴무</span></div>'
+            );
+          return (
+            '<div class="brow' +
+            (live ? ' now' : '') +
+            '"><span class="nm">' +
+            gLabel(lv, g.k) +
+            (live ? ' <span class="muted small">진행 중</span>' : '') +
+            '</span><span class="muted small w">' +
+            (R.sN ? '목표 ' + wonS(R.sT) : R.tAny ? '' : '목표 없음') +
+            (R.cT != null ? ' · 구매율 ' + pct(R.cA, 1) + '/' + pct(R.cT, 1) : '') +
+            (lv !== 'd' && R.hitN ? ' · ' + R.hit + '/' + R.hitN + '일' : '') +
+            '</span><b>' +
+            (R.sN ? won(R.sA) : won(cmpSum(g.ds).s)) +
+            '</b><span class="dl">' +
+            (R.sR != null ? '<b class="' + (R.sR >= 1 ? 'up' : 'down') + '">' + pct(R.sR, 0) + '</b> ' : '') +
+            achPill(R.sR, live) +
+            '</span></div>'
+          );
+        })
+        .join('') +
+      '</div><p class="small muted">목표가 있는 날만 더해서 비교해요. 주 = 월~일. 진행 중인 기간은 어제까지만 비교해요. 지난달 기록은 그 달이 끝날 때의 목표로 고정돼요.</p>',
+    seg('bachv', lv, [
+      ['m', '월'],
+      ['w', '주'],
+      ['d', '일'],
+    ]),
+  );
+}
+
+/* ── 동작 ── */
+function saveKPI(btn) {
+  var mon = kmon(),
+    t = {},
+    bad = '';
+  KDEF.forEach(function (def) {
+    var e = document.getElementById('bk-' + def.k);
+    if (!e) return;
+    var v = e.value.trim();
+    if (v === '') return;
+    var x = +v;
+    if (!isFinite(x) || x < 0) return (bad = def.nm);
+    t[def.k] = def.pctv ? x / 100 : x;
+  });
+  if (bad) return toast(bad + ' 값을 확인해 주세요');
+  btn.disabled = true;
+  dref('kpi/' + mon)
+    .set(
+      { t: t, at: new Date().toISOString(), auto: (KPI[mon] && KPI[mon].auto) || ruleLevel(mon).lv },
+      { merge: true },
+    )
+    .then(
+      () => toast(+mon.slice(5) + '월 목표를 저장했어요'),
+      (e) => toast('저장하지 못했어요 · ' + errMsg(e)),
+    )
+    .then(() => (btn.disabled = false));
+}
+function saveSet(patch) {
+  dref('board/cfg')
+    .set(Object.assign({ closed: SET.closed, hol: SET.hol }, patch), { merge: true })
+    .catch((e) => toast('저장하지 못했어요 · ' + errMsg(e)));
+}
+function boardActs(a, b, id, v) {
+  if (a === 'bsub') {
+    B.v = v;
+    S.tpane = 'conv';
+    render();
+    return true;
+  }
+  if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
+  if (a === 'bdtf') return ((B.dtf = v), render(), true);
+  if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
+  if (a === 'bachv') return ((B.achv = v), render(), true);
+  if (a === 'bkmon') return ((B.kmon = v), render(), true);
+  if (a === 'bdaysel') return ((B.sel = B.sel === v ? null : v), render(), true);
+  if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
+  if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
+  if (a === 'bbrall') return ((B.brAll = !B.brAll), render(), true);
+  if (a === 'bsd') {
+    var td = TODAY();
+    B.sd = v === '0' ? null : addD(B.sd || td, +v);
+    if (B.sd === td) B.sd = null;
+    render();
+    return true;
+  }
+  if (a === 'bklv') {
+    if (!isAdmin()) return true;
+    var mon = kmon();
+    dref('kpi/' + mon)
+      .set(
+        { auto: v, lvSrc: 'manual', at: new Date().toISOString(), t: (KPI[mon] && KPI[mon].t) || {} },
+        { merge: true },
+      )
+      .then(
+        () => toast(+mon.slice(5) + '월 수준을 바꿨어요'),
+        (e) => toast('저장하지 못했어요 · ' + errMsg(e)),
+      );
+    return true;
+  }
+  if (a === 'bksave') return (saveKPI(b), true);
+  if (a === 'bclosed') {
+    var w = +v,
+      c = (SET.closed || []).slice(),
+      i = c.indexOf(w);
+    if (i >= 0) c.splice(i, 1);
+    else c.push(w);
+    saveSet({ closed: c });
+    return true;
+  }
+  if (a === 'bhol') {
+    var e = document.getElementById('b-hol'),
+      dv = e && e.value;
+    if (!dv) return (toast('날짜를 골라 주세요'), true);
+    if ((SET.hol || []).indexOf(dv) < 0) saveSet({ hol: (SET.hol || []).concat([dv]).sort() });
+    return true;
+  }
+  if (a === 'bholx') {
+    saveSet({ hol: (SET.hol || []).filter((x) => x !== v) });
+    return true;
+  }
+  return false;
+}
+document.addEventListener('input', function (ev) {
+  if (ev.target.id !== 'b-psq') return;
+  B.psq = ev.target.value;
+  var el = document.getElementById('b-pres');
+  if (el) el.innerHTML = searchRes();
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (t.id === 'b-brc') B.brc = t.value;
+  else if (t.id === 'b-brs') B.brs = t.value;
+  else return;
+  render();
+});
+/* 링크(#board)로 들어올 때 */
+function boardGo(sub) {
+  S.tab = 'board';
+  B.v = MENU.some((m) => m[0] === sub) ? sub : 'home';
+  S.tpane = 'conv';
+}
+
+export { boardHTML, boardSide, boardActs, startBoard, boardGo };

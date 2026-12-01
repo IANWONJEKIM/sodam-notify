@@ -44,6 +44,9 @@ describe('시트 연동', () => {
     expect(d.cats['벨리곰']).toBeTruthy();
     expect(d.hours[14]).toEqual([10000, 1]);
     expect(d.multi).toBe(1);
+    expect(d.size).toEqual([0, 1, 0, 0, 0]);
+    expect(d.aovb).toEqual([0, 1, 0, 0, 0, 0]);
+    expect(d.maxOrder).toBe(10000);
   });
 });
 

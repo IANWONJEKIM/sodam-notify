@@ -92,6 +92,15 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
+    // BOARD: 월 KPI 목표·설정(정기 휴무·공휴일) — 직원 읽기, 관리자 쓰기
+    match /kpi/{mon} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /board/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

@@ -5,6 +5,7 @@
 import { schedListHTML } from '../sched.js';
 import { stockHTML } from '../stock.js';
 import { vmdHTML } from '../vmd.js';
+import { boardHTML } from '../board.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
@@ -25,7 +26,7 @@ var TABS = [
 var TOOLS = {
   stock: ['STOCK', ic('box'), '워크툴의 STOCK(재고 찾기·위치·유통기한), 발주, 입고·이슈를 옮겨 올 자리예요.'],
   vmd: ['VMD', ic('layout'), '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
-  board: ['BOARD', ic('chart'), '성과 대시보드(매출·성과 숫자)를 옮겨 올 자리예요.'],
+  board: ['BOARD', ic('chart'), '매출·KPI 성과'],
 };
 function isTool(t) {
   return !!TOOLS[t || S.tab];
@@ -33,6 +34,7 @@ function isTool(t) {
 function toolHTML(t) {
   if (t === 'stock') return stockHTML();
   if (t === 'vmd') return vmdHTML();
+  if (t === 'board') return boardHTML();
   var x = TOOLS[t];
   return (
     '<div class="top"><h2>' +

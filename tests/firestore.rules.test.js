@@ -643,6 +643,19 @@ describe('VMD', () => {
   });
 });
 
+describe('BOARD', () => {
+  it('매출·KPI는 직원이 보고, KPI 목표·설정은 관리자만', async () => {
+    await assertSucceeds(getDoc(doc(as(P.a), 'kpi', '2026-12')));
+    await assertFails(setDoc(doc(as(P.a), 'kpi', '2026-12'), { auto: 'adv' }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'kpi', '2026-12'), { auto: 'grow', t: {} }));
+    await assertSucceeds(getDoc(doc(as(P.b), 'board', 'cfg')));
+    await assertFails(setDoc(doc(as(P.b), 'board', 'cfg'), { closed: [] }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'board', 'cfg'), { closed: [1] }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'sales', '2026-11-30')));
+    await assertFails(setDoc(doc(as(P.boss), 'sales', '2026-11-30'), { sales: 1 }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

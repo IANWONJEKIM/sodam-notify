@@ -2,6 +2,7 @@
 import { calActs } from './cal.js';
 import { stockActs, stockOpened } from './stock.js';
 import { vmdActs } from './vmd.js';
+import { boardActs } from './board.js';
 import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
@@ -493,6 +494,7 @@ document.addEventListener('click', function (ev) {
   if (calActs(a, b, id, v)) return;
   if (stockActs(a, b, id, v)) return;
   if (vmdActs(a, b, id, v)) return;
+  if (boardActs(a, b, id, v)) return;
   if (a === 'tback') {
     S.tpane = 'list';
     render();

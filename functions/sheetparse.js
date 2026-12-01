@@ -82,7 +82,7 @@ function cellHour(v) {
 }
 /* 주문 탭: A 주문ID · D 구분(판매/취소/내부출고/0원) · H 할인 전 · I 할인 · J 매출 · K 수량 · L 취소 금액 · O 주문 시각 · P 영업일
    주문상품 탭: A 주문ID · E 상품명 · G 카테고리 · H 수량 · I 정가 금액 · J 상품 할인
-   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리]}, internal{n,q,v}, multi}} */
+   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리]}, internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
 export function parseSales(orderRows, lineRows) {
   const L = {},
     days = {};
@@ -113,6 +113,9 @@ export function parseSales(orderRows, lineRows) {
       prods: {},
       internal: { n: 0, q: 0, v: 0 },
       multi: 0,
+      size: [0, 0, 0, 0, 0],
+      aovb: [0, 0, 0, 0, 0, 0],
+      maxOrder: 0,
     });
   (orderRows || []).forEach((r) => {
     const id = String(r[0] || '').trim(),
@@ -161,6 +164,9 @@ export function parseSales(orderRows, lineRows) {
     const hh = D.hours[h] || (D.hours[h] = [0, 0]);
     hh[0] += s;
     hh[1]++;
+    if (s > D.maxOrder) D.maxOrder = s;
+    D.size[Math.min(4, Math.max(1, q) - 1)]++;
+    D.aovb[s < 1e4 ? 0 : s < 3e4 ? 1 : s < 5e4 ? 2 : s < 1e5 ? 3 : s < 2e5 ? 4 : 5]++;
     if (Object.keys(cats).length > 1) D.multi++;
   });
   Object.keys(days).forEach((d) => {
