@@ -6739,3 +6739,18 @@ body.dropping .thread {
   margin-top: 6px;
   min-height: 44px;
 }
+/* / 명령어 목록 */
+[id$="-pop"] .slc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+[id$="-pop"] .slc b {
+  flex: none;
+}
+[id$="-pop"] .slc .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

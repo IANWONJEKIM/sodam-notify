@@ -1,5 +1,6 @@
 /* 보내기 · 반응 · 수정/삭제 */
 import { FV, stor } from './firebase.js';
+import { runSlash } from './slash.js';
 import { toast, errMsg } from './util.js';
 import { nameOf, convRef, S } from './state.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
@@ -26,6 +27,9 @@ function filesLabel(fs) {
 /* ctx: 사진이 다 올라간 뒤 자동으로 보낼 때 (누른 때의 대화·스레드·업무), files: 그때 붙일 파일 */
 function send(text, which, files, ctx) {
   text = text.replace(/\s+$/, '');
+  /* / 명령어: 맨 앞이 / 면 실행하고 보내지 않아요 · // 로 시작하면 / 글 그대로 보내요 (slash.js) */
+  if (!ctx && /^\/\//.test(text.trim())) text = text.trim().slice(1);
+  else if (!ctx && !(files && files.length) && /^\/\S/.test(text.trim()) && runSlash(text)) return;
   var fs = files || takeFiles(which);
   if (fs === null) return;
   if (!text.trim() && !fs.length) return;
