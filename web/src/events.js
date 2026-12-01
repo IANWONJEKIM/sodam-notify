@@ -1,5 +1,7 @@
 /* 입력 · 클릭 */
 import { calActs } from './cal.js';
+import { go, addAccount, afterLogout } from './accounts.js';
+import { disablePush } from './push.js';
 import { stockActs, stockOpened } from './stock.js';
 import { vmdActs } from './vmd.js';
 import { boardActs } from './board.js';
@@ -297,9 +299,16 @@ document.addEventListener('click', function (ev) {
   if (a === 'logout') {
     S.mem = null;
     renderOverlay();
-    off();
-    return auth.signOut();
+    return Promise.resolve(S.u ? disablePush() : null)
+      .catch(function () {})
+      .then(function () {
+        off();
+        return auth.signOut();
+      })
+      .then(afterLogout);
   }
+  if (a === 'acctgo') return go(v);
+  if (a === 'acctadd') return addAccount();
   if (a === 'open') return openConv({ k: b.getAttribute('data-k'), id: id });
   if (a === 'back') {
     S.pane = 'list';

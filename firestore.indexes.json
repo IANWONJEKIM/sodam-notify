@@ -4,16 +4,42 @@
       "collectionGroup": "sched",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "st", "order": "ASCENDING" },
-        { "fieldPath": "at", "order": "ASCENDING" }
+        {
+          "fieldPath": "st",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "rem",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "st", "order": "ASCENDING" },
-        { "fieldPath": "at", "order": "ASCENDING" }
+        {
+          "fieldPath": "st",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "po",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "st",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],

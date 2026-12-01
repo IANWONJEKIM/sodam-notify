@@ -102,6 +102,13 @@ async function deliver(users, info, link, title, body, tag) {
   );
   return sendTo(to, title, body, link, tag);
 }
+/* 알림 링크에 받는 사람 표시(?u=uid): 한 기기에 여러 계정이 있으면 앱이 그 계정으로 바꿔 열어요 (accounts.js) */
+function forUser(link, uid) {
+  const i = link.indexOf('#'),
+    a = i < 0 ? link : link.slice(0, i),
+    h = i < 0 ? '' : link.slice(i);
+  return a + (a.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(uid) + h;
+}
 /* 이 사람들의 기기로 바로 보내요 (알림 시간 판단은 부르는 쪽에서) */
 async function sendTo(to, title, body, link, tag) {
   if (!to.length) return 0;
@@ -109,7 +116,7 @@ async function sendTo(to, title, body, link, tag) {
   await Promise.all(
     to.map(async (uid) => {
       const s = await db.collection('users/' + uid + '/tokens').get();
-      s.forEach((d) => d.data().t && toks.push({ t: d.data().t, ref: d.ref }));
+      s.forEach((d) => d.data().t && toks.push({ t: d.data().t, ref: d.ref, uid }));
     }),
   );
   if (!toks.length) return 0;
@@ -120,8 +127,8 @@ async function sendTo(to, title, body, link, tag) {
   const res = await getMessaging().sendEach(
     toks.map((x) => ({
       token: x.t,
-      data: { title, body, link, tag },
-      webpush: { headers: { Urgency: 'high', TTL: '86400' }, fcmOptions: { link } },
+      data: { title, body, link: forUser(link, x.uid), tag },
+      webpush: { headers: { Urgency: 'high', TTL: '86400' }, fcmOptions: { link: forUser(link, x.uid) } },
       android: { priority: 'high' },
     })),
   );

@@ -3,6 +3,7 @@ import { firebase, auth, db, FV } from './firebase.js';
 import { esc, toast, errMsg, OWNER } from './util.js';
 import { off, S, LS } from './state.js';
 import { start } from './data.js';
+import { remember, others, sameEmail, go, checkUrlUser } from './accounts.js';
 
 var GSVG =
   '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
@@ -13,7 +14,19 @@ function gate(msg, showLogin, showOut) {
     (showLogin
       ? '<button class="gbtn" data-act="login">' +
         GSVG +
-        '구글 계정으로 로그인</button><p class="small muted" style="margin:0">관리자가 등록한 Gmail로만 들어올 수 있어요.</p>'
+        '구글 계정으로 로그인</button><p class="small muted" style="margin:0">관리자가 등록한 Gmail로만 들어올 수 있어요.</p>' +
+        /* 다른 계정을 추가하다 그만두면: 로그인해 둔 계정으로 돌아가기 */
+        others()
+          .map(function (a) {
+            return (
+              '<button class="btn ghost" data-act="acctgo" data-v="' +
+              esc(a.app) +
+              '">' +
+              esc(a.name) +
+              ' 계정으로 돌아가기</button>'
+            );
+          })
+          .join('')
       : '') +
     (showOut ? '<button class="btn ghost" data-act="logout">다른 계정으로 로그인</button>' : '') +
     /* 에뮬레이터(시험용)에서만: 시험 계정으로 바로 들어가기 · 진짜 사이트 빌드에는 안 나와요 */
@@ -97,6 +110,15 @@ auth.onAuthStateChanged(function (u) {
           true,
         );
       S.me = d.data();
+      /* 같은 Gmail 을 새 칸으로 또 추가했으면: 새 칸은 로그아웃하고 원래 칸으로 */
+      var dup = sameEmail(S.email);
+      if (dup)
+        return auth.signOut().then(function () {
+          go(dup.app);
+        });
+      remember(S.email, S.me.name || u.displayName || '', u.photoURL || '', u.uid);
+      /* 알림을 눌러 열렸는데 다른 계정 것이면 그 계정으로 */
+      if (checkUrlUser(u.uid)) return;
       return db
         .collection('users')
         .doc(u.uid)

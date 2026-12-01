@@ -134,8 +134,13 @@ function waitPO() {
 function issPO() {
   return pos().filter((p) => p.st === 'issue');
 }
+/* 작업 필요 = 최근 입고 완료 80개 중 DP 정리 전 (탭 숫자 badges.js 와 같은 기준) */
 function workPO() {
-  return pos().filter((p) => p.st === 'done' && !tdone(p, 'dp'));
+  return pos()
+    .filter((p) => p.st === 'done')
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .slice(0, 80)
+    .filter((p) => !tdone(p, 'dp'));
 }
 function donePO() {
   return pos().filter((p) => p.st === 'done' && tdone(p, 'dp'));

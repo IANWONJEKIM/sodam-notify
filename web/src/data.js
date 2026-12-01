@@ -1,5 +1,6 @@
 /* 데이터 구독 */
 import { listenSched } from './sched.js';
+import { startBadges } from './badges.js';
 import { refreshPush } from './push.js';
 import { auth, db, FV } from './firebase.js';
 import { ms, toast, errMsg } from './util.js';
@@ -26,6 +27,7 @@ function start() {
   /* 이 기기에서 알림을 켜 둔 적 있으면 토큰을 새로 고쳐요 */
   setTimeout(refreshPush, 3000);
   listenSched();
+  startBadges();
   UN.push(
     db.collection('staff').onSnapshot(function (s) {
       S.staff = {};

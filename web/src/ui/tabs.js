@@ -6,6 +6,7 @@ import { schedListHTML } from '../sched.js';
 import { stockHTML } from '../stock.js';
 import { vmdHTML } from '../vmd.js';
 import { boardHTML } from '../board.js';
+import { toolBadges } from '../badges.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
@@ -46,7 +47,7 @@ function toolHTML(t) {
     '</p><p class="small muted" style="margin:0">지금은 쓰던 아티팩트를 그대로 써 주세요. 옮겨 오면 여기서 바로 열려요.</p></div></div>'
   );
 }
-/* 탭마다 표시: 홈은 DM 안 읽은 수(없으면 채널 안 읽음 점), 활동은 새 활동 수 */
+/* 탭마다 표시: 홈은 DM 안 읽은 수(없으면 채널 안 읽음 점), 활동은 새 활동 수, STOCK·VMD는 확인할 것 수(badges.js) */
 function badges() {
   var home = S.channels.some(function (c) {
       return vis(c) && joined(c) && !isMuted('c_' + c.id) && unread('c_' + c.id, c);
@@ -56,7 +57,8 @@ function badges() {
     var k = 'd_' + d.id;
     if (!isMuted(k) && unread(k, d)) dmn += (UC[k] && UC[k].n) || 1;
   });
-  return { home: dmn || (home ? -1 : 0), act: actNew() };
+  var tb = toolBadges();
+  return { home: dmn || (home ? -1 : 0), act: actNew(), stock: tb.stock, vmd: tb.vmd };
 }
 function actSeenAt() {
   var r = S.reads.act;

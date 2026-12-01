@@ -1,5 +1,6 @@
 /* 사람 화면: 프로필 패널 · 내 프로필 고치기 · 설정 · 상태 고르기 · '나' 메뉴 */
 import { ntCardHTML, zzBadge } from './notify.js';
+import { others } from '../accounts.js';
 import { ic } from './icons.js';
 import { esc } from '../util.js';
 import { isAdmin, nameOf, narrow, S } from '../state.js';
@@ -216,7 +217,24 @@ function meMenuHTML() {
     (st ? '상태 바꾸기' : '상태 정하기') +
     '</button><button data-act="prof" data-v="' +
     esc(S.u.uid) +
-    '"><span>👤</span>내 프로필 보기</button><button data-act="meedit"><span>✏️</span>프로필 고치기</button><button data-act="setopen"><span>⚙️</span>설정</button><button data-act="logout" class="bad"><span>↩</span>로그아웃</button></div></div>'
+    '"><span>👤</span>내 프로필 보기</button><button data-act="meedit"><span>✏️</span>프로필 고치기</button><button data-act="setopen"><span>⚙️</span>설정</button>' +
+    /* 계정 바꾸기: 이 기기에 로그인해 둔 다른 계정 · 새 계정 추가 */
+    others()
+      .map(function (a) {
+        return (
+          '<button data-act="acctgo" data-v="' +
+          esc(a.app) +
+          '" class="acct"><span>' +
+          (a.photo ? '<img src="' + esc(a.photo) + '" alt="" referrerpolicy="no-referrer">' : '👤') +
+          '</span><span class="acn"><b>' +
+          esc(a.name) +
+          '</b><span class="small muted">' +
+          esc(a.email) +
+          '</span></span></button>'
+        );
+      })
+      .join('') +
+    '<button data-act="acctadd"><span>＋</span>다른 계정 추가</button><button data-act="logout" class="bad"><span>↩</span>로그아웃</button></div></div>'
   );
 }
 

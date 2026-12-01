@@ -7,12 +7,18 @@ import 'firebase/compat/functions';
 
 const EMU = import.meta.env.VITE_EMU === '1';
 // 에뮬레이터에서는 진짜 데이터와 섞이지 않게 'demo-' 프로젝트를 써요
-firebase.initializeApp(EMU ? { ...SODAM_CFG.firebase, projectId: 'demo-sodam' } : SODAM_CFG.firebase);
-export var auth = firebase.auth(),
-  db = firebase.firestore(),
+var CFG = EMU ? { ...SODAM_CFG.firebase, projectId: 'demo-sodam' } : SODAM_CFG.firebase;
+/* 계정 바꾸기(accounts.js): 계정마다 앱 이름(칸)을 따로 써서 로그인이 따로 저장돼요 · 지금 쓰는 칸 = localStorage sodam_app */
+export var APP_NAME = '[DEFAULT]';
+try {
+  APP_NAME = localStorage.getItem('sodam_app') || '[DEFAULT]';
+} catch (e) {}
+export var app = APP_NAME === '[DEFAULT]' ? firebase.initializeApp(CFG) : firebase.initializeApp(CFG, APP_NAME);
+export var auth = app.auth(),
+  db = app.firestore(),
   FV = firebase.firestore.FieldValue,
-  stor = firebase.storage(),
-  fns = firebase.app().functions('asia-northeast3');
+  stor = app.storage(),
+  fns = app.functions('asia-northeast3');
 if (EMU) {
   /* 휴대폰으로 같은 와이파이에서 열면(예: 172.30.1.78:5173) 에뮬레이터도 그 컴퓨터 주소로 찾아요 */
   var EH = location.hostname === 'localhost' ? '127.0.0.1' : location.hostname;

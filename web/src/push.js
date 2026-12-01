@@ -1,7 +1,27 @@
 /* 알림 켜기 (이 기기) · 토큰 저장 · 알림 눌렀을 때 그 메시지로
    토큰: users/{uid}/tokens/{id} {t, at, dev} — 본인만 쓰고 읽어요(규칙) · 서버(Functions)가 이걸로 보내요
    아이폰은 '홈 화면에 추가'한 앱에서만 알림이 돼요(iOS 16.4+). */
-import { db, firebase, FV } from './firebase.js';
+import { db, firebase, FV, app, APP_NAME } from './firebase.js';
+import { openFor } from './accounts.js';
+
+/* 알림 켬 표시는 계정(칸)마다 따로 · 예전 키(sodam.push)는 기본 칸 것 */
+var PK = 'sodam.push.' + APP_NAME;
+function pkGet() {
+  try {
+    return localStorage.getItem(PK) || (APP_NAME === '[DEFAULT]' ? localStorage.getItem('sodam.push') : null);
+  } catch (e) {
+    return null;
+  }
+}
+function othersOn() {
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('sodam.push.') === 0 && k !== PK) return true;
+    }
+  } catch (e) {}
+  return false;
+}
 import { toast, errMsg } from './util.js';
 import { S } from './state.js';
 
@@ -32,7 +52,7 @@ var msgMod = null;
 function messaging() {
   if (msgMod) return Promise.resolve(msgMod);
   return import('firebase/compat/messaging').then(function () {
-    msgMod = firebase.messaging();
+    msgMod = app.messaging();
     return msgMod;
   });
 }
@@ -67,7 +87,7 @@ function enablePush(quiet) {
           S.pushTok = t;
           foreground(r[1], r[0]);
           try {
-            localStorage.setItem('sodam.push', hash(t));
+            localStorage.setItem(PK, hash(t));
           } catch (e) {}
           return db
             .collection('users')
@@ -89,13 +109,14 @@ function enablePush(quiet) {
 }
 /* 이 기기에서 알림 끄기: 토큰 지우기 */
 function disablePush() {
-  var id = S.pushTok ? hash(S.pushTok) : null;
+  var id = (S.pushTok ? hash(S.pushTok) : null) || pkGet();
   try {
-    id = id || localStorage.getItem('sodam.push');
-    localStorage.removeItem('sodam.push');
+    localStorage.removeItem(PK);
+    if (APP_NAME === '[DEFAULT]') localStorage.removeItem('sodam.push');
   } catch (e) {}
   S.pushOn = false;
-  var p = msgMod ? msgMod.deleteToken().catch(function () {}) : Promise.resolve();
+  /* 기기 토큰은 한 기기에 하나라서, 다른 계정이 알림을 켜 두었으면 토큰은 두고 내 계정 연결만 끊어요 */
+  var p = msgMod && !othersOn() ? msgMod.deleteToken().catch(function () {}) : Promise.resolve();
   return p.then(function () {
     if (id)
       return db
@@ -109,10 +130,7 @@ function disablePush() {
 }
 /* 앱을 열 때: 이미 허용한 기기면 조용히 토큰을 새로 고쳐 둬요 */
 function refreshPush() {
-  var had = null;
-  try {
-    had = localStorage.getItem('sodam.push');
-  } catch (e) {}
+  var had = pkGet();
   if (!had || EMU || pushState() === 'nosupport' || Notification.permission !== 'granted') return;
   S.pushOn = true;
   enablePush(true);
@@ -122,6 +140,7 @@ if ('serviceWorker' in navigator)
   navigator.serviceWorker.addEventListener('message', function (ev) {
     var d = ev.data || {};
     if (d.type !== 'open' || !d.link) return;
+    if (openFor(d.link)) return;
     var i = d.link.indexOf('#');
     if (i >= 0) location.hash = d.link.slice(i);
   });
