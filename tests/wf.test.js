@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seoulNow, schedDue, fill, newReacts } from '../functions/wf.js';
+import { seoulNow, schedDue, fill, newReacts } from '../functions/wfrules.js';
 
 describe('워크플로 규칙', () => {
   it('서울 시각으로 날짜·요일·시각을 계산해요', () => {

@@ -115,7 +115,7 @@
 - ✅ 워크플로(2026-12-01, `functions/wf.js` · `web/src/wf.js`): 관리 화면 '⚡ 워크플로' 칸에서 관리자가 '시작 조건 → 동작'으로 만듦. 휴대폰도 같은 화면(한 줄씩).
   - 시작 조건: ⏰ 정해진 시각(요일·시각, 서버 tick 1분마다, 지난 지 10분 안·하루 한 번 lastKey) · 😀 이모지 반응(채널 또는 모든 채널, 기본 6개 이모지, onMsgReact) · 👋 새 멤버(채널 mem 늘면, onChannelJoin) · ⚡ 바로가기(채널 머리 ⚡ → 양식 → 서버 wfRun, 채널을 볼 수 있어야 함).
   - 동작: 💬 메시지(채널에 '⚡ 워크플로 이름'으로, uid 'wf_{id}' + bot{n}) · 📝 양식(바로가기에서만, 짧은 글·긴 글·고르기·날짜, 필수) · ✅ 할 일(시작한 사람 또는 지정한 사람의 To Do, 기한 오늘·내일·3·7일 뒤) · 🔔 알림(활동 t:'wf' + 휴대폰 알림). 글 속 {사람}(@부르기) {채널} {날짜} {답변} {질문 이름}.
-  - `wf/{id}` {name, on, trig{k sched|react|join|manual, cid, days, time, emo}, acts[], by, at, runs, lastRun, lastErr, lastKey} — 직원 읽기, 관리자 쓰기(규칙+테스트). 실행은 서버만. 테스트 `tests/wf.test.js`.
+  - `wf/{id}` {name, on, trig{k sched|react|join|manual, cid, days, time, emo}, acts[], by, at, runs, lastRun, lastErr, lastKey} — 직원 읽기, 관리자 쓰기(규칙+테스트). 실행은 서버만. 규칙만 `functions/wfrules.js`(다른 모듈 안 씀 — CI는 functions 패키지를 안 깔아요). 테스트 `tests/wf.test.js`.
   - 남은 것: 웹훅으로 시작하기(들어오는 웹훅과 같이).
 - 외부 앱: 들어오는 웹훅(Apps Script 등에서 채널로 글 올리기), 구글 캘린더·시트 연동(앱 캘린더 ↔ 구글 캘린더 포함), 워크툴 알림을 이 앱 채널로 받기.
 
