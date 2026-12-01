@@ -675,6 +675,13 @@ describe('워크플로', () => {
   });
 });
 
+describe('내 캘린더 구독 주소', () => {
+  it('관리자도 앱에서는 못 읽고 못 써요 (서버만)', async () => {
+    await assertFails(getDoc(doc(as(P.boss), 'calfeed', 'k'.repeat(32))));
+    await assertFails(setDoc(doc(as(P.a), 'calfeed', 'k'.repeat(32)), { uid: P.a.uid }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

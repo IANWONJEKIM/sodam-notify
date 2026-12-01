@@ -110,6 +110,10 @@ service cloud.firestore {
     match /hooks/{key} {
       allow read, write: if isAdmin();
     }
+    // 📅 내 캘린더 구독 주소: 열쇠가 곧 비밀이라 앱에서는 아무도 못 읽고 못 씀(서버 calFeed·ical 만)
+    match /calfeed/{key} {
+      allow read, write: if false;
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

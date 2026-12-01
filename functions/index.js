@@ -15,6 +15,8 @@ import { findUrls, fetchPreview } from './preview.js';
 import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
+import { workDays, buildIcs, feedKey, addDay } from './calrules.js';
+import { randomBytes } from 'crypto';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -649,4 +651,62 @@ export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
     logger.error('웹훅 실패', { e: String(e) });
     return res.status(500).json({ ok: false, err: '처리하지 못했어요' });
   }
+});
+
+/* ══ 📅 내 캘린더 구독 주소 (구글 캘린더 'URL로 추가') ══ (calrules.js) 한쪽 방향 · 선택
+   calfeed/{열쇠} {uid, at} — 앱에서 직접 못 읽고 서버만 (열쇠 = 비밀)
+   GET https://asia-northeast3-sodam-notify.cloudfunctions.net/ical/{열쇠}.ics → 내 근무·승인된 휴무·내 일정·매장 이벤트 (60일 전 ~ 120일 뒤) */
+export const calFeed = onCall(async (req) => {
+  if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  const uid = req.auth.uid,
+    act = String((req.data || {}).act || 'get');
+  const old = await db.collection('calfeed').where('uid', '==', uid).get();
+  if (act === 'get' && !old.empty) return { key: old.docs[0].id };
+  if (act === 'get') return { key: '' };
+  await Promise.all(old.docs.map((d) => d.ref.delete()));
+  if (act === 'off') return { key: '' };
+  const key = randomBytes(24).toString('base64url');
+  await db.doc('calfeed/' + key).set({ uid, at: Date.now() });
+  return { key };
+});
+export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (req, res) => {
+  const key = feedKey(req.path);
+  const f = key && (await db.doc('calfeed/' + key).get()).data();
+  if (!f) return res.status(404).send('Not found');
+  const u = (await db.doc('users/' + f.uid).get()).data() || {},
+    email = String(u.email || '').toLowerCase();
+  if (email !== 'wonjea47@gmail.com') {
+    const st = email && (await db.doc('staff/' + email).get()).data();
+    if (!st || st.active === false) return res.status(404).send('Not found');
+  }
+  const now = Date.now(),
+    today = new Date(now + 9 * 3600e3).toISOString().slice(0, 10),
+    from = addDay(today, -60),
+    to = addDay(today, 120);
+  const crew = ((await db.doc(dataPath('cal/crew')).get()).data() || {}).list || [];
+  const me = crew.filter((c) => c.email && c.email.toLowerCase() === email && !c.gone)[0];
+  const sh = {};
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7);) {
+    sh[m] = (await db.doc(dataPath('shifts/' + m)).get()).data() || {};
+    const y = +m.slice(0, 4),
+      mm = +m.slice(5) + 1;
+    m = mm > 12 ? y + 1 + '-01' : y + '-' + String(mm).padStart(2, '0');
+  }
+  const offs = (await db.collection(dataPath('offreq')).where('email', '==', email).get()).docs
+    .map((d) => d.data())
+    .filter((o) => o.st === 'ok' && o.date >= from && o.date <= to)
+    .map((o) => o.date);
+  const mine = (await db.collection('users/' + f.uid + '/cal').get()).docs
+    .map((d) => Object.assign({ id: d.id }, d.data()))
+    .filter((e) => e.s >= from && e.s <= to);
+  const events = (((await db.doc(dataPath('cal/events')).get()).data() || {}).list || []).filter(
+    (e) => (e.e || e.s) >= from && e.s <= to,
+  );
+  const body = buildIcs(
+    { name: u.dname || u.name || '', work: workDays(me, sh, offs, from, to), offs, mine, events },
+    now,
+  );
+  res.set('Content-Type', 'text/calendar; charset=utf-8');
+  res.set('Cache-Control', 'private, max-age=900');
+  return res.send(body);
 });
