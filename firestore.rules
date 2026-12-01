@@ -106,6 +106,10 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
+    // 🔗 들어오는 웹훅: 문서 id(열쇠)가 곧 비밀이라 관리자만 보고 씀 · 받는 건 서버
+    match /hooks/{key} {
+      allow read, write: if isAdmin();
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

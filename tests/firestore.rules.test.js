@@ -666,6 +666,13 @@ describe('워크플로', () => {
     await assertFails(updateDoc(doc(as(P.a), 'wf', 'w1'), { on: false }));
     await assertSucceeds(updateDoc(doc(as(P.boss), 'wf', 'w1'), { on: false }));
   });
+  it('웹훅 주소(열쇠)는 관리자만 보고 만들어요', async () => {
+    const k = 'k'.repeat(32);
+    await assertSucceeds(setDoc(doc(as(P.boss), 'hooks', k), { name: '재고', kind: 'ch', cid: 'c1', on: true }));
+    await assertFails(getDoc(doc(as(P.a), 'hooks', k)));
+    await assertFails(setDoc(doc(as(P.a), 'hooks', 'x'.repeat(32)), { kind: 'ch' }));
+    await assertSucceeds(getDoc(doc(as(P.boss), 'hooks', k)));
+  });
 });
 
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {

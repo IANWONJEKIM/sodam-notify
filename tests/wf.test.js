@@ -29,6 +29,9 @@ describe('워크플로 규칙', () => {
     });
     expect(t).toBe('@김민아님 #전체 12/1 (화)\n• 품목: 종이백\n• 수량: 3\n품목: 종이백 {없는칸}');
   });
+  it('글 속 {toString} 같은 이름은 그대로 둬요', () => {
+    expect(fill('{toString} {constructor}', { ans: {} })).toBe('{toString} {constructor}');
+  });
   it('반응: 새로 단 사람만', () => {
     expect(newReacts({ re: { ok: ['a'] } }, { re: { ok: ['a', 'b'], like: ['c'] } })).toEqual({
       ok: ['b'],

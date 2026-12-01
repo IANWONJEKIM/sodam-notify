@@ -6,6 +6,7 @@ import { esc, toast, errMsg, EMO } from './util.js';
 import { ic } from './ui/icons.js';
 import { render } from './ui/render.js';
 import { renderOverlay } from './ui/overlay.js';
+import { startHooks, ensureWfHook, hookOfWf, howHTML } from './hooks.js';
 
 var ON = false;
 var WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -14,6 +15,7 @@ var TRIG = [
   ['react', '😀 이모지 반응', '메시지에 그 이모지가 달리면'],
   ['join', '👋 새 멤버', '채널에 누가 들어오면'],
   ['manual', '⚡ 바로가기', '직원이 채널 ⚡ 에서 시작 (양식)'],
+  ['hook', '🔗 웹훅', '다른 서비스가 주소로 보내면'],
 ];
 var ACT = [
   ['msg', '💬 메시지 보내기'],
@@ -45,7 +47,7 @@ function startWf() {
         o.id = d.id;
         return o;
       });
-      if (S.view && (S.view.k === 'admin' || S.view.k === 'wfed' || S.view.k === 'c')) render();
+      if (S.view && (S.view.k === 'admin' || S.view.k === 'c')) render();
     },
     function () {},
   );
@@ -79,6 +81,7 @@ function trigTxt(t) {
     );
   if (t.k === 'react') return (EMO.filter((e) => e[0] === t.emo)[0] || ['', '😀'])[1] + ' 반응 · ' + cn;
   if (t.k === 'join') return '👋 새 멤버 · ' + cn;
+  if (t.k === 'hook') return '🔗 웹훅' + (c ? ' · 기본 ' + cn : '');
   return '⚡ 바로가기 · ' + cn;
 }
 
@@ -154,8 +157,12 @@ function chOpts(cur, first) {
   var L = (S.channels || []).filter(function (c) {
     return !c.gone;
   });
+  var miss = cur && !L.some((c) => c.id === cur);
   return (
-    (first ? '<option value="">' + first + '</option>' : '') +
+    '<option value="">' +
+    (first || '고르기') +
+    '</option>' +
+    (miss ? '<option value="' + esc(cur) + '" selected>(지운 채널)</option>' : '') +
     L.map(function (c) {
       return (
         '<option value="' +
@@ -178,8 +185,11 @@ function whoOpts(cur, withP) {
     .sort(function (a, b) {
       return String(S.staff[a].name).localeCompare(String(S.staff[b].name), 'ko');
     });
+  var miss = cur && cur !== 'p' && !L.some((e) => userOfEmail(e) === cur);
   return (
+    '<option value="">고르기</option>' +
     (withP ? '<option value="p"' + (cur === 'p' ? ' selected' : '') + '>시작한 사람</option>' : '') +
+    (miss ? '<option value="' + esc(cur) + '" selected>(없는 사람)</option>' : '') +
     L.map(function (e) {
       var u = userOfEmail(e);
       return '<option value="' + esc(u) + '"' + (cur === u ? ' selected' : '') + '>' + esc(nameOf(u)) + '</option>';
@@ -218,7 +228,7 @@ function actHTML(a, i, n, tk) {
   if (a.k === 'msg')
     b =
       '<label class="wff"><span>보낼 채널</span>' +
-      sel(p + 'cid', chOpts(a.cid, hasPerson(tk) ? '시작된 채널' : '')) +
+      sel(p + 'cid', chOpts(a.cid, hasPerson(tk) ? '시작된 채널' : tk === 'hook' ? '기본 채널' : '')) +
       '</label><label class="wff"><span>보낼 글</span><textarea class="inp" rows="3" data-wfp="' +
       p +
       'text" placeholder="예: {사람}님 환영해요! 👋">' +
@@ -294,6 +304,7 @@ function actHTML(a, i, n, tk) {
 }
 function wfEditHTML() {
   startWf();
+  startHooks();
   var w = S.wfe;
   if (!w) return '<div class="empty">워크플로를 불러오는 중…</div>';
   var t = w.trig,
@@ -336,7 +347,16 @@ function wfEditHTML() {
       '</div></div>';
   else if (t.k === 'join')
     tb = '<label class="wff"><span>어느 채널</span>' + sel('trig.cid', chOpts(t.cid, '')) + '</label>';
-  else
+  else if (t.k === 'hook') {
+    var hk = w.id ? hookOfWf(w.id) : null;
+    tb =
+      '<label class="wff"><span>기본 채널 (메시지를 ‘기본 채널’로 보낼 때)</span>' +
+      sel('trig.cid', chOpts(t.cid, '없음')) +
+      '</label>' +
+      (hk
+        ? howHTML(hk)
+        : '<p class="small muted" style="margin:0">저장하면 이 워크플로 전용 주소가 생겨요. 주소는 여기와 관리 화면 ‘🔗 들어오는 웹훅’에서 볼 수 있어요.</p>');
+  } else
     tb =
       '<label class="wff"><span>⚡ 를 보여 줄 채널</span>' + sel('trig.cid', chOpts(t.cid, '모든 채널')) + '</label>';
   var acts = w.acts || [],
@@ -380,6 +400,7 @@ function wfEditHTML() {
       .join('') +
     '</div><p class="small muted" style="margin:0">글 속에 쓸 수 있는 것: <code>{사람}</code> 시작한 사람(@부르기) · <code>{채널}</code> · <code>{날짜}</code>' +
     (t.k === 'manual' ? ' · <code>{답변}</code> 양식 답 전체 · <code>{질문 이름}</code> 그 질문의 답' : '') +
+    (t.k === 'hook' ? ' · <code>{답변}</code> 받은 칸 전체 · <code>{칸 이름}</code> 그 칸의 값' : '') +
     '</p></div><div class="obtns"><button class="btn" data-act="wfsave">저장</button>' +
     (w.id
       ? '<button class="btn ' +
@@ -420,7 +441,7 @@ function check(w) {
     var a = acts[i],
       n = i + 1 + '번 동작: ';
     if (a.k === 'msg' && !String(a.text || '').trim()) return n + '보낼 글을 적어 주세요';
-    if (a.k === 'msg' && !a.cid && !hasPerson(t.k)) return n + '보낼 채널을 골라 주세요';
+    if (a.k === 'msg' && !a.cid && !hasPerson(t.k) && !(t.k === 'hook' && t.cid)) return n + '보낼 채널을 골라 주세요';
     if ((a.k === 'todo' || a.k === 'note') && !a.who) return n + '누구에게 보낼지 골라 주세요';
     if ((a.k === 'todo' || a.k === 'note') && a.who === 'p' && !hasPerson(t.k))
       return n + '정해진 시각에는 시작한 사람이 없어요. 사람을 골라 주세요';
@@ -429,9 +450,13 @@ function check(w) {
     if (a.k === 'form') {
       if (t.k !== 'manual') return '양식은 ⚡ 바로가기에서만 쓸 수 있어요';
       if (!(a.fields || []).length) return n + '질문을 하나 이상 넣어 주세요';
+      var seen = {};
       for (var j = 0; j < a.fields.length; j++) {
-        var f = a.fields[j];
-        if (!String(f.l || '').trim()) return n + (j + 1) + '번 질문 이름을 적어 주세요';
+        var f = a.fields[j],
+          fl = String(f.l || '').trim();
+        if (!fl) return n + (j + 1) + '번 질문 이름을 적어 주세요';
+        if (seen[fl]) return n + '질문 이름 "' + fl + '"이 겹쳐요';
+        seen[fl] = 1;
         if (f.t === 'pick' && !(f.o || []).length) return n + f.l + ': 고를 것을 적어 주세요';
       }
     }
@@ -487,9 +512,12 @@ function saveWf(btn) {
   var p = w.id
     ? db.collection('wf').doc(w.id).update(o)
     : db.collection('wf').add(Object.assign(o, { by: S.u.uid, runs: 0, lastRun: 0, lastErr: '', lastKey: '' }));
-  p.then(
+  p.then(function (ref) {
+    /* 웹훅으로 시작하면 전용 주소를 만들어 둬요 */
+    return o.trig.k === 'hook' ? ensureWfHook(w.id || ref.id, o.name) : null;
+  }).then(
     function () {
-      toast('워크플로를 저장했어요');
+      toast('워크플로를 저장했어요' + (o.trig.k === 'hook' ? ' · 주소는 🔗 들어오는 웹훅에서' : ''));
       S.wfe = null;
       S.view = { k: 'admin' };
       render();
@@ -651,6 +679,7 @@ function wfActs(a, b, id, v) {
     return true;
   }
   if (a === 'wfgo') {
+    if (!S.wfp) return true;
     S.wff = { id: id, cid: S.wfp.cid };
     S.wfp = null;
     renderOverlay();

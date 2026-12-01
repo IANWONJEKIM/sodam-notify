@@ -46,7 +46,7 @@ export function fill(text, ctx) {
         .map((k) => '• ' + k + ': ' + ans[k])
         .join('\n'),
     )
-    .replace(/\{([^{}\n]{1,40})\}/g, (m, k) => (k in ans ? String(ans[k]) : m))
+    .replace(/\{([^{}\n]{1,40})\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(ans, k) ? String(ans[k]) : m))
     .slice(0, 4000);
 }
 

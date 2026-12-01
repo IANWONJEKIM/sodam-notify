@@ -116,8 +116,12 @@
   - 시작 조건: ⏰ 정해진 시각(요일·시각, 서버 tick 1분마다, 지난 지 10분 안·하루 한 번 lastKey) · 😀 이모지 반응(채널 또는 모든 채널, 기본 6개 이모지, onMsgReact) · 👋 새 멤버(채널 mem 늘면, onChannelJoin) · ⚡ 바로가기(채널 머리 ⚡ → 양식 → 서버 wfRun, 채널을 볼 수 있어야 함).
   - 동작: 💬 메시지(채널에 '⚡ 워크플로 이름'으로, uid 'wf_{id}' + bot{n}) · 📝 양식(바로가기에서만, 짧은 글·긴 글·고르기·날짜, 필수) · ✅ 할 일(시작한 사람 또는 지정한 사람의 To Do, 기한 오늘·내일·3·7일 뒤) · 🔔 알림(활동 t:'wf' + 휴대폰 알림). 글 속 {사람}(@부르기) {채널} {날짜} {답변} {질문 이름}.
   - `wf/{id}` {name, on, trig{k sched|react|join|manual, cid, days, time, emo}, acts[], by, at, runs, lastRun, lastErr, lastKey} — 직원 읽기, 관리자 쓰기(규칙+테스트). 실행은 서버만. 규칙만 `functions/wfrules.js`(다른 모듈 안 씀 — CI는 functions 패키지를 안 깔아요). 테스트 `tests/wf.test.js`.
-  - 남은 것: 웹훅으로 시작하기(들어오는 웹훅과 같이).
-- 외부 앱: 들어오는 웹훅(Apps Script 등에서 채널로 글 올리기), 구글 캘린더·시트 연동(앱 캘린더 ↔ 구글 캘린더 포함), 워크툴 알림을 이 앱 채널로 받기.
+  - 🔗 웹훅으로 시작(trig.k 'hook', trig.cid = 기본 채널): 저장하면 hooks 에 kind 'wf' 주소가 생김. 받은 칸이 {칸 이름}·{답변}.
+  - 같은 반응·입장은 한 번만(wf/{id}/once/{열쇠}). 반응 '모든 채널' = 공개 채널만. 검수 기록 docs/review-log.md.
+- ✅ 들어오는 웹훅(2026-12-01, 'web/src/hooks.js'·서버 hook·규칙 functions/hookrules.js): 관리 화면 '🔗 들어오는 웹훅'에서 이름·채널 고르고 주소 만들기 → POST https://asia-northeast3-sodam-notify.cloudfunctions.net/hook/{열쇠} {"text"} 또는 그냥 글 → 채널에 '🔗 이름 · 웹훅'.
+  - hooks/{열쇠} {name, kind ch|wf, cid, wf, on, by, at, cnt, lastAt, win, n} 관리자만(열쇠 = 비밀). 1분 30번, 꺼 두면 404. 형식 표시 없이 보내도 원래 바이트로 다시 읽음.
+- 외부 앱(남은 것): 구글 캘린더 연동(앱 캘린더 ↔ 구글 캘린더). 워크툴 알림 받기는 STOCK·VMD 가 앱 안으로 와서 뺌(2026-12-01).
+- 검수: 기능마다 중간에 따로 코드 검토하고 docs/review-log.md 에 찾은 것·고친 것·한계를 남겨요(원제님 2026-12-01).
 
 ### 4. 마무리 — 맨 마지막
 - 직원 등록 일괄 가져오기(워크툴 '직원' 카드와 같은 명단)

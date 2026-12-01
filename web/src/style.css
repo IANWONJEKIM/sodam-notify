@@ -6601,3 +6601,31 @@ body.dropping .thread {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* 🔗 웹훅 */
+.hkrow.open {
+  background: var(--soft);
+  border-radius: 10px;
+}
+.hkhow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px 10px;
+}
+.hkurl {
+  word-break: break-all;
+  font-size: 12px;
+}
+.hkpre {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.hkbtns {
+  padding: 0 8px 10px;
+}

@@ -4,6 +4,7 @@ import { stockActs, stockOpened } from './stock.js';
 import { vmdActs } from './vmd.js';
 import { boardActs } from './board.js';
 import { wfActs } from './wf.js';
+import { hookActs } from './hooks.js';
 import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
@@ -225,9 +226,26 @@ document.addEventListener('keydown', function (ev) {
       S.qs ||
       S.delc ||
       S.lvc ||
-      S.tp)
+      S.tp ||
+      S.wfp ||
+      S.wff)
   ) {
-    S.sheet = S.fwd = S.menu = S.ep = S.stp = S.mem = S.sim = S.secm = S.secnew = S.qs = S.delc = S.lvc = S.tp = null;
+    S.sheet =
+      S.fwd =
+      S.menu =
+      S.ep =
+      S.stp =
+      S.mem =
+      S.sim =
+      S.secm =
+      S.secnew =
+      S.qs =
+      S.delc =
+      S.lvc =
+      S.tp =
+      S.wfp =
+      S.wff =
+        null;
     renderOverlay();
     renderMsgs();
     renderThread();
@@ -497,6 +515,7 @@ document.addEventListener('click', function (ev) {
   if (vmdActs(a, b, id, v)) return;
   if (boardActs(a, b, id, v)) return;
   if (wfActs(a, b, id, v)) return;
+  if (hookActs(a, b, id, v)) return;
   if (a === 'tback') {
     S.tpane = 'list';
     render();

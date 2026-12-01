@@ -13,7 +13,8 @@ import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
 import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
-import { runWf, runSchedWfs, wfsOf, newReacts } from './wf.js';
+import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
+import { hookKey, readBody, rateNext } from './hookrules.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -150,7 +151,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const c = (await db.doc('channels/' + cid).get()).data();
   if (!c) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
-  const who = m.bot ? '⚡ ' + m.bot.n : await nameOf(m.uid);
+  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
     users,
     { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
@@ -191,7 +192,7 @@ async function onReply(k, cid, mid, rid, m, ref) {
   if (!conv) return lp;
   const root = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid + '/msgs/' + mid).get()).data() || {};
   const users = await activeStaff(k === 'c' ? await usersByEmail(conv.mem || []) : await usersByUid(conv.m || []));
-  const who = m.bot ? '⚡ ' + m.bot.n : await nameOf(m.uid);
+  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const where = k === 'c' ? (conv.kind === 'proj' ? '▦ ' : '# ') + conv.name : '스레드';
   const n = await deliver(
     users,
@@ -542,11 +543,17 @@ export const onMsgReact = onDocumentUpdated('channels/{cid}/msgs/{mid}', async (
   const add = newReacts(a, b);
   if (!Object.keys(add).length) return;
   const { cid, mid } = ev.params;
-  for (const { id, wf } of await wfsOf('react')) {
+  const wfs = await wfsOf('react');
+  if (!wfs.length) return;
+  /* '모든 채널'은 공개 채널만 (비공개·프로젝트 채널 이름·반응한 사람이 다른 곳에 새지 않게) */
+  const ch = (await db.doc('channels/' + cid).get()).data() || {};
+  const pub = !ch.priv && ch.kind !== 'proj';
+  for (const { id, wf } of wfs) {
     const t = wf.trig || {};
-    if ((t.cid && t.cid !== cid) || !add[t.emo]) continue;
+    if ((t.cid && t.cid !== cid) || (!t.cid && !pub) || !add[t.emo]) continue;
     for (const uid of add[t.emo]) {
       if (String(uid).indexOf('wf_') === 0) continue;
+      if (!(await once(id, 'r_' + mid + '_' + uid + '_' + t.emo))) continue;
       await runWf(id, wf, { uid, cid, link: { k: 'c', cid, mid } }, sendTo, APP).catch((e) =>
         logger.error('워크플로 실패', { id, e: String(e) }),
       );
@@ -563,8 +570,10 @@ export const onChannelJoin = onDocumentUpdated('channels/{cid}', async (ev) => {
   if (!wfs.length) return;
   const uids = Object.keys(await usersByEmail(added));
   for (const { id, wf } of wfs)
-    for (const uid of uids)
+    for (const uid of uids) {
+      if (!(await once(id, 'j_' + cid + '_' + uid))) continue;
       await runWf(id, wf, { uid, cid }, sendTo, APP).catch((e) => logger.error('워크플로 실패', { id, e: String(e) }));
+    }
 });
 /* 바로가기(양식): 직원이 채널 ⚡ 에서 시작 · 그 채널을 볼 수 있어야 해요 */
 export const wfRun = onCall(async (req) => {
@@ -592,4 +601,52 @@ export const wfRun = onCall(async (req) => {
     }
   const n = await runWf(id, wf, { uid: me, cid, ans }, sendTo, APP);
   return { ok: true, n };
+});
+
+/* ══ 🔗 들어오는 웹훅 ══ (hookrules.js)
+   hooks/{열쇠} {name, kind 'ch'|'wf', cid, wf, on, by, at, cnt, lastAt, win, n} — 관리자만 읽고 씀(열쇠가 곧 비밀)
+   POST https://asia-northeast3-sodam-notify.cloudfunctions.net/hook/{열쇠}
+     ch: {"text": "..."} → 그 채널에 '🔗 이름'으로 글 · wf: 받은 칸들이 {칸 이름}·{답변} 으로 워크플로 시작
+   한 주소에 1분 30번까지 · 꺼 두면 404 */
+export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, err: 'POST로 보내 주세요' });
+  const key = hookKey(req.path, req.query);
+  if (!key) return res.status(404).json({ ok: false, err: '주소가 맞지 않아요' });
+  const ref = db.doc('hooks/' + key);
+  const h = await db.runTransaction(async (t) => {
+    const d = await t.get(ref);
+    if (!d.exists || d.data().on === false) return null;
+    const r = rateNext(d.data(), Date.now());
+    t.update(ref, { win: r.win, n: r.n, ...(r.ok ? { cnt: FieldValue.increment(1), lastAt: Date.now() } : {}) });
+    return Object.assign({ limited: !r.ok }, d.data());
+  });
+  if (!h) return res.status(404).json({ ok: false, err: '주소가 맞지 않거나 꺼져 있어요' });
+  if (h.limited) return res.status(429).json({ ok: false, err: '1분에 30번까지 받아요' });
+  const { text, fields } = readBody(req.body, req.rawBody);
+  try {
+    if (h.kind === 'wf') {
+      const wf = h.wf && (await db.doc('wf/' + h.wf).get()).data();
+      if (!wf || !wf.on || (wf.trig || {}).k !== 'hook')
+        return res.status(404).json({ ok: false, err: '워크플로가 꺼져 있어요' });
+      const n = await runWf(h.wf, wf, { uid: '', cid: (wf.trig || {}).cid || '', ans: fields }, sendTo, APP);
+      return res.json({ ok: true, n });
+    }
+    if (!text) return res.status(400).json({ ok: false, err: 'text 칸이 비어 있어요' });
+    const ch = h.cid && (await db.doc('channels/' + h.cid).get()).data();
+    if (!ch) return res.status(404).json({ ok: false, err: '채널이 없어요' });
+    const mref = await db.collection('channels/' + h.cid + '/msgs').add({
+      uid: 'wh_' + key.slice(0, 8),
+      bot: { n: String(h.name || '웹훅').slice(0, 40), k: 'hook' },
+      text,
+      men: [],
+      at: FieldValue.serverTimestamp(),
+    });
+    await db
+      .doc('channels/' + h.cid)
+      .update({ last: { text: text.slice(0, 80), by: 'wh_' + key.slice(0, 8) }, lastAt: FieldValue.serverTimestamp() });
+    return res.json({ ok: true, id: mref.id });
+  } catch (e) {
+    logger.error('웹훅 실패', { e: String(e) });
+    return res.status(500).json({ ok: false, err: '처리하지 못했어요' });
+  }
 });

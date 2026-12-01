@@ -72,7 +72,8 @@ export async function runWf(id, wf, ctx, sendTo, APP) {
           .get()
       ).data() || {}
     ).name || '';
-  let done = 0;
+  let done = 0,
+    err = '';
   for (const a of wf.acts || []) {
     if (a.k === 'form') continue;
     const cid = a.k === 'msg' ? a.cid || ctx.cid : ctx.cid;
@@ -84,7 +85,10 @@ export async function runWf(id, wf, ctx, sendTo, APP) {
           .doc('channels/' + cid)
           .get()
       ).data();
-      if (!ch) continue;
+      if (!ch) {
+        err = '보낼 채널이 없어요(지운 채널)';
+        continue;
+      }
       const text = fill(a.text, c);
       if (!text.trim()) continue;
       const men = ctx.uid && /\{사람\}/.test(a.text || '') ? [ctx.uid] : [];
@@ -172,12 +176,25 @@ export async function runWf(id, wf, ctx, sendTo, APP) {
   }
   await db()
     .doc('wf/' + id)
-    .update({ runs: FieldValue.increment(1), lastRun: Date.now(), lastErr: '' })
+    .update({ runs: FieldValue.increment(1), lastRun: Date.now(), lastErr: err })
     .catch(() => {});
   logger.info('워크플로 실행', { id, done });
   return done;
 }
 
+/* 같은 일은 한 번만: wf/{id}/once/{열쇠} 를 처음 만든 쪽만 실행 (반응을 뺐다 다시 달거나, 트리거가 두 번 와도) */
+export async function once(id, key) {
+  try {
+    await db()
+      .doc('wf/' + id + '/once/' + String(key).replace(/[/]/g, '_').slice(0, 300))
+      .create({ at: Date.now() });
+    return true;
+  } catch (e) {
+    if (e && (e.code === 6 || e.code === 'already-exists' || /ALREADY_EXISTS/.test(String(e.message)))) return false;
+    logger.error('워크플로 한 번 확인 실패', { id, key, e: String(e) });
+    throw e;
+  }
+}
 /* 켜진 워크플로 (조건 종류별) */
 export async function wfsOf(k) {
   const s = await db().collection('wf').where('on', '==', true).get();

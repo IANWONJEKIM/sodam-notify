@@ -46,7 +46,9 @@ function msgHTML(x, prev, rid, root) {
         '</div>'
       : '') +
     (x.bot
-      ? '<span class="avb"><span class="av bot" aria-hidden="true">⚡</span></span>'
+      ? '<span class="avb"><span class="av bot" aria-hidden="true">' +
+        (x.bot.k === 'hook' ? '🔗' : '⚡') +
+        '</span></span>'
       : '<button class="avb" data-act="prof" data-v="' +
         esc(x.uid) +
         '" aria-label="' +
@@ -59,7 +61,11 @@ function msgHTML(x, prev, rid, root) {
     h +=
       '<div class="hd">' +
       (x.bot
-        ? '<b class="nmb">' + esc(x.bot.n) + '</b><span class="pill">워크플로</span>'
+        ? '<b class="nmb">' +
+          esc(x.bot.n) +
+          '</b><span class="pill">' +
+          (x.bot.k === 'hook' ? '웹훅' : '워크플로') +
+          '</span>'
         : '<button class="nmb" data-act="prof" data-v="' +
           esc(x.uid) +
           '">' +
