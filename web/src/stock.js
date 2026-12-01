@@ -28,11 +28,12 @@ var FILTERS = [
   ['dead', '안 팔림'],
   ['exp', '유통기한 임박'],
 ];
+/* 정렬(원제님 2026-12-01): 재고 적은·많은 순, 판매량(최근 7일, 같으면 30일) 적은·많은 순 */
 var SORTS = [
-  ['urg', '부족한 순'],
-  ['sold', '많이 팔린 순'],
-  ['qty', '재고 많은 순'],
-  ['name', '이름 순'],
+  ['qa', '재고 적은 순'],
+  ['qd', '재고 많은 순'],
+  ['sa', '판매량 적은 순'],
+  ['sd', '판매량 많은 순'],
 ];
 
 /* ── 날짜 ── */
@@ -89,7 +90,7 @@ function startStock() {
   K.x = {};
   K.sales = {};
   K.f = K.f || 'all';
-  K.sort = K.sort || 'urg';
+  K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
   CU.push(
     dref('inv/meta').onSnapshot(function (d) {
       var m = d.data() || {};
@@ -230,11 +231,6 @@ function hit(it, q) {
     .filter(Boolean)
     .every((w) => t.indexOf(w) >= 0);
 }
-function rank(it, c) {
-  /* 부족한 순: 품절 → 최소 재고 아래 → 다 팔리기까지 남은 날 적은 순 → 나머지 */
-  var r = it.m && it.q <= 0 ? 0 : c.min && it.q <= c.min ? 1 : 2;
-  return [r, isFinite(c.left) ? c.left : 1e9];
-}
 function listOf() {
   var L = (K.items || []).map((it) => ({ it: it, c: calc(it) })),
     cnt = {};
@@ -247,12 +243,11 @@ function listOf() {
   });
   var out = base.filter((x) => pass(x.it, x.c, K.f));
   out.sort(function (a, b) {
-    if (K.sort === 'sold') return b.c.s7 - a.c.s7 || b.c.s30 - a.c.s30 || a.it.n.localeCompare(b.it.n, 'ko');
-    if (K.sort === 'qty') return b.it.q - a.it.q || a.it.n.localeCompare(b.it.n, 'ko');
-    if (K.sort === 'name') return a.it.n.localeCompare(b.it.n, 'ko');
-    var ra = rank(a.it, a.c),
-      rb = rank(b.it, b.c);
-    return ra[0] - rb[0] || ra[1] - rb[1] || b.c.s7 - a.c.s7 || a.it.n.localeCompare(b.it.n, 'ko');
+    var nmc = a.it.n.localeCompare(b.it.n, 'ko');
+    if (K.sort === 'sd') return b.c.s7 - a.c.s7 || b.c.s30 - a.c.s30 || nmc;
+    if (K.sort === 'sa') return a.c.s7 - b.c.s7 || a.c.s30 - b.c.s30 || nmc;
+    if (K.sort === 'qd') return b.it.q - a.it.q || nmc;
+    return a.it.q - b.it.q || b.c.s7 - a.c.s7 || nmc;
   });
   return { out: out, cnt: cnt };
 }
