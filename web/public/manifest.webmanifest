@@ -1,6 +1,6 @@
 {
-  "name": "SODAM",
-  "short_name": "SODAM",
+  "name": "소담",
+  "short_name": "소담",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

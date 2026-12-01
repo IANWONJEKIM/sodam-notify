@@ -10,7 +10,7 @@ var messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function (p) {
   var d = (p && p.data) || {};
-  return self.registration.showNotification(d.title || 'SODAM', {
+  return self.registration.showNotification(d.title || '소담', {
     body: d.body || '',
     icon: 'sodam-192.png',
     badge: 'sodam-192.png',

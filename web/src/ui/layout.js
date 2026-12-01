@@ -74,7 +74,7 @@ var GK = {};
    휴대폰은 아래 탭 막대를 붙이고, '나'는 홈 목록 맨 아래에 둬요 */
 function sideHTML() {
   var ws =
-      '<div class="ws"><img src="sodam-192.png" alt=""><b>SODAM</b>' +
+      '<div class="ws"><img src="sodam-192.png" alt=""><b>소담</b>' +
       (narrow() ? '<button class="wsq" data-act="search" aria-label="검색">' + ic('search') + '</button>' : '') +
       '</div>',
     foot = narrow() ? botHTML() : meHTML();
@@ -276,7 +276,7 @@ function sideHTML() {
 }
 function mainHTML() {
   var v = S.view;
-  if (!v) return '<div class="top"><h2>SODAM</h2></div><div class="empty">왼쪽에서 채널이나 DM을 골라 주세요.</div>';
+  if (!v) return '<div class="top"><h2>소담</h2></div><div class="empty">왼쪽에서 채널이나 DM을 골라 주세요.</div>';
   if (v.k === 'admin')
     return (
       '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +

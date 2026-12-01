@@ -22,7 +22,7 @@ function topHTML() {
   return (
     '<header class="gtop"><button class="gsq" data-act="search">' +
     ic('search') +
-    'SODAM 검색<kbd>' +
+    '소담 검색<kbd>' +
     (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') +
     '</kbd></button></header>'
   );
@@ -98,7 +98,7 @@ function render() {
   S.dms.forEach(function (d) {
     if (!isMuted('d_' + d.id)) n += UC['d_' + d.id] && unread('d_' + d.id, d) ? UC['d_' + d.id].n : 0;
   });
-  document.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + 'SODAM';
+  document.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + '소담';
 }
 /* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
 var SCK = '';

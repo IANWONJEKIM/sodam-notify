@@ -141,7 +141,7 @@ function foreground(msg, reg) {
   msg.onMessage(function (p) {
     var d = (p && p.data) || {};
     if (document.hasFocus() && !document.hidden && sameConv(d.link)) return;
-    reg.showNotification(d.title || 'SODAM', {
+    reg.showNotification(d.title || '소담', {
       body: d.body || '',
       icon: 'sodam-192.png',
       badge: 'sodam-192.png',
