@@ -1834,22 +1834,34 @@ function searchRes() {
             .toLowerCase()
             .indexOf(t) >= 0,
       );
-  var L = prodRows(T)
-    .filter((p) => hit(p.n + ' ' + (BM[nn(p.n)] || '')))
-    .sort((a, b) => b.s - a.s);
-  if (!L.length) return '<p class="small muted">이 기간에 팔린 것 중에 찾는 상품이 없어요.</p>';
+  var seen = {},
+    L = prodRows(T).filter((p) => hit(p.n + ' ' + (BM[nn(p.n)] || '')));
+  L.forEach((p) => (seen[nn(p.n)] = 1));
+  (invItems() || []).forEach(function (it) {
+    var k = it.nn || nn(it.n);
+    if (seen[k] || !hit(it.n + ' ' + (it.br || ''))) return;
+    seen[k] = 1;
+    L.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
+  });
+  L.sort((a, b) => b.s - a.s || b.q - a.q || a.n.localeCompare(b.n, 'ko'));
+  if (!L.length) return '<p class="small muted">찾는 브랜드·상품이 없어요. 이름 일부만 넣어 보세요.</p>';
+  var sold = L.filter((p) => !p.zero).length;
   return (
     '<p class="small"><b>' +
     L.length +
-    '개</b> · ' +
+    '개</b> 중 ' +
+    sold +
+    '개 판매 · ' +
     num(L.reduce((a, x) => a + x.q, 0)) +
     '개 · ' +
     won(L.reduce((a, x) => a + x.s, 0)) +
     '원</p><div class="brows">' +
-    L.slice(0, 40)
+    L.slice(0, 60)
       .map(
         (p) =>
-          '<div class="brow"><span class="nm">' +
+          '<div class="brow' +
+          (p.zero ? ' off' : '') +
+          '"><span class="nm">' +
           esc(p.n) +
           '</span><span class="muted small w">' +
           esc(BM[nn(p.n)] || p.c) +
@@ -1860,7 +1872,8 @@ function searchRes() {
           '개</span></div>',
       )
       .join('') +
-    '</div>'
+    '</div>' +
+    (L.length > 60 ? '<p class="small muted">' + L.length + '개 중 60개만 보여요. 이름을 더 넣어 좁혀 주세요.</p>' : '')
   );
 }
 function prodHTML(P) {
@@ -2028,11 +2041,33 @@ function brandHTML(P) {
     h +=
       card('많이 오른 브랜드', Q.lbl + ' 대비 · 금액', mv(up, '')) +
       card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 금액', mv(dn, 'neg'));
-  var cats = {};
-  L.forEach((o) => o.cat && (cats[o.cat] = 1));
-  var F = L.filter((o) => !B.brc || o.cat === B.brc).sort(function (a, b) {
-      if (B.brs === 'q') return b.q - a.q;
-      if (B.brs === 'sa') return a.s - b.s;
+  var MP = brProds(),
+    IC = {};
+  (invItems() || []).forEach((it) => it.br && !IC[it.br] && it.c && (IC[it.br] = it.c));
+  var TL = L.concat(
+    Object.keys(MP)
+      .filter((m) => !Bx[m] || !(Bx[m].s > 0))
+      .map((m) => ({
+        k: m,
+        s: 0,
+        q: 0,
+        np: 0,
+        d: 0,
+        cat: (Bx[m] && Bx[m].cat) || IC[m] || '',
+        ps: [],
+        ps0: PB[m] ? PB[m].s : null,
+        zero: 1,
+      })),
+  );
+  var cats = {},
+    nz = TL.length - L.length;
+  TL.forEach((o) => o.cat && (cats[o.cat] = 1));
+  var F = TL.filter((o) => !B.brc || o.cat === B.brc).sort(function (a, b) {
+      var r;
+      if (B.brs === 'q') r = b.q - a.q;
+      else if (B.brs === 'qa') r = a.q - b.q || a.s - b.s;
+      else if (B.brs === 'sa') r = a.s - b.s || a.q - b.q;
+      if (r != null) return r || a.k.localeCompare(b.k, 'ko');
       if (B.brs === 'd') {
         var da = a.ps0 ? a.s / a.ps0 - 1 : 9,
           db = b.ps0 ? b.s / b.ps0 - 1 : 9;
@@ -2055,6 +2090,7 @@ function brandHTML(P) {
         ['s', '매출 많은 순'],
         ['sa', '매출 적은 순'],
         ['q', '수량 많은 순'],
+        ['qa', '수량 적은 순'],
         ['d', '증감 순'],
       ]
         .map((x) => '<option value="' + x[0] + '"' + (B.brs === x[0] ? ' selected' : '') + '>' + x[1] + '</option>')
@@ -2063,16 +2099,22 @@ function brandHTML(P) {
       '<div class="brows">' +
       F.slice(0, lim)
         .map(function (o, i) {
-          var op = B.bro === o.k;
+          var op = B.bro === o.k,
+            all = op ? o.ps.filter((p) => p.s > 0 || p.q > 0) : [],
+            got = {};
+          all.forEach((p) => (got[nn(p.n)] = 1));
+          if (op) (MP[o.k] || []).forEach((n) => !got[nn(n)] && all.push({ n: n, s: 0, q: 0, zero: 1 }));
           return (
             '<button class="brow tap' +
             (op ? ' open' : '') +
+            (o.zero ? ' off' : '') +
             '" data-act="bbro" data-v="' +
             esc(o.k) +
             '"><span class="rk">' +
             (i + 1) +
             '</span><span class="nm">' +
             esc(o.k) +
+            (o.zero ? ' <span class="pill warn">판매 없음</span>' : '') +
             '</span><span class="muted small w">' +
             esc(o.cat) +
             ' · ' +
@@ -2082,18 +2124,21 @@ function brandHTML(P) {
             '개</span><b>' +
             won(o.s) +
             '</b><span class="dl">' +
-            (o.ps0 ? delta(o.s, o.ps0, 1) : '<span class="bd flat">' + (cmpOk ? '새로' : '—') + '</span>') +
+            (o.ps0 ? delta(o.s, o.ps0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
             '</span></button>' +
             (op
               ? '<div class="bsub">' +
-                o.ps
-                  .slice(0, 10)
-                  .map((p) => '<span>' + esc(p.n) + ' <b>' + wonS(p.s) + '</b> · ' + num(p.q) + '개</span>')
+                all
+                  .slice(0, 30)
+                  .map((p) =>
+                    p.zero
+                      ? '<span class="muted">' + esc(p.n) + ' · 판매 없음</span>'
+                      : '<span>' + esc(p.n) + ' <b>' + wonS(p.s) + '</b> · ' + num(p.q) + '개</span>',
+                  )
                   .join('') +
-                (o.ps.length > 10 ? '<span class="muted">외 ' + (o.ps.length - 10) + '개</span>' : '') +
-                '<span class="muted">하루 평균 ' +
-                won(o.d) +
-                '원</span></div>'
+                (all.length > 30 ? '<span class="muted">외 ' + (all.length - 30) + '개</span>' : '') +
+                (o.zero ? '' : '<span class="muted">하루 평균 ' + won(o.d) + '원</span>') +
+                '</div>'
               : '')
           );
         })
@@ -2104,7 +2149,9 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 줄을 누르면 상품별 매출이 펼쳐져요.</p>',
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 줄을 누르면 상품별 매출(안 팔린 상품 포함)이 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      nz +
+      '곳도 0원으로 넣었어요. ‘매출 적은 순’·‘수량 적은 순’으로 보면 맨 위에 모여요.</p>',
   );
   return h;
 }
