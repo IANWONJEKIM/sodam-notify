@@ -2,6 +2,7 @@
 import { calActs } from './cal.js';
 import { go, addAccount, afterLogout } from './accounts.js';
 import { disablePush } from './push.js';
+import { pinEnsure } from './pin.js';
 import { stockActs, stockOpened } from './stock.js';
 import { vmdActs } from './vmd.js';
 import { boardActs } from './board.js';
@@ -15,7 +16,7 @@ import { toast, errMsg } from './util.js';
 import { off, isAdmin, chan, narrow, S } from './state.js';
 import { cjoin, cleave } from './chmem.js';
 import { browseList } from './ui/layout.js';
-import { login } from './auth.js';
+import { login, pinRelogin } from './auth.js';
 import {
   stopConv,
   openConv,
@@ -308,7 +309,22 @@ document.addEventListener('click', function (ev) {
       .then(afterLogout);
   }
   if (a === 'acctgo') return go(v);
-  if (a === 'acctadd') return addAccount();
+  /* 다른 계정 추가: 지금 계정에 PIN 이 없으면 먼저 정해요 (pin.js) */
+  if (a === 'acctadd') {
+    S.mem = null;
+    renderOverlay();
+    return pinEnsure(S.u.uid).then(function (ok) {
+      if (ok) addAccount();
+    });
+  }
+  if (a === 'pinchange') {
+    S.mem = null;
+    renderOverlay();
+    return pinEnsure(S.u.uid, true).then(function (ok) {
+      if (ok) toast('계정 PIN 을 바꿨어요');
+    });
+  }
+  if (a === 'pinrelogin') return pinRelogin();
   if (a === 'open') return openConv({ k: b.getAttribute('data-k'), id: id });
   if (a === 'back') {
     S.pane = 'list';
@@ -797,6 +813,7 @@ function msgActs(a, b, id, rid, v) {
       S.calVis =
       S.wfp =
       S.wff =
+      S.gcal =
         null;
     renderOverlay();
     return true;

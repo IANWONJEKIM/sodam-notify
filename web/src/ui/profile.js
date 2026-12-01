@@ -234,6 +234,7 @@ function meMenuHTML() {
         );
       })
       .join('') +
+    (others().length ? '<button data-act="pinchange"><span>🔒</span>계정 PIN 바꾸기</button>' : '') +
     '<button data-act="acctadd"><span>＋</span>다른 계정 추가</button><button data-act="logout" class="bad"><span>↩</span>로그아웃</button></div></div>'
   );
 }

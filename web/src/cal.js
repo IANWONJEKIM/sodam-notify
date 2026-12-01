@@ -7,7 +7,8 @@
    - offreq/{id} {email, crew, name, date, memo, st wait|ok|no, at, by, dec, decAt}  휴무 신청(승인제)
    - users/{uid}/cal/{id} {title, s, t1, memo, rem 분}  내 일정 · users/{uid}/todo/{id} {title, due, dueT, done, doneAt, memo, rem, link}
    - 알림: 내 일정·할 일은 리마인더(users/{uid}/rem/ev_·td_)로 · 휴무 신청·결과는 서버가 */
-import { db, firebase, FV } from './firebase.js';
+import { db, firebase, FV, fns } from './firebase.js';
+import { renderOverlay } from './ui/overlay.js';
 import { esc, toast, errMsg } from './util.js';
 import { S, UN, isAdmin, narrow, chan, joined } from './state.js';
 import { dref, dcol } from './store.js';
@@ -433,6 +434,9 @@ function visRow(cls) {
         '</label>'
       );
     }).join('') +
+    '<button class="cvgc" data-act="gcal">' +
+    ic('link') +
+    ' 구글 캘린더에 연결</button>' +
     '</div>'
   );
 }
@@ -1424,6 +1428,37 @@ function calActs(a, b, id, v) {
     render();
     return true;
   }
+  if (a === 'gcal') {
+    S.calVis = null;
+    S.gcal = { busy: true };
+    gcalCall('get');
+    return true;
+  }
+  if (a === 'gcalx') return ((S.gcal = null), renderOverlay(), true);
+  if (a === 'gcalnew') {
+    /* 이미 주소가 있으면 두 번 눌러야 바꿔요 (예전 주소는 바로 끊겨서) */
+    if (S.gcal && S.gcal.key && !S.gcal.sure) {
+      S.gcal.sure = true;
+      renderOverlay();
+      return true;
+    }
+    return (gcalCall('new'), true);
+  }
+  if (a === 'gcaloff')
+    return (
+      gcalCall('off').then(
+        () =>
+          !(S.gcal && S.gcal.err) && toast('구글 캘린더 연결을 끊었어요. 구글 캘린더에서도 그 캘린더를 지워 주세요'),
+      ),
+      true
+    );
+  if (a === 'gcalcopy') {
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
+      () => toast('주소를 복사했어요'),
+      () => toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요'),
+    );
+    return true;
+  }
   if (a === 'calvis') {
     C.visOpen = !C.visOpen;
     S.sheet = null;
@@ -1768,6 +1803,70 @@ document.addEventListener('keydown', function (ev) {
   }
 });
 /* 휴대폰: 보기(캘린더 켜고 끄기) 창 */
+/* ── 📅 구글 캘린더에 연결 (선택) ──
+   내 전용 구독 주소(.ics)를 구글 캘린더 '다른 캘린더 + → URL로 추가'에 넣으면, 내 근무·승인된 휴무·내 일정·매장 이벤트가 구글 캘린더에 보여요.
+   한쪽 방향(앱 → 구글) · 구글이 몇 시간마다 새로 가져가요 · 서버 calFeed(주소 만들기·새로·끊기)·ical(주소) */
+var GC_EMU = import.meta.env.VITE_EMU === '1';
+function gcalUrl(k) {
+  return (
+    (GC_EMU
+      ? 'http://127.0.0.1:5001/demo-sodam/asia-northeast3/ical/'
+      : 'https://asia-northeast3-sodam-notify.cloudfunctions.net/ical/') +
+    k +
+    '.ics'
+  );
+}
+function gcalCall(act) {
+  S.gcal = Object.assign(S.gcal || {}, { busy: true });
+  renderOverlay();
+  return fns
+    .httpsCallable('calFeed')({ act: act })
+    .then(
+      function (r) {
+        S.gcal = { key: (r.data && r.data.key) || '', busy: false };
+        renderOverlay();
+      },
+      function (e) {
+        S.gcal = { key: (S.gcal && S.gcal.key) || '', busy: false, err: errMsg(e) };
+        renderOverlay();
+      },
+    );
+}
+function gcalHTML() {
+  var g = S.gcal || {},
+    u = g.key ? gcalUrl(g.key) : '';
+  return (
+    '<div class="ovbg" data-act="gcalx"></div><div class="dlg gcaldlg" role="dialog" aria-label="구글 캘린더에 연결"><div class="dlg-hd"><h3>📅 구글 캘린더에 연결</h3><button class="btn sm ghost" data-act="gcalx">닫기</button></div>' +
+    '<p class="small muted" style="margin:0">선택이에요. 연결하면 <b>내 근무 · 승인된 휴무 · 내 일정 · 매장 이벤트</b>가 내 구글 캘린더에 보여요. 앱 → 구글 한쪽으로만 가고, 구글이 몇 시간마다 새로 가져가요.</p>' +
+    (g.busy && !g.key
+      ? '<p class="small muted">불러오는 중…</p>'
+      : g.key
+        ? '<ol class="gcsteps small"><li>아래 주소를 복사해요</li><li>컴퓨터에서 구글 캘린더 → 왼쪽 <b>다른 캘린더 +</b> → <b>URL로 추가</b></li><li>주소를 붙여 넣고 <b>캘린더 추가</b> (휴대폰 구글 캘린더 앱에도 같이 보여요)</li></ol>' +
+          '<div class="connem"><code class="hkurl">' +
+          esc(u) +
+          '</code><button class="btn sm" data-act="gcalcopy" data-v="' +
+          esc(u) +
+          '">' +
+          ic('copy') +
+          ' 복사</button></div>' +
+          '<div class="obtns"><a class="btn ghost" href="https://calendar.google.com/calendar/r/settings/addbyurl" target="_blank" rel="noopener">구글 캘린더 열기</a></div>' +
+          '<p class="small muted" style="margin:0">주소를 아는 사람은 내 일정을 볼 수 있어요. 남에게 보내지 말고, 새었으면 <b>주소 새로 만들기</b>로 바꿔요(예전 주소는 바로 끊겨요).</p>' +
+          '<div class="obtns"><button class="btn sm ' +
+          (g.sure ? 'danger' : 'ghost') +
+          '" data-act="gcalnew"' +
+          (g.busy ? ' disabled' : '') +
+          '>' +
+          (g.sure ? '정말 새로 만들기 (예전 주소 끊김)' : '주소 새로 만들기') +
+          '</button><button class="btn sm ghost" data-act="gcaloff"' +
+          (g.busy ? ' disabled' : '') +
+          '>연결 끊기</button></div>'
+        : '<div class="obtns"><button class="btn" data-act="gcalnew"' +
+          (g.busy ? ' disabled' : '') +
+          '>내 주소 만들기</button></div>') +
+    (g.err ? '<p class="small" style="color:var(--bad);margin:0">' + esc(g.err) + '</p>' : '') +
+    '</div>'
+  );
+}
 function calVisSheet() {
   var V = vis();
   return (
@@ -1787,8 +1886,12 @@ function calVisSheet() {
         '</label>'
       );
     }).join('') +
-    '</div></div>'
+    '</div>' +
+    '<button class="cvgc" data-act="gcal">' +
+    ic('link') +
+    ' 구글 캘린더에 연결</button>' +
+    '</div>'
   );
 }
 
-export { calHTML, calDayHTML, todoHTML, calActs, calVisSheet, todoFromMsg, startCal };
+export { calHTML, calDayHTML, todoHTML, calActs, calVisSheet, todoFromMsg, startCal, gcalHTML };

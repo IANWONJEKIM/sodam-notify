@@ -1,7 +1,8 @@
 /* 🪟 VMD (2026-12-01) — 대형 유통 공간 관리 방식 · 구역 등급은 사람이 정하지 않고 데이터로
    - 브랜드(상품 DB 제조사) 단위로 매일 계산: 매출 등급 ABC(30일, 상위 20%·다음 30%·나머지) · 추세(최근 7일 vs 8~35일 전, 매장 흐름 보정)
      · 재고 일수 · 신상(이전 4주 판매 없음) · 지금 자리(마지막 DP 기록)
-   - 구역 효과 = 그 구역으로 옮긴 DP의 전후 14일 매출 변화(매장 흐름 보정) · 측정이 적으면 평균 쪽으로 당김(k=3) · 3건 이상만 A/B/C(상·중·하 1/3)
+   - 구역 효과 = 그 구역으로 옮긴 DP의 전후 14일 매출 변화(같은 기간 옮기지 않은 브랜드들 흐름으로 보정) · 한 브랜드 한 표 · 평균 쪽으로 당김(k=3) · 5표 이상만 A/B/C(1/3씩, 5~7 참고·8+ 확실)
+     빼는 이동: 이유 판매 부진·신상 입고·시즌·행사·진열 손봄 / 같은 구역 안 / 같은 브랜드 이동 겹침 / 옮기기 전부터 ±50% 오르내림 (전문가 검토 2026-12-01, docs/review-log.md)
    - 오늘 할 일(우선순위): 재고 보충 → (14일 쿨다운 제외) 신상 노출 → 자리 맞바꾸기 → 급락(진열 손보기 → 그래도면 자리 옮기기) → 급증(키우기) → 재고 과다(행사·묶음) · 하루 최대 n건 + 시험 진열 1건
    - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
@@ -50,6 +51,7 @@ var ZDEF = {
     '인포메이션',
   ],
 };
+var ZMIN = 5; /* 구역 등급을 매기는 최소 표(브랜드) 수 */
 var RDEF = { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5 };
 var DPRS = [
   '판매 부진',
@@ -336,11 +338,31 @@ function calc() {
     var p = (i + 1) / sold.length;
     B[bn].grade = p <= 0.2 ? 'A' : p <= 0.5 ? 'B' : 'C';
   });
-  /* DP 전후 14일 (매장 흐름 보정) */
+  /* DP 전후 14일 (옮기지 않은 브랜드들의 흐름으로 보정 · 전문가 검토 2026-12-01) */
   R.perf = {};
+  var byBrand = {};
+  (V.logs || []).forEach(function (l) {
+    if (l.brand && l.date) (byBrand[l.brand] = byBrand[l.brand] || []).push(l);
+  });
+  /* 그 DP 의 전후 14일 안에 옮겨진 브랜드들 (비교 기준에서 빼요) */
+  var movedAround = function (l) {
+    var a = addD(l.date, -14),
+      z = addD(l.date, 14),
+      o = {};
+    (V.logs || []).forEach(function (x) {
+      if (x.brand && x.date >= a && x.date <= z) o[x.brand] = 1;
+    });
+    return o;
+  };
+  /* 같은 브랜드를 전후 14일 안에 또 옮겼는지 (두 이동이 섞여요) */
+  var overlaps = function (l) {
+    var a = addD(l.date, -14),
+      z = addD(l.date, 14);
+    return (byBrand[l.brand] || []).some((x) => x !== l && x.id !== l.id && x.date >= a && x.date <= z);
+  };
   (V.logs || []).forEach(function (l) {
     if (!l.brand || !l.date) return;
-    R.perf[l.id] = perfOf(l.brand, l.date, days, BD, SD);
+    R.perf[l.id] = perfOf(l.brand, l.date, days, BD, SD, movedAround(l), overlaps(l));
   });
   /* 구역 효과 */
   var Z = R.zones,
@@ -350,14 +372,30 @@ function calc() {
       Z[zoneKey(fl, z)] = { fl: fl, z: z, lifts: [], brands: [] };
     });
   });
+  /* 구역 점수에서 빼는 이동 (전문가 검토 2026-12-01):
+     - 이유가 판매 부진(반등 착시)·신상 입고·시즌·행사(상품·시기 때문)·진열 손봄(구역 이동 아님)
+     - 같은 구역 안에서 옮긴 것 · 같은 브랜드의 다른 이동과 겹친 것 · 옮기기 전부터 ±50% 넘게 오르내리던 중
+     그리고 한 구역에 같은 브랜드는 한 표(여러 번 옮겼으면 평균) */
+  var EXR = { '판매 부진': 1, '신상 입고': 1, '시즌·행사': 1, '진열 손봄': 1 },
+    votes = {};
+  R.skip = { why: 0, same: 0, overlap: 0, trend: 0 };
   (V.logs || []).forEach(function (l) {
     var p = R.perf[l.id],
       loc = locOf(l);
     if (!loc || !loc.z || !p || !p.fin || p.st === 'few' || p.st === 'nobase' || p.st === 'new') return;
+    if ((l.rs || []).some((r) => EXR[r])) return void R.skip.why++;
+    if (l.from && l.from.z && l.from.z === loc.z && l.from.fl === loc.fl) return void R.skip.same++;
+    if (p.overlap) return void R.skip.overlap++;
+    if (p.trendy) return void R.skip.trend++;
     var k = zoneKey(loc.fl, loc.z),
-      zz = Z[k] || (Z[k] = { fl: loc.fl, z: loc.z, lifts: [], brands: [], extra: true });
-    var v = Math.max(-0.9, Math.min(3, p.rel));
-    zz.lifts.push(v);
+      vk = k + '|' + l.brand;
+    if (!Z[k]) Z[k] = { fl: loc.fl, z: loc.z, lifts: [], brands: [], extra: true };
+    (votes[vk] = votes[vk] || { k: k, L: [] }).L.push(Math.max(-0.9, Math.min(3, p.rel)));
+  });
+  Object.keys(votes).forEach(function (vk) {
+    var x = votes[vk],
+      v = x.L.reduce((a, b) => a + b, 0) / x.L.length;
+    Z[x.k].lifts.push(v);
     all.push(v);
   });
   var M = all.length ? all.reduce((a, x) => a + x, 0) / all.length : 0,
@@ -368,7 +406,9 @@ function calc() {
     var z = Z[k];
     z.n = z.lifts.length;
     z.eff = (z.lifts.reduce((a, x) => a + x, 0) + K * M) / (z.n + K);
-    if (z.n >= 3) graded.push(k);
+    /* 신뢰도: 5표 아래 = 측정 중(등급 없음) · 5~7 = 참고 · 8 이상 = 확실 */
+    z.conf = z.n >= 8 ? '확실' : z.n >= 5 ? '참고' : '';
+    if (z.n >= ZMIN) graded.push(k);
   });
   graded.sort((a, b) => Z[b].eff - Z[a].eff);
   graded.forEach(function (k, i) {
@@ -388,14 +428,22 @@ function calc() {
   R.todo = instructions(R);
   return R;
 }
-function perfOf(brand, d0, days, BD, SD) {
+function perfOf(brand, d0, days, BD, SD, moved, overlap) {
   var yd = addD(today(), -1),
     aT = addD(d0, 14) < yd ? addD(d0, 14) : yd,
     Bd = days.filter((d) => d >= addD(d0, -14) && d <= addD(d0, -1)),
     Ad = days.filter((d) => d >= addD(d0, 1) && d <= aT),
     g = (L, i) => L.reduce((a, d) => a + ((BD[d][brand] || [0, 0])[i] || 0), 0),
     st = (L) => L.reduce((a, d) => a + SD[d].t, 0),
-    o = { nb: Bd.length, na: Ad.length, fin: addD(d0, 14) <= yd };
+    /* 비교 기준: 그날 매장 매출 − 이 기간에 옮겨진 브랜드들 매출 (옮기지 않은 브랜드들의 흐름) */
+    ctl = (L) =>
+      L.reduce(function (a, d) {
+        var v = SD[d].t;
+        if (moved) Object.keys(moved).forEach((b) => (v -= (BD[d][b] || [0, 0])[0] || 0));
+        return a + Math.max(0, v);
+      }, 0),
+    Pd = days.filter((d) => d >= addD(d0, -28) && d <= addD(d0, -15)),
+    o = { nb: Bd.length, na: Ad.length, fin: addD(d0, 14) <= yd, overlap: !!overlap };
   o.bq = g(Bd, 1);
   o.aq = g(Ad, 1);
   o.ba = Bd.length ? g(Bd, 0) / Bd.length : 0;
@@ -404,8 +452,18 @@ function perfOf(brand, d0, days, BD, SD) {
   if (Bd.length < 3) return ((o.st = 'nobase'), o);
   if (o.bq === 0) return ((o.st = 'new'), o);
   if (o.bq < 5 || o.bq + o.aq < 10) return ((o.st = 'few'), o);
-  var sr = st(Ad) / Ad.length / (st(Bd) / Bd.length);
+  var cb = ctl(Bd),
+    sr = cb > 0 ? ctl(Ad) / Ad.length / (cb / Bd.length) : st(Ad) / Ad.length / (st(Bd) / Bd.length);
+  if (!(sr > 0) || !isFinite(sr)) return ((o.st = 'nobase'), o);
   o.rel = o.aa / o.ba / sr - 1;
+  /* 이동 전부터 오르내리던 중: 이동 전 28일의 앞 14일 → 뒤 14일 변화가 ±50% 넘으면 구역 점수에서 빼요 */
+  var pq = g(Pd, 1),
+    cp = ctl(Pd);
+  if (Pd.length >= 7 && pq >= 3 && cp > 0 && g(Pd, 0) > 0) {
+    var pre = g(Bd, 0) / Bd.length / (g(Pd, 0) / Pd.length) / (cb / Bd.length / (cp / Pd.length)) - 1;
+    o.pre = pre;
+    o.trendy = Math.abs(pre) > 0.5;
+  }
   o.st = o.rel >= 0.15 ? 'up' : o.rel <= -0.15 ? 'down' : 'flat';
   return o;
 }
@@ -831,11 +889,23 @@ function perfHTML(R) {
 }
 function zoneHTML(R) {
   var Z = R.zones,
-    ks = Object.keys(Z).sort((a, b) => (Z[b].n >= 3) - (Z[a].n >= 3) || Z[b].eff - Z[a].eff);
+    ks = Object.keys(Z).sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff),
+    sk = R.skip || {};
   var h =
-    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 매출 변화(매장 흐름 보정) 평균이에요. 측정이 적으면 매장 평균(' +
+    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 매출 변화예요. 같은 기간 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 표가 적으면 평균(' +
     pct(R.zmean) +
-    ') 쪽으로 당겨서 계산하고, 3건 이상인 구역만 A·B·C를 매겨요. 사람이 정하지 않아요.</p>';
+    ') 쪽으로 당기고, <b>' +
+    ZMIN +
+    '표 이상</b>인 구역만 A·B·C를 매겨요(5~7표 참고 · 8표 이상 확실). 사람이 정하지 않아요.</p>' +
+    '<p class="small muted rhelp">구역 점수에서 뺀 이동: 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 ' +
+    (sk.why || 0) +
+    '건 · 같은 구역 안 ' +
+    (sk.same || 0) +
+    '건 · 같은 브랜드 이동이 겹침 ' +
+    (sk.overlap || 0) +
+    '건 · 옮기기 전부터 크게 오르내리던 중 ' +
+    (sk.trend || 0) +
+    '건</p>';
   return (
     h +
     ks
@@ -849,7 +919,9 @@ function zoneHTML(R) {
           '</b><span class="otl">' +
           esc(k) +
           '</span><span class="small muted">' +
-          (z.n >= 3 ? '구역 효과 ' + pct(z.eff) + ' · 판정 ' + z.n + '건' : '측정 중 · 판정 ' + z.n + '건') +
+          (z.n >= ZMIN
+            ? '구역 효과 ' + pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
+            : '측정 중 · ' + z.n + '/' + ZMIN + '표') +
           '</span></div>' +
           (z.brands.length
             ? '<p class="small muted" style="margin:0">지금 ' +

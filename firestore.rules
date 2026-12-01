@@ -209,6 +209,10 @@ service cloud.firestore {
       match /reads/{key} {
         allow read, write: if signed() && request.auth.uid == uid;
       }
+      // 🔒 계정 PIN(해시·소금): 본인만 · 다른 직원은 못 읽어요(4자리라 해시를 보면 쉽게 풀려서)
+      match /priv/{doc} {
+        allow read, write: if signed() && request.auth.uid == uid;
+      }
       // 나중에 보기(저장): 본인만
       match /saved/{key} {
         allow read, write: if isStaff() && request.auth.uid == uid;

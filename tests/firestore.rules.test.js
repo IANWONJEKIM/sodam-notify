@@ -675,6 +675,16 @@ describe('워크플로', () => {
   });
 });
 
+describe('계정 PIN', () => {
+  it('본인만 읽고 쓰고, 관리자도 못 봐요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'priv', 'pin'), { h: 'x', s: 'y' }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'users', P.a.uid, 'priv', 'pin')));
+    await assertFails(getDoc(doc(as(P.b), 'users', P.a.uid, 'priv', 'pin')));
+    await assertFails(getDoc(doc(as(P.boss), 'users', P.a.uid, 'priv', 'pin')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'priv', 'pin'), { h: 'z' }));
+  });
+});
+
 describe('내 캘린더 구독 주소', () => {
   it('관리자도 앱에서는 못 읽고 못 써요 (서버만)', async () => {
     await assertFails(getDoc(doc(as(P.boss), 'calfeed', 'k'.repeat(32))));

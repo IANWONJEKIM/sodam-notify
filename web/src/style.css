@@ -6653,3 +6653,89 @@ body.dropping .thread {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 📅 구글 캘린더에 연결 */
+.cvgc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gcaldlg .gcsteps {
+  margin: 0;
+  padding-left: 18px;
+}
+/* 🔒 계정 PIN */
+.pinov {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(7, 9, 13, 0.55);
+  display: grid;
+  place-items: center;
+}
+.pinbox {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 20px 18px;
+  width: min(320px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.pinbox h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.pinbox p {
+  margin: 0;
+}
+.pindots {
+  display: flex;
+  gap: 14px;
+  margin: 6px 0;
+}
+.pindots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+.pindots i.on {
+  background: var(--accent);
+}
+.pinerr {
+  color: var(--bad);
+  min-height: 1.2em;
+}
+.pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 10px;
+}
+.pinpad .pk {
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+}
+.pinpad .pk:active {
+  background: var(--accent-soft);
+}
+.pinx {
+  margin-top: 6px;
+  min-height: 44px;
+}

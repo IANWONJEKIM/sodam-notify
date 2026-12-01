@@ -3,6 +3,7 @@
    - 지금 칸 = localStorage 'sodam_app' (firebase.js 가 시작할 때 읽음) · 바꾸면 페이지를 새로 열어요
    - 이 기기에 로그인해 둔 계정 목록 = localStorage 'sodam_accts' [{app, email, name, photo, at}] (이름·사진 보여 주기용, 비밀 없음) */
 import { APP_NAME } from './firebase.js';
+import { needPinFor, needPinSet } from './pin.js';
 
 var KEY = 'sodam_accts';
 function accounts() {
@@ -40,6 +41,7 @@ function openFor(link) {
   } catch (e) {
     return false;
   }
+  needPinFor(a.app);
   var i = link.indexOf('#');
   location.href = location.pathname + (i >= 0 ? link.slice(i) : '');
   setTimeout(function () {
@@ -62,7 +64,9 @@ function forget(app) {
 function others() {
   return accounts().filter((a) => a.app !== APP_NAME);
 }
-function go(app) {
+/* 다른 칸으로 바꿔 들어가기 → 그 계정 PIN 을 물어요 (pin.js) */
+function go(app, noPin) {
+  if (!noPin) needPinFor(app);
   try {
     localStorage.setItem('sodam_app', app);
   } catch (e) {}
@@ -71,7 +75,9 @@ function go(app) {
 }
 /* 새 칸을 열어 로그인 화면으로 */
 function addAccount() {
-  go('a' + Date.now().toString(36));
+  var app = 'a' + Date.now().toString(36);
+  needPinSet(app);
+  go(app, true);
 }
 /* 지금 계정 로그아웃 → 목록에서 빼고, 다른 계정이 있으면 그 계정으로 */
 function afterLogout() {

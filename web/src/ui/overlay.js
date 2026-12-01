@@ -1,5 +1,5 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
-import { calVisSheet } from '../cal.js';
+import { calVisSheet, gcalHTML } from '../cal.js';
 import { tpHTML } from '../sched.js';
 import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
@@ -59,6 +59,7 @@ function renderOverlay() {
   else if (S.sim) h = itemMenuHTML();
   else if (S.tp) h = tpHTML();
   else if (S.calVis) h = calVisSheet();
+  else if (S.gcal) h = gcalHTML();
   else if (S.wfp || S.wff) h = wfSheetHTML();
   else if (S.sheet) h = sheetHTML();
   o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') : 'ov';
