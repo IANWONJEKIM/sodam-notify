@@ -101,6 +101,11 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
+    // ⚡ 워크플로: 직원 읽기(채널 바로가기), 관리자만 만들기·고치기 · 실행은 서버
+    match /wf/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

@@ -656,6 +656,18 @@ describe('BOARD', () => {
   });
 });
 
+describe('워크플로', () => {
+  it('직원은 보기만, 관리자만 만들고 고쳐요', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(P.boss), 'wf', 'w1'), { name: '주간 회의', on: true, trig: { k: 'sched' }, acts: [] }),
+    );
+    await assertSucceeds(getDoc(doc(as(P.a), 'wf', 'w1')));
+    await assertFails(setDoc(doc(as(P.a), 'wf', 'w2'), { name: 'x', on: true }));
+    await assertFails(updateDoc(doc(as(P.a), 'wf', 'w1'), { on: false }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'wf', 'w1'), { on: false }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

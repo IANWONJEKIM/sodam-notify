@@ -6496,3 +6496,108 @@ body.dropping .thread {
     display: none;
   }
 }
+
+/* ── ⚡ 워크플로 ── */
+.av.bot {
+  background: var(--accent);
+  font-size: 17px;
+}
+.wfed .card {
+  gap: 10px;
+}
+.wff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.wff > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.wff .req {
+  color: var(--bad);
+}
+.wftrig {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wftk {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.wftk[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.wfact {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wfact-hd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wfact-hd .btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+.wffld {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wffld > .inp:first-child {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.wffld select.inp {
+  width: auto;
+}
+.wffld .wfopt {
+  flex: 1 1 100%;
+}
+.wfreq {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.wfrow .who {
+  min-width: 0;
+}
+.wfdlg .wfform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.wfdlg .err {
+  color: var(--bad);
+  margin: 0;
+  min-height: 1em;
+}
+.wfdlg .plist button {
+  min-height: 48px;
+}
+@media (max-width: 520px) {
+  .wftrig {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

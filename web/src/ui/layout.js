@@ -26,6 +26,7 @@ import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
+import { wfEditHTML, wfBtnHTML } from '../wf.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
 import { side, ordered, isClosed } from '../side.js';
@@ -284,6 +285,15 @@ function mainHTML() {
       '</button><h2>직원 · 채널 관리</h2></div>' +
       adminHTML()
     );
+  if (v.k === 'wfed')
+    return (
+      '<div class="top"><button class="back" data-act="admin" aria-label="관리로">' +
+      ic('back') +
+      '</button><h2>⚡ 워크플로' +
+      (S.wfe && S.wfe.id ? ' 고치기' : ' 만들기') +
+      '</h2></div>' +
+      wfEditHTML()
+    );
   if (v.k === 'newdm')
     return (
       '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
@@ -344,6 +354,7 @@ function mainHTML() {
         '</button>'
       : '';
   var tool =
+    wfBtnHTML(c) +
     cvb +
     pinb +
     (c

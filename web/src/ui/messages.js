@@ -45,22 +45,27 @@ function msgHTML(x, prev, rid, root) {
         (sv ? '<span class="sv">🔖 나중에 보기</span>' : '') +
         '</div>'
       : '') +
-    '<button class="avb" data-act="prof" data-v="' +
-    esc(x.uid) +
-    '" aria-label="' +
-    esc(nameOf(x.uid)) +
-    ' 프로필">' +
-    av(x.uid) +
-    '</button>' +
+    (x.bot
+      ? '<span class="avb"><span class="av bot" aria-hidden="true">⚡</span></span>'
+      : '<button class="avb" data-act="prof" data-v="' +
+        esc(x.uid) +
+        '" aria-label="' +
+        esc(nameOf(x.uid)) +
+        ' 프로필">' +
+        av(x.uid) +
+        '</button>') +
     '<div>';
   if (!cont)
     h +=
-      '<div class="hd"><button class="nmb" data-act="prof" data-v="' +
-      esc(x.uid) +
-      '">' +
-      esc(nameOf(x.uid)) +
-      '</button>' +
-      stBadge(x.uid) +
+      '<div class="hd">' +
+      (x.bot
+        ? '<b class="nmb">' + esc(x.bot.n) + '</b><span class="pill">워크플로</span>'
+        : '<button class="nmb" data-act="prof" data-v="' +
+          esc(x.uid) +
+          '">' +
+          esc(nameOf(x.uid)) +
+          '</button>' +
+          stBadge(x.uid)) +
       '<time>' +
       hm(x.at) +
       '</time></div>';

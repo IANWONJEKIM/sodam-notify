@@ -112,6 +112,7 @@ function botHTML() {
 
 /* 어디서 온 것인지: # 채널 / DM 이름 */
 function whereName(k, cid) {
+  if (!k) return '⚡ 워크플로';
   if (k === 'c') {
     var c = chan(cid);
     return c ? (c.kind === 'proj' ? '▦ ' : c.priv ? '🔒 ' : '# ') + c.name : '(볼 수 없는 채널)';
@@ -168,23 +169,26 @@ function actTabHTML() {
     h += '<p class="tempty">아직 활동이 없어요.<br>누가 나를 @부르거나, 내 글에 반응·답글을 달면 여기 모여요.</p>';
   L.forEach(function (a) {
     var nw = a.at && ms(a.at) > seen,
+      bot = String(a.from || '').indexOf('wf_') === 0,
       what =
-        a.t === 'men'
-          ? '님이 나를 불렀어요'
-          : a.t === 'rp'
-            ? '님이 내 글에 답글을 달았어요'
-            : a.t === 'rem'
-              ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
-              : '님이 ' + emoOf(a.emo) + ' 반응했어요';
+        a.t === 'wf'
+          ? ' 알림'
+          : a.t === 'men'
+            ? '님이 나를 불렀어요'
+            : a.t === 'rp'
+              ? '님이 내 글에 답글을 달았어요'
+              : a.t === 'rem'
+                ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
+                : '님이 ' + emoOf(a.emo) + ' 반응했어요';
     h +=
       '<button class="trow ac' +
       (nw ? ' un' : '') +
-      '" data-act="gomsg" data-v="' +
-      esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) +
-      '">' +
-      av(a.from) +
+      '"' +
+      (a.cid ? ' data-act="gomsg" data-v="' + esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) + '"' : '') +
+      '>' +
+      (bot ? '<span class="av bot" aria-hidden="true">⚡</span>' : av(a.from)) +
       '<span class="tb"><span class="t1"><span><b>' +
-      esc(nameOf(a.from)) +
+      esc(bot ? '⚡ ' + (a.wn || '워크플로') : nameOf(a.from)) +
       '</b>' +
       what +
       '</span><time>' +

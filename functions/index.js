@@ -13,6 +13,7 @@ import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
 import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
+import { runWf, runSchedWfs, wfsOf, newReacts } from './wf.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -149,7 +150,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const c = (await db.doc('channels/' + cid).get()).data();
   if (!c) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
-  const who = await nameOf(m.uid);
+  const who = m.bot ? '⚡ ' + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
     users,
     { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
@@ -190,7 +191,7 @@ async function onReply(k, cid, mid, rid, m, ref) {
   if (!conv) return lp;
   const root = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid + '/msgs/' + mid).get()).data() || {};
   const users = await activeStaff(k === 'c' ? await usersByEmail(conv.mem || []) : await usersByUid(conv.m || []));
-  const who = await nameOf(m.uid);
+  const who = m.bot ? '⚡ ' + m.bot.n : await nameOf(m.uid);
   const where = k === 'c' ? (conv.kind === 'proj' ? '▦ ' : '# ') + conv.name : '스레드';
   const n = await deliver(
     users,
@@ -339,7 +340,8 @@ async function runDue(now) {
       await doc.ref.update({ st: 'done', err: String(e).slice(0, 200) });
     }
   }
-  if (n) logger.info('예약·리마인더 처리', { n });
+  n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
+  if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
 export const tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0 }, () =>
@@ -490,13 +492,21 @@ function oreqTitle(o) {
     const b = l.br || l.m || '';
     if (b && bs.indexOf(b) < 0) bs.push(b);
   });
-  return (bs.slice(0, 2).join(', ') || '발주 요청') + (bs.length > 2 ? ' 외' : '') + ' · ' + (o.lines || []).length + '품목';
+  return (
+    (bs.slice(0, 2).join(', ') || '발주 요청') + (bs.length > 2 ? ' 외' : '') + ' · ' + (o.lines || []).length + '품목'
+  );
 }
 export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
   if (!o || o.st !== 'open') return;
   const to = (await ordererUids()).filter((u) => u !== o.by);
-  const n = await sendTo(to, '🛒 발주 요청', oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''), APP + '#stock/order', 'oreq_' + ev.params.id);
+  const n = await sendTo(
+    to,
+    '🛒 발주 요청',
+    oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''),
+    APP + '#stock/order',
+    'oreq_' + ev.params.id,
+  );
   logger.info('발주 요청 알림', { n });
 });
 export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev) => {
@@ -508,7 +518,78 @@ export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev
   else if (a.st !== b.st && b.st === 'rejected') title = '⛔ 발주 불가';
   else if ((b.changes || []).length > (a.changes || []).length) title = '✏️ 발주 수량이 바뀌었어요';
   if (!title) return;
-  const why = b.st === 'rejected' ? b.rejWhy : title.indexOf('바뀌') >= 0 ? (b.changes[b.changes.length - 1] || {}).why : b.ordMemo;
-  const n = await sendTo([b.by], title, oreqTitle(b) + (why ? ' · ' + String(why).slice(0, 80) : ''), APP + '#stock/order', 'oreqd_' + ev.params.id);
+  const why =
+    b.st === 'rejected'
+      ? b.rejWhy
+      : title.indexOf('바뀌') >= 0
+        ? (b.changes[b.changes.length - 1] || {}).why
+        : b.ordMemo;
+  const n = await sendTo(
+    [b.by],
+    title,
+    oreqTitle(b) + (why ? ' · ' + String(why).slice(0, 80) : ''),
+    APP + '#stock/order',
+    'oreqd_' + ev.params.id,
+  );
   logger.info('발주 결과 알림', { n });
+});
+
+/* ══ ⚡ 워크플로 ══ (wf.js) 정해진 시각은 tick 에서 · 반응·새 멤버는 문서가 바뀔 때 · 바로가기는 wfRun */
+export const onMsgReact = onDocumentUpdated('channels/{cid}/msgs/{mid}', async (ev) => {
+  const a = ev.data.before.data(),
+    b = ev.data.after.data();
+  if (!b || b.del) return;
+  const add = newReacts(a, b);
+  if (!Object.keys(add).length) return;
+  const { cid, mid } = ev.params;
+  for (const { id, wf } of await wfsOf('react')) {
+    const t = wf.trig || {};
+    if ((t.cid && t.cid !== cid) || !add[t.emo]) continue;
+    for (const uid of add[t.emo]) {
+      if (String(uid).indexOf('wf_') === 0) continue;
+      await runWf(id, wf, { uid, cid, link: { k: 'c', cid, mid } }, sendTo, APP).catch((e) =>
+        logger.error('워크플로 실패', { id, e: String(e) }),
+      );
+    }
+  }
+});
+export const onChannelJoin = onDocumentUpdated('channels/{cid}', async (ev) => {
+  const a = ev.data.before.data() || {},
+    b = ev.data.after.data() || {};
+  const added = (b.mem || []).filter((e) => (a.mem || []).indexOf(e) < 0);
+  if (!added.length) return;
+  const cid = ev.params.cid;
+  const wfs = (await wfsOf('join')).filter(({ wf }) => (wf.trig || {}).cid === cid);
+  if (!wfs.length) return;
+  const uids = Object.keys(await usersByEmail(added));
+  for (const { id, wf } of wfs)
+    for (const uid of uids)
+      await runWf(id, wf, { uid, cid }, sendTo, APP).catch((e) => logger.error('워크플로 실패', { id, e: String(e) }));
+});
+/* 바로가기(양식): 직원이 채널 ⚡ 에서 시작 · 그 채널을 볼 수 있어야 해요 */
+export const wfRun = onCall(async (req) => {
+  if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  const d = req.data || {},
+    id = String(d.id || ''),
+    cid = String(d.cid || '');
+  const wf = id && (await db.doc('wf/' + id).get()).data();
+  if (!wf || !wf.on || (wf.trig || {}).k !== 'manual') throw new HttpsError('not-found', '꺼졌거나 없는 워크플로예요');
+  if (wf.trig.cid && wf.trig.cid !== cid)
+    throw new HttpsError('failed-precondition', '이 채널에서 쓰는 워크플로가 아니에요');
+  const me = req.auth.uid,
+    email = String(req.auth.token.email || '').toLowerCase();
+  if (cid && !(await canSee(me, email, 'c', cid))) throw new HttpsError('permission-denied', '이 채널을 볼 수 없어요');
+  /* 양식 답: 질문 이름 → 글(1,000자) · 꼭 채울 칸 확인 */
+  const form = (wf.acts || []).filter((x) => x.k === 'form')[0],
+    ans = {};
+  if (form)
+    for (const f of form.fields || []) {
+      const v = String(((d.ans || {})[f.l] == null ? '' : d.ans[f.l]) || '').slice(0, 1000);
+      if (f.req && !v.trim()) throw new HttpsError('invalid-argument', f.l + ' 칸을 채워 주세요');
+      if (f.t === 'pick' && v && (f.o || []).indexOf(v) < 0)
+        throw new HttpsError('invalid-argument', f.l + ' 값을 다시 골라 주세요');
+      ans[f.l] = v;
+    }
+  const n = await runWf(id, wf, { uid: me, cid, ans }, sendTo, APP);
+  return { ok: true, n };
 });

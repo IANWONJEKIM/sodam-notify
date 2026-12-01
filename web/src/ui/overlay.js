@@ -11,6 +11,7 @@ import { pickerHTML, gridHTML } from './emoji.js';
 import { stSheetHTML, meMenuHTML } from './profile.js';
 import { itemMenuHTML, secMenuHTML, secNewHTML } from './sidemenu.js';
 import { qsHTML, qsListHTML } from '../search.js';
+import { wfSheetHTML } from '../wf.js';
 
 function ovEl() {
   var o = document.getElementById('ov');
@@ -36,6 +37,8 @@ function renderOverlay() {
   if (S.stp && !S.stp.redraw && o.querySelector('#st-t')) return;
   /* 섹션 이름 적는 중이면 그대로 */
   if ((S.secnew && o.querySelector('#sec-new')) || (S.secm && !S.secm_redraw && o.querySelector('#sec-name'))) return;
+  /* 워크플로 양식: 적던 답이 지워지지 않게, 떠 있으면 다시 그리지 않아요 */
+  if (S.wff && o.querySelector('#wff-err')) return;
   S.secm_redraw = false;
   if (S.stp) S.stp.redraw = false;
   /* 빠른 이동: 떠 있으면 목록만 바꿔요 */
@@ -56,6 +59,7 @@ function renderOverlay() {
   else if (S.sim) h = itemMenuHTML();
   else if (S.tp) h = tpHTML();
   else if (S.calVis) h = calVisSheet();
+  else if (S.wfp || S.wff) h = wfSheetHTML();
   else if (S.sheet) h = sheetHTML();
   o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') : 'ov';
   /* 전달 창이 이미 떠 있으면 입력칸은 그대로 두고 목록만 바꿔요 (한글 입력이 끊기지 않게) */
