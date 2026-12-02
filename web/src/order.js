@@ -103,7 +103,7 @@ function openReqs() {
 }
 /* 담당이 봐야 할 수 (STOCK 발주 탭 숫자) */
 function orderBadge() {
-  return isOrderer() ? (O.req || []).filter((r) => r.st === 'open').length : 0;
+  return isOrderer() ? (O.req || []).filter((r) => r.st === 'open' || r.st === 'checked').length : 0;
 }
 
 /* ── 담기(장바구니): 이 기기에만 ── */
@@ -791,7 +791,13 @@ function poLines(U) {
       n = n0n,
       q = parseFloat(String(row[m.q] == null ? '' : row[m.q]).replace(/[^0-9.-]/g, '')),
       first = row.slice(0, 3).map(cellS).join('');
-    if (/^(합\s*계|총\s*계|소\s*계|total|비\s*고)/i.test(n) || /^(합\s*계|총\s*계|비\s*고)/.test(first)) break;
+    /* 합계 줄: 상품명 칸이 '합계'·'TOTAL' 그 자체이거나, 상품명이 비고 앞 칸이 합계로 시작할 때만
+       ('TOTAL 크림' 같은 상품 이름은 그대로 읽어요) */
+    if (
+      /^(합\s*계|총\s*계|소\s*계|total|sum|비\s*고)\s*[:：]?$/i.test(n) ||
+      (!n && /^(합\s*계|총\s*계|비\s*고|total)/i.test(first))
+    )
+      break;
     /* 상품명 칸이 병합돼 있으면(옵션별 줄) 아래 줄은 비어 있어요 → 바로 위 상품명을 이어 써요 */
     if (!n && q > 0 && lastN) n = lastN;
     if (n0n) lastN = n0n;
@@ -800,6 +806,19 @@ function poLines(U) {
       b = typeof bv === 'number' ? bv.toFixed(0) : cellS(bv),
       pr = m.p != null ? parseFloat(String(row[m.p] == null ? '' : row[m.p]).replace(/[^0-9.-]/g, '')) : NaN,
       it = findItem(b, n);
+    /* 숫자로 저장된 바코드는 앞자리 0 이 빠져요 → 0 을 붙여서도 찾아봐요 */
+    if (typeof bv === 'number' && b && (!it || !it.id)) {
+      var it0 = findItem('0' + b, '');
+      if (
+        it0 &&
+        String(it0.b || '')
+          .split(/[,\s]+/)
+          .indexOf('0' + b) >= 0
+      ) {
+        it = it0;
+        b = '0' + b;
+      }
+    }
     out.push({
       id: (it && it.id) || '',
       n: n,

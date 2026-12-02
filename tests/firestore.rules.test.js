@@ -794,3 +794,34 @@ describe('메시지 위조 막기 (2026-12-02 검수)', () => {
     );
   });
 });
+
+describe('기록한 사람·추가 입고·예약 주소 (2026-12-02 3차 검수)', () => {
+  it('이슈·로스·DP 기록의 기록한 사람(by)은 못 바꿔요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'iss', 'i9'), { n: 'x', by: P.a.uid });
+      await setDoc(doc(db, 'loss', 'l9'), { n: 'x', by: P.a.uid });
+      await setDoc(doc(db, 'dplog', 'd9'), { brand: 'x', by: P.a.uid });
+    });
+    for (const c of ['iss', 'loss']) {
+      const id = c === 'iss' ? 'i9' : 'l9';
+      await assertSucceeds(updateDoc(doc(as(P.b), c, id), { memo: '확인' }));
+      await assertFails(updateDoc(doc(as(P.b), c, id), { by: P.b.uid }));
+    }
+    await assertSucceeds(updateDoc(doc(as(P.b), 'dplog', 'd9'), { why: '메모' }));
+    await assertFails(updateDoc(doc(as(P.b), 'dplog', 'd9'), { by: P.b.uid }));
+  });
+  it('추가 입고 발주서는 부모 발주서가 실제로 있어야 해요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'po', 'p1'), { st: 'issue', lines: [] });
+    });
+    await assertSucceeds(setDoc(doc(as(P.c), 'po', 'p2'), { parent: 'p1', st: 'open', lines: [] }));
+    await assertFails(setDoc(doc(as(P.c), 'po', 'p3'), { parent: 'nope', st: 'open', lines: [] }));
+  });
+  it('예약 보내기의 대화 주소에 / 를 넣지 못해요', async () => {
+    const ref = (id) => doc(as(P.a), 'users', P.a.uid, 'sched', id);
+    const ok = { k: 'c', cid: 'pub', text: '안녕', at: Date.now() + 60000, st: 'wait' };
+    await assertSucceeds(setDoc(ref('s1'), ok));
+    await assertFails(setDoc(ref('s2'), { ...ok, cid: 'sec/msgs/m1' }));
+  });
+});

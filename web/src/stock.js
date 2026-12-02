@@ -194,7 +194,7 @@ function calc(it) {
   }
   var rate = s7 > 0 ? s7 / 7 : s30 / 30,
     left = rate > 0 ? it.q / rate : Infinity,
-    x = K.x[it.key] || {},
+    x = xOf(it.key) || {},
     exp = (x.exp || [])
       .map((e) => e.d)
       .filter(Boolean)
@@ -476,7 +476,7 @@ function detailHTML() {
   var it = (K.items || []).filter((x) => x.key === K.sel)[0];
   if (!it) return '<p class="muted">상품을 찾지 못했어요.</p>';
   var c = calc(it),
-    x = K.x[it.key] || {},
+    x = xOf(it.key) || {},
     bc = String(it.b || '').split(/[,\s]+/)[0] || '';
   var h =
     '<div class="std">' +
@@ -552,16 +552,28 @@ function detailHTML() {
 }
 
 /* ── 저장 ── */
+/* 문서 id: '/' 는 쓸 수 없어서 '_' 로 (읽을 때도 같은 이름으로 찾아요) */
+function xid(key) {
+  return String(key).replace(/\//g, '_');
+}
+function xOf(key) {
+  return K.x[xid(key)];
+}
+/* 바꾼 칸만 써요 (다른 사람이 같이 고친 칸을 내 기기의 옛 값으로 덮지 않게) */
 function saveX(key, patch) {
-  var cur = Object.assign({}, K.x[key] || {});
+  var cur = Object.assign({}, xOf(key) || {});
   Object.keys(patch).forEach((k) => (cur[k] = patch[k]));
-  var o = { by: S.u.uid, at: Date.now() };
+  var o = { by: S.u.uid, at: Date.now() },
+    up = { by: o.by, at: o.at };
   if (cur.min) o.min = +cur.min;
   if (cur.exp && cur.exp.length) o.exp = cur.exp;
   if (cur.memo) o.memo = String(cur.memo).slice(0, 300);
-  K.x[key] = o;
-  var ref = dcol('stockx').doc(String(key).replace(/\//g, '_'));
-  return (o.min || o.exp || o.memo ? ref.set(o) : ref.delete()).catch(fail);
+  Object.keys(patch).forEach(function (k) {
+    up[k] = o[k] != null ? o[k] : firebase.firestore.FieldValue.delete();
+  });
+  K.x[xid(key)] = o;
+  var ref = dcol('stockx').doc(xid(key));
+  return (o.min || o.exp || o.memo ? ref.set(up, { merge: true }) : ref.delete()).catch(fail);
 }
 
 /* ── 클릭 ── */
@@ -634,7 +646,7 @@ function stockActs(a, b, id, v) {
     var d = document.getElementById('st-exd'),
       q = document.getElementById('st-exq');
     if (!d || !d.value) return (toast('유통기한 날짜를 골라 주세요'), true);
-    var L = ((K.x[K.sel] || {}).exp || []).slice();
+    var L = ((xOf(K.sel) || {}).exp || []).slice();
     if (L.length >= 30) return (toast('유통기한은 30개까지 적을 수 있어요'), true);
     var e = { d: d.value };
     if (q && +q.value > 0) e.q = +q.value;
@@ -645,7 +657,7 @@ function stockActs(a, b, id, v) {
   }
   if (a === 'stexdel') {
     var p = v.split('|'),
-      L2 = ((K.x[K.sel] || {}).exp || []).slice().sort((x, y) => (x.d || '').localeCompare(y.d || ''));
+      L2 = ((xOf(K.sel) || {}).exp || []).slice().sort((x, y) => (x.d || '').localeCompare(y.d || ''));
     L2.splice(+p[1], 1);
     saveX(K.sel, { exp: L2 });
     render();
@@ -735,4 +747,8 @@ function stockGo(sub) {
   if (K.sub === 'order') orderGo('req');
   if (K.sub === 'rcv') rcvGo('chk');
 }
-export { stockHTML, stockActs, stockOpened, startStock, invItems, findItem, stockGo, stockSide };
+/* 재고가 바뀌었는지 알아보는 표시 (VMD 계산 캐시용) */
+function invVer() {
+  return (K.meta && (K.meta.hash || K.meta.at || K.meta.upd)) || '';
+}
+export { stockHTML, stockActs, stockOpened, startStock, invItems, invVer, findItem, stockGo, stockSide };

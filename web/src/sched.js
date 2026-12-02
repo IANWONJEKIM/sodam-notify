@@ -221,13 +221,19 @@ function sendNow(sid) {
     return s.id === sid;
   })[0];
   if (!x) return;
-  col('sched')
-    .doc(sid)
-    .delete()
-    .then(function () {
-      send(x.text || '', x.th ? 'tta' : 'ta', x.files || [], { v: { k: x.k, id: x.cid }, th: x.th || '', tk: null });
-      toast('보냈어요');
-    }, fail);
+  var ref = col('sched').doc(sid);
+  /* 서버가 이미 보내는 중이면 손대지 않아요 (같은 글이 두 번 가지 않게) */
+  db.runTransaction(function (tx) {
+    return tx.get(ref).then(function (d) {
+      if (!d.exists || d.data().st !== 'wait') throw new Error('이미 보내는 중이에요');
+      tx.delete(ref);
+    });
+  }).then(function () {
+    /* 지금 보고 있는 대화면 그 대화로 (멘션 활동도 남게) */
+    var v = S.view && S.view.k === x.k && S.view.id === x.cid ? S.view : { k: x.k, id: x.cid };
+    send(x.text || '', x.th ? 'tta' : 'ta', x.files || [], { v: v, th: x.th || '', tk: null });
+    toast('보냈어요');
+  }, fail);
 }
 
 /* 클릭 처리 (events.js) */

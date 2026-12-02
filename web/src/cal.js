@@ -1421,7 +1421,13 @@ function calActs(a, b, id, v) {
         if (i >= 0) d.splice(i, 1);
         else d.push(wd);
         d.sort();
-        var dh = (c.dh || []).filter((x) => x.f < t0).concat([{ f: t0, d: d }]);
+        var H = c.dh || [],
+          last = H[H.length - 1],
+          /* 앞으로 시작하는 규칙(계약 갱신 등)을 보고 있었으면 그 규칙의 요일만 고쳐요 (시작일은 그대로) */
+          dh =
+            last && last.f > t0
+              ? H.slice(0, -1).concat([{ f: last.f, d: d }])
+              : H.filter((x) => x.f < t0).concat([{ f: t0, d: d }]);
         return Object.assign({}, c, { dh: dh });
       }),
     );

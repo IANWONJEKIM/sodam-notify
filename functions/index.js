@@ -236,7 +236,7 @@ async function claim(ref, from, to) {
   return db.runTransaction(async (t) => {
     const d = await t.get(ref);
     if (!d.exists || d.data().st !== from) return null;
-    t.update(ref, { st: to });
+    t.update(ref, { st: to, sAt: Date.now() }); /* sAt: 보내기 시작한 시각 (멈춘 것 되살릴 때) */
     return d.data();
   });
 }
@@ -338,7 +338,8 @@ async function runDue(now) {
       n++;
     } catch (e) {
       logger.error('예약 보내기 실패', { path: doc.ref.path, e: String(e) });
-      await doc.ref.update({ st: 'fail', err: '보내지 못했어요' });
+      /* 그사이 문서가 지워졌을 수도 있어요 → 여기서 또 오류가 나도 나머지는 계속 */
+      await doc.ref.update({ st: 'fail', err: '보내지 못했어요' }).catch(() => {});
     }
   }
   const r = await db.collectionGroup('rem').where('st', '==', 'wait').where('at', '<=', now).limit(100).get();
@@ -350,7 +351,21 @@ async function runDue(now) {
       n++;
     } catch (e) {
       logger.error('리마인더 실패', { path: doc.ref.path, e: String(e) });
-      await doc.ref.update({ st: 'done', err: String(e).slice(0, 200) });
+      await doc.ref.update({ st: 'done', err: String(e).slice(0, 200) }).catch(() => {});
+    }
+  }
+  /* '보내는 중'에서 5분 넘게 멈춘 것(서버가 중간에 끊김)은 다시 기다림으로 */
+  for (const g of ['sched', 'rem']) {
+    const st = await db
+      .collectionGroup(g)
+      .where('st', '==', 'sending')
+      .where('at', '<=', now - 5 * 60000)
+      .limit(20)
+      .get()
+      .catch(() => null);
+    for (const doc of st ? st.docs : []) {
+      const x = doc.data();
+      if (!x.sAt || x.sAt < now - 5 * 60000) await doc.ref.update({ st: 'wait' }).catch(() => {});
     }
   }
   n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
@@ -644,6 +659,17 @@ export const wfRun = onCall(async (req) => {
         throw new HttpsError('invalid-argument', f.l + ' 값을 다시 골라 주세요');
       ans[f.l] = v;
     }
+  /* 같은 사람이 같은 바로가기를 1분에 5번까지 (알림·할 일이 계속 쌓이지 않게) */
+  const rref = db.doc('wf/' + id + '/once/run_' + me);
+  const ok = await db.runTransaction(async (tx) => {
+    const p = (await tx.get(rref)).data() || {},
+      win = Math.floor(Date.now() / 60000),
+      k = p.win === win ? (p.n || 0) + 1 : 1;
+    if (k > 5) return false;
+    tx.set(rref, { win, n: k });
+    return true;
+  });
+  if (!ok) throw new HttpsError('resource-exhausted', '잠시 뒤에 다시 눌러 주세요 (1분에 5번까지)');
   const n = await runWf(id, wf, { uid: me, cid, ans }, sendTo, APP);
   return { ok: true, n };
 });

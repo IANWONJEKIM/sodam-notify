@@ -161,10 +161,23 @@ function snapComposer() {
   });
   return o;
 }
+/* 대화마다 쓰던 글 (다른 대화에 다녀와도 남아요 · 슬랙처럼) — 이 탭 안에서만 */
+var DRAFT = {};
 function restoreComposer(o) {
   var same = o.__k === vkey();
   S.lastVk = vkey();
-  if (!same) return;
+  if (!same) {
+    if (o.__k && o.ta) DRAFT[o.__k] = o.ta.v;
+    var t = document.getElementById('ta'),
+      dv = DRAFT[vkey()];
+    if (t && dv && !t.value) {
+      t.value = dv;
+      grow(t);
+      var sb = t.parentNode && t.parentNode.querySelector('.send');
+      if (sb) sb.disabled = false;
+    }
+    return;
+  }
   delete o.__k;
   Object.keys(o).forEach(function (id) {
     var e = document.getElementById(id);

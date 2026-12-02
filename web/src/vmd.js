@@ -14,7 +14,7 @@ import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
-import { invItems, startStock } from './stock.js';
+import { invItems, invVer, startStock } from './stock.js';
 import { shrink } from './files.js';
 
 var V = { v: 'todo', pf: 'all' };
@@ -254,7 +254,7 @@ function locOf(l) {
 function calc() {
   var c = cfg(),
     items = invItems() || [],
-    key = [V.ver, items.length, today(), JSON.stringify(c)].join('|');
+    key = [V.ver, items.length, invVer(), today(), JSON.stringify(c)].join('|'); /* 재고 수량만 바뀌어도 다시 계산 */
   if (CALC && CVER === key) return CALC;
   CVER = key;
   var R = (CALC = { ok: !!(V.sales && V.logs && items.length), brands: {}, zones: {}, todo: [] });
@@ -456,6 +456,8 @@ function perfOf(brand, d0, days, BD, SD, moved, overlap) {
   if (Bd.length < 3) return ((o.st = 'nobase'), o);
   if (o.bq === 0) return ((o.st = 'new'), o);
   if (o.bq < 5 || o.bq + o.aq < 10) return ((o.st = 'few'), o);
+  /* 매출 0원 판매(증정 등)뿐이면 비율을 낼 수 없어요 (NaN 막기) */
+  if (!(o.ba > 0)) return ((o.st = 'few'), o);
   var cb = ctl(Bd),
     sr = cb > 0 ? ctl(Ad) / Ad.length / (cb / Bd.length) : st(Ad) / Ad.length / (st(Bd) / Bd.length);
   if (!(sr > 0) || !isFinite(sr)) return ((o.st = 'nobase'), o);
@@ -633,7 +635,7 @@ function instructions(R) {
   out.sort((a, b) => a.p - b.p || b.gain - a.gain);
   /* 시험 진열: 측정이 모자란 구역 1곳 (날짜마다 바뀜) */
   var unk = Object.keys(Z)
-    .filter((k) => !Z[k].extra && Z[k].n < 3)
+    .filter((k) => !Z[k].extra && Z[k].n < ZMIN) /* 등급이 붙기 전(표가 모자란) 구역은 시험 진열 대상 */
     .sort();
   if (unk.length) {
     var zk = unk[pk(today()).getDate() % unk.length],

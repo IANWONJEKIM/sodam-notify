@@ -21,7 +21,8 @@ function startBadges() {
       CU.push(q.onSnapshot(f, function () {}));
     };
   if (orderer())
-    on(dcol('oreq').where('st', '==', 'open'), function (s) {
+    /* 발주 담당이 할 일 = 아직 발주 안 된 요청 전부(확인 전·확인함) · 발주 목록의 '진행 중'과 같은 기준 */
+    on(dcol('oreq').where('st', 'in', ['open', 'checked']), function (s) {
       B.req = s.size;
       soon();
     });

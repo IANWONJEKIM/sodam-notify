@@ -160,6 +160,8 @@ document.addEventListener('keydown', function (ev) {
       var p = document.getElementById(t.id + '-pop');
       if (p) p.hidden = true;
       MP.id = null;
+      /* 목록만 닫아요 (뒤의 'Esc = 읽음으로 표시'가 같이 돌지 않게) */
+      ev.preventDefault();
       return;
     }
   }
@@ -1034,6 +1036,7 @@ document.addEventListener('keydown', function (ev) {
   /* Esc: (열린 창이 없을 때) 지금 대화를 읽음으로 · 새 메시지 줄도 지워요 */
   if (
     ev.key === 'Escape' &&
+    !ev.defaultPrevented &&
     tg.id === 'ta' &&
     !S.emo &&
     !S.menu &&

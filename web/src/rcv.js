@@ -14,7 +14,7 @@ import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { poAll, reqAll, who, chPill } from './order.js';
+import { poAll, reqAll, who, chPill, isOrderer } from './order.js';
 import { invItems } from './stock.js';
 import { shrink } from './files.js';
 
@@ -945,7 +945,9 @@ function formHTML() {
       '</div>';
   }
   h += '<div class="row">';
-  if (f.id) h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '정말 지우기' : '지우기') + '</button>';
+  /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
+  if (f.id && (f.by === S.u.uid || isOrderer()))
+    h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '정말 지우기' : '지우기') + '</button>';
   return (
     h +
     '<span class="sp"></span><button class="btn" data-act="rfsave"' +
@@ -1476,7 +1478,14 @@ function rcvActs(a, b, id, v) {
   if (a === 'rphadd') return (pickPhotos(), true);
   if (a === 'rphrm') {
     keepF();
-    R.f.ph.splice(+v, 1);
+    var gone = R.f.ph.splice(+v, 1)[0],
+      saved = R.f.id ? find(R.f.k === 'is' ? R.iss : R.loss, R.f.id) : null;
+    /* 저장된 기록에 없는(방금 올린) 사진이면 파일도 지워요 (버킷에 주인 없이 남지 않게) */
+    if (gone && gone.p && !((saved && saved.ph) || []).some((x) => x.p === gone.p))
+      stor
+        .ref(gone.p)
+        .delete()
+        .catch(function () {});
     render();
     return true;
   }
@@ -1491,6 +1500,14 @@ function rcvActs(a, b, id, v) {
       .doc(f0.id)
       .delete()
       .then(function () {
+        /* 기록의 사진 파일도 같이 지워요 (실패해도 기록은 지워요) */
+        (f0.ph || []).forEach(function (x) {
+          if (x.p)
+            stor
+              .ref(x.p)
+              .delete()
+              .catch(function () {});
+        });
         R.f = null;
         toast('지웠어요');
         render();
