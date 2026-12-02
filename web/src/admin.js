@@ -4,17 +4,31 @@ import { wfAdminHTML } from './wf.js';
 import { hooksAdminHTML } from './hooks.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
-import { esc, toast, errMsg, today, OWNER, TEAMS } from './util.js';
+import { esc, toast, errMsg, today, OWNER } from './util.js';
 import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, S } from './state.js';
 import { stopConv, openConv, GMAX } from './conv.js';
 import { av, pav } from './ui/common.js';
 import { render } from './ui/render.js';
 
+/* 팀: 관리자가 글로 적어요 (쉼표로 여러 개) · 저장은 teams 목록 그대로 (발주 담당 = 팀에 MD) */
+function teamOf(s) {
+  return ((s && s.teams) || []).join(', ');
+}
+function teamsFrom(t) {
+  return String(t || '')
+    .split(/[,·/]/)
+    .map(function (x) {
+      x = x.trim().slice(0, 20);
+      return /^md$/i.test(x) ? 'MD' : x;
+    })
+    .filter(Boolean)
+    .slice(0, 5);
+}
 function adminHTML() {
   var L = Object.keys(S.staff).sort(function (a, b) {
       return String(S.staff[a].name).localeCompare(String(S.staff[b].name), 'ko');
     }),
-    f = S.sf || (S.sf = { teams: [] }),
+    f = S.sf || (S.sf = {}),
     tab = S.admt || 'staff';
   /* 관리 화면은 칸으로 나눠요: 직원 · 채널 · 자동화(워크플로·웹훅) · 데이터 연동 */
   var tabs =
@@ -41,86 +55,118 @@ function adminHTML() {
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
   if (tab === 'auto') return '<div class="page">' + tabs + wfAdminHTML() + hooksAdminHTML() + '</div>';
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
+  /* 직원 칸: 등록 한 줄 + 거르기 + 직원마다 한 줄 (팀·직급은 관리자가 직접 적어요 · 원제님 2026-12-02) */
+  var q = String(S.sq2 || '')
+      .trim()
+      .toLowerCase(),
+    flt = S.sfl || 'on',
+    shown = L.filter(function (e) {
+      var s = S.staff[e];
+      if (flt === 'on' && s.active === false) return false;
+      if (flt === 'gone' && s.active !== false) return false;
+      if (flt === 'adm' && !(s.admin || e === OWNER)) return false;
+      if (!q) return true;
+      return [s.name, e, teamOf(s), s.rank].join(' ').toLowerCase().indexOf(q) >= 0;
+    }),
+    cnt = function (k) {
+      return L.filter(function (e) {
+        var s = S.staff[e];
+        return k === 'on'
+          ? s.active !== false
+          : k === 'gone'
+            ? s.active === false
+            : k === 'adm'
+              ? s.admin || e === OWNER
+              : 1;
+      }).length;
+    };
   var h =
     '<div class="page">' +
     tabs +
-    '<div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 근무표·휴무 신청을 쓰려면 캘린더 → 관리 → 근무 명단에서 이 Gmail을 연결해 주세요.</p>' +
-    '<div class="row"><input class="inp" id="sf-name" placeholder="이름 (본명)" style="flex:1 1 140px" value="' +
+    '<div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 근무표·휴무 신청을 쓰려면 캘린더 → 관리 → 근무 명단에서 이 Gmail을 연결해 주세요. 팀이 MD 면 발주 담당이에요.</p>' +
+    '<div class="row sfrow"><input class="inp" id="sf-name" placeholder="이름" maxlength="20" value="' +
     esc(f.name || '') +
-    '"><input class="inp" id="sf-email" type="email" placeholder="Gmail 주소" style="flex:2 1 220px" value="' +
+    '"><input class="inp" id="sf-email" type="email" placeholder="Gmail 주소" value="' +
     esc(f.email || '') +
-    '" autocomplete="off"></div>' +
-    '<div class="row"><input class="inp" id="sf-rank" maxlength="20" placeholder="직급 (예: 매니저, 사원)" style="flex:1 1 160px" value="' +
+    '" autocomplete="off"><input class="inp" id="sf-team" placeholder="팀" maxlength="20" value="' +
+    esc(f.team || '') +
+    '"><input class="inp" id="sf-rank" placeholder="직급" maxlength="20" value="' +
     esc(f.rank || '') +
-    '"></div>' +
-    '<div class="row"><span class="small muted">소속</span><div class="chips">' +
-    TEAMS.map(function (t) {
-      return (
-        '<button class="chip" data-act="sfteam" data-v="' +
-        t +
-        '" aria-pressed="' +
-        (f.teams.indexOf(t) >= 0) +
-        '">' +
-        t +
-        '</button>'
-      );
-    }).join('') +
-    '</div><span class="sp"></span><label class="small"><input type="checkbox" id="sf-admin"' +
-    (f.admin ? ' checked' : '') +
-    '> 관리자</label><button class="btn" data-act="sfadd">등록</button></div></div>';
+    '"><button class="btn" data-act="sfadd">등록</button></div></div>';
   h +=
-    '<div class="card"><h3>직원 ' +
-    L.length +
-    '명</h3>' +
-    L.map(function (e) {
-      var s = S.staff[e],
-        uid = userOfEmail(e),
-        own = e === OWNER;
-      return (
-        '<div class="srow"><div class="who"><b>' +
-        esc(s.name || '(이름 없음)') +
-        (own ? ' <span class="pill ok">원제님</span>' : s.admin ? ' <span class="pill ok">관리자</span>' : '') +
-        (s.active === false ? ' <span class="pill">비활성</span>' : '') +
-        '</b><span class="small muted">' +
-        esc(e) +
-        ' · ' +
-        (uid ? '로그인 함' : '아직 로그인 안 함') +
-        '</span></div><input class="inp sm srank" data-e="' +
-        esc(e) +
-        '" maxlength="20" placeholder="직급" aria-label="' +
-        esc(s.name || e) +
-        ' 직급" value="' +
-        esc(s.rank || '') +
-        '"><div class="chips">' +
-        TEAMS.map(function (t) {
-          return (
-            '<button class="chip" data-act="steam" data-e="' +
-            esc(e) +
-            '" data-v="' +
-            t +
-            '" aria-pressed="' +
-            ((s.teams || []).indexOf(t) >= 0) +
-            '">' +
-            t +
-            '</button>'
-          );
-        }).join('') +
-        '</div>' +
-        (own
-          ? ''
-          : '<button class="btn sm ghost" data-act="sadmin" data-e="' +
-            esc(e) +
-            '">' +
-            (s.admin ? '관리자 해제' : '관리자로') +
-            '</button><button class="btn sm ghost" data-act="sactive" data-e="' +
-            esc(e) +
-            '">' +
-            (s.active === false ? '다시 허용' : '못 들어오게') +
-            '</button>') +
-        '</div>'
-      );
-    }).join('') +
-    '</div>';
+    '<div class="card"><div class="row sfhd"><h3 style="margin:0">직원</h3><input class="inp" id="sq2" type="search" placeholder="이름·Gmail·팀·직급으로 찾기" autocomplete="off" value="' +
+    esc(S.sq2 || '') +
+    '"></div><div class="chips">' +
+    [
+      ['on', '재직'],
+      ['all', '전체'],
+      ['adm', '관리자'],
+      ['gone', '퇴사'],
+    ]
+      .map(function (x) {
+        return (
+          '<button class="chip" data-act="sfl" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          (flt === x[0]) +
+          '">' +
+          x[1] +
+          ' ' +
+          cnt(x[0]) +
+          '</button>'
+        );
+      })
+      .join('') +
+    '</div><div id="slist">' +
+    (shown.length ? '' : '<p class="small muted">맞는 직원이 없어요.</p>') +
+    shown
+      .map(function (e) {
+        var s = S.staff[e],
+          uid = userOfEmail(e),
+          own = e === OWNER,
+          adm = own || s.admin,
+          gone = s.active === false;
+        return (
+          '<div class="srow s1' +
+          (gone ? ' gone' : '') +
+          '"><div class="who"><b>' +
+          esc(s.name || '(이름 없음)') +
+          '</b><span class="small muted">' +
+          esc(e) +
+          (uid ? '' : ' · 아직 로그인 안 함') +
+          '</span></div><input class="inp sm steam" data-e="' +
+          esc(e) +
+          '" maxlength="20" placeholder="팀" aria-label="' +
+          esc(s.name || e) +
+          ' 팀" value="' +
+          esc(teamOf(s)) +
+          '"><input class="inp sm srank" data-e="' +
+          esc(e) +
+          '" maxlength="20" placeholder="직급" aria-label="' +
+          esc(s.name || e) +
+          ' 직급" value="' +
+          esc(s.rank || '') +
+          '"><button class="btn sm sadm' +
+          (adm ? ' on' : ' ghost') +
+          '" data-act="sadmin" data-e="' +
+          esc(e) +
+          '" aria-pressed="' +
+          !!adm +
+          '"' +
+          (own ? ' disabled title="원제님은 늘 관리자예요"' : '') +
+          '>관리자</button><button class="btn sm ghost' +
+          (gone ? ' on' : '') +
+          '" data-act="sactive" data-e="' +
+          esc(e) +
+          '"' +
+          (own ? ' disabled' : '') +
+          '>' +
+          (gone ? '복직' : '퇴사') +
+          '</button></div>'
+        );
+      })
+      .join('') +
+    '</div></div>';
   return h + '</div>';
 }
 function chAdminHTML() {
@@ -214,13 +260,10 @@ function adminAct(a, b) {
     render();
     return true;
   }
-  if (a === 'sfteam') {
-    keepSf();
-    var T = S.sf.teams,
-      i = T.indexOf(v);
-    i >= 0 ? T.splice(i, 1) : T.push(v);
+  if (a === 'sfl') {
+    S.sfl = v;
     render();
-    return;
+    return true;
   }
   if (a === 'sfadd') {
     keepSf();
@@ -238,16 +281,14 @@ function adminAct(a, b) {
         rank: String(f.rank || '')
           .trim()
           .slice(0, 20),
-        teams: TEAMS.filter(function (t) {
-          return f.teams.indexOf(t) >= 0;
-        }),
-        admin: !!f.admin,
+        teams: teamsFrom(f.team),
+        admin: false,
         active: true,
         at: FV.serverTimestamp(),
       })
       .then(
         function () {
-          S.sf = { teams: [] };
+          S.sf = {};
           toast(f.name.trim() + '님을 등록했어요');
           render();
         },
@@ -257,24 +298,8 @@ function adminAct(a, b) {
       );
     return;
   }
-  if (a === 'steam') {
-    var s = S.staff[e],
-      T2 = (s.teams || []).slice(),
-      j = T2.indexOf(v);
-    j >= 0 ? T2.splice(j, 1) : T2.push(v);
-    db.collection('staff')
-      .doc(e)
-      .update({
-        teams: TEAMS.filter(function (t) {
-          return T2.indexOf(t) >= 0;
-        }),
-      })
-      .catch(function (x) {
-        toast(errMsg(x));
-      });
-    return;
-  }
   if (a === 'sadmin') {
+    if (e === OWNER) return;
     db.collection('staff')
       .doc(e)
       .update({ admin: !S.staff[e].admin })
@@ -290,7 +315,7 @@ function adminAct(a, b) {
       .update({ active: on })
       .then(
         function () {
-          toast(on ? '다시 들어올 수 있어요' : '이제 이 계정은 못 들어와요');
+          toast(on ? '복직 처리했어요 · 다시 들어올 수 있어요' : '퇴사 처리했어요 · 이제 이 계정은 못 들어와요');
         },
         function (x) {
           toast(errMsg(x));
@@ -309,23 +334,6 @@ function adminAct(a, b) {
     var M = S.cf.mem,
       k = M.indexOf(v);
     k >= 0 ? M.splice(k, 1) : M.push(v);
-    render();
-    return;
-  }
-  if (a === 'cfteam') {
-    keepCf();
-    var M2 = S.cf.mem,
-      add = Object.keys(S.staff).filter(function (x) {
-        return S.staff[x].active !== false && (S.staff[x].teams || []).indexOf(v) >= 0;
-      }),
-      allIn = add.every(function (x) {
-        return M2.indexOf(x) >= 0;
-      });
-    add.forEach(function (x) {
-      var q = M2.indexOf(x);
-      if (allIn && q >= 0 && x !== S.email) M2.splice(q, 1);
-      else if (!allIn && q < 0) M2.push(x);
-    });
     render();
     return;
   }
@@ -487,11 +495,7 @@ function csetHTML() {
     h += '<div class="card"><h3>' + (proj ? '참여 인원' : '멤버') + ' ' + f.mem.length + '명</h3>';
     if (ed)
       h +=
-        '<div class="row"><span class="small muted">팀 한 번에</span><div class="chips">' +
-        TEAMS.map(function (t) {
-          return '<button class="chip" data-act="cfteam" data-v="' + t + '">' + t + '</button>';
-        }).join('') +
-        '</div></div><div class="chips">' +
+        '<div class="chips">' +
         act
           .map(function (e) {
             return (
@@ -621,16 +625,45 @@ function csBack() {
   render();
 }
 function keepSf() {
-  var f = S.sf || (S.sf = { teams: [] });
-  ['name', 'email', 'rank'].forEach(function (k) {
+  var f = S.sf || (S.sf = {});
+  ['name', 'email', 'team', 'rank'].forEach(function (k) {
     var x = document.getElementById('sf-' + k);
     if (x) f[k] = x.value;
   });
-  var ad = document.getElementById('sf-admin');
-  if (ad) f.admin = ad.checked;
+  var q = document.getElementById('sq2');
+  if (q) S.sq2 = q.value;
 }
 
 /* 직급: 칸에서 나오면(또는 Enter) 저장 */
+/* 직원 찾기: 적는 대로 목록만 거르기 (입력칸은 그대로 · 한글 입력이 끊기지 않게) */
+document.addEventListener('input', function (ev) {
+  if (ev.target.id !== 'sq2') return;
+  S.sq2 = ev.target.value;
+  if (ev.isComposing) return;
+  render();
+});
+document.addEventListener('compositionend', function (ev) {
+  if (ev.target.id === 'sq2') render();
+});
+/* 팀: 칸에서 나오면(또는 Enter) 저장 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t.classList || !t.classList.contains('steam') || !isAdmin()) return;
+  var e = t.getAttribute('data-e'),
+    nt = teamsFrom(t.value);
+  if (!S.staff[e] || teamOf(S.staff[e]) === nt.join(', ')) return;
+  db.collection('staff')
+    .doc(e)
+    .update({ teams: nt })
+    .then(
+      function () {
+        toast((S.staff[e].name || e) + '님 팀을 저장했어요');
+      },
+      function (x) {
+        toast(errMsg(x));
+      },
+    );
+});
 document.addEventListener('change', function (ev) {
   var t = ev.target;
   if (!t.classList || !t.classList.contains('srank') || !isAdmin()) return;

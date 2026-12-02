@@ -6875,3 +6875,69 @@ details.rhelp[open] {
   min-height: 44px;
   padding: 0 16px;
 }
+
+/* 관리 → 직원: 등록 한 줄 · 찾기 · 직원마다 한 줄 (원제님 2026-12-02 · 줄이 두꺼워지지 않게) */
+.sfrow .inp {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.sfrow #sf-email {
+  flex: 2 1 160px;
+}
+.sfhd {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.sfhd #sq2 {
+  flex: 1;
+  min-width: 0;
+}
+.srow.s1 {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 0;
+}
+.srow.s1 .who {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.srow.s1 .who b,
+.srow.s1 .who .small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srow.s1 .srank,
+.srow.s1 .steam {
+  width: 96px;
+  flex: 0 0 96px;
+  padding: 7px 8px;
+  font-size: 14px;
+}
+.srow.s1 .btn.sm {
+  flex: none;
+  min-height: 44px;
+}
+.srow.s1 .sadm.on {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.srow.s1 .sadm.on:disabled {
+  opacity: 1;
+}
+.srow.s1.gone .who b {
+  color: var(--muted);
+}
+@media (max-width: 899px) {
+  .srow.s1 .srank,
+  .srow.s1 .steam {
+    width: 60px;
+    flex-basis: 60px;
+    padding: 7px 6px;
+  }
+  .srow.s1 .btn.sm {
+    padding: 0 8px;
+  }
+}

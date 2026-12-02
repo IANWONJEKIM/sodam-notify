@@ -145,6 +145,8 @@ var CK = [
   'br-q',
   'fw-note',
   'sq',
+  'sq2',
+  'sf-team',
   'sf-name',
   'sf-email',
   'sf-rank',
