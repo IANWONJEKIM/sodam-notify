@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // 새 앱 소스는 web/, 빌드 결과는 dist/app/ (GitHub Pages에서 /sodam-notify/app/ 으로 나가요).
-// 앱은 지금처럼 ../config.js, ../icon-*.png (저장소 맨 위 파일)을 같이 써요.
+// 앱은 ../config.js (저장소 맨 위 파일)를 같이 써요.
 const ROOT_FILES = /^\/(config\.js|manifest\.json|icon-\d+\.png)$/;
 const TYPES = { js: 'text/javascript', json: 'application/json', png: 'image/png' };
 

@@ -1,5 +1,5 @@
 # main에 올리면: 보안 규칙 테스트 → 새 앱 빌드 → GitHub Pages 배포
-# 사이트 구성: 맨 위 = 지금 쓰는 알림 앱(그대로 복사), /app/ = 새 앱(빌드 결과)
+# 사이트 구성: 맨 위 = 새 앱으로 넘기는 index.html · 예전 알림 끄는 firebase-messaging-sw.js · config.js, /app/ = 새 앱(빌드 결과)
 name: 배포
 
 on:
@@ -36,7 +36,7 @@ jobs:
       - name: 사이트 파일 모으기
         run: |
           mkdir -p _site
-          cp index.html firebase-messaging-sw.js config.js manifest.json icon-*.png _site/
+          cp index.html firebase-messaging-sw.js config.js _site/
           cp -r dist/app _site/app
       - uses: actions/upload-pages-artifact@v3
         with:

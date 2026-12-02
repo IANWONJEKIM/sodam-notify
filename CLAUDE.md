@@ -7,7 +7,7 @@
 슬랙 같은 대화 앱을 뼈대로 만들고, 지금 claude.ai 아티팩트로 흩어져 있는 매장 운영 도구(워크툴, 근무표, 대시보드, 정산 등)를 하나씩 이 앱 안으로 옮겨요. **BASE CAMP는 옮기지 않아요**(앱 첫 화면이 그 역할). 앱 밖 링크용 '바로가기' 정도만 둬요.
 
 ## 저장소 구조
-- `/` (index.html, firebase-messaging-sw.js, config.js, manifest.json, icon-*.png): **지금 직원들이 쓰는 '소담상회' 알림 앱(PWA)**. 이름 + 연락처 뒷번호 로그인 → Apps Script(`config.gasUrl`)가 FCM 토큰을 구글 시트에 저장. 아이콘으로 열면 BASE CAMP로 이동, 알림을 누르면 `?go=탭`으로 워크툴의 해당 탭을 열어요. **새 앱이 완성될 때까지 건드리지 말 것.**
+- `/`: 예전 '소담상회' 알림 앱은 정리했어요(원제님 2026-12-02). 남은 것 = `index.html`(새 앱 /app/ 으로 넘김) · `firebase-messaging-sw.js`(예전 앱을 깐 휴대폰에서 스스로 꺼지는 파일) · `config.js`(새 앱이 같이 쓰는 Firebase 설정). 예전 Apps Script 의 팀별 알림 트리거는 원제님이 직접 꺼야 해요.
 - `web/`: **새 올인원 앱 소스 (개발 중)**. Vite + 바닐라 JS 모듈, Firebase compat SDK 10.12.2(npm). 실행 중에 `../config.js`(SODAM_CFG)와 `../icon-*.png`를 같이 써요.
   - `web/src/`: `main.js`(시작) · `firebase.js`(연결, 에뮬레이터 전환) · `state.js`(상태 S, 구독 해제 LS) · `util.js` · `auth.js` · `data.js`(구독) · `conv.js`(대화·스레드 열기) · `messages.js`(보내기·반응·수정/삭제) · `tasks.js` · `unread.js` · `mention.js` · `admin.js`(관리·새 DM·채널 설정) · `events.js`(클릭·키 입력) · `ui/`(그리기) · `style.css`
   - 빌드 결과는 `dist/app/` → 사이트의 `/app/`. 저장소에는 빌드 결과를 넣지 않아요.
@@ -129,6 +129,7 @@
 
 ### 4. 마무리 — 맨 마지막
 - 직원 등록 일괄 가져오기 — 원제님이 직접 넣기로(2026-12-01)
+- ✅ 예전 루트 알림 앱 정리(2026-12-02, 원제님) · 2026-12-03부터 새 앱만 씀
 - ~~루트 아이콘 전환~~ → 하지 않기로(원제님 2026-12-01): 직원 모두 새 앱(https://ianwonjekim.github.io/sodam-notify/app/)을 새로 설치. 원제님이 링크·설치법·사용법을 따로 공지. 루트의 예전 알림 앱은 그대로 둠(나중에 정리).
 
 ### 5. 매장 도구 옮기기 — 2단계 다음 (자리는 탭으로 이미 만들어 둠)
