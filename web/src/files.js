@@ -315,13 +315,6 @@ function removePend(w, id) {
 }
 /* 보내기 직전: 다 올라갔으면 메시지에 넣을 목록, 아니면 null */
 /* 보내기 눌렀을 때: 아직 올리는 중이면 기다리라고 알려요 */
-function ready(w) {
-  if (busy(w)) {
-    toast('사진·파일을 올리는 중이에요. 잠시만요');
-    return false;
-  }
-  return true;
-}
 function takeFiles(w) {
   var L = pend(w);
   if (!L.length) return [];
@@ -429,7 +422,6 @@ export {
   queueSend,
   localUrl,
   openPicker,
-  ready,
   addFiles,
   removePend,
   takeFiles,

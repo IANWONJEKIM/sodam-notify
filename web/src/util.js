@@ -1,7 +1,6 @@
 /* 기본 값과 작은 도구 */
 
 var OWNER = 'wonjea47@gmail.com';
-var TEAMS = ['MANAGER', 'MD', 'OPERATION', 'VMD', 'PT'];
 var EMO = [
     ['like', '👍'],
     ['heart', '❤️'],
@@ -132,7 +131,6 @@ export {
   today,
   md,
   OWNER,
-  TEAMS,
   EMO,
   EMOM,
   WD,

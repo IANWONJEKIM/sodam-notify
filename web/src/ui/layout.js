@@ -315,13 +315,6 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
   if (v.k === 'todo') return todoHTML();
-  if (v.k === 'cal_old')
-    return (
-      '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
-      ic('back') +
-      '</button><h2>📅 캘린더</h2></div>' +
-      '<div class="page"><div class="card"><h3>준비 중이에요</h3><p class="muted" style="margin:0">직원별 근무·휴무와 매장 이벤트를 달력으로 보는 화면이 들어올 자리예요.</p></div></div>'
-    );
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,
     ph =

@@ -40,9 +40,6 @@ function saveSide(next) {
 function isMuted(k) {
   return side().mute.indexOf(k) >= 0;
 }
-function isFav(k) {
-  return side().fav.indexOf(k) >= 0;
-}
 function secOf(k, s) {
   s = s || side();
   for (var i = 0; i < s.secs.length; i++) if (s.secs[i].keys.indexOf(k) >= 0) return s.secs[i].id;
@@ -189,7 +186,6 @@ export {
   isClosed,
   side,
   isMuted,
-  isFav,
   secOf,
   toggleFav,
   toggleMute,

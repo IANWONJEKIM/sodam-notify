@@ -754,8 +754,5 @@ function wfActs(a, b, id, v) {
   render();
   return true;
 }
-function isWfView() {
-  return S.view && S.view.k === 'wfed' && isAdmin();
-}
 
-export { startWf, wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML, wfActs, isWfView };
+export { startWf, wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML, wfActs };

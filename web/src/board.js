@@ -3241,10 +3241,5 @@ document.addEventListener('change', function (ev) {
   render();
 });
 /* 링크(#board)로 들어올 때 */
-function boardGo(sub) {
-  S.tab = 'board';
-  B.v = MENU.some((m) => m[0] === sub) ? sub : 'home';
-  S.tpane = 'conv';
-}
 
-export { boardHTML, boardSide, boardActs, startBoard, boardGo };
+export { boardHTML, boardSide, boardActs, startBoard };
