@@ -51,45 +51,9 @@ function cleave(id) {
 }
 /* 처음 한 번: 공개 채널 전부에 들어가요 (지금까지처럼 다 보이게). 그 뒤엔 직접 들어가고 나가요 */
 var tried = ''; /* 이번 접속에서 시도한 계정 (계정을 바꾸면 다시) */
-/* 새로 생긴 공개 채널에도 자동으로 들어가요 ('채널 찾아보기'를 뺐어서 · 원제님 2026-12-02)
-   users/{uid}.chSeen = 이미 본(들어갔거나 스스로 나간) 공개 채널 → 여기 없는 채널만 새로 넣어요 (나간 채널은 다시 안 넣어요) */
-var seenTry = {};
-function pubIds() {
-  return S.channels
-    .filter(function (c) {
-      return !c.priv && c.kind !== 'proj';
-    })
-    .map(function (c) {
-      return c.id;
-    });
-}
-function joinNew(me) {
-  var all = pubIds();
-  if (!all.length) return;
-  var ref = db.collection('users').doc(S.u.uid);
-  /* 예전 계정: 지금 있는 공개 채널은 '본 것'으로만 적어요 (그동안 스스로 나간 채널에 다시 넣지 않게) */
-  if (!Array.isArray(me.chSeen)) {
-    if (seenTry._init === S.u.uid) return;
-    seenTry._init = S.u.uid;
-    ref.set({ chSeen: all }, { merge: true }).catch(function () {});
-    return;
-  }
-  var add = all.filter(function (id) {
-    return me.chSeen.indexOf(id) < 0 && !seenTry[S.u.uid + id];
-  });
-  if (!add.length) return;
-  var b = db.batch();
-  add.forEach(function (id) {
-    seenTry[S.u.uid + id] = 1;
-    var c = chan(id);
-    if (c && !joined(c)) b.update(db.collection('channels').doc(id), { mem: FV.arrayUnion(S.email) });
-  });
-  b.set(ref, { chSeen: FV.arrayUnion.apply(null, add) }, { merge: true });
-  b.commit().catch(function () {});
-}
+/* 새로 생긴 공개 채널은 서버(onChannelCreated)가 만들 때 재직 직원 모두를 넣어요 (원제님 2026-12-02) */
 function autoJoin() {
   var me = S.u && S.users[S.u.uid];
-  if (me && me.chInit && S.loaded.ch) return joinNew(me);
   if (!me || me.chInit || !S.loaded.ch || tried === S.u.uid) return;
   var L = S.channels.filter(function (c) {
     return !c.priv && c.kind !== 'proj' && !joined(c);
@@ -106,7 +70,7 @@ function autoJoin() {
   L.forEach(function (c) {
     b.update(db.collection('channels').doc(c.id), { mem: FV.arrayUnion(S.email) });
   });
-  b.set(db.collection('users').doc(S.u.uid), { chInit: true, chSeen: pubIds() }, { merge: true });
+  b.set(db.collection('users').doc(S.u.uid), { chInit: true }, { merge: true });
   /* 실패하면 이번 접속에선 다시 시도하지 않아요 (다음에 열 때 다시) */
   b.commit().catch(function () {});
 }

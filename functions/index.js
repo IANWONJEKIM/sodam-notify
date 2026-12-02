@@ -620,6 +620,19 @@ export const onMsgReact = onDocumentUpdated('channels/{cid}/msgs/{mid}', async (
     }
   }
 });
+/* 공개 채널이 생기면 재직 중인 직원 모두를 바로 멤버로 (원제님 2026-12-02 · '채널 찾아보기'를 뺐어서)
+   만들자마자 멤버 수가 맞고 첫 글부터 모두에게 알림이 가요. 비공개 채널·프로젝트는 고른 사람만 */
+export const onChannelCreated = onDocumentCreated('channels/{cid}', async (ev) => {
+  const c = ev.data && ev.data.data();
+  if (!c || c.priv === true || c.kind === 'proj') return;
+  const s = await db.collection('staff').get();
+  const all = s.docs.filter((d) => d.data().active !== false).map((d) => d.id.toLowerCase());
+  if (all.indexOf('wonjea47@gmail.com') < 0) all.push('wonjea47@gmail.com');
+  const add = all.filter((e) => (c.mem || []).indexOf(e) < 0);
+  if (!add.length) return;
+  await ev.data.ref.update({ mem: FieldValue.arrayUnion(...add) });
+  logger.info('공개 채널 전원 입장', { cid: ev.params.cid, n: add.length });
+});
 export const onChannelJoin = onDocumentUpdated('channels/{cid}', async (ev) => {
   const a = ev.data.before.data() || {},
     b = ev.data.after.data() || {};
