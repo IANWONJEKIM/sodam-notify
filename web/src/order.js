@@ -9,7 +9,7 @@
 import { S, isAdmin, nameOf } from './state.js';
 import { esc, toast, errMsg } from './util.js';
 import { dcol } from './store.js';
-import { db } from './firebase.js';
+import { db, FV } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { invItems, findItem } from './stock.js';
@@ -275,6 +275,7 @@ function reqCard(r) {
         esc(l.n) +
         (l.x ? ' <small class="warnt">목록에 없음</small>' : '') +
         (l.br ? ' <small class="muted">' + esc(l.br) + '</small>' : '') +
+        (l.po && r.st !== 'ordered' ? ' <small class="okt">✓ 발주됨</small>' : '') +
         '</span><b' +
         (ch ? ' class="warnt"' : '') +
         '>' +
@@ -331,6 +332,13 @@ function reqCard(r) {
       '">발주 불가</button>';
   if (od && r.st === 'rejected')
     b += '<button class="btn sm ghost" data-act="orundo" data-v="' + r.id + '">발주 불가 취소</button>';
+  if (od && r.st === 'ordered')
+    b +=
+      '<button class="btn sm ghost" data-act="oordx" data-v="' +
+      r.id +
+      '">' +
+      (O.ordx === r.id ? '정말 취소 (발주 전으로)' : '발주 완료 취소') +
+      '</button>';
   if (mine && live) b += '<button class="btn sm ghost" data-act="oedit" data-v="' + r.id + '">요청 수정</button>';
   if ((mine || od) && live)
     b +=
@@ -807,8 +815,8 @@ function poLines(U) {
   }
   return out;
 }
-/* 이 발주서에 담긴 요청 미리 고르기 (바코드·상품명·브랜드가 겹치는 것) */
-function autoReqs(U, L) {
+/* 발주서 줄과 겹치는지 보는 도구 (바코드·상품명·브랜드) */
+function hitter(U, L) {
   var bs = {},
     ns = {},
     ms = {};
@@ -818,13 +826,30 @@ function autoReqs(U, L) {
     if (l.m) ms[nn(l.m)] = 1;
   });
   if (U.vendor) ms[nn(U.vendor)] = 1;
+  return (l) => !!((l.b && bs[l.b]) || ns[nn(l.n)] || (l.br && ms[nn(l.br)]));
+}
+/* 이 발주서에 담긴 요청 미리 고르기 (바코드·상품명·브랜드가 겹치는 것) */
+function autoReqs(U, L) {
+  var hit = hitter(U, L);
   return openReqs()
-    .filter(
-      (r) =>
-        (!r.ch || !U.ch || r.ch === U.ch) &&
-        (r.lines || []).some((l) => (l.b && bs[l.b]) || ns[nn(l.n)] || (l.br && ms[nn(l.br)])),
-    )
+    .filter((r) => (!r.ch || !U.ch || r.ch === U.ch) && (r.lines || []).some((l) => !l.po && hit(l)))
     .map((r) => r.id);
+}
+/* 요청 줄에서 이 발주서 표시 빼기 · 발주 완료였으면 그 전 상태로 (발주서 지우기·발주 완료 취소) */
+function unorder(r, poId) {
+  var o = {
+    lines: (r.lines || []).map(function (l) {
+      if (!l.po || (poId && l.po !== poId)) return l;
+      var c = Object.assign({}, l);
+      delete c.po;
+      return c;
+    }),
+  };
+  if (r.st === 'ordered' && (!poId || r.poId === poId)) {
+    o.st = r.chkBy ? 'checked' : 'open';
+    ['poId', 'poTitle', 'ordMemo', 'ordBy', 'ordAt'].forEach((k) => (o[k] = FV.delete()));
+  }
+  return o;
 }
 function upFormHTML(f) {
   var U = f.U,
@@ -1068,17 +1093,29 @@ function upSave(btn) {
     by: S.u.uid,
     at: t,
   });
+  /* 고른 요청: 이 발주서와 겹치는 줄만 '발주됨(po)' 표시 · 모든 줄이 발주됐을 때만 요청이 '발주 완료'
+     (겹치는 줄이 하나도 없는데 직접 고른 요청이면 요청 전체를 이 발주서로 봐요) */
+  var hit = hitter(U, L),
+    nAll = 0,
+    nPart = 0;
   (U.reqs || []).forEach(function (id) {
     var r = (O.req || []).filter((x) => x.id === id)[0];
     if (!r || r.st === 'ordered' || r.st === 'rejected') return;
-    var o = {
-      st: 'ordered',
-      poId: ref.id,
-      poTitle: title,
-      ordMemo: (U.memo || '').trim().slice(0, 300),
-      ordBy: S.u.uid,
-      ordAt: t,
-    };
+    var any = (r.lines || []).some((l) => !l.po && hit(l)),
+      lines = (r.lines || []).map((l) => (!l.po && (!any || hit(l)) ? Object.assign({}, l, { po: ref.id }) : l)),
+      done = lines.every((l) => l.po),
+      o = { lines: lines };
+    if (done) {
+      nAll++;
+      Object.assign(o, {
+        st: 'ordered',
+        poId: ref.id,
+        poTitle: title,
+        ordMemo: (U.memo || '').trim().slice(0, 300),
+        ordBy: S.u.uid,
+        ordAt: t,
+      });
+    } else nPart++;
     if (!r.chkBy) {
       o.chkBy = S.u.uid;
       o.chkAt = t;
@@ -1088,7 +1125,10 @@ function upSave(btn) {
   b.commit().then(
     function () {
       toast(
-        '발주서를 올렸어요 · ' + title + ((U.reqs || []).length ? ' · 요청 ' + U.reqs.length + '건 발주 완료' : ''),
+        '발주서를 올렸어요 · ' +
+          title +
+          (nAll ? ' · 요청 ' + nAll + '건 발주 완료' : '') +
+          (nPart ? ' · ' + nPart + '건은 일부만 (나머지 상품은 요청에 남아요)' : ''),
       );
       upNext();
     },
@@ -1321,20 +1361,41 @@ function orderActs(a, b, id, v) {
     render();
     return true;
   }
+  /* 발주 완료 취소 (잘못 올렸을 때): 두 번 눌러요 → 발주 전 상태로 */
+  if (a === 'oordx') {
+    var rx = (O.req || []).filter((x) => x.id === v)[0];
+    if (!rx) return true;
+    if (O.ordx !== v) {
+      O.ordx = v;
+      render();
+      return true;
+    }
+    O.ordx = null;
+    dcol('oreq')
+      .doc(v)
+      .update(unorder(rx, rx.poId || ''))
+      .then(() => toast('발주 완료를 취소했어요 · 다시 발주 요청에 보여요'), fail);
+    return true;
+  }
   if (a === 'opodel') {
     if (!O.poDel) {
       O.poDel = true;
       render();
       return true;
     }
-    dcol('po')
-      .doc(O.poSel)
-      .delete()
-      .then(function () {
-        O.poSel = null;
-        toast('발주서를 지웠어요');
-        render();
-      }, fail);
+    /* 이 발주서로 '발주됨' 표시된 요청은 되돌려요 (요청이 사라지지 않게) */
+    var pid = O.poSel,
+      bd = db.batch();
+    bd.delete(dcol('po').doc(pid));
+    (O.req || []).forEach(function (r) {
+      if (r.poId === pid || (r.lines || []).some((l) => l.po === pid))
+        bd.update(dcol('oreq').doc(r.id), unorder(r, pid));
+    });
+    bd.commit().then(function () {
+      O.poSel = null;
+      toast('발주서를 지웠어요');
+      render();
+    }, fail);
     return true;
   }
   if (a === 'uch') {

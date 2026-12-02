@@ -9,7 +9,7 @@
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
 import { S } from './state.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, safeUrl, toast, errMsg } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
@@ -378,6 +378,7 @@ function cur() {
   if (!p) return null;
   if (!R.pol || R.polId !== p.id || (!R.dirty && R.polAt !== (p.updatedAt || p.at))) {
     R.pol = JSON.parse(JSON.stringify(p.lines || []));
+    R.base = JSON.parse(JSON.stringify(p.lines || [])); /* 서버에서 받은 그대로 (내가 바꾼 줄 찾기용) */
     R.polId = p.id;
     R.polAt = p.updatedAt || p.at;
   }
@@ -494,9 +495,9 @@ function lineHTML(p, l, i, edit) {
     '">' +
     (l.img
       ? '<a class="rimg" href="' +
-        esc(l.img) +
+        safeUrl(l.img) +
         '" target="_blank" rel="noopener"><img src="' +
-        esc(l.img) +
+        safeUrl(l.img) +
         '" alt="" loading="lazy"></a>'
       : '<span class="rimg none"></span>') +
     '<div class="rlb"><b>' +
@@ -569,18 +570,52 @@ function dirty() {
   clearTimeout(saveT);
   saveT = setTimeout(save, 900);
 }
+/* 저장: 내가 바꾼 줄만 서버 것에 합쳐요 (두 사람이 같은 발주서를 나눠 검수해도 서로 지우지 않게)
+   상태는 '검수 전(open)'일 때만 '검수 중'으로 바꾸고, 그 밖에는 건드리지 않아요 */
 function save() {
   if (!R.dirty || !R.polId) return Promise.resolve();
   R.dirty = false;
-  var p = find(pos(), R.polId),
+  var id = R.polId,
+    mine = JSON.parse(JSON.stringify(R.pol)),
+    base = R.base || [],
+    pol = R.pol,
     t = Date.now(),
-    e = document.getElementById('rsave');
+    e = document.getElementById('rsave'),
+    chg = [];
+  mine.forEach(function (l, i) {
+    if (JSON.stringify(l) !== JSON.stringify(base[i])) chg.push(i);
+  });
   if (e) e.textContent = '저장 중…';
-  return dcol('po')
-    .doc(R.polId)
-    .update({ lines: R.pol, st: p && p.st === 'open' ? 'checking' : (p && p.st) || 'checking', updatedAt: t })
+  var ref = dcol('po').doc(id),
+    merged = null;
+  return db
+    .runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) {
+        if (!d.exists) throw new Error('발주서가 지워졌어요');
+        var o = d.data(),
+          L = (o.lines || []).slice();
+        chg.forEach(function (i) {
+          /* 원래 있던 줄은 그 자리에, 검수 중에 더한 상품(발주에 없던 것)은 맨 뒤에 */
+          if (i < base.length) {
+            if (i < L.length) L[i] = mine[i];
+          } else L.push(mine[i]);
+        });
+        merged = L;
+        var up = { lines: L, updatedAt: t };
+        if (o.st === 'open') up.st = 'checking';
+        tx.update(ref, up);
+      });
+    })
     .then(
       function () {
+        /* 저장하는 사이 내가 더 고치지 않은 줄은 서버(다른 사람 것 포함) 값으로 */
+        if (R.polId === id && R.pol === pol && JSON.stringify(R.pol) === JSON.stringify(mine))
+          R.pol = JSON.parse(JSON.stringify(merged));
+        else if (R.polId === id && R.pol === pol)
+          merged.forEach(function (l, i) {
+            if (JSON.stringify(R.pol[i]) === JSON.stringify(mine[i])) R.pol[i] = JSON.parse(JSON.stringify(l));
+          });
+        if (R.polId === id) R.base = JSON.parse(JSON.stringify(merged));
         R.polAt = t;
         var e2 = document.getElementById('rsave');
         if (e2) e2.textContent = R.dirty ? '저장 대기' : '저장됨';
@@ -698,7 +733,7 @@ function issHTML() {
           (x.res ? '<span class="onote ok">조치 · ' + esc(x.res) + '</span>' : '') +
           ((x.ph || []).length
             ? '<span class="rths">' +
-              x.ph.map((f) => '<img src="' + esc(f.u) + '" alt="" loading="lazy">').join('') +
+              x.ph.map((f) => '<img src="' + safeUrl(f.u) + '" alt="" loading="lazy">').join('') +
               '</span>'
             : '') +
           '</button>'
@@ -747,7 +782,7 @@ function lossHTML() {
         '</span></span>' +
         ((r.ph || []).length
           ? '<span class="rths">' +
-            r.ph.map((f) => '<img src="' + esc(f.u) + '" alt="" loading="lazy">').join('') +
+            r.ph.map((f) => '<img src="' + safeUrl(f.u) + '" alt="" loading="lazy">').join('') +
             '</span>'
           : '') +
         '</button>' +
@@ -770,9 +805,9 @@ function phHTML(f) {
       .map(
         (x, i) =>
           '<span class="rphi"><a href="' +
-          esc(x.u) +
+          safeUrl(x.u) +
           '" target="_blank" rel="noopener"><img src="' +
-          esc(x.u) +
+          safeUrl(x.u) +
           '" alt="사진 ' +
           (i + 1) +
           '"></a><button class="ib" data-act="rphrm" data-v="' +

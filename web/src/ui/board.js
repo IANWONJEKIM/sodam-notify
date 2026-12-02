@@ -1,7 +1,7 @@
 /* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 상세
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
-import { esc, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
+import { esc, num, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, sname, narrow, S } from '../state.js';
 import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
@@ -28,19 +28,20 @@ function late(due, done) {
   return !!due && !done && due < today();
 }
 function stPill(st) {
+  if (!STL[st]) st = 'req';
   return '<span class="st st-' + st + '">' + STL[st] + '</span>';
 }
 function priTag(p) {
-  p = p || 'mid';
+  p = PRL[p] ? p : 'mid';
   return '<span class="pri pri-' + p + '">' + PRL[p] + '</span>';
 }
 function progBar(t) {
-  var p = progOf(t);
+  var p = num(progOf(t));
   return (
     '<span class="pg"><span class="pgb"><i style="width:' +
     p +
     '%"></i></span><span class="pgn">' +
-    (t.subN > 0 ? (t.subD || 0) + '/' + t.subN : p + '%') +
+    (t.subN > 0 ? num(t.subD) + '/' + num(t.subN) : p + '%') +
     '</span></span>'
   );
 }
@@ -156,7 +157,7 @@ function rowHTML(t) {
     '"><span class="tt">' +
     esc(t.title) +
     '</span>' +
-    (t.cc ? '<span class="cc">' + ic('reply') + t.cc + '</span>' : '') +
+    (t.cc ? '<span class="cc">' + ic('reply') + num(t.cc) + '</span>' : '') +
     '</button>' +
     stPill(st) +
     priTag(t.pri) +
@@ -325,7 +326,7 @@ function taskHTML() {
     '</dd></dl>';
   h +=
     '<div class="tsec"><p class="lbl">세부업무 ' +
-    (t.subN ? (t.subD || 0) + '/' + t.subN : '') +
+    (t.subN ? num(t.subD) + '/' + num(t.subN) : '') +
     '</p><div class="sbl">' +
     subsHTML(t, false) +
     '</div></div>';

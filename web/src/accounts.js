@@ -84,5 +84,6 @@ function afterLogout() {
   forget(APP_NAME);
   var L = accounts();
   if (L.length) go(L[0].app);
+  /* 남은 계정이 없어도 새로 열어요 (앞 사람의 검색 기록·화면 상태가 남지 않게) */ else location.reload();
 }
 export { accounts, remember, forget, others, go, addAccount, afterLogout, sameEmail, openFor, checkUrlUser };

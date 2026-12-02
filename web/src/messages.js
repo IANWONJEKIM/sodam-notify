@@ -84,7 +84,11 @@ function send(text, which, files, ctx) {
     .add(m)
     .then(function (r) {
       if (S.view === v) actMention(m.men, r.id, '', text);
-      return ref.update({ last: { text: lastText.slice(0, 80), by: S.u.uid }, lastAt: FV.serverTimestamp() });
+      /* 채널 문서는 관리자도 읽어서 채널엔 글을 남기지 않아요 (DM 만) */
+      return ref.update({
+        last: v.k === 'c' ? { by: S.u.uid } : { text: lastText.slice(0, 80), by: S.u.uid },
+        lastAt: FV.serverTimestamp(),
+      });
     })
     .catch(function (e) {
       toast('보내지 못했어요 · ' + errMsg(e));
@@ -105,6 +109,8 @@ function react(id, rid, key) {
     has = ((list.re || {})[key] || []).indexOf(S.u.uid) >= 0,
     up = {};
   up['re.' + key] = has ? FV.arrayRemove(S.u.uid) : FV.arrayUnion(S.u.uid);
+  /* 어느 이모지를 바꿨는지 (규칙이 '나만 넣고 뺐는지' 확인할 때 써요) */
+  up.rk = key;
   msgRef(id, rid)
     .update(up)
     .then(function () {

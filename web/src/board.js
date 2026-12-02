@@ -3128,7 +3128,8 @@ function saveKPI(btn) {
   dref('kpi/' + mon)
     .set(
       { t: t, at: new Date().toISOString(), auto: (KPI[mon] && KPI[mon].auto) || ruleLevel(mon).lv },
-      { merge: true },
+      /* t 는 통째로 바꿔요 (merge 는 t 안쪽까지 합쳐서, 비운 칸이 자동으로 안 돌아가요) · 나머지 칸(fin 등)은 그대로 */
+      { mergeFields: ['t', 'at', 'auto'] },
     )
     .then(
       () => toast(+mon.slice(5) + '월 목표를 저장했어요'),

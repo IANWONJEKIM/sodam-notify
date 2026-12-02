@@ -241,7 +241,8 @@ async function claim(ref, from, to) {
   });
 }
 async function canSee(uid, email, k, cid) {
-  if (!email) return null;
+  /* 대화 id 모양 확인 ('/' 가 들어가면 다른 문서를 가리킬 수 있어요) */
+  if (!email || !/^[A-Za-z0-9_-]{1,80}$/.test(String(cid || ''))) return null;
   if (email !== 'wonjea47@gmail.com') {
     const st = (await db.doc('staff/' + email).get()).data();
     if (!st || st.active === false) return null;
@@ -279,7 +280,9 @@ async function sendScheduled(ref, d) {
     mid = (await db.collection(base + '/msgs').add(m)).id;
     const n = (d.files || []).filter((f) => f.k === 'img').length;
     const last = String(d.text || '').trim() || (n ? '사진 ' + n + '장' : '파일');
-    await db.doc(base).update({ last: { text: last.slice(0, 80), by: uid }, lastAt: FieldValue.serverTimestamp() });
+    /* 채널 문서는 관리자도 읽어서, 채널엔 글을 남기지 않아요 (DM 만) */
+    const lastV = d.k === 'c' ? { by: uid } : { text: last.slice(0, 80), by: uid };
+    await db.doc(base).update({ last: lastV, lastAt: FieldValue.serverTimestamp() });
   }
   /* 나를 부른 사람의 '내 활동'에도 남겨요 (앱에서 보낼 때와 같게) */
   await Promise.all(
@@ -652,7 +655,7 @@ export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
     });
     await db
       .doc('channels/' + h.cid)
-      .update({ last: { text: text.slice(0, 80), by: 'wh_' + key.slice(0, 8) }, lastAt: FieldValue.serverTimestamp() });
+      .update({ last: { by: 'wh_' + key.slice(0, 8) }, lastAt: FieldValue.serverTimestamp() });
     return res.json({ ok: true, id: mref.id });
   } catch (e) {
     logger.error('웹훅 실패', { e: String(e) });

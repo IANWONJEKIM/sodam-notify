@@ -653,6 +653,8 @@ function msgActs(a, b, id, rid, v) {
     }
     if (narrow()) S.pane = 'list';
     render();
+    /* PC: 매장 도구 탭에서 돌아오면 보던 대화가 다시 보여요 → 그동안 온 글을 읽음으로 */
+    markRead();
     return true;
   }
   if (a === 'actf' || a === 'svf') {

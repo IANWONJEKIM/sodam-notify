@@ -90,8 +90,13 @@ function listen() {
       },
     );
 }
+/* 지금 이 대화가 화면에 보이나요? (휴대폰 목록·매장 도구 탭·다른 창이면 '읽음'으로 치지 않아요) */
+function seeing() {
+  if (document.hidden || ['stock', 'vmd', 'board'].indexOf(S.tab) >= 0) return false;
+  return !narrow() || S.pane === 'conv';
+}
 function markRead() {
-  if (!S.view || document.hidden || (S.view.k !== 'c' && S.view.k !== 'd') || S.view.tab === 'task') return;
+  if (!S.view || !seeing() || (S.view.k !== 'c' && S.view.k !== 'd') || S.view.tab === 'task') return;
   var k = convKey(),
     c = S.view.k === 'c' ? chan(S.view.id) : dm(S.view.id);
   if (c && !unread(k, c) && S.reads[k]) return;
@@ -106,7 +111,7 @@ function markRead() {
 /* 읽음 표시(카카오톡처럼): 이 대화를 어디까지 읽었는지 멤버끼리 보는 칸 */
 function writeRd() {
   var v = S.view;
-  if (!v || (v.k !== 'c' && v.k !== 'd')) return;
+  if (!v || (v.k !== 'c' && v.k !== 'd') || !seeing()) return;
   convRef(v)
     .collection('rd')
     .doc(S.u.uid)
@@ -130,7 +135,7 @@ function listenRd() {
         /* 내 칸이 없거나 마지막 메시지보다 옛날이면 (보고 있는 중이니) 지금으로 */
         var c = v.k === 'c' ? chan(v.id) : dm(v.id),
           mine = S.rd[S.u.uid] || 0;
-        if (!document.hidden && v.tab !== 'task' && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000))) writeRd();
+        if (seeing() && v.tab !== 'task' && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000))) writeRd();
         renderMsgs();
       },
       function () {},

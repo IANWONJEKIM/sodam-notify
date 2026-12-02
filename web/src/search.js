@@ -150,9 +150,15 @@ function resultsHTML() {
   }
   /* 메시지 */
   var t0 = since(f.per),
-    R = [];
+    R = [],
+    /* 지금 계정이 볼 수 있는 대화만 (캐시에 남은 다른 계정·나간 채널 글은 빼요) */
+    now = {};
+  convs().forEach(function (x) {
+    now[x.key] = 1;
+  });
   Object.keys(SR.data).forEach(function (key) {
     var c = SR.data[key];
+    if (!now[key]) return;
     if (f.cv && f.cv !== key) return;
     c.msgs.forEach(function (m) {
       if (f.from && m.uid !== f.from) return;

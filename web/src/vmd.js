@@ -8,7 +8,7 @@
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
 import { S, UN, isAdmin, narrow } from './state.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, safeUrl, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
@@ -132,7 +132,9 @@ function startVmd() {
     CU = [];
     ON = false;
     V.logs = V.req = V.cfg = null;
-    V.sales = null;
+    /* 매출도 처음부터 다시 (불러온 범위·날짜를 남겨 두면 다시 안 불러와서 '불러오는 중'에 멈춰요) */
+    V.sales = V.salesFrom = V.salesDay = null;
+    V.salesLoading = false;
   });
   CU.push(
     dcol('dplog')
@@ -185,7 +187,8 @@ function loadSales() {
   (V.logs || []).forEach(function (l) {
     if (l.date && addD(l.date, -15) < from) from = addD(l.date, -15);
   });
-  if (V.salesFrom && V.salesFrom <= from) return;
+  /* 이미 불러온 범위면 그대로 · 날짜가 바뀌면(앱을 며칠 켜 둔 경우) 다시 */
+  if (V.salesFrom && V.salesFrom <= from && V.salesDay === today()) return;
   V.salesLoading = true;
   dcol('sales')
     .where(firebase.firestore.FieldPath.documentId(), '>=', from)
@@ -203,6 +206,7 @@ function loadSales() {
         });
         V.sales = D;
         V.salesFrom = from;
+        V.salesDay = today();
         V.salesLoading = false;
         V.ver = (V.ver || 0) + 1;
         soon();
@@ -722,6 +726,8 @@ function top(title, extra) {
 }
 function vmdHTML() {
   startVmd();
+  /* 날짜가 바뀌었으면 매출을 다시 (앱을 켜 둔 채 다음 날 열었을 때) */
+  if (V.logs && V.salesDay && V.salesDay !== today()) loadSales();
   var body;
   if (V.f)
     return (
@@ -946,9 +952,9 @@ function thumbs(l) {
   if (!a && !b) return '';
   return (
     '<span class="vths">' +
-    (b ? '<img src="' + esc(b.u) + '" alt="전" loading="lazy">' : '') +
+    (b ? '<img src="' + safeUrl(b.u) + '" alt="전" loading="lazy">' : '') +
     (b && a ? '<i>→</i>' : '') +
-    (a ? '<img src="' + esc(a.u) + '" alt="후" loading="lazy">' : '') +
+    (a ? '<img src="' + safeUrl(a.u) + '" alt="후" loading="lazy">' : '') +
     '</span>'
   );
 }
@@ -1210,9 +1216,9 @@ function phSlots(g, label) {
       .map(
         (x, i) =>
           '<span class="rphi"><a href="' +
-          esc(x.u) +
+          safeUrl(x.u) +
           '" target="_blank" rel="noopener"><img src="' +
-          esc(x.u) +
+          safeUrl(x.u) +
           '" alt=""></a><button class="ib" data-act="vphrm" data-v="' +
           g +
           '|' +

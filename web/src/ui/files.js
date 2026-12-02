@@ -1,6 +1,6 @@
 /* 사진·파일 보여 주기 · 크게 보기 · 대화의 사진·파일 모아보기 */
 import { ic } from './icons.js';
-import { esc, toast, errMsg, dayLabel, hm, ms } from '../util.js';
+import { esc, safeUrl, num, toast, errMsg, dayLabel, hm, ms } from '../util.js';
 import { nameOf, convRef, convKey, narrow, S } from '../state.js';
 import { closeThread } from '../conv.js';
 import { render } from './render.js';
@@ -24,7 +24,7 @@ function filesHTML(files, key) {
     imgs.forEach(function (x) {
       var f = x[0],
         one = imgs.length === 1,
-        r = one && f.w && f.h ? ' style="aspect-ratio:' + f.w + ' / ' + f.h + '"' : '';
+        r = one && f.w && f.h ? ' style="aspect-ratio:' + num(f.w) + ' / ' + num(f.h) + '"' : '';
       h +=
         '<button type="button" class="ai" data-act="lb" data-id="' +
         esc(key) +
@@ -33,7 +33,7 @@ function filesHTML(files, key) {
         '" aria-label="사진 크게 보기"' +
         r +
         '><img src="' +
-        esc(localUrl(f.u)) +
+        safeUrl(localUrl(f.u)) +
         '" alt="' +
         esc(f.n) +
         '" loading="lazy" decoding="async"></button>';
@@ -44,7 +44,7 @@ function filesHTML(files, key) {
     var f = x[0];
     h +=
       '<a class="af" href="' +
-      esc(f.u) +
+      safeUrl(f.u) +
       '" target="_blank" rel="noopener"><span class="aft">' +
       esc(fileTag(f.n)) +
       '</span><span class="afn"><b>' +
@@ -80,7 +80,7 @@ function lpHTML(L, ids) {
   return L.map(function (p) {
     return (
       '<div class="lp"><a class="lpt" href="' +
-      esc(p.u) +
+      safeUrl(p.u) +
       '" target="_blank" rel="noopener"><span class="lps">' +
       esc(p.s || '') +
       '</span><b>' +
@@ -90,9 +90,9 @@ function lpHTML(L, ids) {
       '</a>' +
       (p.i
         ? '<a class="lpi" href="' +
-          esc(p.u) +
+          safeUrl(p.u) +
           '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="' +
-          esc(p.i) +
+          safeUrl(p.i) +
           '" alt="" loading="lazy" referrerpolicy="no-referrer"></a>'
         : '') +
       (ids
@@ -139,13 +139,13 @@ function lbDraw() {
     (L.length > 1 ? i + 1 + ' / ' + L.length + ' · ' : '') +
     esc(f.n) +
     '</span><a class="lbb" href="' +
-    esc(f.u) +
+    safeUrl(f.u) +
     '" target="_blank" rel="noopener" aria-label="원본 열기 · 저장">' +
     ic('download') +
     '</a><button class="lbb" data-act="lbx" aria-label="닫기">' +
     ic('x') +
     '</button></div><div class="lbimg" data-act="lbx"><img src="' +
-    esc(localUrl(f.u)) +
+    safeUrl(localUrl(f.u)) +
     '" alt="' +
     esc(f.n) +
     '"></div>' +
@@ -274,7 +274,7 @@ function filesPanelHTML() {
             '" aria-label="' +
             esc(nameOf(x.m.uid)) +
             '님 사진 크게 보기"><img src="' +
-            esc(x.f.u) +
+            safeUrl(x.f.u) +
             '" alt="" loading="lazy" decoding="async"></button>'
           );
         })
@@ -285,7 +285,7 @@ function filesPanelHTML() {
       .map(function (x) {
         return (
           '<div class="fvf"><a class="af" href="' +
-          esc(x.f.u) +
+          safeUrl(x.f.u) +
           '" target="_blank" rel="noopener"><span class="aft">' +
           esc(fileTag(x.f.n)) +
           '</span><span class="afn"><b>' +

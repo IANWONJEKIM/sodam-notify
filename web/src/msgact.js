@@ -272,7 +272,8 @@ function forward(target, note) {
     .add(m)
     .then(function () {
       return ref.update({
-        last: { text: m.text ? m.text.slice(0, 80) : '↪ 전달한 메시지', by: S.u.uid },
+        last:
+          target.k === 'c' ? { by: S.u.uid } : { text: m.text ? m.text.slice(0, 80) : '↪ 전달한 메시지', by: S.u.uid },
         lastAt: FV.serverTimestamp(),
       });
     })

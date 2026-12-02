@@ -134,22 +134,25 @@ describe('공개 채널', () => {
   });
   it('남의 메시지는 반응·답글 수만 바꾸고, 내용은 못 고쳐요', async () => {
     const db = as(P.a);
-    await assertSucceeds(updateDoc(doc(db, 'channels', 'pub', 'msgs', 'm1'), { 're.like': [P.a.uid] }));
+    await assertSucceeds(updateDoc(doc(db, 'channels', 'pub', 'msgs', 'm1'), { 're.like': [P.a.uid], rk: 'like' }));
     await assertFails(updateDoc(doc(db, 'channels', 'pub', 'msgs', 'm1'), { text: '바꿈' }));
     await assertFails(deleteDoc(doc(db, 'channels', 'pub', 'msgs', 'm1')));
   });
   it('반응은 아무 이모지나 (예전 6개 + e코드), 그래도 남의 글 내용은 못 고쳐요', async () => {
     const ref = doc(as(P.a), 'channels', 'pub', 'msgs', 'm1');
-    await assertSucceeds(updateDoc(ref, { 're.e1F44F': arrayUnion(P.a.uid) }));
-    await assertSucceeds(updateDoc(ref, { 're.e1F44F_1F3FB': arrayUnion(P.a.uid) }));
-    await assertFails(updateDoc(ref, { 're.e1F44F': arrayUnion(P.a.uid), text: '바꿈' }));
+    await assertSucceeds(updateDoc(ref, { 're.e1F44F': arrayUnion(P.a.uid), rk: 'e1F44F' }));
+    await assertSucceeds(updateDoc(ref, { 're.e1F44F_1F3FB': arrayUnion(P.a.uid), rk: 'e1F44F_1F3FB' }));
+    await assertFails(updateDoc(ref, { 're.e1F44F': arrayUnion(P.a.uid), text: '바꿈', rk: 'e1F44F' }));
   });
   it('관리자는 남의 메시지를 지울 수 있어요', async () => {
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'channels', 'pub', 'msgs', 'm1')));
   });
-  it('직원은 채널의 마지막 메시지 표시만 바꾸고, 이름은 못 바꿔요', async () => {
+  it('직원은 채널의 마지막 메시지 표시만 바꾸고(글은 안 남김), 이름은 못 바꿔요', async () => {
     await assertSucceeds(
-      updateDoc(doc(as(P.a), 'channels', 'pub'), { last: { text: '네', by: P.a.uid }, lastAt: serverTimestamp() }),
+      updateDoc(doc(as(P.a), 'channels', 'pub'), { last: { by: P.a.uid }, lastAt: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(doc(as(P.a), 'channels', 'sec'), { last: { text: '비밀 글', by: P.a.uid }, lastAt: serverTimestamp() }),
     );
     await assertFails(updateDoc(doc(as(P.a), 'channels', 'pub'), { name: '바꿈' }));
     await assertSucceeds(setDoc(doc(as(P.boss), 'channels', 'x'), { name: '새', priv: false }));
@@ -728,5 +731,62 @@ describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
     await assertFails(getDocs(collection(as(P.boss), 'users', P.a.uid, 'cal')));
     await assertFails(getDocs(collection(as(P.owner), 'users', P.a.uid, 'todo')));
     await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid, 'todo', 't2'), { title: 'x' }));
+  });
+});
+
+describe('메시지 위조 막기 (2026-12-02 검수)', () => {
+  it('반응은 내 이름만 넣고 빼요 (남을 넣거나 빼지 못해요) · 이상한 이모지 열쇠는 안 돼요', async () => {
+    const ref = doc(as(P.a), 'channels', 'pub', 'msgs', 'm1');
+    await assertSucceeds(updateDoc(ref, { 're.ok': arrayUnion(P.a.uid), rk: 'ok' }));
+    await assertFails(updateDoc(ref, { 're.ok': arrayUnion(P.c.uid), rk: 'ok' }));
+    await assertFails(updateDoc(ref, { 're.heart': [P.a.uid, P.c.uid], rk: 'heart' }));
+    await assertFails(updateDoc(ref, { ['re.x" onfocus="alert(1)']: arrayUnion(P.a.uid), rk: 'x" onfocus="alert(1)' }));
+    await assertSucceeds(
+      updateDoc(doc(as(P.c), 'channels', 'pub', 'msgs', 'm1'), { 're.ok': arrayUnion(P.c.uid), rk: 'ok' }),
+    );
+    await assertFails(updateDoc(ref, { 're.ok': arrayRemove(P.c.uid), rk: 'ok' }));
+    await assertSucceeds(updateDoc(ref, { 're.ok': arrayRemove(P.a.uid), rk: 'ok' }));
+    /* 이미 rk='ok' 가 적힌 문서에서 다른 이모지를 rk 없이 바꾸면 안 돼요 */
+    await assertFails(updateDoc(ref, { 're.like': arrayUnion(P.a.uid) }));
+    await assertFails(updateDoc(ref, { 're.ok': arrayUnion(P.a.uid), rk: 'like' }));
+  });
+  it('스레드 참여자(ru)는 나만 더해요', async () => {
+    const ref = doc(as(P.a), 'channels', 'pub', 'msgs', 'm1');
+    await assertSucceeds(updateDoc(ref, { ru: arrayUnion(P.a.uid) }));
+    await assertFails(updateDoc(ref, { ru: arrayUnion(P.c.uid) }));
+  });
+  it('새 메시지에 봇·링크 미리보기·다른 sys 를 넣지 못해요', async () => {
+    const db = as(P.a);
+    const m = (x) => setDoc(doc(db, 'channels', 'pub', 'msgs', 'n' + Math.random()), { uid: P.a.uid, text: 'x', ...x });
+    await assertSucceeds(m({ men: [], files: [], hasF: false }));
+    await assertFails(m({ bot: { n: '급여 안내', k: 'hook' } }));
+    await assertFails(m({ lp: [{ u: 'https://evil.test', t: '로그인' }] }));
+    await assertFails(m({ sys: 'admin' }));
+    await assertFails(m({ text: 'x'.repeat(4001) }));
+    await assertSucceeds(setDoc(doc(as(P.a), 'dms', 'uA_uB', 'msgs', 'l1'), { uid: P.a.uid, text: '', sys: 'left' }));
+  });
+  it('내 메시지를 고칠 때 글쓴이·봇·미리보기는 못 바꿔요', async () => {
+    const ref = doc(as(P.a), 'dms', 'uA_uB', 'msgs', 'm1');
+    await assertSucceeds(updateDoc(ref, { text: '고침', ed: serverTimestamp(), men: [] }));
+    await assertSucceeds(updateDoc(ref, { lpOff: true }));
+    await assertFails(updateDoc(ref, { uid: P.b.uid }));
+    await assertFails(updateDoc(ref, { bot: { n: '공지' } }));
+    await assertFails(updateDoc(ref, { lp: [{ u: 'https://evil.test' }] }));
+  });
+  it('전달은 원래 메시지와 글쓴이·글이 맞고, 내가 볼 수 있는 곳에서만', async () => {
+    const db = as(P.a);
+    const fwd = (f) =>
+      setDoc(doc(db, 'channels', 'pub', 'msgs', 'f' + Math.random()), { uid: P.a.uid, text: '', men: [], fwd: f });
+    const ok = { uid: P.b.uid, text: '안녕', k: 'c', cid: 'pub', mid: 'm1', rid: '', at: null };
+    await assertSucceeds(fwd(ok));
+    await assertFails(fwd({ ...ok, uid: P.owner.uid }));
+    await assertFails(fwd({ ...ok, text: '월급 올려 드려요' }));
+    await assertFails(fwd({ ...ok, mid: 'nope' }));
+    /* 비공개 채널 글: 멤버(A)만 전달, 멤버 아닌 B 는 못 해요 */
+    const sec = { uid: P.a.uid, text: '멤버만', k: 'c', cid: 'sec', mid: 'm1', rid: '', at: null };
+    await assertSucceeds(fwd(sec));
+    await assertFails(
+      setDoc(doc(as(P.b), 'channels', 'pub', 'msgs', 'fb'), { uid: P.b.uid, text: '', men: [], fwd: sec }),
+    );
   });
 });

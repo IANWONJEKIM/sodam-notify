@@ -103,7 +103,7 @@ export async function runWf(id, wf, ctx, sendTo, APP) {
         });
       await db()
         .doc('channels/' + cid)
-        .update({ last: { text: text.slice(0, 80), by: 'wf_' + id }, lastAt: FieldValue.serverTimestamp() });
+        .update({ last: { by: 'wf_' + id }, lastAt: FieldValue.serverTimestamp() });
       /* 부른 사람의 '내 활동'에도 (그 채널을 볼 수 있을 때만) */
       for (const to of men) {
         const u =

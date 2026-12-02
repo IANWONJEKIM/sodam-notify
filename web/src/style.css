@@ -4395,6 +4395,10 @@ body.dropping .thread {
   color: var(--warn);
   margin: 0;
 }
+.okt {
+  color: var(--ok, #2e8a6e);
+  margin: 0;
+}
 .lkrow {
   border: 1px solid var(--line);
   background: var(--surface);

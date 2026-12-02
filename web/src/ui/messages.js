@@ -113,7 +113,8 @@ function msgHTML(x, prev, rid, root) {
         }),
       )
       .filter(function (k) {
-        return re[k] && re[k].length;
+        /* 반응 열쇠는 정해진 모양만 (이상한 열쇠는 안 그려요 · 화면에 넣는 글 보호) */
+        return (EMOM[k] || /^e[0-9A-Fa-f_]{1,40}$/.test(k)) && Array.isArray(re[k]) && re[k].length;
       })
       .map(function (k) {
         return [k, emoOf(k)];
@@ -126,7 +127,7 @@ function msgHTML(x, prev, rid, root) {
           var L = re[e[0]];
           return (
             '<button data-act="react" data-k="' +
-            e[0] +
+            esc(e[0]) +
             '"' +
             ids +
             ' class="' +

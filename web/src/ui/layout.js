@@ -113,7 +113,7 @@ function sideHTML() {
     if (x.c) {
       var c = x.c;
       on = S.view && S.view.k === 'c' && S.view.id === c.id;
-      n = on || mu ? 0 : ucount(key, c, db.collection('channels').doc(c.id));
+      n = (on && (!narrow() || S.pane === 'conv')) || mu ? 0 : ucount(key, c, db.collection('channels').doc(c.id));
       icon = '<span class="hash">' + (c.kind === 'proj' ? '▦' : c.priv ? '🔒' : '#') + '</span>';
       name = esc(c.name);
     } else {
@@ -121,7 +121,7 @@ function sideHTML() {
         os = dmOthers(d),
         o = os[0];
       on = S.view && S.view.k === 'd' && S.view.id === d.id;
-      n = on || mu ? 0 : ucount(key, d, db.collection('dms').doc(d.id));
+      n = (on && (!narrow() || S.pane === 'conv')) || mu ? 0 : ucount(key, d, db.collection('dms').doc(d.id));
       icon = d.g ? gav(os) : av(o, 1);
       name = esc(d.g ? dmName(d) : nameOf(o)) + (d.g ? '' : stBadge(o)) + (!d.g && o === S.u.uid ? ' (나)' : '');
     }

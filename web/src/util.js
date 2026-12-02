@@ -20,6 +20,16 @@ function esc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 }
+/* 링크·사진 주소: http(s)·blob(올리는 중 미리보기) 만 (javascript: 같은 주소는 빈 값) · esc 까지 해서 돌려줘요 */
+function safeUrl(u) {
+  u = String(u == null ? '' : u).trim();
+  return /^(https?:\/\/|blob:)/i.test(u) ? esc(u) : '';
+}
+/* 숫자 칸을 HTML 에 넣을 때 (문서에 글자가 들어 있어도 숫자만) */
+function num(n) {
+  n = +n;
+  return isFinite(n) ? n : 0;
+}
 function pad(n) {
   return (n < 10 ? '0' : '') + n;
 }
@@ -107,4 +117,25 @@ var PRI = [
   ['high', '높음'],
   ['urg', '긴급'],
 ];
-export { esc, pad, ms, hm, dayKey, dayLabel, toast, errMsg, colorOf, today, md, OWNER, TEAMS, EMO, EMOM, WD, ST5, PRI };
+export {
+  esc,
+  safeUrl,
+  num,
+  pad,
+  ms,
+  hm,
+  dayKey,
+  dayLabel,
+  toast,
+  errMsg,
+  colorOf,
+  today,
+  md,
+  OWNER,
+  TEAMS,
+  EMO,
+  EMOM,
+  WD,
+  ST5,
+  PRI,
+};
