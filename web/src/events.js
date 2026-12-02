@@ -645,7 +645,8 @@ function msgActs(a, b, id, rid, v) {
   if (a === 'tabgo') {
     if (S.tab === 'act' && v !== 'act') S.actPrev = null;
     S.tab = v;
-    S.tpane = 'list';
+    /* 휴대폰도 매장 도구는 메뉴 목록 대신 바로 내용 (위쪽 칩으로 칸 이동) */
+    S.tpane = narrow() && ['stock', 'vmd', 'board'].indexOf(v) >= 0 ? 'conv' : 'list';
     if (v === 'stock') stockOpened();
     if (v === 'act') {
       S.actPrev = actSeenAt(); /* 이번에 본 것 전까지만 '새 활동'으로 보여요 */

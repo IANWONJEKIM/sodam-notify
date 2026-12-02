@@ -1,6 +1,6 @@
 /* 사이드바 메뉴: 채널·DM 메뉴(⋯ · 오른쪽 클릭 · 길게 누르기) · 섹션 메뉴 · 새 섹션 */
 import { esc } from '../util.js';
-import { chan, dm, dmName, joined, convKey, S } from '../state.js';
+import { chan, dm, dmName, joined, convKey, narrow, isAdmin, S } from '../state.js';
 import { side, secOf } from '../side.js';
 
 function keyName(k) {
@@ -60,7 +60,15 @@ function itemMenuHTML() {
       '</div><button class="btn ghost sheet-x" data-act="simback">뒤로</button></div>';
     return h;
   }
+  /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) */
+  var here = k === convKey() && narrow();
   h +=
+    (here ? it('cvopen', '📝', '캔버스 · 같이 쓰는 문서', '') : '') +
+    (here && S.pins.length ? it('pins', '📌', '고정된 메시지 ' + S.pins.length, '') : '') +
+    (here && c
+      ? it('cinfo', '👥', '멤버 ' + (c.mem || []).length + '명 · 채널 정보', ' data-id="' + esc(c.id) + '"')
+      : '') +
+    (here && c && isAdmin() ? it('cset', '⚙', '채널 설정', ' data-id="' + esc(c.id) + '"') : '') +
     (k === convKey() ? it('fview', '🖼', '사진·파일 모아보기', '') : '') +
     it('simfav', '⭐', fav ? '즐겨찾기에서 빼기' : '즐겨찾기', V) +
     it('simpick', '📁', '섹션으로 옮기기' + (cur ? ' · 지금: ' + esc(sectionName(cur)) : ''), V) +

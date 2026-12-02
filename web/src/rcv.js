@@ -63,9 +63,23 @@ function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
 }
+/* 받은 수량을 적는 중이면 다시 그리기를 미뤄요 (휴대폰 키보드가 닫히지 않게) · 칸을 벗어나면 그때 */
+var later = false;
 function soon() {
-  if (S.tab === 'stock') render();
+  if (S.tab !== 'stock') return;
+  var a = document.activeElement;
+  if (a && a.hasAttribute && (a.hasAttribute('data-rgot') || a.hasAttribute('data-rmq'))) {
+    later = true;
+    return;
+  }
+  render();
 }
+document.addEventListener('focusout', function (ev) {
+  var t = ev.target;
+  if (!later || !t || !t.hasAttribute || !(t.hasAttribute('data-rgot') || t.hasAttribute('data-rmq'))) return;
+  later = false;
+  setTimeout(soon, 0);
+});
 
 /* ── 데이터 ── */
 function startRcv(UN) {
@@ -233,10 +247,10 @@ function chkHTML() {
   var W = waitPO(),
     L = chkPO().sort((a, b) => (a.eta || a.date || '').localeCompare(b.eta || b.date || ''));
   var h =
-    '<p class="small muted rhelp">받은 수량을 적고 품목마다 <b>완료</b> 또는 <b>이슈</b>를 눌러요. 다 확인하면 <b>검수 완료</b>.</p>';
+    '<details class="rhelp small muted"><summary>사용법</summary>받은 수량을 적고 품목마다 <b>완료</b> 또는 <b>이슈</b>를 눌러요. 다 확인하면 <b>검수 완료</b>.</details>';
   if (W.length)
     h +=
-      '<p class="lbl">완료 대기 · 업체가 받은 수량으로 확정했어요. 확인하고 <b>확인 완료</b>를 눌러요</p>' +
+      '<p class="lbl">완료 대기 · 확인하고 <b>확인 완료</b></p>' +
       W.map(
         (p) =>
           poCard(p, '<b class="pill warn">완료 대기</b>') +
@@ -313,7 +327,7 @@ function taskRow(p) {
 function workHTML() {
   var L = workPO().sort((a, b) => ago(b.doneAt) - ago(a.doneAt));
   var h =
-    '<p class="small muted rhelp">상품 등록 · POS 재고 · 바코드 · POP를 하고, 마지막에 <b>DP 요청</b> 또는 <b>적재 완료</b>를 누르면 입고 완료로 넘어가요.</p>';
+    '<details class="rhelp small muted"><summary>사용법</summary>상품 등록 · POS 재고 · 바코드 · POP를 하고, 마지막에 <b>DP 요청</b> 또는 <b>적재 완료</b>를 누르면 입고 완료로 넘어가요.</details>';
   if (!L.length) return h + '<p class="muted stempty">남은 입고 후 작업이 없어요.</p>';
   var old = L.filter((p) => ago(p.doneAt) >= 1).length;
   if (old) h += '<p class="onote bad">검수 후 하루가 지난 발주서 ' + old + '건 · 위에서부터 먼저 끝내 주세요</p>';
@@ -643,7 +657,7 @@ function issHTML() {
     h +=
       '<p class="lbl">업체 확인이 필요한 입고 ' +
       IP.length +
-      '</p><p class="small muted rhelp"><b>추가 입고</b> · 업체가 더 보내 주면 받을 수량을 적고 눌러요 (다음 차수 발주서가 검수에 생겨요). <b>입고 완료</b> · 더 오지 않으면 받은 수량으로 확정해요. 어느 쪽이든 이 발주서의 이슈는 완료로 닫혀요.</p>' +
+      '</p><details class="rhelp small muted"><summary>사용법</summary><b>추가 입고</b> · 업체가 더 보내 주면 받을 수량을 적고 눌러요 (다음 차수 발주서가 검수에 생겨요). <b>입고 완료</b> · 더 오지 않으면 받은 수량으로 확정해요. 어느 쪽이든 이 발주서의 이슈는 완료로 닫혀요.</details>' +
       IP.map(function (p) {
         var D = decLines(p),
           mc = moreOf(p);
@@ -1167,6 +1181,9 @@ function rcvActs(a, b, id, v) {
   }
   if (a === 'rdone') {
     var p1 = cur();
+    /* 완료로 표시했는데 받은 수량이 빈 품목이 있으면 막아요 (빈 칸을 '다 받음'으로 보면 부족을 놓쳐요) */
+    var emp = (R.pol || []).filter((l) => l.st === 'ok' && (l.got === '' || l.got == null)).length;
+    if (emp) return (toast('받은 수량이 빈 품목이 ' + emp + '개 있어요 · 수량을 적어 주세요'), true);
     clearTimeout(saveT);
     R.dirty = true;
     b.disabled = true;
@@ -1293,7 +1310,16 @@ function rcvActs(a, b, id, v) {
       dm = dmE ? dmE.value.trim().slice(0, 300) : '',
       tn = Date.now(),
       tq = add.reduce((s2, x) => s2 + x.q, 0),
-      bt3 = db.batch(),
+      /* 두 사람이 같이 눌러도 한 번만 되게: 모아 두었다가 트랜잭션에서 '아직 업체 확인 중'일 때만 써요 */
+      bt3 = {
+        ops: [],
+        update: function (r, d) {
+          this.ops.push((t) => t.update(r, d));
+        },
+        set: function (r, d) {
+          this.ops.push((t) => t.set(r, d));
+        },
+      },
       cref = mk ? dcol('po').doc() : null,
       res =
         (mk ? '업체 확인 · 추가 입고 ' + tq + '개 예정' : '업체 확인 · 받은 수량으로 입고 확정') +
@@ -1349,7 +1375,13 @@ function rcvActs(a, b, id, v) {
       });
     }
     b.disabled = true;
-    bt3.commit().then(
+    var pref = dcol('po').doc(rp.id);
+    db.runTransaction(function (tx) {
+      return tx.get(pref).then(function (d) {
+        if (!d.exists || d.data().st !== 'issue' || d.data().moreId) throw new Error('이미 다른 분이 처리했어요');
+        bt3.ops.forEach((f) => f(tx));
+      });
+    }).then(
       function () {
         toast(mk ? '추가 입고 ' + tq + '개를 검수에 올렸어요' : '받은 수량으로 확정 · 검수의 완료 대기로 옮겼어요');
       },

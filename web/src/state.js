@@ -132,9 +132,40 @@ function sname(e) {
   return (S.staff[e] && S.staff[e].name) || e;
 }
 var rT;
+/* 데이터가 바뀌어 다시 그릴 때: 한글을 조합하는 중이면 끝날 때까지 미뤄요 (글자가 빠지거나 두 번 들어가지 않게) */
+var composing = false,
+  waitRender = false;
+document.addEventListener('compositionstart', function () {
+  composing = true;
+});
+document.addEventListener('compositionend', function () {
+  composing = false;
+  if (waitRender) {
+    waitRender = false;
+    soon();
+  }
+});
+/* 숫자 칸(검수 수량 등)을 적는 중이면 칸을 벗어날 때까지 미뤄요 (휴대폰 키보드가 닫히지 않게) */
+function typingNum() {
+  var a = document.activeElement;
+  return !!(a && a.tagName === 'INPUT' && a.type === 'number');
+}
+document.addEventListener('focusout', function (ev) {
+  if (waitRender && ev.target && ev.target.type === 'number') {
+    waitRender = false;
+    setTimeout(soon, 0);
+  }
+});
 function soon() {
   clearTimeout(rT);
-  rT = setTimeout(render, 30);
+  if (composing || typingNum()) {
+    waitRender = true;
+    return;
+  }
+  rT = setTimeout(function () {
+    if (composing || typingNum()) waitRender = true;
+    else render();
+  }, 30);
 }
 function narrow() {
   return window.innerWidth < 900;

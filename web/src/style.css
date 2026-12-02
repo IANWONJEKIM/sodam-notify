@@ -5542,6 +5542,24 @@ body.dropping .thread {
 .rhelp {
   margin: 0;
 }
+/* 사용법: 접어 두고 필요할 때만 (자리를 덜 차지하게) */
+details.rhelp > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+details.rhelp > summary::before {
+  content: 'ⓘ';
+  margin-right: 4px;
+}
+details.rhelp > summary::-webkit-details-marker {
+  display: none;
+}
+details.rhelp[open] {
+  padding-bottom: 6px;
+}
 .onames {
   margin: 0;
   overflow: hidden;
@@ -6802,4 +6820,48 @@ body.dropping .thread {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 휴대폰 매장 도구: 맨 위 칸 이동 칩 (STOCK·VMD·BOARD 메뉴를 거치지 않게) · 메뉴로 가는 뒤로 버튼은 숨겨요 */
+.tchipbar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  scrollbar-width: none;
+  flex: none;
+}
+.tchipbar::-webkit-scrollbar {
+  display: none;
+}
+.tchipbar .si {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card, var(--bg));
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tchipbar .si .hash {
+  display: none;
+}
+.tchipbar .si.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.tchipbar .si .cnt {
+  margin-left: 2px;
+}
+.shell.tool .tchipbar ~ * [data-act='tback'] {
+  display: none;
 }

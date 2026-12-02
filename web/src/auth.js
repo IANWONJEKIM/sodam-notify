@@ -5,6 +5,7 @@ import { off, S, LS } from './state.js';
 import { start } from './data.js';
 import { remember, others, sameEmail, go, checkUrlUser, forget } from './accounts.js';
 import { pinGate, needPinSet } from './pin.js';
+import { disablePush } from './push.js';
 import { APP_NAME } from './firebase.js';
 
 var GSVG =
@@ -116,7 +117,8 @@ auth.onAuthStateChanged(function (u) {
       var dup = sameEmail(S.email);
       if (dup)
         return auth.signOut().then(function () {
-          go(dup.app, true); /* 방금 구글로 로그인한 본인이라 PIN 없이 */
+          /* 구글 계정 고르기 창은 비밀번호 없이 고를 수 있어서, 원래 칸으로 갈 때도 그 계정 PIN 을 물어요 */
+          go(dup.app);
         });
       remember(S.email, S.me.name || u.displayName || '', u.photoURL || '', u.uid);
       /* 알림을 눌러 열렸는데 다른 계정 것이면 그 계정으로 */
@@ -147,11 +149,18 @@ auth.onAuthStateChanged(function (u) {
 /* PIN 5번 틀림 → 이 칸 로그아웃(다음 구글 로그인 뒤 PIN 새로 정하기) · 'PIN 을 잊었어요' → 다시 로그인하거나 다른 계정으로 */
 function pinFail(msg, cancel) {
   if (!cancel)
-    return auth.signOut().then(function () {
-      forget(APP_NAME);
-      needPinSet(APP_NAME);
-      toast(msg);
-    });
+    /* 로그아웃 전에 이 기기 알림을 꺼요 (안 그러면 로그아웃된 계정의 알림이 계속 와요) */
+    return Promise.resolve()
+      .then(disablePush)
+      .catch(function () {})
+      .then(function () {
+        return auth.signOut();
+      })
+      .then(function () {
+        forget(APP_NAME);
+        needPinSet(APP_NAME);
+        toast(msg);
+      });
   gate(
     'PIN 없이는 이 계정을 열 수 없어요.<br><span class="small">PIN 을 잊었으면 구글로 다시 로그인한 뒤 새로 정해요.</span>' +
       '</p><button class="btn" data-act="pinrelogin">구글로 다시 로그인</button>' +
@@ -171,7 +180,12 @@ function pinFail(msg, cancel) {
 }
 function pinRelogin() {
   needPinSet(APP_NAME);
-  return auth.signOut();
+  return Promise.resolve()
+    .then(disablePush)
+    .catch(function () {})
+    .then(function () {
+      return auth.signOut();
+    });
 }
 
 export { gate, login, pinRelogin };

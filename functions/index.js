@@ -5,7 +5,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -463,6 +463,25 @@ function offDay(k) {
 export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
   if (!o || o.st !== 'wait') return;
+  /* 신청한 사람(Gmail)과 명단의 사람이 맞는지 확인 (남의 이름으로 신청 막기) · 다르면 본인 칸으로 고치고, 명단에 없으면 반려 */
+  const crew = ((await db.doc(dataPath('cal/crew')).get()).data() || {}).list || [];
+  const em = String(o.email || '').toLowerCase();
+  const c = crew.find((x) => x.id === o.crew);
+  if (!c || String(c.email || '').toLowerCase() !== em) {
+    const mine = crew.find((x) => !x.gone && String(x.email || '').toLowerCase() === em);
+    if (!mine) {
+      await ev.data.ref.update({
+        st: 'no',
+        dec: 'server',
+        decAt: Date.now(),
+        decMemo: '근무 명단에 연결된 Gmail 이 아니에요',
+      });
+      return;
+    }
+    await ev.data.ref.update({ crew: mine.id, name: mine.name || o.name || '' });
+    o.crew = mine.id;
+    o.name = mine.name || o.name;
+  }
   const to = (await adminUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
@@ -472,6 +491,20 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
     'off_' + ev.params.id,
   );
   logger.info('휴무 신청 알림', { n });
+});
+/* 승인된 휴무를 본인이 취소(지움)하면 관리자에게 알려요 (대체 인력을 짜 두었을 수 있어서) */
+export const onOffRemoved = onDocumentDeleted('offreq/{id}', async (ev) => {
+  const o = ev.data && ev.data.data();
+  if (!o || o.st !== 'ok') return;
+  const to = (await adminUids()).filter((u) => u !== o.by);
+  const n = await sendTo(
+    to,
+    '🗓 승인된 휴무 취소',
+    (o.name || '') + ' · ' + offDay(o.date) + ' 근무로 돌아와요',
+    APP,
+    'offx_' + ev.params.id,
+  );
+  logger.info('승인 휴무 취소 알림', { n });
 });
 export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
   const a = ev.data.before.data(),

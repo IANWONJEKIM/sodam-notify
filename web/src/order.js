@@ -781,15 +781,20 @@ function poMeta(rows, hr) {
 function poLines(U) {
   var rows = U.rows,
     m = U.map,
-    out = [];
+    out = [],
+    lastN = '';
   if (m.n == null || m.q == null) return out;
   var g = (row, k) => (m[k] != null ? cellS(row[m[k]]) : '');
   for (var r = U.hr + 1; r < rows.length; r++) {
     var row = rows[r] || [],
-      n = g(row, 'n'),
+      n0n = g(row, 'n'),
+      n = n0n,
       q = parseFloat(String(row[m.q] == null ? '' : row[m.q]).replace(/[^0-9.-]/g, '')),
       first = row.slice(0, 3).map(cellS).join('');
     if (/^(합\s*계|총\s*계|소\s*계|total|비\s*고)/i.test(n) || /^(합\s*계|총\s*계|비\s*고)/.test(first)) break;
+    /* 상품명 칸이 병합돼 있으면(옵션별 줄) 아래 줄은 비어 있어요 → 바로 위 상품명을 이어 써요 */
+    if (!n && q > 0 && lastN) n = lastN;
+    if (n0n) lastN = n0n;
     if (!n || !(q > 0)) continue;
     var bv = m.b != null ? row[m.b] : '',
       b = typeof bv === 'number' ? bv.toFixed(0) : cellS(bv),
@@ -814,6 +819,17 @@ function poLines(U) {
     });
   }
   return out;
+}
+/* 요청 상태 바꾸기: 지금 상태가 기대한 것일 때만 (다른 담당이 먼저 바꿨으면 알려요) */
+function reqSt(id, okSt, data) {
+  var ref = dcol('oreq').doc(id);
+  return db.runTransaction(function (tx) {
+    return tx.get(ref).then(function (d) {
+      if (!d.exists || okSt.indexOf(d.data().st) < 0)
+        throw new Error('그사이 다른 분이 상태를 바꿨어요 · 화면을 다시 확인해 주세요');
+      tx.update(ref, data);
+    });
+  });
 }
 /* 발주서 줄과 겹치는지 보는 도구 (바코드·상품명·브랜드) */
 function hitter(U, L) {
@@ -1252,10 +1268,11 @@ function orderActs(a, b, id, v) {
   var r = (O.req || []).filter((x) => x.id === v)[0];
   if (a === 'ochk' && r) {
     var on = r.st !== 'checked';
-    dcol('oreq')
-      .doc(v)
-      .update(on ? { st: 'checked', chkBy: S.u.uid, chkAt: Date.now() } : { st: 'open', chkBy: '', chkAt: 0 })
-      .catch(fail);
+    reqSt(
+      v,
+      [r.st],
+      on ? { st: 'checked', chkBy: S.u.uid, chkAt: Date.now() } : { st: 'open', chkBy: '', chkAt: 0 },
+    ).catch(fail);
     return true;
   }
   if ((a === 'ochg' || a === 'orej' || a === 'oedit') && r) {
@@ -1266,14 +1283,17 @@ function orderActs(a, b, id, v) {
   if (a === 'orejsave' && r) {
     var why = ((document.getElementById('of-why') || {}).value || '').trim();
     if (!why) return (toast('발주 불가 사유를 적어 주세요'), true);
-    dcol('oreq')
-      .doc(v)
-      .update({ st: 'rejected', prevSt: r.st, rejWhy: why.slice(0, 300), rejBy: S.u.uid, rejAt: Date.now() })
-      .then(function () {
-        O.form = null;
-        toast('발주 불가로 표시했어요');
-        render();
-      }, fail);
+    reqSt(v, ['open', 'checked'], {
+      st: 'rejected',
+      prevSt: r.st,
+      rejWhy: why.slice(0, 300),
+      rejBy: S.u.uid,
+      rejAt: Date.now(),
+    }).then(function () {
+      O.form = null;
+      toast('발주 불가로 표시했어요');
+      render();
+    }, fail);
     return true;
   }
   if (a === 'orundo' && r) {

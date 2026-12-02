@@ -117,7 +117,8 @@ service cloud.firestore {
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();
-      allow delete: if isOrderer();
+      // 입고 '작업 필요'에서 DP 요청 취소: 진열을 마치기 전이면 직원 누구나 (마친 건 담당만)
+      allow delete: if isOrderer() || (isStaff() && resource.data.get('st', 'open') != 'done');
     }
     // STOCK: 상품별 최소 재고·유통기한·메모 (직원 누구나, 고친 사람=나)
     match /stockx/{pid} {

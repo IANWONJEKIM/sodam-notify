@@ -630,6 +630,10 @@ describe('STOCK 입고', () => {
     await assertSucceeds(setDoc(doc(as(P.b), 'loss', 'l1'), { n: 'x', q: 1, by: P.b.uid }));
     await assertSucceeds(deleteDoc(doc(as(P.b), 'loss', 'l1')));
     await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd1'), { poId: 'p1', st: 'open' }));
+    /* DP 요청 취소: 진열 전이면 직원도 지워요 · 진열을 마친 건 담당만 */
+    await assertSucceeds(deleteDoc(doc(as(P.b), 'dpreq', 'd1')));
+    await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd2'), { poId: 'p1', st: 'done' }));
+    await assertFails(deleteDoc(doc(as(P.b), 'dpreq', 'd2')));
   });
 });
 

@@ -78,7 +78,7 @@ function sideHTML() {
       '<div class="ws"><img src="sodam-192.png" alt=""><b>소담</b>' +
       (narrow() ? '<button class="wsq" data-act="search" aria-label="검색">' + ic('search') + '</button>' : '') +
       '</div>',
-    foot = narrow() ? botHTML() : meHTML();
+    foot = narrow() ? botHTML() : ''; /* PC 는 세로 막대 아래 내 사진 하나만 (사이드바 아래 '나' 줄은 겹쳐서 뺌) */
   if (S.tab === 'act') return ws + '<div class="slist tab">' + actTabHTML() + '</div>' + foot;
   var sd = side(),
     h =
@@ -353,11 +353,12 @@ function mainHTML() {
         (narrow() ? '' : ' 캔버스') +
         '</button>'
       : '';
+  /* 휴대폰은 ⚡ 와 ⋯ 만 (캔버스·고정·멤버·설정은 ⋯ 메뉴 안) → 채널 이름이 잘리지 않게 */
+  var mob = narrow() && (v.k === 'c' || v.k === 'd');
   var tool =
     wfBtnHTML(c) +
-    cvb +
-    pinb +
-    (c
+    (mob ? '' : cvb + pinb) +
+    (c && !mob
       ? '<button class="btn sm ghost" data-act="cinfo" data-id="' +
         esc(c.id) +
         '" title="멤버 · 채널 정보">' +
@@ -556,10 +557,15 @@ function cinfoHTML(c) {
 
 /* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
 var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD' };
+/* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
+function toolChipsHTML(t) {
+  var list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
+  return '<nav class="tchipbar" aria-label="' + TOOLN[t] + ' 메뉴">' + list + '</nav>';
+}
 function toolSideHTML(t) {
   var ws = '<div class="ws"><img src="sodam-192.png" alt=""><b>' + TOOLN[t] + '</b></div>',
-    foot = narrow() ? botHTML() : meHTML(),
+    foot = narrow() ? botHTML() : '',
     list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
   return ws + '<div class="slist">' + list + '</div>' + foot;
 }
-export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML };
+export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML, toolChipsHTML };

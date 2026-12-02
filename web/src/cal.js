@@ -1283,8 +1283,34 @@ function setRem(id, title, day, time, mins) {
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
 }
+/* 목록 문서(cal/crew · cal/events) 저장: 내 화면의 목록과 비교해 바뀐 것만 서버 최신 목록에 합쳐요
+   (관리자 두 명이 거의 같이 고쳐도 한쪽 변경이 사라지지 않게) */
+function listSave(path, oldL, newL) {
+  var J = (x) => JSON.stringify(x),
+    O = {},
+    N = {};
+  (oldL || []).forEach((x) => (O[x.id] = x));
+  (newL || []).forEach((x) => (N[x.id] = x));
+  var ref = dref(path);
+  return db.runTransaction(function (tx) {
+    return tx.get(ref).then(function (d) {
+      var cur = (d.exists && d.data().list) || [],
+        have = {},
+        out = [];
+      cur.forEach(function (x) {
+        have[x.id] = 1;
+        if (O[x.id] && !N[x.id]) return; /* 내가 지운 것 */
+        out.push(N[x.id] && J(N[x.id]) !== J(O[x.id]) ? N[x.id] : x); /* 내가 고친 것만 내 값으로 */
+      });
+      (newL || []).forEach(function (x) {
+        if (!have[x.id] && !O[x.id]) out.push(x); /* 내가 새로 넣은 것 */
+      });
+      tx.set(ref, { list: out }, { merge: true });
+    });
+  });
+}
 function saveCrew(L) {
-  return dref('cal/crew').set({ list: L }).catch(fail);
+  return listSave('cal/crew', crewAll(), L).catch(fail);
 }
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1520,11 +1546,9 @@ function calActs(a, b, id, v) {
     if (ev.e && ev.e < ev.s) ev.e = '';
     var L2 = (C.ev || []).filter((e) => e.id !== ev.id).concat([ev]);
     C.evForm = null;
-    dref('cal/events')
-      .set({ list: L2 })
-      .then(function () {
-        toast('이벤트를 저장했어요');
-      }, fail);
+    listSave('cal/events', C.ev || [], L2).then(function () {
+      toast('이벤트를 저장했어요');
+    }, fail);
     render();
     return true;
   }
@@ -1535,9 +1559,11 @@ function calActs(a, b, id, v) {
       return true;
     }
     C.evDel = null;
-    dref('cal/events')
-      .set({ list: (C.ev || []).filter((e) => e.id !== v) })
-      .catch(fail);
+    listSave(
+      'cal/events',
+      C.ev || [],
+      (C.ev || []).filter((e) => e.id !== v),
+    ).catch(fail);
     return true;
   }
   if (a === 'offok' || a === 'offno') {

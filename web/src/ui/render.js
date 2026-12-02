@@ -5,7 +5,7 @@ import { vis, joined, narrow, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs } from '../ui/messages.js';
-import { sideHTML, mainHTML, toolSideHTML } from '../ui/layout.js';
+import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
 import { renderOverlay } from '../ui/overlay.js';
@@ -47,6 +47,7 @@ function render() {
       '<aside class="side">' +
       toolSideHTML(S.tab) +
       '</aside><main class="main">' +
+      (narrow() ? toolChipsHTML(S.tab) : '') +
       toolHTML(S.tab) +
       (narrow() ? botHTML() : '') +
       '</main></div>';
