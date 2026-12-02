@@ -1,5 +1,5 @@
-/* 🚚 STOCK 3단계 · 입고 (2026-12-01) — 예전 워크툴의 입고·검수 / 작업 필요 / 이슈·로스를 한 탭에
-   흐름: 발주서(po) 검수 → (이슈·부족 없으면) 작업 필요 → DP 요청·적재 완료 → 입고 완료
+/* 🚚 STOCK 3단계 · 입고 (2026-12-01) — 예전 워크툴의 입고·검수 / 작업 / 이슈·로스를 한 탭에
+   흐름: 발주서(po) 검수 → (이슈·부족 없으면) 작업 → DP 요청·적재 완료 → 입고 완료
                     → (이슈·부족 있으면) 이슈 탭 '업체 확인' → 추가 입고(n차 발주서) 또는 입고 완료(완료 대기 → 확인)
    - po {st open|checking|issue|wait|done, lines[{id,n,b,o,m,e,p,q,got,st ''|ok|issue,iid,note,img,smpRes,x}],
          chkBy/At, doneBy/At, decision more|final, decMemo, decBy, decAt, moreId, parent, root, round,
@@ -148,7 +148,7 @@ function waitPO() {
 function issPO() {
   return pos().filter((p) => p.st === 'issue');
 }
-/* 작업 필요 = 최근 입고 완료 80개 중 DP 정리 전 (탭 숫자 badges.js 와 같은 기준) */
+/* 작업 = 최근 입고 완료 80개 중 DP 정리 전 (탭 숫자 badges.js 와 같은 기준) */
 function workPO() {
   return pos()
     .filter((p) => p.st === 'done')
@@ -165,7 +165,7 @@ function openIss() {
 function moreOf(p) {
   return p.moreId ? find(pos(), p.moreId) : null;
 }
-/* STOCK [입고] 탭 숫자: 검수 대기 + 완료 대기 + 업체 확인 + 작업 필요 */
+/* STOCK [입고] 탭 숫자: 검수 대기 + 완료 대기 + 업체 확인 + 작업 */
 function rcvBadge() {
   return chkPO().length + waitPO().length + issPO().length + workPO().length;
 }
@@ -179,7 +179,7 @@ function rcvHTML() {
     '<div class="osub">' +
     [
       ['chk', '검수'],
-      ['work', '작업 필요'],
+      ['work', '작업'],
       ['iss', '이슈'],
       ['loss', '로스'],
       ['done', '입고 완료'],
@@ -259,7 +259,7 @@ function chkHTML() {
           p.id +
           '">' +
           ic('check') +
-          ' 확인 완료 · 작업 필요로</button></div>',
+          ' 확인 완료 · 작업으로</button></div>',
       ).join('');
   h += '<p class="lbl">검수할 발주서 ' + L.length + '</p>';
   h += L.length
@@ -490,7 +490,7 @@ function detailHTML() {
     h += '<button class="btn ghost" data-act="rreopen">검수 다시 열기</button>';
   h += '<span class="sp"></span>';
   if (p.st === 'wait')
-    h += '<button class="btn" data-act="rwaitok" data-v="' + p.id + '">확인 완료 · 작업 필요로</button>';
+    h += '<button class="btn" data-act="rwaitok" data-v="' + p.id + '">확인 완료 · 작업으로</button>';
   if (edit)
     h +=
       '<button class="btn" data-act="rdone"' +
@@ -1205,7 +1205,7 @@ function rcvActs(a, b, id, v) {
             toast(
               go
                 ? (ni ? '이슈 ' + ni + '건' : '모자란 품목 ' + ns + '개') + '이 있어 이슈 탭의 업체 확인으로 옮겼어요'
-                : '검수를 마쳤어요 · 작업 필요로 옮겼어요',
+                : '검수를 마쳤어요 · 작업으로 옮겼어요',
             );
             R.sel = null;
             R.v = go ? 'iss' : 'work';
@@ -1232,7 +1232,7 @@ function rcvActs(a, b, id, v) {
       .doc(v)
       .update({ st: 'done', doneBy: S.u.uid, doneAt: Date.now() })
       .then(function () {
-        toast('작업 필요로 옮겼어요');
+        toast('작업으로 옮겼어요');
         R.sel = null;
         R.v = 'work';
         render();

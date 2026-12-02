@@ -14,9 +14,37 @@ function adminHTML() {
   var L = Object.keys(S.staff).sort(function (a, b) {
       return String(S.staff[a].name).localeCompare(String(S.staff[b].name), 'ko');
     }),
-    f = S.sf || (S.sf = { teams: [] });
+    f = S.sf || (S.sf = { teams: [] }),
+    tab = S.admt || 'staff';
+  /* 관리 화면은 칸으로 나눠요: 직원 · 채널 · 자동화(워크플로·웹훅) · 데이터 연동 */
+  var tabs =
+    '<div class="chips admtabs" role="tablist">' +
+    [
+      ['staff', '직원'],
+      ['ch', '채널'],
+      ['auto', '자동화'],
+      ['data', '데이터 연동'],
+    ]
+      .map(function (x) {
+        return (
+          '<button class="chip" role="tab" data-act="admt" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          (tab === x[0]) +
+          '">' +
+          x[1] +
+          '</button>'
+        );
+      })
+      .join('') +
+    '</div>';
+  if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
+  if (tab === 'auto') return '<div class="page">' + tabs + wfAdminHTML() + hooksAdminHTML() + '</div>';
+  if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
   var h =
-    '<div class="page"><div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 지금 쓰는 워크툴 직원 명단과는 따로예요.</p>' +
+    '<div class="page">' +
+    tabs +
+    '<div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 근무표·휴무 신청을 쓰려면 캘린더 → 관리 → 근무 명단에서 이 Gmail을 연결해 주세요.</p>' +
     '<div class="row"><input class="inp" id="sf-name" placeholder="이름 (본명)" style="flex:1 1 140px" value="' +
     esc(f.name || '') +
     '"><input class="inp" id="sf-email" type="email" placeholder="Gmail 주소" style="flex:2 1 220px" value="' +
@@ -93,7 +121,10 @@ function adminHTML() {
       );
     }).join('') +
     '</div>';
-  h +=
+  return h + '</div>';
+}
+function chAdminHTML() {
+  return (
     '<div class="card" id="chadm"><h3>채널 · 프로젝트</h3><div class="row"><button class="btn" data-act="cset" data-v="pub"># 채널</button><button class="btn" data-act="cset" data-v="priv">🔒 비공개 채널</button><button class="btn" data-act="cset" data-v="proj">▦ 프로젝트</button></div>' +
     S.channels
       .map(function (c) {
@@ -119,11 +150,8 @@ function adminHTML() {
         );
       })
       .join('') +
-    '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요.</p></div>';
-  h += wfAdminHTML();
-  h += hooksAdminHTML();
-  h += connHTML();
-  return h + '</div>';
+    '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요.</p></div>'
+  );
 }
 function newdmHTML() {
   var L = Object.keys(S.staff)
@@ -180,6 +208,12 @@ function adminAct(a, b) {
     id = b.getAttribute('data-id'),
     v = b.getAttribute('data-v');
   if (!isAdmin()) return;
+  if (a === 'admt') {
+    if (S.view && S.view.k === 'admin') keepSf();
+    S.admt = v;
+    render();
+    return true;
+  }
   if (a === 'sfteam') {
     keepSf();
     var T = S.sf.teams,

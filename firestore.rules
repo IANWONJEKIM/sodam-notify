@@ -260,7 +260,8 @@ service cloud.firestore {
         && (!('doneBy' in d) || d.doneBy == request.auth.uid || d.doneBy == old.get('doneBy', null));
     }
     function profileOk(d) {
-      return d.keys().hasOnly(['email', 'name', 'photo', 'seen', 'chInit', 'dname', 'title', 'phone', 'st', 'on', 'prefs', 'side'])
+      return d.keys().hasOnly(['email', 'name', 'photo', 'seen', 'chInit', 'chSeen', 'dname', 'title', 'phone', 'st', 'on', 'prefs', 'side'])
+        && (!('chSeen' in d) || (d.chSeen is list && d.chSeen.size() <= 1000))
         && strMax(d, 'dname', 20) && strMax(d, 'title', 20) && strMax(d, 'phone', 20)
         && (!('st' in d) || d.st == null || (d.st is map && d.st.keys().hasOnly(['e', 't', 'until'])
           && strMax(d.st, 't', 40) && strMax(d.st, 'e', 16)))

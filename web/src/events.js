@@ -359,12 +359,9 @@ document.addEventListener('click', function (ev) {
     stopConv();
     S.view = { k: 'admin' };
     S.pane = 'conv';
+    /* 어느 칸으로 열지 (예전 'ch' 이동도 채널 칸으로) */
+    if (['staff', 'ch', 'auto', 'data'].indexOf(v) >= 0) S.admt = v;
     render();
-    if (v === 'ch')
-      setTimeout(function () {
-        var c = document.getElementById('chadm');
-        if (c) c.scrollIntoView();
-      }, 30);
     return;
   }
   if (a === 'send') {

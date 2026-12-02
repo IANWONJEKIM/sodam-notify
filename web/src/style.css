@@ -6865,3 +6865,13 @@ details.rhelp[open] {
 .shell.tool .tchipbar ~ * [data-act='tback'] {
   display: none;
 }
+
+/* 관리 화면 칸 (직원 · 채널 · 자동화 · 데이터 연동) */
+.admtabs {
+  margin: 0 0 4px;
+  flex-wrap: wrap;
+}
+.admtabs .chip {
+  min-height: 44px;
+  padding: 0 16px;
+}

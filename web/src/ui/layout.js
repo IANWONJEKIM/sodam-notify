@@ -233,10 +233,7 @@ function sideHTML() {
       .replace('class="si', 'class="si pv')
       .replace(' draggable="true"', '');
   }
-  h +=
-    '<button class="si' +
-    (S.view && S.view.k === 'browse' ? ' on' : '') +
-    '" data-act="browse"><span class="hash">+</span><span class="nm">채널 찾아보기</span></button>';
+  /* '채널 찾아보기' 줄은 뺐어요 (원제님 2026-12-02 · 처음 들어오면 공개 채널에 모두 자동으로 들어가요) */
   var P = rest('pj'),
     PD = P.filter(function (k) {
       return INFO[k].c.done;
@@ -272,7 +269,7 @@ function sideHTML() {
     h +=
       '<div class="sh"><span class="shb">관리</span></div><button class="si' +
       (S.view && S.view.k === 'admin' ? ' on' : '') +
-      '" data-act="admin" data-v="staff"><span class="hash">⚙</span><span class="nm">직원 · 채널 관리</span></button>';
+      '" data-act="admin" data-v="staff"><span class="hash">⚙</span><span class="nm">관리 화면</span></button>';
   return h + (narrow() ? meHTML() + '</div>' : '</div>') + foot;
 }
 function mainHTML() {
@@ -282,7 +279,7 @@ function mainHTML() {
     return (
       '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
       ic('back') +
-      '</button><h2>직원 · 채널 관리</h2></div>' +
+      '</button><h2>관리</h2></div>' +
       adminHTML()
     );
   if (v.k === 'wfed')
