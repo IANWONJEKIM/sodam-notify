@@ -15,6 +15,7 @@ import { av } from '../ui/common.js';
 import { emoOf } from './emoji.js';
 import { threadList, threadNew } from '../threads.js';
 import { isMuted } from '../side.js';
+import { others } from '../accounts.js';
 
 var TABS = [
   ['home', '홈', ic('home')],
@@ -99,11 +100,41 @@ function tabBtns(cls) {
     );
   }).join('');
 }
+/* PC 세로 막대 아래: 이 기기에 로그인해 둔 다른 계정 (누르면 PIN → 그 계정으로 · accounts.js) */
+function railAccts() {
+  var L = others();
+  if (!L.length) return '';
+  return (
+    '<div class="racc">' +
+    L.map(function (a) {
+      var nm = a.name || a.email,
+        tip = nm + ' · ' + a.email + ' (누르면 이 계정으로)';
+      return (
+        '<button class="racb" data-act="acctgo" data-v="' +
+        esc(a.app) +
+        '" title="' +
+        esc(tip) +
+        '" aria-label="' +
+        esc(tip) +
+        '">' +
+        (a.photo
+          ? '<img src="' + esc(a.photo) + '" alt="" referrerpolicy="no-referrer">'
+          : '<span>' + esc(String(nm).slice(0, 1)) + '</span>') +
+        '</button>'
+      );
+    }).join('') +
+    '</div>'
+  );
+}
 function railHTML() {
   return (
     '<nav class="rail" aria-label="탭">' +
     tabBtns('rt') +
-    '<span class="sp"></span><button class="rme" data-act="memenu" aria-label="나 · 상태·프로필·설정">' +
+    '<span class="sp"></span>' +
+    railAccts() +
+    '<button class="rme' +
+    (others().length ? ' cur' : '') +
+    '" data-act="memenu" aria-label="나 · 상태·프로필·설정">' +
     av(S.u.uid) +
     '</button></nav>'
   );
