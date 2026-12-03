@@ -6846,7 +6846,7 @@ details.rhelp[open] {
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--card, var(--bg));
+  background: var(--surface);
   color: var(--ink);
   font-size: 14px;
   white-space: nowrap;
@@ -6862,7 +6862,7 @@ details.rhelp[open] {
 .tchipbar .si .cnt {
   margin-left: 2px;
 }
-.shell.tool .tchipbar ~ * [data-act='tback'] {
+.shell.tool .tchipwrap ~ * [data-act='tback'] {
   display: none;
 }
 
@@ -6951,4 +6951,91 @@ details.rhelp[open] {
 .xrange .inp {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* ⓘ 탭 설명 (홈·활동·STOCK·VMD·BOARD 머리 오른쪽) */
+.ws .sp {
+  flex: 1;
+}
+.tinfob {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px -10px -8px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--side-muted, #9aa3b5);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tinfob:hover,
+.tinfob[aria-expanded='true'] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.tinfo {
+  margin: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--side-ink, #e7eaf1);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tinfo ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.tinfo li + li {
+  margin-top: 4px;
+}
+.tinfo b {
+  color: #fff;
+}
+.tinfog {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text, #8fb0ff);
+  font-weight: 700;
+}
+/* 휴대폰 매장 도구: 칩 줄 끝의 ⓘ · 밝은 화면용 설명 상자 */
+.tchipbar .tinfob {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+}
+.tchipbar .tinfob[aria-expanded='true'] {
+  color: var(--accent-text, var(--accent));
+  background: var(--line);
+}
+.main .tinfo {
+  margin: 8px 12px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.main .tinfo b {
+  color: var(--ink);
+}
+.tchipwrap {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  flex: none;
+}
+.tchipwrap .tchipbar {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.tchipwrap > .tinfob {
+  margin: 0 6px 0 0;
+  color: var(--muted);
+}
+.tchipwrap > .tinfob[aria-expanded='true'] {
+  color: var(--accent-text, var(--accent));
+  background: var(--line);
 }

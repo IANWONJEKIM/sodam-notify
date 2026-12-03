@@ -23,6 +23,7 @@ import { ucount, cntHTML } from '../unread.js';
 import { av, pav, gav, compHTML } from '../ui/common.js';
 import { boardHTML } from '../ui/board.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
+import { infoBtn, infoBox } from '../tabinfo.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
@@ -75,9 +76,11 @@ var GK = {};
    휴대폰은 아래 탭 막대를 붙이고, '나'는 홈 목록 맨 아래에 둬요 */
 function sideHTML() {
   var ws =
-      '<div class="ws"><img src="sodam-192.png" alt=""><b>소담</b>' +
+      '<div class="ws"><img src="sodam-192.png" alt=""><b>소담</b><span class="sp"></span>' +
+      infoBtn(S.tab === 'act' ? 'act' : 'home') +
       (narrow() ? '<button class="wsq" data-act="search" aria-label="검색">' + ic('search') + '</button>' : '') +
-      '</div>',
+      '</div>' +
+      infoBox(S.tab === 'act' ? 'act' : 'home'),
     foot = narrow() ? botHTML() : ''; /* PC 는 세로 막대 아래 내 사진 하나만 (사이드바 아래 '나' 줄은 겹쳐서 뺌) */
   if (S.tab === 'act') return ws + '<div class="slist tab">' + actTabHTML() + '</div>' + foot;
   var sd = side(),
@@ -550,10 +553,26 @@ var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD' };
 /* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
 function toolChipsHTML(t) {
   var list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
-  return '<nav class="tchipbar" aria-label="' + TOOLN[t] + ' 메뉴">' + list + '</nav>';
+  /* ⓘ 는 칩 줄 밖 오른쪽에 붙여 둬요 (칩을 옆으로 밀어도 늘 보이게) */
+  return (
+    '<div class="tchipwrap"><nav class="tchipbar" aria-label="' +
+    TOOLN[t] +
+    ' 메뉴">' +
+    list +
+    '</nav>' +
+    infoBtn(t) +
+    '</div>' +
+    infoBox(t)
+  );
 }
 function toolSideHTML(t) {
-  var ws = '<div class="ws"><img src="sodam-192.png" alt=""><b>' + TOOLN[t] + '</b></div>',
+  var ws =
+      '<div class="ws"><img src="sodam-192.png" alt=""><b>' +
+      TOOLN[t] +
+      '</b><span class="sp"></span>' +
+      infoBtn(t) +
+      '</div>' +
+      infoBox(t),
     foot = narrow() ? botHTML() : '',
     list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
   return ws + '<div class="slist">' + list + '</div>' + foot;
