@@ -24,7 +24,7 @@ var FILTERS = [
   ['all', '전체'],
   ['out', '품절'],
   ['soon', '곧 품절'],
-  ['min', '최소 재고 아래'],
+  ['min', '최소 재고 미만'],
   ['dead', '안 팔림'],
   ['exp', '유통기한 임박'],
 ];
@@ -202,7 +202,7 @@ function calc(it) {
     expD = exp ? Math.round((pk(exp) - pk(t)) / 86400000) : null;
   var st = '';
   if (it.m && it.q <= 0) st = 'out';
-  else if (x.min && it.q <= x.min) st = 'min';
+  else if (x.min && it.q < x.min) st = 'min'; /* 최소 재고 '미만'일 때 (원제님 2026-12-03) */
   else if (it.m && left <= SOON) st = 'soon';
   else if (s30 === 0 && it.q > 0) st = 'dead';
   return { s7: s7, s30: s30, rate: rate, left: left, min: x.min || 0, exp: exp, expD: expD, st: st, days: days };
@@ -211,7 +211,7 @@ function pass(it, c, f) {
   if (f === 'all') return true;
   if (f === 'out') return it.m && it.q <= 0;
   if (f === 'soon') return it.m && it.q > 0 && c.left <= SOON;
-  if (f === 'min') return c.min > 0 && it.q <= c.min;
+  if (f === 'min') return c.min > 0 && it.q < c.min;
   if (f === 'dead') return c.s30 === 0 && it.q > 0;
   if (f === 'exp') return c.expD !== null && c.expD <= EXP_SOON;
   return true;
@@ -515,7 +515,7 @@ function detailHTML() {
   h +=
     '<section class="stsec"><p class="lbl">최소 재고</p><div class="row"><input class="inp stmin" type="number" inputmode="numeric" min="0" max="99999" id="st-min" value="' +
     (x.min || '') +
-    '" placeholder="없음"><span class="small muted">개 이하가 되면 "최소 재고 아래"에 보여요</span></div></section>';
+    '" placeholder="없음"><span class="small muted">개보다 적어지면 "최소 재고 미만"에 보여요</span></div></section>';
   /* 유통기한 */
   var ex = (x.exp || []).slice().sort((a, b) => (a.d || '').localeCompare(b.d || ''));
   h += '<section class="stsec"><p class="lbl">유통기한</p>';
