@@ -156,6 +156,10 @@ document.addEventListener('focusout', function (ev) {
     setTimeout(soon, 0);
   }
 });
+/* 지금 한글(등)을 조합하는 중인가요? (render.js 가 다시 그리기를 미룰 때 씀) */
+function isComposing() {
+  return composing;
+}
 function soon() {
   clearTimeout(rT);
   if (composing || typingNum()) {
@@ -172,6 +176,7 @@ function narrow() {
 }
 
 export {
+  isComposing,
   off,
   isAdmin,
   nameOf,

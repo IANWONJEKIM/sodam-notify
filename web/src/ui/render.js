@@ -1,7 +1,7 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
 import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
-import { vis, joined, narrow, S } from '../state.js';
+import { vis, joined, narrow, isComposing, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs } from '../ui/messages.js';
@@ -27,8 +27,25 @@ function topHTML() {
     '</kbd></button></header>'
   );
 }
+/* 한글을 조합하는 중에 화면 전체를 다시 그리면 입력칸이 새로 만들어져서 자음·모음이 갈라져요.
+   그래서 조합이 끝날 때까지 미뤘다가 그려요 (데이터가 바뀌어서든, 검색해서든 모두) */
+var waitR = false;
+document.addEventListener('compositionend', function () {
+  if (!waitR) return;
+  setTimeout(function () {
+    if (waitR && !isComposing()) {
+      waitR = false;
+      render();
+    }
+  }, 0);
+});
 function render() {
   if (!S.u || !S.me) return;
+  if (isComposing()) {
+    waitR = true;
+    return;
+  }
+  waitR = false;
   applyPrefs();
   /* 관리 화면: 다시 그리기 전에 적던 값(직원 등록·채널 설정)을 먼저 담아 둬요 */
   if (S.view && S.view.k === 'admin') keepSf();
@@ -52,6 +69,8 @@ function render() {
       (narrow() ? botHTML() : '') +
       '</main></div>';
     sct();
+    /* 매장 도구의 검색칸도 다시 그린 뒤 적던 글·커서를 되살려요 */
+    restoreComposer(keep);
     renderOverlay();
     return;
   }
@@ -145,6 +164,11 @@ var CK = [
   'br-q',
   'fw-note',
   'sq',
+  'st-q',
+  'v-q',
+  'r-q',
+  'o-q',
+  'o-hq',
   'sq2',
   'sf-team',
   'sf-name',
