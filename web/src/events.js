@@ -1,5 +1,6 @@
 /* 입력 · 클릭 */
 import { calActs } from './cal.js';
+import { popOut, phoneUI } from './pop.js';
 import { go, addAccount, afterLogout } from './accounts.js';
 import { disablePush } from './push.js';
 import { pinEnsure } from './pin.js';
@@ -168,7 +169,7 @@ document.addEventListener('keydown', function (ev) {
   /* 보내기 키: 설정이 'Enter로 보내기'면 Enter, '줄 바꿈'이면 Ctrl/⌘+Enter */
   var nl = prefs().enter === 'newline',
     sendKey = nl ? ev.ctrlKey || ev.metaKey : !ev.shiftKey;
-  if (isComp(t.id) && ev.key === 'Enter' && sendKey && !ev.isComposing && !narrow()) {
+  if (isComp(t.id) && ev.key === 'Enter' && sendKey && !ev.isComposing && !phoneUI()) {
     ev.preventDefault();
     var v = t.value;
     if (!v.trim() && !hasPend(t.id)) return;
@@ -399,7 +400,7 @@ document.addEventListener('click', function (ev) {
     render();
     setTimeout(function () {
       var q = document.getElementById('br-q');
-      if (q && !narrow()) q.focus();
+      if (q && !phoneUI()) q.focus();
     }, 30);
     return;
   }
@@ -722,7 +723,7 @@ function msgActs(a, b, id, rid, v) {
     renderOverlay();
     setTimeout(function () {
       var q = document.getElementById('fw-q');
-      if (q && !narrow()) q.focus();
+      if (q && !phoneUI()) q.focus();
     }, 30);
     return true;
   }
@@ -768,7 +769,7 @@ function msgActs(a, b, id, rid, v) {
     });
     setTimeout(function () {
       var q = document.getElementById('ep-q');
-      if (q && !narrow()) q.focus();
+      if (q && !phoneUI()) q.focus();
     }, 30);
     return true;
   }
@@ -868,7 +869,7 @@ function peopleActs(a, b, id, v) {
     renderOverlay();
     setTimeout(function () {
       var x = document.getElementById('st-t');
-      if (x && !narrow()) x.focus();
+      if (x && !phoneUI()) x.focus();
     }, 30);
     return true;
   }
@@ -1107,6 +1108,7 @@ function sideActs(a, b, v) {
     if (lid) leaveGroup(lid);
     return true;
   }
+  if (a === 'popout') return (popOut(v), done());
   if (a === 'simfav') return (toggleFav(v), done());
   if (a === 'simmute') return (toggleMute(v), done());
   if (a === 'simpick' || a === 'simback') {
@@ -1305,7 +1307,8 @@ document.addEventListener('touchend', lpCancel, { passive: true });
 document.addEventListener('touchcancel', lpCancel, { passive: true });
 /* 길게 누를 때 뜨는 브라우저 메뉴(복사·공유) 대신 우리 메뉴 */
 document.addEventListener('contextmenu', function (ev) {
-  if (narrow() && ev.target.closest && ev.target.closest('.m[data-id]') && !ev.target.closest('a')) ev.preventDefault();
+  if (phoneUI() && ev.target.closest && ev.target.closest('.m[data-id]') && !ev.target.closest('a'))
+    ev.preventDefault();
 });
 
 /* 세부업무 추가: 이름·담당·마감 칸을 읽어서 */

@@ -206,7 +206,7 @@ function jump(t) {
     openTask(t.task);
     return;
   }
-  S.jump = { mid: t.mid, rid: t.rid, at: Date.now() };
+  if (t.mid) S.jump = { mid: t.mid, rid: t.rid, at: Date.now() };
   if (!(S.view && S.view.k === t.k && S.view.id === t.id))
     openConv({ k: t.k, id: t.id, tab: c.kind === 'proj' ? 'chat' : undefined });
   else {

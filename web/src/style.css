@@ -7155,3 +7155,14 @@ details.rhelp[open] {
   flex: 0 0 48%;
   max-width: 260px;
 }
+
+/* 🗗 새 창(대화만) — 목록·탭 막대 없이 대화 + (넓으면) 스레드 옆 칸 */
+.shell.pop {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell.pop.thr {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+}
+.shell.pop[data-pane='conv'] > .main > .top > .back {
+  display: none;
+}

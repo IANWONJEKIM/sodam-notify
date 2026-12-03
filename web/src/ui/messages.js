@@ -5,6 +5,7 @@ import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
 import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, S } from '../state.js';
+import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
@@ -167,7 +168,7 @@ function msgHTML(x, prev, rid, root) {
       (x.lastReplyAt ? dayLabel(x.lastReplyAt) + ' ' + hm(x.lastReplyAt) : '') +
       '</small></button>';
   /* PC: 마우스를 올리면 도구 막대 · 휴대폰은 길게 누르면 아래 메뉴(.acts는 숨김) */
-  if (!x.del && !narrow())
+  if (!x.del && !phoneUI())
     h +=
       '<div class="acts"><button data-act="emo"' +
       ids +
@@ -194,7 +195,7 @@ function msgHTML(x, prev, rid, root) {
       ' title="더 보기" aria-label="더 보기">' +
       ic('more') +
       '</button></div>';
-  if (S.menu === key && !narrow()) h += '<div class="mmenu" role="menu">' + menuItems(x, rid, ids) + '</div>';
+  if (S.menu === key && !phoneUI()) h += '<div class="mmenu" role="menu">' + menuItems(x, rid, ids) + '</div>';
   if (S.emo === x.id)
     h +=
       '<div class="emo">' +

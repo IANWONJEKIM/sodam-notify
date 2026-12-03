@@ -2,6 +2,7 @@
 import { esc } from '../util.js';
 import { chan, dm, dmName, joined, convKey, narrow, isAdmin, S } from '../state.js';
 import { side, secOf } from '../side.js';
+import { POP } from '../pop.js';
 
 function keyName(k) {
   if (k.indexOf('c_') === 0) {
@@ -70,10 +71,11 @@ function itemMenuHTML() {
       : '') +
     (here && c && isAdmin() ? it('cset', '⚙', '채널 설정', ' data-id="' + esc(c.id) + '"') : '') +
     (k === convKey() ? it('fview', '🖼', '사진·파일 모아보기', '') : '') +
+    (!narrow() && !POP ? it('popout', '🗗', '새 창으로 열기', V) : '') +
     it('simfav', '⭐', fav ? '즐겨찾기에서 빼기' : '즐겨찾기', V) +
     it('simpick', '📁', '섹션으로 옮기기' + (cur ? ' · 지금: ' + esc(sectionName(cur)) : ''), V) +
     it('simmute', mu ? '🔔' : '🔕', mu ? '음소거 풀기' : '음소거', V) +
-    it('reord', '↕', '순서 바꾸기', ' data-v="' + esc(g) + '"') +
+    (POP ? '' : it('reord', '↕', '순서 바꾸기', ' data-v="' + esc(g) + '"')) +
     (c && joined(c)
       ? it('cleave', '🚪', c.kind === 'proj' ? '프로젝트 나가기' : '채널 나가기', ' data-id="' + esc(c.id) + '"', 'bad')
       : '') +

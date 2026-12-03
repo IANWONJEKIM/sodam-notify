@@ -1,7 +1,7 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
 import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
-import { vis, joined, narrow, typingIn, redoLater, S } from '../state.js';
+import { vis, joined, narrow, typingIn, redoLater, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs } from '../ui/messages.js';
@@ -16,6 +16,7 @@ import { isMuted } from '../side.js';
 import { canvasHTML, renderCanvas } from './canvas.js';
 import { renderAllPend } from '../files.js';
 import { filesPanelHTML } from './files.js';
+import { POP } from '../pop.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -39,8 +40,13 @@ function render() {
   var app = document.getElementById('app'),
     keep = snapComposer();
   if (!narrow() && S.pane === 'list' && S.view) S.pane = 'conv';
+  /* 🗗 새 창: 대화만 (목록·탭 막대 없음) · 휴대폰처럼 '목록으로' 갈 곳이 없어서 대화에 머물러요 */
+  if (POP) {
+    S.tab = 'home';
+    if (S.pane === 'list') S.pane = 'conv';
+  }
   /* 매장 도구 탭(STOCK·VMD·BOARD): 목록 없이 화면 전체 · 휴대폰은 아래 탭을 같이 */
-  if (isTool()) {
+  if (isTool() && !POP) {
     var sct = keepScroll();
     app.innerHTML =
       '<div class="shell tool" data-pane="' +
@@ -78,13 +84,13 @@ function render() {
   app.innerHTML =
     '<div class="shell' +
     (side2 && !narrow() ? ' thr' : '') +
+    (POP ? ' pop' : '') +
     '" data-pane="' +
     (narrow() ? S.pane : 'conv') +
     '">' +
-    (narrow() ? '' : topHTML() + railHTML()) +
-    '<aside class="side">' +
-    side +
-    '</aside><main class="main">' +
+    (narrow() || POP ? '' : topHTML() + railHTML()) +
+    (POP ? '' : '<aside class="side">' + side + '</aside>') +
+    '<main class="main">' +
     mainHTML() +
     '</main>' +
     (side2 ? '<section class="thread">' + side2 + '</section>' : '') +
@@ -104,7 +110,16 @@ function render() {
   S.dms.forEach(function (d) {
     if (!isMuted('d_' + d.id)) n += UC['d_' + d.id] && unread('d_' + d.id, d) ? UC['d_' + d.id].n : 0;
   });
-  document.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + '소담';
+  document.title = POP ? popTitle() : (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + '소담';
+}
+/* 새 창 제목: # 채널 · 소담 (안 읽은 수가 있으면 앞에) */
+function popTitle() {
+  var c = POP.k === 'c' ? chan(POP.id) : null,
+    d = POP.k === 'd' ? dm(POP.id) : null,
+    nm = c ? '# ' + c.name : d ? dmName(d) : '대화',
+    u = UC[POP.k + '_' + POP.id],
+    n = u && unread(POP.k + '_' + POP.id, c || d) ? u.n : 0;
+  return (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + nm + ' · 소담';
 }
 /* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
 var SCK = '';

@@ -8,6 +8,7 @@ import { isAdmin, chan, vis, joined, soon, narrow, S, UN } from './state.js';
 import { stopConv, openConv } from './conv.js';
 import { autoJoin } from './chmem.js';
 import { readHash, jump } from './msgact.js';
+import { POP } from './pop.js';
 import { listenThreads, threadsFromActs } from './threads.js';
 import { startPresence, stopPresence } from './people.js';
 import { render } from './ui/render.js';
@@ -23,7 +24,7 @@ function start() {
   S.tab = 'home';
   S.thAdded = {};
   /* 메시지 링크로 들어왔으면 목록이 오면 그 메시지로 가요 */
-  S.pendJump = readHash();
+  S.pendJump = POP ? { k: POP.k, id: POP.id, mid: '', rid: '' } : readHash();
   /* 이 기기에서 알림을 켜 둔 적 있으면 토큰을 새로 고쳐요 */
   setTimeout(refreshPush, 3000);
   listenSched();

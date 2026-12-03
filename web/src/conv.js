@@ -2,6 +2,7 @@
 import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
 import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S, LS } from './state.js';
+import { phoneUI } from './pop.js';
 import { unread } from './unread.js';
 import { listenTasks, stopSubs } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
@@ -60,7 +61,7 @@ function openConv(v) {
   render();
   setTimeout(function () {
     var t = document.getElementById('ta');
-    if (t && !narrow()) t.focus();
+    if (t && !phoneUI()) t.focus();
   }, 50);
 }
 function listen() {
@@ -191,7 +192,7 @@ function openThread(mid) {
   render();
   setTimeout(function () {
     var t = document.getElementById('tta');
-    if (t && !narrow()) t.focus();
+    if (t && !phoneUI()) t.focus();
   }, 50);
 }
 function closeThread(silent) {
