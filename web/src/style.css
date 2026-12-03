@@ -7131,3 +7131,27 @@ details.rhelp[open] {
   color: var(--ok);
   font-weight: 600;
 }
+
+/* 🔔 업무 알림 설정 (관리자 탭 → 자동화) — 종류마다 한 줄 */
+.bzgrp {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.bzrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.bzrow > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+}
+.bzrow select {
+  flex: 0 0 48%;
+  max-width: 260px;
+}

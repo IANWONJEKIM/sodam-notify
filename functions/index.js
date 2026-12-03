@@ -17,6 +17,8 @@ import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay } from './calrules.js';
 import { randomBytes } from 'crypto';
+import { bizPost, runBizDaily } from './biz.js';
+import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -160,7 +162,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const c = (await db.doc('channels/' + cid).get()).data();
   if (!c) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
-  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
+  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : m.bot.k === 'biz' ? '🔔 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
     users,
     { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
@@ -369,6 +371,7 @@ async function runDue(now) {
     }
   }
   n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
+  n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
@@ -629,16 +632,6 @@ async function ordererUids() {
   if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
   return Object.keys(await usersByEmail(emails));
 }
-function oreqTitle(o) {
-  const bs = [];
-  (o.lines || []).forEach((l) => {
-    const b = l.br || l.m || '';
-    if (b && bs.indexOf(b) < 0) bs.push(b);
-  });
-  return (
-    (bs.slice(0, 2).join(', ') || '발주 요청') + (bs.length > 2 ? ' 외' : '') + ' · ' + (o.lines || []).length + '품목'
-  );
-}
 export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
   if (!o || o.st !== 'open') return;
@@ -651,10 +644,18 @@ export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) =
     'oreq_' + ev.params.id,
   );
   logger.info('발주 요청 알림', { n });
+  await bizPost('oreq', '🛒 발주 요청 · ' + (await byName(o)) + ' · ' + oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''));
 });
 export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev) => {
   const a = ev.data.before.data(),
     b = ev.data.after.data();
+  const bk = oreqChange(a, b);
+  if (bk === 'oreqr')
+    await bizPost('oreqr', '⛔ 발주 불가 · ' + oreqTitle(b) + (b.rejWhy ? ' · ' + String(b.rejWhy).slice(0, 80) : ''));
+  if (bk === 'oreqq') {
+    const c = b.changes[b.changes.length - 1] || {};
+    await bizPost('oreqq', '✏️ 발주 수량 변경 · ' + oreqTitle(b) + (c.why ? ' · ' + String(c.why).slice(0, 80) : ''));
+  }
   if (!b || !b.by) return;
   let title = '';
   if (a.st !== b.st && b.st === 'ordered') title = '✅ 발주했어요';
@@ -675,6 +676,64 @@ export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev
     'oreqd_' + ev.params.id,
   );
   logger.info('발주 결과 알림', { n });
+});
+
+/* ══ 🔔 업무 알림 ══ (biz.js) 관리자 탭 → 자동화에서 종류마다 채널을 골라요. 안 고른 종류는 안 보내요 */
+async function byName(o) {
+  return o.byN || (o.by ? await nameOf(o.by) : '');
+}
+export const onOreqDel = onDocumentDeleted(dataPath('oreq') + '/{id}', async (ev) => {
+  const o = ev.data && ev.data.data();
+  /* 발주 전(대기·확인함)에 지운 것만 = 요청 취소 */
+  if (!o || (o.st !== 'open' && o.st !== 'checked')) return;
+  await bizPost('oreqx', '↩️ 발주 요청 취소 · ' + (await byName(o)) + ' · ' + oreqTitle(o));
+});
+export const onPoNew = onDocumentCreated(dataPath('po') + '/{id}', async (ev) => {
+  const p = ev.data && ev.data.data();
+  if (!p || p.st !== 'open') return;
+  await bizPost(
+    'po',
+    '📄 발주서 등록 · ' +
+      (p.title || p.vendor || '발주서') +
+      ' · ' +
+      (p.lines || []).length +
+      '품목' +
+      (p.eta ? ' · 입고 예정 ' + p.eta : ''),
+  );
+});
+export const onPoUpd = onDocumentUpdated(dataPath('po') + '/{id}', async (ev) => {
+  const a = ev.data.before.data(),
+    b = ev.data.after.data(),
+    k = poChange(a, b);
+  if (!k) return;
+  const t = b.title || b.vendor || '발주서';
+  const txt = { wait: '⏳ 입고 완료 대기 · ', work: '🧰 검수 끝 · 작업해 주세요 · ', rcv: '✅ 입고 완료 · ' }[k] + t;
+  await bizPost(k, txt);
+});
+export const onIssNew = onDocumentCreated(dataPath('iss') + '/{id}', async (ev) => {
+  const x = ev.data && ev.data.data();
+  if (!x) return;
+  await bizPost(
+    'iss',
+    '⚠️ 입고 이슈 · ' +
+      (x.poTitle || '') +
+      ' · ' +
+      (x.n || '') +
+      ((x.types || []).length ? ' · ' + x.types.join(', ') : ''),
+  );
+});
+export const onLossNew = onDocumentCreated(dataPath('loss') + '/{id}', async (ev) => {
+  const x = ev.data && ev.data.data();
+  if (!x) return;
+  await bizPost(
+    'loss',
+    '📉 로스 등록 · ' + (x.n || '') + (x.q ? ' ' + x.q + '개' : '') + (x.type ? ' · ' + x.type : ''),
+  );
+});
+export const onDpreqNew = onDocumentCreated(dataPath('dpreq') + '/{id}', async (ev) => {
+  const x = ev.data && ev.data.data();
+  if (!x) return;
+  await bizPost('dp', '🖼 DP 요청 · ' + (x.title || x.vendor || '') + ' · ' + (x.lines || []).length + '품목');
 });
 
 /* ══ ⚡ 워크플로 ══ (wf.js) 정해진 시각은 tick 에서 · 반응·새 멤버는 문서가 바뀔 때 · 바로가기는 wfRun */

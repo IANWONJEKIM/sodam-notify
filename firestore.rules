@@ -122,6 +122,10 @@ service cloud.firestore {
     match /hooks/{key} {
       allow read, write: if isAdmin();
     }
+    // 🔔 업무 알림 설정(종류별 채널)·매일 11시 기록: 관리자만 (글은 서버가 올려요)
+    match /bizn/{doc} {
+      allow read, write: if isAdmin();
+    }
     // 📅 내 캘린더 구독 주소: 열쇠가 곧 비밀이라 앱에서는 아무도 못 읽고 못 씀(서버 calFeed·ical 만)
     match /calfeed/{key} {
       allow read, write: if false;

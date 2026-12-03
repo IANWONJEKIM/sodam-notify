@@ -2,6 +2,7 @@
 import { connHTML } from './conn.js';
 import { wfAdminHTML } from './wf.js';
 import { hooksAdminHTML } from './hooks.js';
+import { bizAdminHTML } from './bizn.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
@@ -33,7 +34,7 @@ function adminHTML() {
   /* 칸 고르기(직원·채널·자동화·데이터 연동)는 관리자 탭 왼쪽 메뉴(휴대폰은 위 칩)로 옮겼어요 */
   var tabs = '';
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
-  if (tab === 'auto') return '<div class="page">' + tabs + wfAdminHTML() + hooksAdminHTML() + '</div>';
+  if (tab === 'auto') return '<div class="page">' + tabs + bizAdminHTML() + wfAdminHTML() + hooksAdminHTML() + '</div>';
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
   /* 직원 칸: 등록 한 줄 + 거르기 + 직원마다 한 줄 (팀·직급은 관리자가 직접 적어요 · 원제님 2026-12-02) */
   var q = String(S.sq2 || '')

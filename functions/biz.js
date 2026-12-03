@@ -1,0 +1,101 @@
+/* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 '🔔 업무 알림' 이름으로 짧은 글을 올려요.
+   글이 올라가면 채널 알림(onChannelMsg)이 멤버 각자의 알림 설정대로 휴대폰 알림을 보내요.
+   규칙(종류·글)은 bizrules.js · 설정 bizn/cfg {ch:{종류:채널id}} · 매일 11시 기록 bizn/day {last} */
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions/v2';
+import { dataPath } from './sheets.js';
+import { seoulNow } from './wfrules.js';
+import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, dailyText, addDay } from './bizrules.js';
+
+const db = () => getFirestore();
+
+async function cfg() {
+  return ((await db().doc('bizn/cfg').get()).data() || {}).ch || {};
+}
+/* 한 종류 글 올리기 (채널을 안 정했거나 지운 채널이면 안 보냄) */
+export async function bizPost(k, text, ch) {
+  try {
+    const cid = (ch || (await cfg()))[k];
+    if (!cid || !text) return false;
+    const c = (
+      await db()
+        .doc('channels/' + cid)
+        .get()
+    ).data();
+    if (!c) return false;
+    await db()
+      .collection('channels/' + cid + '/msgs')
+      .add({
+        uid: 'biz',
+        bot: { n: '업무 알림', k: 'biz' },
+        text: String(text).slice(0, 4000),
+        men: [],
+        at: FieldValue.serverTimestamp(),
+      });
+    await db()
+      .doc('channels/' + cid)
+      .update({ last: { by: 'biz' }, lastAt: FieldValue.serverTimestamp() });
+    return true;
+  } catch (e) {
+    logger.error('업무 알림 실패', { k, e: String(e) });
+    return false;
+  }
+}
+
+/* 재고 목록 (서버 buildInv 가 만든 inv/meta) */
+async function invItems() {
+  const m = (await db().doc(dataPath('inv/meta')).get()).data();
+  if (!m) return [];
+  let rows = [];
+  for (let i = 0; i < (m.chunks || 0); i++) {
+    const d = (
+      await db()
+        .doc(dataPath('inv/meta/rows/' + i))
+        .get()
+    ).data();
+    if (d) rows = rows.concat(JSON.parse(d.j));
+  }
+  const cols = m.cols || [];
+  return rows.map((r) => {
+    const o = {};
+    cols.forEach((c, i) => (o[c] = r[i]));
+    return o;
+  });
+}
+
+/* 1분마다 불려요: 서울 11시가 지났고 오늘 아직 안 보냈으면 한 번 */
+export async function runBizDaily(ms) {
+  const now = seoulNow(ms);
+  if (now.min < DAILY_AT) return 0;
+  const ch = await cfg();
+  const want = BIZ.filter((b) => /매일/.test(b[1]) && ch[b[0]]).map((b) => b[0]);
+  const ref = db().doc('bizn/day');
+  const go = await db().runTransaction(async (t) => {
+    const d = (await t.get(ref)).data() || {};
+    if (d.last === now.date) return false;
+    t.set(ref, { last: now.date, at: ms });
+    return true;
+  });
+  if (!go || !want.length) return 0;
+  const d = { out: [], low: [], exp: {}, perf: [], closed: false };
+  if (want.some((k) => k === 'out' || k === 'low' || k === 'exp')) {
+    const xs = {};
+    (await db().collection(dataPath('stockx')).get()).docs.forEach((x) => (xs[x.id] = x.data()));
+    Object.assign(d, stockAlerts(await invItems(), xs, now.date));
+  }
+  if (want.indexOf('vmdp') >= 0) {
+    const s = await db().collection(dataPath('dplog')).where('date', '==', addDay(now.date, -PERF_DAYS)).get();
+    s.docs.forEach((x) => {
+      const b = x.data().brand;
+      if (b && d.perf.indexOf(b) < 0) d.perf.push(b);
+    });
+  }
+  if (want.indexOf('vmdt') >= 0) {
+    const bc = (await db().doc(dataPath('board/cfg')).get()).data() || {};
+    d.closed = (bc.closed || [1]).indexOf(now.dow) >= 0 || (bc.hol || []).indexOf(now.date) >= 0;
+  }
+  let n = 0;
+  for (const k of want) if (await bizPost(k, dailyText(k, d), ch)) n++;
+  logger.info('업무 알림(매일)', { n });
+  return n;
+}

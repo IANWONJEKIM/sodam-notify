@@ -836,3 +836,13 @@ describe('API 키 (2026-12-03)', () => {
     await assertFails(setDoc(doc(as(P.owner), 'secrets', 'weather'), { secret: 'x' }));
   });
 });
+
+describe('업무 알림 설정 (2026-12-03)', () => {
+  it('관리자만 읽고 써요', async () => {
+    const ref = (p) => doc(as(p), 'bizn', 'cfg');
+    await assertSucceeds(setDoc(ref(P.boss), { ch: { oreq: 'pub' } }));
+    await assertSucceeds(getDoc(ref(P.owner)));
+    await assertFails(getDoc(ref(P.a)));
+    await assertFails(setDoc(ref(P.a), { ch: {} }));
+  });
+});
