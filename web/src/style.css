@@ -5138,13 +5138,14 @@ body.dropping .thread {
 }
 .stkpi {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 .stkpi > div {
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  gap: 2px;
   display: flex;
   flex-direction: column;
 }
