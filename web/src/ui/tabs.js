@@ -6,10 +6,11 @@ import { schedListHTML } from '../sched.js';
 import { stockHTML } from '../stock.js';
 import { vmdHTML } from '../vmd.js';
 import { boardHTML } from '../board.js';
+import { adminTabHTML } from '../admintab.js';
 import { toolBadges } from '../badges.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
-import { nameOf, dmOthers, dmName, joined, chan, dm, vis, S } from '../state.js';
+import { nameOf, dmOthers, dmName, joined, chan, dm, vis, isAdmin, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { av } from '../ui/common.js';
 import { emoOf } from './emoji.js';
@@ -29,6 +30,7 @@ var TOOLS = {
   stock: ['STOCK', ic('box'), '워크툴의 STOCK(재고 찾기·위치·유통기한), 발주, 입고·이슈를 옮겨 올 자리예요.'],
   vmd: ['VMD', ic('layout'), '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
   board: ['BOARD', ic('chart'), '매출·KPI 성과'],
+  admin: ['관리자', ic('shield'), '관리'],
 };
 function isTool(t) {
   return !!TOOLS[t || S.tab];
@@ -37,6 +39,7 @@ function toolHTML(t) {
   if (t === 'stock') return stockHTML();
   if (t === 'vmd') return vmdHTML();
   if (t === 'board') return boardHTML();
+  if (t === 'admin') return adminTabHTML();
   var x = TOOLS[t];
   return (
     '<div class="top"><h2>' +
@@ -78,27 +81,30 @@ function savedOpen() {
 }
 function tabBtns(cls) {
   var b = badges();
-  return TABS.map(function (t) {
-    var n = b[t[0]];
-    return (
-      '<button class="' +
-      cls +
-      (S.tab === t[0] ? ' on' : '') +
-      '" data-act="tabgo" data-v="' +
-      t[0] +
-      '" aria-label="' +
-      t[1] +
-      (n > 0 ? ' ' + n + '개' : '') +
-      '"' +
-      (S.tab === t[0] ? ' aria-current="page"' : '') +
-      '><span class="ti">' +
-      t[2] +
-      (n < 0 ? '<i class="dot"></i>' : n > 0 ? '<i class="bdg">' + (n > 99 ? '99+' : n) + '</i>' : '') +
-      '</span><span class="tl">' +
-      t[1] +
-      '</span></button>'
-    );
-  }).join('');
+  /* 관리자 탭은 관리자에게만 (BOARD 아래) */
+  return TABS.concat(isAdmin() ? [['admin', '관리자', ic('shield')]] : [])
+    .map(function (t) {
+      var n = b[t[0]];
+      return (
+        '<button class="' +
+        cls +
+        (S.tab === t[0] ? ' on' : '') +
+        '" data-act="tabgo" data-v="' +
+        t[0] +
+        '" aria-label="' +
+        t[1] +
+        (n > 0 ? ' ' + n + '개' : '') +
+        '"' +
+        (S.tab === t[0] ? ' aria-current="page"' : '') +
+        '><span class="ti">' +
+        t[2] +
+        (n < 0 ? '<i class="dot"></i>' : n > 0 ? '<i class="bdg">' + (n > 99 ? '99+' : n) + '</i>' : '') +
+        '</span><span class="tl">' +
+        t[1] +
+        '</span></button>'
+      );
+    })
+    .join('');
 }
 /* PC 세로 막대 아래: 이 기기에 로그인해 둔 다른 계정 (누르면 PIN → 그 계정으로 · accounts.js) */
 function railAccts() {

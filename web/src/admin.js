@@ -30,28 +30,8 @@ function adminHTML() {
     }),
     f = S.sf || (S.sf = {}),
     tab = S.admt || 'staff';
-  /* 관리 화면은 칸으로 나눠요: 직원 · 채널 · 자동화(워크플로·웹훅) · 데이터 연동 */
-  var tabs =
-    '<div class="chips admtabs" role="tablist">' +
-    [
-      ['staff', '직원'],
-      ['ch', '채널'],
-      ['auto', '자동화'],
-      ['data', '데이터 연동'],
-    ]
-      .map(function (x) {
-        return (
-          '<button class="chip" role="tab" data-act="admt" data-v="' +
-          x[0] +
-          '" aria-pressed="' +
-          (tab === x[0]) +
-          '">' +
-          x[1] +
-          '</button>'
-        );
-      })
-      .join('') +
-    '</div>';
+  /* 칸 고르기(직원·채널·자동화·데이터 연동)는 관리자 탭 왼쪽 메뉴(휴대폰은 위 칩)로 옮겼어요 */
+  var tabs = '';
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
   if (tab === 'auto') return '<div class="page">' + tabs + wfAdminHTML() + hooksAdminHTML() + '</div>';
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
@@ -255,8 +235,10 @@ function adminAct(a, b) {
     v = b.getAttribute('data-v');
   if (!isAdmin()) return;
   if (a === 'admt') {
-    if (S.view && S.view.k === 'admin') keepSf();
+    keepSf();
     S.admt = v;
+    S.view = null;
+    S.tpane = 'conv';
     render();
     return true;
   }
@@ -609,6 +591,13 @@ function csetSave() {
     );
 }
 function csBack() {
+  /* 관리자 탭에서 연 채널 설정이면 관리자 탭으로 돌아가요 */
+  if (S.tab === 'admin') {
+    S.cf = null;
+    S.cdel = null;
+    S.view = null;
+    return render();
+  }
   var f = S.cf;
   S.cf = null;
   S.cdel = null;

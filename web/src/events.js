@@ -355,10 +355,11 @@ document.addEventListener('click', function (ev) {
     S.nd = [];
     return pick.length === 1 ? openDM(pick[0]) : openGroup(pick);
   }
+  /* 관리 화면 = '관리자' 탭 (원제님 2026-12-03) · 채널 설정·워크플로 화면의 뒤로도 여기로 */
   if (a === 'admin') {
-    stopConv();
-    S.view = { k: 'admin' };
-    S.pane = 'conv';
+    S.tab = 'admin';
+    S.tpane = 'conv';
+    S.view = null;
     /* 어느 칸으로 열지 (예전 'ch' 이동도 채널 칸으로) */
     if (['staff', 'ch', 'auto', 'data'].indexOf(v) >= 0) S.admt = v;
     render();
@@ -645,7 +646,7 @@ function msgActs(a, b, id, rid, v) {
     if (S.tab === 'act' && v !== 'act') S.actPrev = null;
     S.tab = v;
     /* 휴대폰도 매장 도구는 메뉴 목록 대신 바로 내용 (위쪽 칩으로 칸 이동) */
-    S.tpane = narrow() && ['stock', 'vmd', 'board'].indexOf(v) >= 0 ? 'conv' : 'list';
+    S.tpane = narrow() && ['stock', 'vmd', 'board', 'admin'].indexOf(v) >= 0 ? 'conv' : 'list';
     if (v === 'stock') stockOpened();
     if (v === 'act') {
       S.actPrev = actSeenAt(); /* 이번에 본 것 전까지만 '새 활동'으로 보여요 */

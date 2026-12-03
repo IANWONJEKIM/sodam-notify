@@ -24,6 +24,7 @@ import { av, pav, gav, compHTML } from '../ui/common.js';
 import { boardHTML } from '../ui/board.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { infoBtn, infoBox } from '../tabinfo.js';
+import { adminSide } from '../admintab.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
@@ -268,11 +269,7 @@ function sideHTML() {
   );
   h +=
     '<button class="si snew" data-act="secnew"><span class="hash">＋</span><span class="nm">섹션 만들기</span></button>';
-  if (isAdmin())
-    h +=
-      '<div class="sh"><span class="shb">관리</span></div><button class="si' +
-      (S.view && S.view.k === 'admin' ? ' on' : '') +
-      '" data-act="admin" data-v="staff"><span class="hash">⚙</span><span class="nm">관리 화면</span></button>';
+  /* 관리 화면은 '관리자' 탭으로 옮겼어요 (원제님 2026-12-03) */
   return h + (narrow() ? meHTML() + '</div>' : '</div>') + foot;
 }
 function mainHTML() {
@@ -549,10 +546,13 @@ function cinfoHTML(c) {
 }
 
 /* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
-var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD' };
+var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD', admin: '관리자' };
+function toolList(t) {
+  return t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : t === 'admin' ? adminSide() : boardSide();
+}
 /* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
 function toolChipsHTML(t) {
-  var list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
+  var list = toolList(t);
   /* ⓘ 는 칩 줄 밖 오른쪽에 붙여 둬요 (칩을 옆으로 밀어도 늘 보이게) */
   return (
     '<div class="tchipwrap"><nav class="tchipbar" aria-label="' +
@@ -574,7 +574,7 @@ function toolSideHTML(t) {
       '</div>' +
       infoBox(t),
     foot = narrow() ? botHTML() : '',
-    list = t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : boardSide();
+    list = toolList(t);
   return ws + '<div class="slist">' + list + '</div>' + foot;
 }
 export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML, toolChipsHTML };
