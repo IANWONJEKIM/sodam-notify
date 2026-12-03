@@ -6,7 +6,7 @@
    - 한계: 같은 기기 브라우저 안의 보호라서, 개발자 도구를 다룰 줄 아는 사람을 완전히 막지는 못해요(가벼운 잠금) */
 import { db, APP_NAME } from './firebase.js';
 import { esc } from './util.js';
-import { others } from './accounts.js';
+import { others, accounts, go } from './accounts.js';
 
 var MAXTRY = 5;
 function ref(uid) {
@@ -77,7 +77,10 @@ function padHTML() {
     esc(P.title) +
     '"><h2>' +
     esc(P.title) +
-    '</h2><p class="small muted">' +
+    '</h2>' +
+    /* 어느 계정의 PIN 인지 (여럿이 같이 쓰는 PC 에서 헷갈리지 않게 · 원제님 2026-12-03) */
+    (P.who ? whoHTML(P.who) : '') +
+    '<p class="small muted">' +
     esc(P.sub || '') +
     '</p><div class="pindots" aria-live="polite">' +
     dots +
@@ -87,7 +90,33 @@ function padHTML() {
     keys +
     '</div>' +
     (P.cancel ? '<button class="btn ghost pinx" data-pin="x">' + esc(P.cancelLabel || '취소') + '</button>' : '') +
+    (P.alts && P.alts.length
+      ? '<div class="pinalts"><p class="small muted">다른 계정으로 들어가기</p>' +
+        P.alts
+          .map(function (a) {
+            return '<button class="pinalt" data-pin-acct="' + esc(a.app) + '">' + whoHTML(a, 1) + '</button>';
+          })
+          .join('') +
+        '</div>'
+      : '') +
     '</div>'
+  );
+}
+/* 계정 한 줄: 사진(없으면 첫 글자) · 이름 · Gmail */
+function whoHTML(a, sm) {
+  var nm = a.name || a.email || '';
+  return (
+    '<span class="pinwho' +
+    (sm ? ' sm' : '') +
+    '">' +
+    (a.photo
+      ? '<img src="' + esc(a.photo) + '" alt="" referrerpolicy="no-referrer">'
+      : '<i>' + esc(String(nm).slice(0, 1)) + '</i>') +
+    '<span><b>' +
+    esc(nm) +
+    '</b><small>' +
+    esc(a.email || '') +
+    '</small></span></span>'
   );
 }
 function draw() {
@@ -183,6 +212,14 @@ function close() {
 document.addEventListener(
   'click',
   function (ev) {
+    /* 다른 계정 고르기 → 그 계정 PIN 화면으로 */
+    var ac = ev.target.closest && ev.target.closest('[data-pin-acct]');
+    if (ac && P) {
+      ev.stopPropagation();
+      var app = ac.getAttribute('data-pin-acct');
+      close();
+      return go(app);
+    }
     var b = ev.target.closest && ev.target.closest('[data-pin]');
     if (!b || !P) return;
     ev.stopPropagation();
@@ -257,7 +294,11 @@ function pinGate(uid, onFail) {
           mode: 'enter',
           rec: rec,
           title: '계정 PIN',
-          sub: '이 계정의 4자리 PIN 을 눌러 주세요',
+          who: accounts().filter(function (a) {
+            return a.app === APP_NAME;
+          })[0],
+          alts: others(),
+          sub: '위 계정의 4자리 PIN 을 눌러 주세요',
           done: ok,
           fail: function () {
             ss('sodam_pin_for', null);

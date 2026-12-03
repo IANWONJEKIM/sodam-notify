@@ -7055,3 +7055,73 @@ details.rhelp[open] {
 .connapi .connex {
   flex: 0 1 180px;
 }
+
+/* PIN 화면: 어느 계정인지 · 다른 계정 고르기 (원제님 2026-12-03) */
+.pinwho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  margin: 4px auto 2px;
+  max-width: 280px;
+}
+.pinwho img,
+.pinwho i {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font-style: normal;
+  font-weight: 700;
+}
+.pinwho span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pinwho b,
+.pinwho small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pinwho small {
+  color: var(--muted);
+}
+.pinwho.sm img,
+.pinwho.sm i {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.pinalts {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pinalts p {
+  margin: 0 0 2px;
+}
+.pinalt {
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  min-height: 48px;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: inherit;
+}
+.pinalt:hover {
+  background: var(--line);
+}
+.pinalt .pinwho {
+  margin: 0;
+}
