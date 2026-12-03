@@ -5274,6 +5274,10 @@ body.dropping .thread {
   max-width: 920px;
   gap: 10px;
 }
+/* 발주·입고 화면의 칸들은 줄어들지 않고 길이대로 · 넘치면 화면(.stmain)이 스크롤 (검수 품목 목록이 잘리던 것) */
+.stmain.ord > * {
+  flex-shrink: 0;
+}
 .osub,
 .ochs {
   display: flex;
