@@ -886,6 +886,23 @@ function unorder(r, poId) {
   }
   return o;
 }
+/* 이미 올린 발주서 같은지 (원제님 2026-12-03, 같은 엑셀을 두 번 올린 일이 있어서):
+   같은 파일 이름 · 또는 같은 업체에 상품·수량이 똑같은 발주서 → 그 발주서 설명, 없으면 '' */
+function lineKey(L) {
+  return L.map((l) => (l.id || l.b || l.n) + '×' + l.q)
+    .sort()
+    .join('|');
+}
+function dupOf(U, L) {
+  var v = (U.vendor || '').trim(),
+    k = lineKey(L),
+    p = (O.po || []).filter(function (x) {
+      if (U.file && x.file === U.file) return true;
+      return v && (x.vendor || '').trim() === v && lineKey(x.lines || []) === k;
+    })[0];
+  if (!p) return '';
+  return (p.title || p.vendor || '발주서') + ' · ' + (p.date || '') + ' 올림';
+}
 function upFormHTML(f) {
   var U = f.U,
     L = poLines(U),
@@ -901,6 +918,7 @@ function upFormHTML(f) {
     U.ch = U.ch || CH[0];
   }
   if (U.reqs == null) U.reqs = autoReqs(U, L);
+  var dupW = dupOf(U, L);
   var nob = L.filter((l) => !l.b).length,
     sum = L.reduce((a, l) => a + l.q, 0);
   var h =
@@ -1012,12 +1030,26 @@ function upFormHTML(f) {
   h +=
     '<textarea class="inp" id="up-memo" rows="2" maxlength="300" placeholder="발주 메모 (선택) · 예: 업체 재고 부족으로 블루는 8개만">' +
     esc(U.memo || '') +
-    '</textarea><div class="row">' +
-    (f.n > 1 ? '<button class="btn ghost" data-act="uskip">건너뛰기</button>' : '') +
-    '<span class="sp"></span><button class="btn" data-act="usave"' +
+    '</textarea>' +
+    (dupW
+      ? '<p class="small bad" role="alert" style="margin:0">⚠ 이미 올린 발주서 같아요 · ' +
+        esc(dupW) +
+        ' · 같은 걸 또 올리는 거면 ' +
+        (f.n > 1 ? '건너뛰기' : '돌아가기') +
+        '를 눌러 주세요</p>'
+      : '') +
+    '<div class="row">' +
+    (f.n > 1
+      ? '<button class="btn ghost" data-act="uskip">건너뛰기</button>'
+      : dupW
+        ? '<button class="btn ghost" data-act="oclose">돌아가기</button>'
+        : '') +
+    '<span class="sp"></span><button class="btn' +
+    (dupW ? ' danger' : '') +
+    '" data-act="usave"' +
     (L.length ? '' : ' disabled') +
     '>' +
-    (f.i < f.n ? '올리고 다음' : '발주서 올리기') +
+    (dupW ? '그래도 올리기' : f.i < f.n ? '올리고 다음' : '발주서 올리기') +
     '</button></div></div>';
   return h;
 }
