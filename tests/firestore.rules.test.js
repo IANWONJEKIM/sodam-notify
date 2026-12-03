@@ -846,3 +846,18 @@ describe('업무 알림 설정 (2026-12-03)', () => {
     await assertFails(setDoc(ref(P.a), { ch: {} }));
   });
 });
+
+describe('구글 캘린더 가져오기 (2026-12-03)', () => {
+  it('비공개 주소(gcal)는 본인·관리자도 앱에서 못 읽고 못 써요 · 가져온 일정은 본인만', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setDoc(doc(f, 'gcal', P.a.uid), { url: 'https://calendar.google.com/x' });
+      await setDoc(doc(f, 'users', P.a.uid, 'priv', 'gcalev'), { list: [] });
+    });
+    await assertFails(getDoc(doc(as(P.a), 'gcal', P.a.uid)));
+    await assertFails(getDoc(doc(as(P.owner), 'gcal', P.a.uid)));
+    await assertFails(setDoc(doc(as(P.a), 'gcal', P.a.uid), { url: 'x' }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'users', P.a.uid, 'priv', 'gcalev')));
+    await assertFails(getDoc(doc(as(P.b), 'users', P.a.uid, 'priv', 'gcalev')));
+  });
+});

@@ -18,6 +18,7 @@ import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay } from './calrules.js';
 import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
+import { gcalIn, gcalDue } from './gcalin.js';
 import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 
 initializeApp();
@@ -372,6 +373,7 @@ async function runDue(now) {
   }
   n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
   n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
+  n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
@@ -891,6 +893,11 @@ export const calFeed = onCall(async (req) => {
   const key = randomBytes(24).toString('base64url');
   await db.doc('calfeed/' + key).set({ uid, at: Date.now() });
   return { key };
+});
+/* 구글 캘린더 → 앱 (gcalin.js): 주소 저장·지금 다시·끊기 (본인 것만) */
+export const gcalPull = onCall({ timeoutSeconds: 60 }, async (req) => {
+  if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  return gcalIn(req.auth.uid, req.data, Date.now());
 });
 export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (req, res) => {
   const key = feedKey(req.path);

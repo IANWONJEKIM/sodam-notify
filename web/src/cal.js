@@ -60,12 +60,16 @@ var HOL = {
   '2027-12-25': '성탄절',
   '2027-12-27': '대체공휴일',
 };
-var VIS_DEF = { shift: true, off: true, ev: true, mine: true };
+var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true };
 var VIS_L = [
   ['shift', '근무'],
   ['ev', '매장 이벤트'],
   ['mine', '내 일정'],
 ];
+/* 구글 캘린더를 가져오면 보기 체크에 한 줄 더 */
+function visL() {
+  return C.gc && C.gc.list ? VIS_L.concat([['gc', '구글 캘린더']]) : VIS_L;
+}
 var TYPES_DEF = [
   { id: '종일', from: '10:30', to: '19:30' },
   { id: '오픈', from: '10:30', to: '15:00' },
@@ -141,6 +145,7 @@ function startCal() {
   C.sh = {};
   C.off = [];
   C.mine = [];
+  C.gc = null;
   C.todo = [];
   C.ptask = {};
   C.ym = C.ym || today().slice(0, 7);
@@ -189,6 +194,17 @@ function startCal() {
       });
       soon();
     }, noop),
+  );
+  /* 구글 캘린더에서 가져온 내 일정 (서버가 30분마다, 나만 봐요) */
+  CU.push(
+    me
+      .collection('priv')
+      .doc('gcalev')
+      .onSnapshot(function (d) {
+        C.gc = d.exists ? d.data() : null;
+        soon();
+        if (S.gcal) renderOverlay();
+      }, noop),
   );
   CU.push(
     me.collection('todo').onSnapshot(function (s) {
@@ -368,6 +384,11 @@ function mineOn(k) {
       return (a.t1 || '').localeCompare(b.t1 || '');
     });
 }
+function gcOn(k) {
+  return ((C.gc && C.gc.list) || []).filter(function (e) {
+    return e.s <= k && (e.e || e.s) >= k;
+  });
+}
 function todosOn(k) {
   return (C.todo || []).filter(function (t) {
     return t.due === k && !t.done;
@@ -421,22 +442,24 @@ function visRow(cls) {
     '<div class="calvis ' +
     cls +
     '">' +
-    VIS_L.map(function (x) {
-      return (
-        '<label class="cvl cv-' +
-        x[0] +
-        '"><input type="checkbox" data-act="calvisck" data-v="' +
-        x[0] +
-        '"' +
-        (V[x[0]] ? ' checked' : '') +
-        '><i></i>' +
-        x[1] +
-        '</label>'
-      );
-    }).join('') +
+    visL()
+      .map(function (x) {
+        return (
+          '<label class="cvl cv-' +
+          x[0] +
+          '"><input type="checkbox" data-act="calvisck" data-v="' +
+          x[0] +
+          '"' +
+          (V[x[0]] ? ' checked' : '') +
+          '><i></i>' +
+          x[1] +
+          '</label>'
+        );
+      })
+      .join('') +
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
-    ' 구글 캘린더에 연결</button>' +
+    ' 구글 캘린더 연결</button>' +
     '</div>'
   );
 }
@@ -544,6 +567,27 @@ function cellBits(k, V) {
                   '</span>',
               )
               .join('') + (L.length > 3 ? '<span class="ce more">+' + (L.length - 3) + '</span>' : ''),
+      );
+  }
+  if (V.gc) {
+    var G = gcOn(k);
+    if (G.length)
+      b.push(
+        narrow()
+          ? '<span class="cdots">' +
+              G.slice(0, 4)
+                .map(() => '<i class="d-gc"></i>')
+                .join('') +
+              '</span>'
+          : G.slice(0, 3)
+              .map(
+                (e) =>
+                  '<span class="ce d-gc">' +
+                  (e.t1 && e.s === k ? hm12(e.t1).replace(':00', '') + ' ' : '') +
+                  esc(e.title) +
+                  '</span>',
+              )
+              .join('') + (G.length > 3 ? '<span class="ce more">+' + (G.length - 3) + '</span>' : ''),
       );
   }
   return b.join('');
@@ -1100,6 +1144,22 @@ function calDayHTML() {
     '">' +
     ic('plus') +
     ' 이날 일정 더하기</button></section>';
+  var gl = gcOn(k);
+  if (gl.length) {
+    h += '<section><p class="lbl">구글 캘린더 <span class="muted">(나만 보여요 · 구글에서 고쳐요)</span></p>';
+    gl.forEach(function (e) {
+      h +=
+        '<div class="myev gcev"><span>' +
+        (e.t1 && e.s === k
+          ? '<b>' + hm12(e.t1) + (e.t2 ? '~' + hm12(e.t2) : '') + '</b> '
+          : e.e
+            ? '<b>' + md(e.s) + '~' + md(e.e) + '</b> '
+            : '') +
+        esc(e.title) +
+        '</span></div>';
+    });
+    h += '</section>';
+  }
   if (adm)
     h += '<button class="btn sm ghost" data-act="admday" data-v="' + k + '">이날 근무·휴게조 고치기 (관리)</button>';
   return h + '</div>';
@@ -1484,6 +1544,20 @@ function calActs(a, b, id, v) {
       ),
       true
     );
+  if (a === 'ginsave') {
+    var gu = document.getElementById('gin-url');
+    if (!gu || !gu.value.trim()) return (toast('주소를 붙여 넣어 주세요'), true);
+    return (ginCall({ act: 'save', url: gu.value.trim() }), true);
+  }
+  if (a === 'ginsync') return (ginCall({ act: 'sync' }), true);
+  if (a === 'ginoff') {
+    if (!(S.gin && S.gin.sure)) {
+      S.gin = Object.assign(S.gin || {}, { sure: true });
+      renderOverlay();
+      return true;
+    }
+    return (ginCall({ act: 'off' }), true);
+  }
   if (a === 'gcalcopy') {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
       () => toast('주소를 복사했어요'),
@@ -1868,8 +1942,8 @@ function gcalHTML() {
   var g = S.gcal || {},
     u = g.key ? gcalUrl(g.key) : '';
   return (
-    '<div class="ovbg" data-act="gcalx"></div><div class="dlg gcaldlg" role="dialog" aria-label="구글 캘린더에 연결"><div class="dlg-hd"><h3>📅 구글 캘린더에 연결</h3><button class="btn sm ghost" data-act="gcalx">닫기</button></div>' +
-    '<p class="small muted" style="margin:0">선택이에요. 연결하면 <b>내 근무 · 승인된 휴무 · 내 일정 · 매장 이벤트</b>가 내 구글 캘린더에 보여요. 앱 → 구글 한쪽으로만 가고, 구글이 몇 시간마다 새로 가져가요.</p>' +
+    '<div class="ovbg" data-act="gcalx"></div><div class="dlg gcaldlg" role="dialog" aria-label="구글 캘린더 연결"><div class="dlg-hd"><h3>📅 구글 캘린더 연결</h3><button class="btn sm ghost" data-act="gcalx">닫기</button></div>' +
+    '<h4 class="ginh first">앱 → 구글 <span class="small muted">앱 일정을 구글 캘린더에서 보기</span></h4><p class="small muted" style="margin:0">선택이에요. 연결하면 <b>내 근무 · 승인된 휴무 · 내 일정 · 매장 이벤트</b>가 내 구글 캘린더에 보여요. 앱 → 구글 한쪽으로만 가고, 구글이 몇 시간마다 새로 가져가요.</p>' +
     (g.busy && !g.key
       ? '<p class="small muted">불러오는 중…</p>'
       : g.key
@@ -1896,8 +1970,73 @@ function gcalHTML() {
           (g.busy ? ' disabled' : '') +
           '>내 주소 만들기</button></div>') +
     (g.err ? '<p class="small" style="color:var(--bad);margin:0">' + esc(g.err) + '</p>' : '') +
+    ginHTML() +
     '</div>'
   );
+}
+/* ── 구글 → 앱: 내 구글 캘린더 일정을 앱 캘린더에서 보기 (원제님 2026-12-03) ──
+   구글 캘린더의 'iCal 형식의 비공개 주소'를 붙여 넣으면 서버(gcalPull)가 30분마다 가져와요 · 나만 봐요 */
+function agoTxt(ms) {
+  var m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전';
+}
+function ginHTML() {
+  var G = S.gin || {},
+    on = !!(C.gc && C.gc.list);
+  var h = '<h4 class="ginh">구글 → 앱 <span class="small muted">내 구글 일정을 앱 캘린더에서 보기</span></h4>';
+  if (on)
+    h +=
+      '<p class="small" style="margin:0">✅ 구글 일정 <b>' +
+      (C.gc.n || 0) +
+      '개</b>를 보고 있어요 · ' +
+      agoTxt(C.gc.at || 0) +
+      ' 가져옴 · 30분마다 새로 가져와요</p>' +
+      (C.gc.err
+        ? '<p class="small" style="color:var(--bad);margin:0">마지막 가져오기 실패: ' + esc(C.gc.err) + '</p>'
+        : '') +
+      '<div class="obtns"><button class="btn sm ghost" data-act="ginsync"' +
+      (G.busy ? ' disabled' : '') +
+      '>지금 다시 가져오기</button><button class="btn sm ' +
+      (G.sure ? 'danger' : 'ghost') +
+      '" data-act="ginoff"' +
+      (G.busy ? ' disabled' : '') +
+      '>' +
+      (G.sure ? '정말 끊기' : '연결 끊기') +
+      '</button></div>';
+  else
+    h +=
+      '<ol class="gcsteps small"><li>컴퓨터에서 구글 캘린더 → 오른쪽 위 ⚙ <b>설정</b></li><li>왼쪽 <b>내 캘린더의 설정</b>에서 내 캘린더 → <b>캘린더 통합</b></li><li><b>iCal 형식의 비공개 주소</b>를 복사해서 아래에 붙여 넣어요</li></ol>' +
+      '<div class="obtns"><a class="btn sm ghost" href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">구글 캘린더 설정 열기</a></div>' +
+      '<div class="row"><input class="inp" id="gin-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" aria-label="구글 캘린더 비공개 주소" style="flex:1 1 200px"><button class="btn" data-act="ginsave"' +
+      (G.busy ? ' disabled' : '') +
+      '>' +
+      (G.busy ? '가져오는 중…' : '가져오기') +
+      '</button></div>' +
+      '<p class="small muted" style="margin:0">이 주소는 서버에만 두고 아무도(나도) 앱에서 다시 볼 수 없어요. 가져온 일정은 나만 봐요.</p>';
+  if (G.err) h += '<p class="small" style="color:var(--bad);margin:0">' + esc(G.err) + '</p>';
+  return h;
+}
+function ginCall(d) {
+  S.gin = Object.assign(S.gin || {}, { busy: true, err: '' });
+  renderOverlay();
+  return fns
+    .httpsCallable('gcalPull')(d)
+    .then(
+      function (r) {
+        var x = r.data || {};
+        S.gin = { busy: false, err: x.err || '' };
+        if (!x.err && d.act === 'save') toast('구글 일정 ' + (x.n || 0) + '개를 가져왔어요');
+        if (!x.err && d.act === 'sync') toast('다시 가져왔어요 · ' + (x.n || 0) + '개');
+        if (!x.err && d.act === 'off') toast('구글 캘린더 가져오기를 끊었어요');
+      },
+      function (e) {
+        S.gin = { busy: false, err: errMsg(e) };
+      },
+    )
+    .then(function () {
+      renderOverlay();
+      render();
+    });
 }
 function calVisSheet() {
   var V = vis();
@@ -1905,23 +2044,25 @@ function calVisSheet() {
     '<div class="ovbg" data-act="calvis"></div><div class="cdrawer" role="dialog" aria-label="보일 캘린더"><div class="cdr-h"><b>캘린더</b><button class="ib" data-act="calvis" aria-label="닫기">' +
     ic('x') +
     '</button></div><p class="lbl">보일 캘린더</p><div class="calvis sh">' +
-    VIS_L.map(function (x) {
-      return (
-        '<label class="cvl cv-' +
-        x[0] +
-        '"><input type="checkbox" data-act="calvisck" data-v="' +
-        x[0] +
-        '"' +
-        (V[x[0]] ? ' checked' : '') +
-        '><i></i>' +
-        x[1] +
-        '</label>'
-      );
-    }).join('') +
+    visL()
+      .map(function (x) {
+        return (
+          '<label class="cvl cv-' +
+          x[0] +
+          '"><input type="checkbox" data-act="calvisck" data-v="' +
+          x[0] +
+          '"' +
+          (V[x[0]] ? ' checked' : '') +
+          '><i></i>' +
+          x[1] +
+          '</label>'
+        );
+      })
+      .join('') +
     '</div>' +
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
-    ' 구글 캘린더에 연결</button>' +
+    ' 구글 캘린더 연결</button>' +
     '</div>'
   );
 }

@@ -123,6 +123,10 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
     // 🔔 업무 알림 설정(종류별 채널)·매일 11시 기록: 관리자만 (글은 서버가 올려요)
+    // 구글 캘린더 비공개 주소(비밀): 앱에서 아무도 못 읽고 못 써요(서버 gcalPull 만) · 가져온 일정은 users/{uid}/priv/gcalev(본인만)
+    match /gcal/{uid} {
+      allow read, write: if false;
+    }
     match /bizn/{doc} {
       allow read, write: if isAdmin();
     }

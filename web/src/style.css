@@ -7166,3 +7166,26 @@ details.rhelp[open] {
 .shell.pop[data-pane='conv'] > .main > .top > .back {
   display: none;
 }
+
+/* 구글 캘린더에서 가져온 일정 (나만) */
+.cv-gc i,
+.d-gc {
+  background: #4b7bd6;
+}
+.ce.d-gc {
+  color: #fff;
+}
+.gcev b {
+  font-weight: 600;
+}
+.ginh {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.ginh.first {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
