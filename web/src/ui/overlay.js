@@ -3,7 +3,7 @@ import { calVisSheet, gcalHTML } from '../cal.js';
 import { tpHTML } from '../sched.js';
 import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
-import { nameOf, S } from '../state.js';
+import { nameOf, typingIn, redoLater, S } from '../state.js';
 import { findMsg, isSaved, fwdTargets } from '../msgact.js';
 import { menuItems } from '../ui/messages.js';
 import { fmt } from '../ui/common.js';
@@ -71,6 +71,8 @@ function renderOverlay() {
     if (go) go.disabled = !S.fwd.to;
     return;
   }
+  /* 떠 있는 창의 입력칸에서 글을 치는 중이면 다 친 뒤에 (한글 조합이 끊기지 않게 · 버튼을 누른 건 바로) */
+  if (h && typingIn(o)) return redoLater('ov', renderOverlay);
   o.innerHTML = h;
 }
 /* 휴대폰: 메시지를 길게 누르면 아래에서 올라오는 메뉴 */

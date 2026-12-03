@@ -4,7 +4,7 @@ import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
-import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, S } from '../state.js';
+import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, S } from '../state.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
@@ -308,6 +308,8 @@ function threadHTML() {
 function renderMsgs() {
   var el = document.getElementById('msgs');
   if (!el) return;
+  /* 메시지 고치는 칸에서 글을 치는 중이면 다 친 뒤에 (한글 조합이 끊기지 않게) */
+  if (typingIn(el)) return redoLater('msgs', renderMsgs);
   var near = el.scrollHeight - el.scrollTop - el.clientHeight < 80 || S.atBottom;
   var h = S.more ? '<button class="more" data-act="more">이전 메시지 더 보기</button>' : '';
   h += S.msgs.length
@@ -391,6 +393,7 @@ function doJump(el, inThread) {
 function renderThread() {
   var el = document.getElementById('tmsgs');
   if (!el) return;
+  if (typingIn(el)) return redoLater('thread', renderThread);
   var root = S.msgs.filter(function (x) {
       return x.id === S.thread;
     })[0],

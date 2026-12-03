@@ -2,7 +2,7 @@
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
 import { esc, num, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
-import { isAdmin, nameOf, chan, memOf, sname, narrow, S } from '../state.js';
+import { isAdmin, nameOf, chan, memOf, sname, narrow, typingIn, redoLater, S } from '../state.js';
 import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
 import { filesHTML } from './files.js';
@@ -359,6 +359,7 @@ function taskHTML() {
 function renderCmts() {
   var el = document.getElementById('tkcm');
   if (!el) return;
+  if (typingIn(el)) return redoLater('cmts', renderCmts);
   var box = document.getElementById('tkd'),
     near = box && box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   el.innerHTML = S.tcm.length

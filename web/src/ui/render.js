@@ -1,7 +1,7 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
 import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
-import { vis, joined, narrow, isComposing, S } from '../state.js';
+import { vis, joined, narrow, typingIn, redoLater, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs } from '../ui/messages.js';
@@ -27,25 +27,11 @@ function topHTML() {
     '</kbd></button></header>'
   );
 }
-/* 한글을 조합하는 중에 화면 전체를 다시 그리면 입력칸이 새로 만들어져서 자음·모음이 갈라져요.
-   그래서 조합이 끝날 때까지 미뤘다가 그려요 (데이터가 바뀌어서든, 검색해서든 모두) */
-var waitR = false;
-document.addEventListener('compositionend', function () {
-  if (!waitR) return;
-  setTimeout(function () {
-    if (waitR && !isComposing()) {
-      waitR = false;
-      render();
-    }
-  }, 0);
-});
+/* 글을 치는 중(마지막 입력 0.9초 안·한글 조합 중)에 화면 전체를 다시 그리면 입력칸이 새로 만들어져서
+   자음·모음이 갈라져요 → 치기를 멈출 때까지 미뤘다가 그려요 (state.js typingIn · 버튼을 누른 건 바로) */
 function render() {
   if (!S.u || !S.me) return;
-  if (isComposing()) {
-    waitR = true;
-    return;
-  }
-  waitR = false;
+  if (typingIn(document.getElementById('app'))) return redoLater('render', render);
   applyPrefs();
   /* 관리 화면: 다시 그리기 전에 적던 값(직원 등록·채널 설정)을 먼저 담아 둬요 */
   if (S.view && S.view.k === 'admin') keepSf();

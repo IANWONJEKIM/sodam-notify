@@ -160,6 +160,66 @@ document.addEventListener('focusout', function (ev) {
 function isComposing() {
   return composing;
 }
+/* ── 글 치는 중에는 그 입력칸을 다시 만들지 않아요 (앱 전체 공통 · 원제님 2026-12-03) ──
+   화면을 다시 그리면 입력칸이 새로 만들어져서 한글 조합이 끊기고 자음·모음이 갈라져요.
+   마지막 입력(조합 포함) 뒤 0.9초 안이면 '치는 중'으로 보고, 다시 그리기를 그 뒤로 미뤄요.
+   단, 사람이 직접 누른 동작(버튼·목록 누르기)은 바로 그려요. */
+var lastType = 0,
+  userAct = false;
+function isText(a) {
+  return !!(
+    a &&
+    (a.tagName === 'TEXTAREA' ||
+      (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color)$/.test(a.type)) ||
+      a.isContentEditable)
+  );
+}
+['input', 'compositionstart', 'compositionupdate', 'keydown'].forEach(function (n) {
+  document.addEventListener(
+    n,
+    function (ev) {
+      if (!isText(ev.target)) return;
+      /* Enter·Esc 는 '치기'가 아니라 동작(저장·보내기·닫기)이라 바로 그려요 */
+      if (n === 'keydown' && !ev.isComposing && (ev.key === 'Enter' || ev.key === 'Escape')) {
+        userAct = true;
+        setTimeout(function () {
+          userAct = false;
+        }, 0);
+        return;
+      }
+      lastType = Date.now();
+    },
+    true,
+  );
+});
+['click', 'change', 'submit'].forEach(function (n) {
+  document.addEventListener(
+    n,
+    function () {
+      userAct = true;
+      setTimeout(function () {
+        userAct = false;
+      }, 0);
+    },
+    true,
+  );
+});
+/* el 안의 입력칸에서 지금 글을 치는 중인가요? (el 이 없으면 화면 어디든) */
+function typingIn(el) {
+  if (userAct) return false;
+  var a = document.activeElement;
+  if (!isText(a) || (el && !el.contains(a))) return false;
+  return composing || Date.now() - lastType < 900;
+}
+/* 치는 중이면 잠시 뒤에 다시 해 보기 (같은 일은 한 번만 걸어 둬요) */
+var laterT = {};
+function redoLater(key, fn) {
+  clearTimeout(laterT[key]);
+  laterT[key] = setTimeout(function () {
+    laterT[key] = 0;
+    fn();
+  }, 950);
+}
 function soon() {
   clearTimeout(rT);
   if (composing || typingNum()) {
@@ -177,6 +237,8 @@ function narrow() {
 
 export {
   isComposing,
+  typingIn,
+  redoLater,
   off,
   isAdmin,
   nameOf,

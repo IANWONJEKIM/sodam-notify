@@ -1,7 +1,7 @@
 /* 캔버스 그리기: PC 오른쪽 칸 · 휴대폰 한 화면 */
 import { ic } from './icons.js';
 import { esc, ms, hm, dayLabel } from '../util.js';
-import { nameOf, narrow, chan, dm, dmName, S } from '../state.js';
+import { nameOf, narrow, chan, dm, dmName, typingIn, redoLater, S } from '../state.js';
 import { fmt, grow } from './common.js';
 
 var TL = { h1: '큰 제목', h2: '작은 제목', p: '글', li: '목록', ck: '체크', hr: '구분선' },
@@ -164,6 +164,8 @@ function canvasHTML() {
 function renderCanvas() {
   var el = document.getElementById('cvbody');
   if (!el || !S.cv) return;
+  /* 캔버스 줄을 고치는 중이면 다 친 뒤에 (다른 사람이 고친 줄이 와도 내 입력칸은 그대로) */
+  if (typingIn(el)) return redoLater('canvas', renderCanvas);
   var t = document.getElementById('cve'),
     keep = t
       ? { id: t.getAttribute('data-id'), v: t.value, f: document.activeElement === t, s: t.selectionStart }
