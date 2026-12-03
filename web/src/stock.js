@@ -17,13 +17,11 @@ var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 
 var ON = false,
   CU = [];
 var WD = ['일', '월', '화', '수', '목', '금', '토'];
-var SOON = 7; /* 곧 품절: 남은 날 7일 안 */
 var EXP_SOON = 30; /* 유통기한 임박: 30일 안 */
 var PAGE = 150;
 var FILTERS = [
   ['all', '전체'],
   ['out', '품절'],
-  ['soon', '곧 품절'],
   ['min', '최소 재고 미만'],
   ['dead', '안 팔림'],
   ['exp', '유통기한 임박'],
@@ -192,9 +190,8 @@ function calc(it) {
     s30 += q;
     if (i < 7) s7 += q;
   }
-  var rate = s7 > 0 ? s7 / 7 : s30 / 30,
-    left = rate > 0 ? it.q / rate : Infinity,
-    x = xOf(it.key) || {},
+  /* '남은 날'(재고 ÷ 하루 판매)은 매장에 필요 없어서 뺐어요 (원제님 2026-12-03) */
+  var x = xOf(it.key) || {},
     exp = (x.exp || [])
       .map((e) => e.d)
       .filter(Boolean)
@@ -203,14 +200,12 @@ function calc(it) {
   var st = '';
   if (it.m && it.q <= 0) st = 'out';
   else if (x.min && it.q < x.min) st = 'min'; /* 최소 재고 '미만'일 때 (원제님 2026-12-03) */
-  else if (it.m && left <= SOON) st = 'soon';
   else if (s30 === 0 && it.q > 0) st = 'dead';
-  return { s7: s7, s30: s30, rate: rate, left: left, min: x.min || 0, exp: exp, expD: expD, st: st, days: days };
+  return { s7: s7, s30: s30, min: x.min || 0, exp: exp, expD: expD, st: st, days: days };
 }
 function pass(it, c, f) {
   if (f === 'all') return true;
   if (f === 'out') return it.m && it.q <= 0;
-  if (f === 'soon') return it.m && it.q > 0 && c.left <= SOON;
   if (f === 'min') return c.min > 0 && it.q < c.min;
   if (f === 'dead') return c.s30 === 0 && it.q > 0;
   if (f === 'exp') return c.expD !== null && c.expD <= EXP_SOON;
@@ -259,15 +254,12 @@ function updLabel() {
   var m = u.match(/^\d{4}-(\d\d)-(\d\d)\s+(\d\d):(\d\d)/);
   return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
 }
+/* 상태: 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
 function badge(it, c) {
-  if (c.st === 'out') return '<b class="stb out">품절</b>';
-  if (c.st === 'min') return '<b class="stb min">최소 ' + c.min + '</b>';
-  if (c.st === 'soon') return '<b class="stb soon">' + Math.max(0, Math.floor(c.left)) + '일 남음</b>';
-  if (c.st === 'dead') return '<b class="stb dead">안 팔림</b>';
   if (!it.m) return '<span class="stl muted">관리 안 함</span>';
-  return isFinite(c.left)
-    ? '<span class="stl">' + Math.floor(c.left) + '일</span>'
-    : '<span class="stl muted">—</span>';
+  if (c.st === 'out') return '<b class="stb out">품절</b>';
+  if (c.st === 'min') return '<b class="stb min">재고 부족</b>';
+  return '<span class="stl ok">재고 충분</span>';
 }
 function stockHTML() {
   startStock();
@@ -387,7 +379,7 @@ function resHTML() {
     L = r.out.slice(0, n);
   K.cnt = r.cnt;
   var h =
-    '<div class="sth"><span>상품</span><span>재고</span><span>7일</span><span>상태</span></div>' +
+    '<div class="sth"><span>상품</span><span>재고</span><span>상태</span></div>' +
     (L.length
       ? L.map(function (x) {
           var it = x.it,
@@ -405,8 +397,6 @@ function resHTML() {
             (it.q <= 0 ? ' zero' : '') +
             '">' +
             it.q +
-            '</span><span class="sts">' +
-            (c.s7 || '<i>0</i>') +
             '</span><span class="stst">' +
             badge(it, c) +
             '</span></button>'
@@ -498,16 +488,13 @@ function detailHTML() {
     (it.q <= 0 ? 'bad' : '') +
     '">' +
     it.q +
-    '</b></div><div><span>7일 판매</span><b>' +
+    '</b></div><div><span>최근 7일 판매량</span><b>' +
     c.s7 +
-    '</b></div><div><span>30일 판매</span><b>' +
+    '</b></div><div><span>최근 30일 판매량</span><b>' +
     c.s30 +
-    '</b></div><div><span>남은 날</span><b>' +
-    (isFinite(c.left) ? Math.floor(c.left) + '일' : '—') +
     '</b></div></div>' +
     '<p class="small muted" style="margin:0">' +
     badge(it, c) +
-    (c.rate ? ' 하루 평균 ' + Math.round(c.rate * 10) / 10 + '개 팔려요' : '') +
     (updLabel() ? ' · 재고 기준 ' + updLabel() : '') +
     '</p>' +
     spark(c.days);

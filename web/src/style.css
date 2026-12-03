@@ -5010,7 +5010,7 @@ body.dropping .thread {
 .sth,
 .str {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px 44px 84px;
+  grid-template-columns: minmax(0, 1fr) 52px 84px;
   gap: 8px;
   align-items: center;
 }
@@ -5215,7 +5215,7 @@ body.dropping .thread {
   }
   .sth,
   .str {
-    grid-template-columns: minmax(0, 1fr) 40px 34px 70px;
+    grid-template-columns: minmax(0, 1fr) 40px 70px;
     gap: 6px;
   }
   .stn {
@@ -7124,4 +7124,9 @@ details.rhelp[open] {
 }
 .pinalt .pinwho {
   margin: 0;
+}
+/* STOCK 상태: 재고 충분 */
+.stl.ok {
+  color: var(--ok);
+  font-weight: 600;
 }
