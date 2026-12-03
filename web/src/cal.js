@@ -378,7 +378,7 @@ function evsOn(k) {
 function mineOn(k) {
   return (C.mine || [])
     .filter(function (e) {
-      return e.s === k;
+      return e.s <= k && (e.e || e.s) >= k;
     })
     .sort(function (a, b) {
       return (a.t1 || '').localeCompare(b.t1 || '');
@@ -562,7 +562,7 @@ function cellBits(k, V) {
               .map(
                 (e) =>
                   '<span class="ce d-mine">' +
-                  (e.t1 ? hm12(e.t1).replace(':00', '') + ' ' : '') +
+                  (e.t1 && e.s === k ? hm12(e.t1).replace(':00', '') + ' ' : '') +
                   esc(e.title) +
                   '</span>',
               )
@@ -695,13 +695,15 @@ function addHTML() {
     '</div><div class="page"><div class="card addcard">' +
     '<label class="fld">내용<input class="inp" id="my-title" maxlength="80" placeholder="예: 치과" value="' +
     esc(f.title || '') +
-    '"></label><div class="row2"><label class="fld">날짜<input class="inp" type="date" id="my-s" value="' +
+    '"></label><div class="row2"><label class="fld">시작하는 날<input class="inp" type="date" id="my-s" value="' +
     esc(f.s || today()) +
-    '"></label><label class="fld">시간 (선택)<input class="inp" type="time" id="my-t1" value="' +
+    '"></label><label class="fld">끝나는 날 (선택)<input class="inp" type="date" id="my-e" value="' +
+    esc(f.e || '') +
+    '"></label></div><div class="row2"><label class="fld">시간 (선택)<input class="inp" type="time" id="my-t1" value="' +
     esc(f.t1 || '') +
-    '"></label></div><label class="fld">알림<select class="inp" id="my-rem">' +
+    '"></label><label class="fld">알림<select class="inp" id="my-rem">' +
     ALARMS.map((a) => '<option value="' + a[0] + '">' + a[1] + '</option>').join('') +
-    '</select></label><p class="small muted" style="margin:0">내 일정은 나만 보여요.</p><div class="row"><button class="btn" data-act="myadd">저장</button><button class="btn ghost" data-act="calmode" data-v="month">취소</button></div></div></div>'
+    '</select></label></div><p class="small muted" style="margin:0">내 일정은 나만 보여요.</p><div class="row"><button class="btn" data-act="myadd">저장</button><button class="btn ghost" data-act="calmode" data-v="month">취소</button></div></div></div>'
   );
 }
 
@@ -1131,7 +1133,8 @@ function calDayHTML() {
   mine.forEach(function (e) {
     h +=
       '<div class="myev"><span>' +
-      (e.t1 ? '<b>' + hm12(e.t1) + '</b> ' : '') +
+      (e.e ? '<b>' + md(e.s) + '~' + md(e.e) + '</b> ' : '') +
+      (e.t1 && e.s === k ? '<b>' + hm12(e.t1) + '</b> ' : '') +
       esc(e.title) +
       (e.rem ? ' <small class="muted">🔔' + alarmLabel(e.rem) + '</small>' : '') +
       '</span><button class="btn sm ghost" data-act="mydel" data-v="' +
@@ -1668,13 +1671,17 @@ function calActs(a, b, id, v) {
     var t = document.getElementById('my-title'),
       t1 = document.getElementById('my-t1'),
       rm = document.getElementById('my-rem'),
-      sd = document.getElementById('my-s');
+      sd = document.getElementById('my-s'),
+      ed = document.getElementById('my-e');
     if (!t || !t.value.trim()) return (toast('내용을 적어 주세요'), true);
     if (!sd || !sd.value) return (toast('날짜를 골라 주세요'), true);
+    if (ed && ed.value && ed.value < sd.value) return (toast('끝나는 날이 시작하는 날보다 앞이에요'), true);
     var eid = newId(),
       o2 = {
         title: t.value.trim().slice(0, 80),
         s: sd.value,
+        /* 여러 날 일정 (원제님 2026-12-03): 끝나는 날이 시작일보다 뒤일 때만 */
+        e: ed && ed.value > sd.value ? ed.value : '',
         t1: (t1 && t1.value) || '',
         rem: +((rm && rm.value) || 0),
         at: Date.now(),
@@ -1686,7 +1693,7 @@ function calActs(a, b, id, v) {
       .set(o2)
       .then(function () {
         setRem('ev_' + eid, '📅 ' + o2.title, o2.s, o2.t1, o2.rem);
-        toast(md(o2.s) + ' 일정을 더했어요');
+        toast(md(o2.s) + (o2.e ? '~' + md(o2.e) : '') + ' 일정을 더했어요');
       }, fail);
     C.ym = o2.s.slice(0, 7);
     C.sel = o2.s;

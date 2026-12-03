@@ -928,7 +928,7 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
     .map((o) => o.date);
   const mine = (await db.collection('users/' + f.uid + '/cal').get()).docs
     .map((d) => Object.assign({ id: d.id }, d.data()))
-    .filter((e) => e.s >= from && e.s <= to);
+    .filter((e) => (e.e || e.s) >= from && e.s <= to);
   const events = (((await db.doc(dataPath('cal/events')).get()).data() || {}).list || []).filter(
     (e) => (e.e || e.s) >= from && e.s <= to,
   );

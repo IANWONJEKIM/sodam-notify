@@ -73,7 +73,7 @@ function utc(k, hm) {
 function stamp(ms) {
   return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
 }
-/* d = {name, work[날짜], offs[날짜], mine[{id,title,s,t1,memo}], events[{id,title,memo,s,e,t1,t2}]} */
+/* d = {name, work[날짜], offs[날짜], mine[{id,title,s,e,t1,memo}], events[{id,title,memo,s,e,t1,t2}]} */
 export function buildIcs(d, now) {
   const L = [
     'BEGIN:VCALENDAR',
@@ -117,8 +117,9 @@ export function buildIcs(d, now) {
   (d.offs || []).forEach((k) => allDay('off-' + ymd(k), k, k, '🌴 휴무', ''));
   (d.mine || []).forEach((e) => {
     if (!e.s || !e.title) return;
-    if (/^\d\d:\d\d$/.test(e.t1 || '')) timed('my-' + e.id, e.s, e.t1, '', e.title, e.memo);
-    else allDay('my-' + e.id, e.s, e.s, e.title, e.memo);
+    const multi = e.e && e.e > e.s; /* 여러 날 일정은 종일로 (원제님 2026-12-03) */
+    if (/^\d\d:\d\d$/.test(e.t1 || '') && !multi) timed('my-' + e.id, e.s, e.t1, '', e.title, e.memo);
+    else allDay('my-' + e.id, e.s, multi ? e.e : e.s, e.title, e.memo);
   });
   (d.events || []).forEach((e) => {
     if (!e.s || !e.title) return;

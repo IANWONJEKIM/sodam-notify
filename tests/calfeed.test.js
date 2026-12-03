@@ -38,6 +38,19 @@ describe('내 캘린더 구독 주소(.ics)', () => {
     t.split('\r\n').forEach((l) => expect(Buffer.byteLength(l)).toBeLessThanOrEqual(75));
     expect(t.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });
+  it('여러 날 내 일정은 종일로 끝나는 날까지 (시간이 있어도)', () => {
+    const t = buildIcs(
+      {
+        name: '',
+        work: [],
+        offs: [],
+        mine: [{ id: 'm2', title: '여행', s: '2026-12-10', e: '2026-12-12', t1: '09:00' }],
+        events: [],
+      },
+      Date.UTC(2026, 11, 1),
+    );
+    expect(t).toContain('DTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261213\r\nSUMMARY:여행');
+  });
   it('주소 열쇠 · 날짜 더하기', () => {
     const k = 'A'.repeat(32);
     expect(feedKey('/ical/' + k + '.ics')).toBe(k);
