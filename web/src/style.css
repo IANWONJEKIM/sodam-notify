@@ -2284,7 +2284,7 @@ div.si {
   padding: 7px 14px;
   border-radius: 999px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-  min-height: 36px;
+  min-height: 44px;
 }
 /* 알림 줄 (○○님이 나갔어요) */
 .sysm {
@@ -2815,7 +2815,7 @@ div.si {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
 }
 .bdt .tt {
   font-weight: 600;
@@ -3597,7 +3597,7 @@ body.dropping .thread {
   color: var(--muted);
 }
 .urgbar .chip {
-  min-height: 36px;
+  min-height: 44px;
 }
 .urgbar .chip[aria-pressed='true'] {
   background: var(--warn);
@@ -3650,7 +3650,7 @@ body.dropping .thread {
   border-radius: 8px;
   padding: 8px 12px;
   margin-bottom: 6px;
-  min-height: 36px;
+  min-height: 44px;
 }
 .sheet.tp .sheet-list button {
   display: flex;
@@ -3726,7 +3726,7 @@ body.dropping .thread {
 .side .schbtns .btn.ghost {
   color: var(--side-ink);
   border-color: var(--side-line);
-  min-height: 36px;
+  min-height: 44px;
 }
 /* 휴대폰: 보내기 길게 누를 때 글자 선택·복사 메뉴가 뜨지 않게 */
 .cbox .send {
@@ -3996,7 +3996,7 @@ body.dropping .thread {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 13.5px;
   cursor: pointer;
 }
@@ -4378,7 +4378,7 @@ body.dropping .thread {
   width: 44px;
 }
 .brk .chip {
-  min-height: 36px;
+  min-height: 44px;
 }
 .brk .chip.cme {
   border-color: var(--accent-hi);
@@ -4915,7 +4915,7 @@ body.dropping .thread {
 }
 .wdays .chip {
   min-width: 36px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 8px;
 }
 @media (max-width: 899px) {
@@ -4985,7 +4985,7 @@ body.dropping .thread {
   gap: 6px;
 }
 .stf .chip {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: 13.5px;
 }
@@ -5254,7 +5254,7 @@ body.dropping .thread {
   margin-left: 10px;
 }
 .stsub .chip {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 14px;
   font-size: 14px;
 }
@@ -5407,7 +5407,7 @@ body.dropping .thread {
   padding-top: 4px;
 }
 .oact .btn {
-  min-height: 36px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -5700,7 +5700,7 @@ details.rhelp[open] {
   gap: 4px;
 }
 .rbtn .btn {
-  min-height: 36px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -6353,7 +6353,7 @@ details.rhelp[open] {
 }
 .bnav .btn {
   min-width: 44px;
-  min-height: 36px;
+  min-height: 44px;
 }
 .btstrip {
   display: flex;
@@ -7038,4 +7038,20 @@ details.rhelp[open] {
 .tchipwrap > .tinfob[aria-expanded='true'] {
   color: var(--accent-text, var(--accent));
   background: var(--line);
+}
+
+/* 데이터 연동: 가져오는 방법(시트 | API) · API 키 칸 */
+.connmode {
+  margin: 6px 0;
+}
+.connmode .chip {
+  min-height: 44px;
+}
+.connapi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.connapi .connex {
+  flex: 0 1 180px;
 }

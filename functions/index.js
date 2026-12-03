@@ -435,6 +435,88 @@ export const connSync = onCall({ timeoutSeconds: 300 }, async (req) => {
   for (const key of Object.keys(SOURCES)) out[key] = await syncOne(key);
   return out;
 });
+/* ══ API 키 (관리자 → 데이터 연동) ══ 원제님 2026-12-03
+   키 원문은 secrets/{key} 에만 둬요 (보안 규칙에 길이 없어서 앱에서는 아무도 못 읽어요 · 서버만)
+   conn/{key}.api = {last4, extra, at, by, test{ok,msg,at}} 는 관리자 화면 표시용 (키 원문 없음)
+   가져오기는 API 마다 붙여요 (지금: 기상청 시험 호출만) · 붙기 전까지는 시트에서 가져오던 대로 */
+const API_KEYS = ['sales', 'stock', 'pdb', 'weather', 'visit'];
+function ymd(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate());
+}
+async function apiTest(key, secret, extra) {
+  if (key === 'weather') {
+    /* 기상청 지상(ASOS) 일자료: 어제(서울 시각) 하루를 한 번 불러 봐요 */
+    const y = new Date(Date.now() + 9 * 3600e3 - 864e5),
+      stn = String((extra && extra.stn) || '108').replace(/\D/g, '') || '108';
+    const u =
+      'https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList?serviceKey=' +
+      encodeURIComponent(secret) +
+      '&dataType=JSON&dataCd=ASOS&dateCd=DAY&numOfRows=1&pageNo=1&stnIds=' +
+      stn +
+      '&startDt=' +
+      ymd(y) +
+      '&endDt=' +
+      ymd(y);
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
+      const t = await r.text();
+      let j = null;
+      try {
+        j = JSON.parse(t);
+      } catch (e) {
+        j = null;
+      }
+      const h = j && j.response && j.response.header;
+      if (h && h.resultCode === '00') return { ok: true, msg: '어제 날씨를 불러왔어요 (관측소 ' + stn + ')' };
+      if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE ACCESS DENIED|INVALID/i.test(t))
+        return { ok: false, msg: '키가 아직 등록되지 않았거나 맞지 않아요 (발급 직후엔 1~2시간 걸릴 수 있어요)' };
+      return { ok: false, msg: '응답이 이상해요 · ' + ((h && h.resultMsg) || String(r.status)) };
+    } catch (e) {
+      return { ok: false, msg: '연결하지 못했어요 · ' + String((e && e.message) || e).slice(0, 80) };
+    }
+  }
+  return { ok: null, msg: '키를 안전하게 저장했어요. 이 API 가져오기는 안내 문서를 받은 뒤 붙여요' };
+}
+export const apiKeySave = onCall({ timeoutSeconds: 60 }, async (req) => {
+  await adminOnly(req);
+  const d = req.data || {},
+    key = String(d.key || ''),
+    secret = String(d.secret || '').trim();
+  if (API_KEYS.indexOf(key) < 0) throw new HttpsError('invalid-argument', '이 데이터는 API 로 바꿀 수 없어요');
+  const extra = {};
+  Object.keys(d.extra || {}).forEach((k) => {
+    if (/^[a-z]{1,10}$/.test(k)) extra[k] = String(d.extra[k] || '').slice(0, 100);
+  });
+  const sref = db.doc(dataPath('secrets/' + key));
+  let sec = secret;
+  /* 키 칸을 비우고 저장 = 키는 그대로 두고 매장 ID 같은 칸만 바꾸기 */
+  if (!sec) {
+    const old = (await sref.get()).data();
+    if (!old || !old.secret) throw new HttpsError('invalid-argument', 'API 키를 넣어 주세요');
+    sec = old.secret;
+  } else if (sec.length < 8 || sec.length > 500)
+    throw new HttpsError('invalid-argument', 'API 키 길이를 확인해 주세요');
+  const test = await apiTest(key, sec, extra);
+  await sref.set({ secret: sec, extra, at: Date.now(), by: req.auth.uid });
+  const api = {
+    last4: sec.slice(-4),
+    extra,
+    at: Date.now(),
+    by: req.auth.uid,
+    test: Object.assign({ at: Date.now() }, test),
+  };
+  await db.doc(dataPath('conn/' + key)).set({ api }, { merge: true });
+  return test;
+});
+export const apiKeyDel = onCall(async (req) => {
+  await adminOnly(req);
+  const key = String((req.data || {}).key || '');
+  if (API_KEYS.indexOf(key) < 0) throw new HttpsError('invalid-argument', '알 수 없는 데이터예요');
+  await db.doc(dataPath('secrets/' + key)).delete();
+  await db.doc(dataPath('conn/' + key)).set({ api: FieldValue.delete() }, { merge: true });
+  return { ok: true };
+});
 /* ══ STOCK: 열 때마다 재고 새로 읽기 ══ 직원 누구나 · 1분 안에 이미 읽었으면 그대로 (여럿이 동시에 열어도 한 번) */
 async function isStaffReq(req) {
   const e =

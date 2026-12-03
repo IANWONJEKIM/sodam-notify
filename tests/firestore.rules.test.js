@@ -825,3 +825,14 @@ describe('기록한 사람·추가 입고·예약 주소 (2026-12-02 3차 검수
     await assertFails(setDoc(ref('s2'), { ...ok, cid: 'sec/msgs/m1' }));
   });
 });
+
+describe('API 키 (2026-12-03)', () => {
+  it('키 원문(secrets)은 관리자·원제님도 앱에서 못 읽고 못 써요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'secrets', 'weather'), { secret: 'abcd1234' });
+    });
+    await assertFails(getDoc(doc(as(P.owner), 'secrets', 'weather')));
+    await assertFails(getDoc(doc(as(P.boss), 'secrets', 'weather')));
+    await assertFails(setDoc(doc(as(P.owner), 'secrets', 'weather'), { secret: 'x' }));
+  });
+});

@@ -7,6 +7,80 @@ import { dcol } from './store.js';
 import { render } from './ui/render.js';
 
 var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit'];
+/* API 로 바꿀 수 있는 데이터 (셀러관리 보드는 매장이 직접 쓰는 시트라 API 없음) · 원제님 2026-12-03 */
+var API = {
+  sales: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
+  stock: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
+  pdb: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
+  weather: { prov: '기상청 · 공공데이터포털 서비스키', ex: ['stn', '관측소 번호 (서울 108)'], def: '108', live: 1 },
+  visit: { prov: '방문자 집계 업체', ex: ['store', '매장 ID'] },
+};
+function modeOf(k, c) {
+  var m = (S.connMode || {})[k];
+  return m || (c.api ? 'api' : 'sheet');
+}
+/* API 칸: 키는 가린 글자로 받고, 저장하면 서버가 바로 한 번 불러 봐요. 화면엔 끝 4자리만 */
+function apiHTML(k, c) {
+  var a = API[k],
+    x = c.api || {},
+    t = x.test || {},
+    busy = S.connBusy === 'api_' + k,
+    ev = (x.extra || {})[a.ex[0]] || (x.at ? '' : a.def || '');
+  return (
+    '<div class="connapi">' +
+    '<div class="small muted">' +
+    esc(a.prov) +
+    '</div>' +
+    (x.at
+      ? '<div class="connst small">🔑 <code>••••' +
+        esc(x.last4 || '') +
+        '</code> · ' +
+        esc(when(x.at)) +
+        ' 저장 · ' +
+        (t.ok === true
+          ? '<span class="ok">✓ ' + esc(t.msg || '') + '</span>'
+          : t.ok === false
+            ? '<span class="bad">⚠ ' + esc(t.msg || '') + '</span>'
+            : '<span class="muted">' + esc(t.msg || '') + '</span>') +
+        '</div>'
+      : '') +
+    '<div class="connin"><input class="inp" type="password" id="ak-' +
+    k +
+    '" autocomplete="new-password" placeholder="' +
+    (x.at ? '새 키로 바꿀 때만 넣어요' : 'API 키') +
+    '"' +
+    (busy ? ' disabled' : '') +
+    '><input class="inp connex" id="ax-' +
+    k +
+    '" placeholder="' +
+    esc(a.ex[1]) +
+    '" value="' +
+    esc(ev) +
+    '" autocomplete="off"' +
+    (busy ? ' disabled' : '') +
+    '></div><div class="connin"><button class="btn sm" data-act="apisave" data-v="' +
+    k +
+    '"' +
+    (busy ? ' disabled' : '') +
+    '>' +
+    (busy ? '시험하는 중…' : '저장하고 시험하기') +
+    '</button>' +
+    (x.at
+      ? '<button class="btn sm ghost' +
+        (S.apiDel === k ? ' bad' : '') +
+        '" data-act="apidel" data-v="' +
+        k +
+        '">' +
+        (S.apiDel === k ? '정말 끊기' : '연결 끊기') +
+        '</button>'
+      : '') +
+    '</div>' +
+    (a.live
+      ? ''
+      : '<p class="small muted" style="margin:0">키는 저장해 둬요. 가져오기는 이 API 안내 문서를 받은 뒤 붙이고, 그전까지는 시트에서 가져와요.</p>') +
+    '</div>'
+  );
+}
 var UN = null;
 
 function startConn() {
@@ -18,7 +92,7 @@ function startConn() {
       s.forEach(function (d) {
         S.conn[d.id] = d.data();
       });
-      if (S.view && S.view.k === 'admin') render();
+      if (S.tab === 'admin' || (S.view && S.view.k === 'admin')) render();
     },
     function () {},
   );
@@ -27,11 +101,11 @@ function startConn() {
     .then(
       function (r) {
         S.connInfo = r.data;
-        if (S.view && S.view.k === 'admin') render();
+        if (S.tab === 'admin' || (S.view && S.view.k === 'admin')) render();
       },
       function (e) {
         S.connInfo = { email: '', err: e.message };
-        if (S.view && S.view.k === 'admin') render();
+        if (S.tab === 'admin' || (S.view && S.view.k === 'admin')) render();
       },
     );
 }
@@ -67,14 +141,8 @@ function connHTML() {
       c = (S.conn || {})[k] || {},
       on = !!c.sheetId,
       busy = S.connBusy === k;
-    h +=
-      '<div class="connrow' +
-      (c.err ? ' err' : on ? ' ok' : '') +
-      '"><div class="connhd"><b>' +
-      esc(s.label) +
-      '</b><span class="small muted">' +
-      esc(s.hint || '') +
-      '</span></div>' +
+    var isApi = !!API[k] && modeOf(k, c) === 'api';
+    var sheet =
       (on
         ? '<div class="connst small">' +
           (c.err
@@ -107,7 +175,32 @@ function connHTML() {
           (busy ? ' disabled' : '') +
           '>지금 가져오기</button>'
         : '') +
-      '</div></div>';
+      '</div>';
+    /* 가져오는 방법: 구글 시트 | API (셀러관리 보드는 시트만) */
+    var mode = API[k]
+      ? '<div class="chips connmode"><button class="chip" data-act="connmode" data-v="' +
+        k +
+        '" data-id="sheet" aria-pressed="' +
+        !isApi +
+        '">구글 시트</button><button class="chip" data-act="connmode" data-v="' +
+        k +
+        '" data-id="api" aria-pressed="' +
+        isApi +
+        '">API' +
+        (c.api ? ' 🔑' : '') +
+        '</button></div>'
+      : '';
+    h +=
+      '<div class="connrow' +
+      (c.err ? ' err' : on ? ' ok' : '') +
+      '"><div class="connhd"><b>' +
+      esc(s.label) +
+      '</b><span class="small muted">' +
+      esc(s.hint || '') +
+      '</span></div>' +
+      mode +
+      (isApi ? apiHTML(k, c) : sheet) +
+      '</div>';
   });
   return (
     h +
@@ -129,6 +222,66 @@ function restoreInputs(o) {
   });
 }
 function connActs(a, b, id, v) {
+  /* 가져오는 방법 고르기 (화면만 바꿔요 · API 키를 저장해야 API 로 바뀌어요) */
+  if (a === 'connmode') {
+    S.connMode = S.connMode || {};
+    S.connMode[v] = b.getAttribute('data-id');
+    S.apiDel = null;
+    render();
+    return true;
+  }
+  if (a === 'apisave') {
+    var ki = document.getElementById('ak-' + v),
+      xi = document.getElementById('ax-' + v),
+      secret = ki ? ki.value.trim() : '',
+      ex = {};
+    if (!secret && !((S.conn || {})[v] || {}).api) {
+      toast('API 키를 넣어 주세요');
+      return true;
+    }
+    ex[API[v].ex[0]] = xi ? xi.value.trim() : '';
+    S.connBusy = 'api_' + v;
+    render();
+    fns
+      .httpsCallable('apiKeySave', { timeout: 70000 })({ key: v, secret: secret, extra: ex })
+      .then(
+        function (r) {
+          S.connBusy = null;
+          var t = r.data || {};
+          toast(t.ok === true ? '✓ ' + t.msg : t.ok === false ? '저장했어요 · ⚠ ' + t.msg : t.msg || '저장했어요');
+          render();
+        },
+        function (e) {
+          S.connBusy = null;
+          toast(e.message || '저장하지 못했어요');
+          render();
+        },
+      );
+    return true;
+  }
+  /* 연결 끊기: 두 번 눌러요 → 키를 지우고 시트로 */
+  if (a === 'apidel') {
+    if (S.apiDel !== v) {
+      S.apiDel = v;
+      render();
+      return true;
+    }
+    S.apiDel = null;
+    fns
+      .httpsCallable('apiKeyDel')({ key: v })
+      .then(
+        function () {
+          S.connMode = S.connMode || {};
+          S.connMode[v] = 'sheet';
+          toast('API 연결을 끊었어요 · 키도 지웠어요');
+          render();
+        },
+        function (e) {
+          toast(e.message || '끊지 못했어요');
+        },
+      );
+    return true;
+  }
   if (a === 'conncopy') {
     try {
       navigator.clipboard.writeText(v).then(
