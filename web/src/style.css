@@ -7193,3 +7193,84 @@ details.rhelp[open] {
   padding-top: 0;
   border-top: 0;
 }
+
+/* 📅 근무자 이름표 (원제님 2026-12-03): 직급 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘 · 나 = 굵게 + 테두리 · 사람 골라 강조 */
+:root {
+  --rk-m: #1e3a8a;
+  --rk-m-ink: #fff;
+  --rk-l: #2f6fe0;
+  --rk-l-ink: #fff;
+  --rk-s: #dbeafe;
+  --rk-s-ink: #1e3a8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --rk-m: #3550b8;
+    --rk-l: #3f86f0;
+    --rk-s: #20365c;
+    --rk-s-ink: #d6e6ff;
+  }
+}
+:root[data-theme='dark'] {
+  --rk-m: #3550b8;
+  --rk-l: #3f86f0;
+  --rk-s: #20365c;
+  --rk-s-ink: #d6e6ff;
+}
+.ce.sh.shl {
+  gap: 2px;
+  padding: 1px 0;
+}
+.ce.sh i {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.ce.sh i.rk-m {
+  background: var(--rk-m);
+  color: var(--rk-m-ink);
+}
+.ce.sh i.rk-l {
+  background: var(--rk-l);
+  color: var(--rk-l-ink);
+}
+.ce.sh i.rk-s {
+  background: var(--rk-s);
+  color: var(--rk-s-ink);
+}
+.ce.sh i.cme {
+  font-weight: 800;
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.ce.sh i.dim {
+  opacity: 0.25;
+}
+.cpick {
+  display: flex;
+  gap: 4px;
+}
+.cpick.dk {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 16px 8px;
+}
+.cpick.dk .chip {
+  flex: none;
+}
+.cpick.sh {
+  flex-wrap: wrap;
+  padding: 0 6px 8px;
+}
+.cpick.sh .chip {
+  min-height: 40px;
+}
+.cpick .chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.crk {
+  max-width: 96px;
+}

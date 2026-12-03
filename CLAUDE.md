@@ -142,7 +142,7 @@
 원제님 방향(2026-11-30): 기존 아티팩트를 그대로 옮기지 않고 다시 설계한다. 상품화(다른 기업도 쓰는 앱)까지 염두에 둔다.
 - 기존 아티팩트: 워크툴 R8UVAgDG69jYDSNshtKEDw(오늘·STOCK·발주·입고·이슈·VMD·관리자) · 대시보드 J5v57R5ZDsLMVSRqUr3pmR · 근무표 4GuojiaKgBg1iZv7UyuajP · 휴무 신청 Cqe1jk9L866EzQUbr9WfqZ (claude.ai/artifact/…)
 - 데이터 출처(구글 시트): 상품 DB 1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y · 셀러관리 보드 1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU(둘 다 읽기만) · 실시간 재고 1d2Pgcqbzd1VPB_pBpbkBTIWItr2C4dzDnbQ7NdD7hsA · 실시간 매출(토스 포스 플러그인) 1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY · 날씨 1_uB-b1sq9GH4ZwRynQjVpE669R4WDTSqtidI1f8jSG8 · 방문자 DB 1fcspHHwyzJNYxdhMu-ZlwG-hebZ9FfipBRR8IlOpjoY. 지금 아티팩트는 원제님 화면이 열려 있을 때만 시트를 읽음 → 새 앱은 서버가 늘 가져오게.
-- 결정: 캘린더에서 직급(매니저·리더·스태프)과 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30).
+- 결정: 캘린더에서 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30). 직급은 다시 넣음(2026-12-03, 아래 근무자 이름표).
 - 회사(워크스페이스) 단위 구조 전환은 상품화 때 하기로(원제님 2026-11-30, 지금은 안 함). 대신 매장 도구 데이터 위치는 `web/src/store.js`의 dataPath()·`functions/sheets.js`의 dataPath() 한 곳에서만 정해요(나중에 여기만 바꿈).
 - ✅ 데이터 연동(2026-11-30, 시트 공유 방식 · 원제님 결정): 관리 화면 '데이터 연동' 칸. 시트를 서버 계정 이메일에 보기 권한으로 공유 → 링크 붙여 넣기 → 연결. 서버 `syncSheets`(5분마다: 매출 매번, 나머지 30분) · 호출 `connInfo`·`connSave`·`connSync`(관리자만).
   - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit
@@ -152,7 +152,7 @@
 - ✅ 캘린더+할 일(2026-11-30, `web/src/cal.js`): 홈 📅 캘린더 + 사이드바 ✅ 할 일. 휴무 = **승인제**(원제님), 휴게조 남김.
   - 화면(원제님 2026-11-30 다듬기): 월 달력 하나(근무 종류·근무표·목록 없음). 칸엔 이벤트·근무자 이름 전부(휴대폰도, 칸이 아래로 늘어남)·내 휴무·내 일정. 다른 사람 휴무는 안 보임(수도 X). 보기 체크(근무·휴무·이벤트·내 일정) = PC 달력 왼쪽 아래, 휴대폰 ☰ 왼쪽 서랍(구글 캘린더처럼). 날짜 칸 = 보기만.
   - 휴무 신청 = 별도 달력에서 여러 날 고르고 메모(선택) → 한 번에 신청. + 일정 = 날짜·시간·내용·알림 화면.
-  - 근무자 이름 = 가나다 순, 내 이름 맨 앞. 사이드바 "To Do List"(기한 칸 왼쪽 끝 + D-n, 급한 순). 다시 그려도 같은 화면이면 .page 스크롤 자리 지킴(render.js keepScroll).
+  - 근무자 이름표(원제님 2026-12-03): 근무 명단에서 직급 crew.rk = m 매니저 | l 리더 | 없음 스탭(관리자 탭 직원 직급과 별개) → 날마다 매니저→리더→스탭, 같은 직급은 가나다. 이름표 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘(색 설명 없음), 성 빼고 이름만(한글 세 글자, 같은 이름 있으면 성까지), 나 = 굵게+테두리. '사람 골라 보기'(PC 달 이동 아래 칩 줄, 휴대폰 ☰ 서랍) = 고른 사람만 진하게(C.pick, 기기에서만). 사이드바 "To Do List"(기한 칸 왼쪽 끝 + D-n, 급한 순). 다시 그려도 같은 화면이면 .page 스크롤 자리 지킴(render.js keepScroll).
   - 고정 근무 요일: crew.dh=[{f 시작일, d[요일]}] (바꾸면 오늘부터 새 규칙), 계약 종료일까지 자동 근무. shifts a[id] = '근무'(넣음)·'x'(고정 요일인데 뺌)·없음(규칙대로).
   - 관리(관리자만, 캘린더 오른쪽 위): 근무 배치(사람 고르고 날짜 눌러 넣고 빼기 + 휴무 신청이 달력·옆 목록에 같이 보여 바로 승인/반려, 휴무 승인 탭 없음) · 휴게조(**매일 자동**: 고정 휴게조 먼저, 나머지는 고르게 · 고친 날만 `b` 저장 · 자동으로 되돌리기 = `b` 지움, A/B/C 가로 칸) · 매장 이벤트 · 휴무 승인(모두 승인) · 근무 명단(고정 휴게조 A/B/C).
   - `cal/crew` {list:[{id,name,email,ce,gone,fix}]} · `cal/cfg` {types:[{id,from,to}], maxOff} · `cal/events` {list} · `shifts/{YYYY-MM}` {d:{날짜:{a:{crewId:종류}, b:{crewId:조}}}} — 직원 읽기, 관리자 쓰기.

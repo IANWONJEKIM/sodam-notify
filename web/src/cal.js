@@ -304,13 +304,61 @@ function onDay(id, k) {
   return fixedOn(crewById(id), k);
 }
 /* 가나다 순 · 내 이름은 맨 앞 */
+/* 근무자 순서 (원제님 2026-12-03): 매니저 → 리더 → 스탭, 같은 직급은 가나다 · 직급은 근무 명단의 rk(m|l|없음=스탭) */
+function rkOf(c) {
+  return c && c.rk === 'm' ? 0 : c && c.rk === 'l' ? 1 : 2;
+}
+var RKC = ['rk-m', 'rk-l', 'rk-s'];
 function sortW(w) {
-  var me = myCrew();
   return w.sort(function (p, q) {
-    if (me && p.id === me.id) return -1;
-    if (me && q.id === me.id) return 1;
-    return ((p.c && p.c.name) || '').localeCompare((q.c && q.c.name) || '', 'ko');
+    return rkOf(p.c) - rkOf(q.c) || ((p.c && p.c.name) || '').localeCompare((q.c && q.c.name) || '', 'ko');
   });
+}
+/* 이름표 글자: 성 빼고 이름만 (한글 세 글자일 때) · 같은 이름이 둘 이상이면 성까지 */
+function given(c) {
+  var n = String((c && c.name) || '?')
+    .replace(/\(.*\)$/, '')
+    .trim();
+  if (!/^[가-힣]{3}$/.test(n)) return n;
+  var g = n.slice(1),
+    dup = crewAll().filter(function (x) {
+      var m = String(x.name || '')
+        .replace(/\(.*\)$/, '')
+        .trim();
+      return !x.gone && m !== n && /^[가-힣]{3}$/.test(m) && m.slice(1) === g;
+    }).length;
+  return dup ? n : g;
+}
+/* 사람 골라 강조: C.pick = 근무 명단 id ('' = 전체) · 이 기기에서만 */
+function pickHTML(cls) {
+  var L = crewAll()
+    .filter(function (c) {
+      return !c.gone;
+    })
+    .sort(function (a, b) {
+      return rkOf(a) - rkOf(b) || String(a.name).localeCompare(String(b.name), 'ko');
+    });
+  if (!L.length) return '';
+  return (
+    '<div class="cpick ' +
+    cls +
+    '" role="group" aria-label="강조할 사람">' +
+    '<button class="chip" data-act="calpick" data-v="" aria-pressed="' +
+    !C.pick +
+    '">전체</button>' +
+    L.map(function (c) {
+      return (
+        '<button class="chip" data-act="calpick" data-v="' +
+        esc(c.id) +
+        '" aria-pressed="' +
+        (C.pick === c.id) +
+        '">' +
+        esc(given(c)) +
+        '</button>'
+      );
+    }).join('') +
+    '</div>'
+  );
 }
 function workers(k) {
   var a = dayData(k).a || {},
@@ -485,6 +533,7 @@ function calHTML() {
     (adm ? '<button class="btn sm ghost" data-act="calmode" data-v="admin">관리</button>' : '') +
     '</div>';
   h += '<div class="calbar">' + navHTML() + '</div>';
+  if (V.shift && !narrow()) h += pickHTML('dk');
   if (me)
     h +=
       '<p class="small muted calme">' +
@@ -510,9 +559,6 @@ function calHTML() {
   return h;
 }
 /* 휴대폰 달력 칸: (지원) 같은 꼬리는 빼고 */
-function shortNm(n) {
-  return narrow() ? n.replace(/\(.*\)$/, '') : n;
-}
 function cellBits(k, V) {
   var b = [],
     me = myCrew();
@@ -533,10 +579,12 @@ function cellBits(k, V) {
           w
             .map(function (x) {
               return (
-                '<i' +
-                (me && x.id === me.id ? ' class="cme"' : '') +
-                '>' +
-                esc(shortNm((x.c && x.c.name) || '?')) +
+                '<i class="' +
+                RKC[rkOf(x.c)] +
+                (me && x.id === me.id ? ' cme' : '') +
+                (C.pick && C.pick !== x.id ? ' dim' : '') +
+                '">' +
+                esc(given(x.c)) +
                 '</i>'
               );
             })
@@ -996,7 +1044,15 @@ function crewHTML() {
       esc(c.id) +
       '" data-f="name" value="' +
       esc(c.name) +
-      '" maxlength="20" aria-label="이름"><select class="inp" data-crew="' +
+      '" maxlength="20" aria-label="이름"><select class="inp crk" data-crew="' +
+      esc(c.id) +
+      '" data-f="rk" aria-label="직급"><option value="m"' +
+      (c.rk === 'm' ? ' selected' : '') +
+      '>매니저</option><option value="l"' +
+      (c.rk === 'l' ? ' selected' : '') +
+      '>리더</option><option value=""' +
+      (c.rk !== 'm' && c.rk !== 'l' ? ' selected' : '') +
+      '>스탭</option></select><select class="inp" data-crew="' +
       esc(c.id) +
       '" data-f="email" aria-label="Gmail 연결"><option value="">Gmail 연결 안 함</option>' +
       staff
@@ -1713,6 +1769,15 @@ function calActs(a, b, id, v) {
     saveCrew(crewAll().concat([{ id: newId(), name: n.value.trim().slice(0, 20) }]));
     return true;
   }
+  if (a === 'calpick') {
+    C.pick = C.pick === v ? '' : v;
+    render();
+    /* 휴대폰 서랍은 다시 그리지 않고 눌림 표시만 (서랍이 다시 미끄러져 들어오지 않게) */
+    document.querySelectorAll('.cdrawer [data-act="calpick"]').forEach(function (x) {
+      x.setAttribute('aria-pressed', String((x.getAttribute('data-v') || '') === C.pick));
+    });
+    return true;
+  }
   if (a === 'crewgone') {
     if (C.goneAsk !== v) {
       C.goneAsk = v;
@@ -2070,6 +2135,7 @@ function calVisSheet() {
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
     ' 구글 캘린더 연결</button>' +
+    (crewAll().length ? '<p class="lbl">사람 골라 보기</p>' + pickHTML('sh') : '') +
     '</div>'
   );
 }
