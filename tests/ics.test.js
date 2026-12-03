@@ -41,6 +41,18 @@ describe('구글 캘린더 가져오기 (ics)', () => {
       '2026-12-30',
     ]);
   });
+  it('오래전에 시작한 매일 반복도 지금 기간 회차가 나와요', () => {
+    const ics = wrap(`
+BEGIN:VEVENT
+UID:z
+SUMMARY:아침 운동
+DTSTART;TZID=Asia/Seoul:20200101T070000
+RRULE:FREQ=DAILY
+END:VEVENT
+`);
+    const L = parseIcs(ics, '2026-12-01', '2026-12-03');
+    expect(L.map((x) => x.s)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+  });
   it('일정 목록: 종일 여러 날·빠진 회차·바뀐 회차·취소·기간 밖', () => {
     const ics = wrap(`
 BEGIN:VEVENT

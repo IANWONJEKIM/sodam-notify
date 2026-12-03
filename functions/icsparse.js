@@ -104,7 +104,8 @@ function parseRule(v) {
   return r;
 }
 /* 반복 회차 날짜들 (start 날짜부터, to 까지) */
-export function expand(start, rule, to, max = 1000) {
+/* from: 이 날짜 앞 회차는 세기만 하고 빼요 (오래전에 시작한 반복이 앞쪽 회차로 max 를 다 채우지 않게) */
+export function expand(start, rule, to, max = 1000, from = '') {
   const R = parseRule(rule),
     f = R.FREQ,
     iv = Math.max(1, +R.INTERVAL || 1),
@@ -153,7 +154,7 @@ export function expand(start, rule, to, max = 1000) {
         dom === sd.getUTCDate();
     if (!ok) continue;
     n++;
-    out.push(dstr(x));
+    if (!from || dstr(x) >= from) out.push(dstr(x));
     if ((cnt && n >= cnt) || out.length >= max) break;
   }
   return out;
@@ -194,7 +195,7 @@ export function parseIcs(text, from, to, max = 800) {
     const allDay = !e.s.t,
       /* 종일 일정의 끝 날짜는 '다음 날'로 적혀 있어요 → 하루 빼요 */
       len = e.e ? Math.max(0, dnum(e.e.d) - dnum(e.s.d) - (allDay ? 1 : 0)) : 0,
-      dates = e.rule && !e.rid ? expand(e.s.d, e.rule, to) : [e.s.d];
+      dates = e.rule && !e.rid ? expand(e.s.d, e.rule, to, 1000, dstr(dnum(from) - len)) : [e.s.d];
     for (const d of dates) {
       if (e.ex.indexOf(d) >= 0 || (e.rule && !e.rid && moved[e.uid] && moved[e.uid][d])) continue;
       const end = dstr(dnum(d) + len);

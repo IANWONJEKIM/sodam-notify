@@ -29,22 +29,24 @@ async function fetchIcs(url) {
 }
 /* 한 사람 가져오기 → 결과 (실패해도 예전 목록은 남기고 err 만) */
 export async function pullOne(uid, url, ms) {
-  const ref = db().doc('users/' + uid + '/priv/gcalev');
+  const ref = db().doc('users/' + uid + '/priv/gcalev'),
+    gref = db().doc('gcal/' + uid);
+  /* 가져오는 사이에 '끊기'를 눌렀으면 아무것도 남기지 않아요 */
+  const still = async () => ((await gref.get()).data() || {}).url === url;
   try {
     const t = seoulToday(ms);
     const list = parseIcs(await fetchIcs(url), addDay(t, -30), addDay(t, 180));
+    if (!(await still())) return { err: '연결을 끊었어요' };
     await ref.set({ list, n: list.length, at: ms, err: '' });
     return { n: list.length };
   } catch (e) {
     const err = String((e && e.message) || e).slice(0, 120);
-    await ref.set({ at: ms, err }, { merge: true });
+    if (await still().catch(() => false)) await ref.set({ at: ms, err }, { merge: true });
     logger.warn('구글 캘린더 가져오기 실패', { uid, err });
     return { err };
   } finally {
-    await db()
-      .doc('gcal/' + uid)
-      .set({ next: ms + EVERY }, { merge: true })
-      .catch(() => {});
+    /* 문서가 있을 때만 다음 시각 (끊은 뒤 빈 문서가 다시 생기지 않게) */
+    await gref.update({ next: ms + EVERY }).catch(() => {});
   }
 }
 /* 앱에서: save(주소 저장 + 바로 가져오기) · sync(지금 다시) · off(끊기) */
@@ -80,6 +82,15 @@ export async function gcalIn(uid, data, ms) {
         .get()
     ).data();
     if (!g || !g.url) return { err: '연결된 구글 캘린더가 없어요' };
+    const last =
+      (
+        (
+          await db()
+            .doc('users/' + uid + '/priv/gcalev')
+            .get()
+        ).data() || {}
+      ).at || 0;
+    if (ms - last < 60000) return { err: '방금 가져왔어요. 1분 뒤에 다시 눌러 주세요' };
     return pullOne(uid, g.url, ms);
   }
   return { err: '알 수 없는 요청' };
@@ -93,7 +104,7 @@ export async function gcalDue(ms) {
     if (g.url) {
       await pullOne(d.id, g.url, ms);
       n++;
-    }
+    } else await d.ref.delete().catch(() => {});
   }
   return n;
 }

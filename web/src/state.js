@@ -59,6 +59,10 @@ function isAdmin() {
 }
 function nameOf(uid) {
   var u = S.users[uid];
+  /* 서버가 올린 글: 업무 알림·워크플로·웹훅 (검색·저장·고정 목록에서도 이름이 보이게) */
+  if (!u && uid === 'biz') return '🔔 업무 알림';
+  if (!u && /^wf_/.test(uid || '')) return '⚡ 워크플로';
+  if (!u && /^wh_/.test(uid || '')) return '🔗 웹훅';
   if (!u) return '알 수 없음';
   /* 본인이 정한 표시 이름 → 관리자가 등록한 이름 → 구글 이름 */
   var st = S.staff[u.email];
