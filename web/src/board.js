@@ -3063,10 +3063,21 @@ function xlsName(P) {
   var f = (k) => k.slice(2).replace(/-/g, '');
   return '소담상회_성과리포트_' + f(P.f) + '-' + f(P.t) + '.xlsx';
 }
+/* 엑셀 기간: 위에서 고른 기간 또는 직접 정한 날짜 (원제님 2026-12-03) */
+function xlsPeriod() {
+  var P = period();
+  if (!B.xcus) return P;
+  var f = B.xf || P.f,
+    t = B.xt || P.t;
+  return { f: f, t: t, lbl: md(f) + ' ~ ' + md(t) };
+}
 function xlsExport(btn) {
   var o = B.xopt;
   if (!o.sales && !o.prod && !o.brand) return toast('넣을 시트를 하나 이상 골라 주세요');
-  var P = period();
+  var P = xlsPeriod();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(P.f) || !/^\d{4}-\d{2}-\d{2}$/.test(P.t))
+    return toast('시작일과 끝나는 날을 골라 주세요');
+  if (P.f > P.t) return toast('시작일이 끝나는 날보다 늦어요');
   if (btn) {
     btn.disabled = true;
     btn.textContent = '만드는 중…';
@@ -3100,11 +3111,32 @@ function xlsExport(btn) {
 }
 function xlsPanel(P) {
   if (!B.xo) return '';
-  var o = B.xopt;
+  var o = B.xopt,
+    X = xlsPeriod(),
+    td = TODAY();
   return card(
     '엑셀로 내보내기',
-    md(P.f) + ' ~ ' + md(P.t) + ' · 기간은 위에서 바꿔요',
-    '<div class="stf">' +
+    md(X.f) + ' ~ ' + md(X.t),
+    /* 기간: 위에서 고른 기간 그대로 · 직접 정하기(시작일~끝나는 날) */
+    '<div class="stf"><button class="chip" data-act="bxcus" data-v="" aria-pressed="' +
+      !B.xcus +
+      '">위 기간 (' +
+      esc(P.lbl) +
+      ')</button><button class="chip" data-act="bxcus" data-v="1" aria-pressed="' +
+      !!B.xcus +
+      '">직접 정하기</button></div>' +
+      (B.xcus
+        ? '<div class="row xrange"><input class="inp" type="date" id="bx-f" max="' +
+          td +
+          '" value="' +
+          esc(X.f) +
+          '" aria-label="시작일"><span>~</span><input class="inp" type="date" id="bx-t" max="' +
+          td +
+          '" value="' +
+          esc(X.t) +
+          '" aria-label="끝나는 날"></div>'
+        : '') +
+      '<div class="stf">' +
       [
         ['sales', '매출 분석'],
         ['prod', '상품·카테고리'],
@@ -3202,6 +3234,16 @@ function boardActs(a, b, id, v) {
   }
   if (a === 'bksave') return (saveKPI(b), true);
   if (a === 'bxls') return ((B.xo = !B.xo), render(), true);
+  if (a === 'bxcus') {
+    if (v && !B.xcus) {
+      var P0 = period();
+      B.xf = B.xf || P0.f;
+      B.xt = B.xt || P0.t;
+    }
+    B.xcus = !!v;
+    render();
+    return true;
+  }
   if (a === 'bxpick') return ((B.xopt[v] = !B.xopt[v]), render(), true);
   if (a === 'bxgo') return (xlsExport(b), true);
   if (a === 'bclosed') {
@@ -3234,6 +3276,12 @@ document.addEventListener('input', function (ev) {
 });
 document.addEventListener('change', function (ev) {
   var t = ev.target;
+  /* 엑셀 기간 직접 정하기 */
+  if (t.id === 'bx-f' || t.id === 'bx-t') {
+    B[t.id === 'bx-f' ? 'xf' : 'xt'] = t.value;
+    render();
+    return;
+  }
   if (t.id === 'b-brc') B.brc = t.value;
   else if (t.id === 'b-brs') B.brs = t.value;
   else if (t.id === 'b-prs' || t.id === 'b-prs2') B.prs = t.value;

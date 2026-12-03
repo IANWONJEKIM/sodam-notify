@@ -6941,3 +6941,14 @@ details.rhelp[open] {
     padding: 0 8px;
   }
 }
+
+/* BOARD 엑셀: 기간 직접 정하기 (시작일 ~ 끝나는 날) */
+.xrange {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.xrange .inp {
+  flex: 1 1 0;
+  min-width: 0;
+}
