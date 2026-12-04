@@ -19,7 +19,6 @@ import { invItems, startStock } from './stock.js';
 var B = {
   xopt: { sales: 1, prod: 1, brand: 1 },
   v: 'home',
-  store: 'sang' /* 통합 all · 상회 sang · 이츠 eats (원제님 2026-12-04) */,
   pre: '28',
   dtf: '',
   cmpv: 'm',
@@ -231,7 +230,7 @@ function setVisit(t) {
         .replace(/^[\s\-–·]+/, '')
         .trim();
     if (!vis && !buy && !off && !onl && !note) return;
-    SH[d] = { vis: vis || null, buy: buy || null, sales: off + onl || null, eats: onl || null, note: note };
+    SH[d] = { vis: vis || null, buy: buy || null, sales: off + onl || null, note: note };
   });
 }
 function setWeather(t) {
@@ -306,11 +305,10 @@ function startBoard() {
       soon();
     }, noop),
   );
-  Promise.all([loadTable('visit'), loadTable('weather'), loadTable('eats').catch(() => ({ cols: [], rows: [] }))]).then(
+  Promise.all([loadTable('visit'), loadTable('weather')]).then(
     function (r) {
       setVisit(r[0]);
       setWeather(r[1]);
-      setEats(r[2]);
       LD.sh = true;
       soon();
       freezeKPI();
@@ -492,9 +490,6 @@ function agg(f, t, only) {
         jVis: 0,
         jSales: 0,
         jOrders: 0,
-        jAll: 0,
-        jDays: 0,
-        eats: 0,
         days: [],
         wd: {},
         hw: {},
@@ -541,11 +536,6 @@ function agg(f, t, only) {
           T.jVis += s.vis;
           T.jSales += p.sales;
           T.jOrders += p.orders;
-        }
-        if (p && s.sales) {
-          T.jAll += s.sales;
-          T.jDays++;
-          T.eats += s.sales - p.sales;
         }
       }
       if (p || s) T.days.push(d);
@@ -1251,67 +1241,16 @@ function boardSide() {
       '</span></button>',
   ).join('');
 }
-var STORES = [
-  ['all', '통합'],
-  ['sang', '상회'],
-  ['eats', '이츠'],
-];
-var STORE_V = ['home', 'sales', 'prod', 'brand', 'traffic'];
 function top(title, extra) {
   return (
     '<div class="top">' +
     (narrow() ? '<button class="back" data-act="tback" aria-label="BOARD 메뉴">' + ic('back') + '</button>' : '') +
     '<h2>' +
     title +
-    '</h2>' +
-    (STORE_V.indexOf(B.v) >= 0
-      ? '<div class="bstore" role="group" aria-label="매장">' +
-        STORES.map(
-          (x) =>
-            '<button class="chip" data-act="bstore" data-v="' +
-            x[0] +
-            '" aria-pressed="' +
-            (B.store === x[0]) +
-            '">' +
-            x[1] +
-            '</button>',
-        ).join('') +
-        '</div>'
-      : '') +
-    '<span class="sp"></span>' +
+    '</h2><span class="sp"></span>' +
     (extra || '') +
     '</div>'
   );
-}
-/* 소담이츠 매출 시트(데이터 연동 '소담이츠 매출'): 머리글로 날짜 칸·매출 칸을 찾아 EA{날짜: 매출} · 없으면 방문자 DB J열 */
-var EA = null;
-function ymdOf(v) {
-  var m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
-  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
-}
-function setEats(t) {
-  EA = null;
-  if (!t || !t.rows || !t.rows.length) return;
-  var C = (t.cols || []).map((c) => String(c).replace(/\s+/g, '')),
-    di = C.findIndex((c) => /날짜|일자|date/i.test(c)),
-    si = -1;
-  ['총매출', '합계', '매출', '금액'].some(function (w) {
-    for (var i = C.length - 1; i >= 0; i--)
-      if (C[i].indexOf(w) >= 0 && i !== di) {
-        si = i;
-        return true;
-      }
-    return false;
-  });
-  if (di < 0) di = 0;
-  if (si < 0) return;
-  var o = {};
-  t.rows.forEach(function (r) {
-    var d = ymdOf(r[di]),
-      v = n0(r[si]);
-    if (d && v) o[d] = (o[d] || 0) + v;
-  });
-  EA = Object.keys(o).length ? o : null;
 }
 function boardHTML() {
   startBoard();
@@ -1342,21 +1281,19 @@ function boardHTML() {
         '</div>' +
         xlsPanel(P);
     body =
-      B.store !== 'sang' && STORE_V.indexOf(B.v) >= 0
-        ? pbar + (B.v === 'home' || B.v === 'sales' ? storeHTML(P) : storeOnlyNote())
-        : B.v === 'sales'
-          ? pbar + salesHTML(P)
-          : B.v === 'prod'
-            ? pbar + prodHTML(P)
-            : B.v === 'brand'
-              ? pbar + brandHTML(P)
-              : B.v === 'traffic'
-                ? pbar + trafficHTML(P)
-                : B.v === 'kpi'
-                  ? kpiHTML()
-                  : B.v === 'ach'
-                    ? achHTML()
-                    : homeHTML(P, pbar);
+      B.v === 'sales'
+        ? pbar + salesHTML(P)
+        : B.v === 'prod'
+          ? pbar + prodHTML(P)
+          : B.v === 'brand'
+            ? pbar + brandHTML(P)
+            : B.v === 'traffic'
+              ? pbar + trafficHTML(P)
+              : B.v === 'kpi'
+                ? kpiHTML()
+                : B.v === 'ach'
+                  ? achHTML()
+                  : homeHTML(P, pbar);
   }
   var xb =
     LD.pos && B.v !== 'kpi' && B.v !== 'ach'
@@ -1542,96 +1479,6 @@ function kpiProgHTML() {
         : '하루 목표 오늘 ' + wonS(dayTarget(td, 'sales')) + '원부터 시작해요') +
       '</p>',
   );
-}
-/* 하루 매출: 상회 = 실시간 매출(POS) · 이츠 = 방문자 DB J열 · 통합 = 둘을 더함 (기록 없는 날은 null) */
-function dayStore(d, k) {
-  var sg = POS[d] ? POS[d].sales : null,
-    ea = EA ? (EA[d] != null ? EA[d] : null) : SH[d] && SH[d].eats ? SH[d].eats : null;
-  if (k === 'sang') return sg;
-  if (k === 'eats') return ea;
-  return sg == null && ea == null ? null : (sg || 0) + (ea || 0);
-}
-function sumStore(f, t, k) {
-  var A = { sum: 0, n: 0, wd: {} };
-  datesIn(f, t).forEach(function (d) {
-    var v = dayStore(d, k);
-    if (v == null) return;
-    A.sum += v;
-    if (v > 0) {
-      A.n++;
-      var w = pk(d).getDay(),
-        W = A.wd[w] || (A.wd[w] = { n: 0, s: 0 });
-      W.n++;
-      W.s += v;
-    }
-  });
-  return A;
-}
-function storeOnlyNote() {
-  return (
-    '<section class="bcard"><p class="muted" style="margin:0">' +
-    (B.store === 'eats' ? '소담이츠' : '통합') +
-    ' 상품·시간대·방문 자료는 아직 없어요. 지금은 <b>매출 합계</b>만 있어서 개요·매출에서 볼 수 있어요. (소담이츠 판매 시트가 준비되면 상회처럼 보여요)</p></section>'
-  );
-}
-function storeHTML(P) {
-  var k = B.store,
-    Q = prevOf(P),
-    T = sumStore(P.f, P.t, k),
-    U = sumStore(Q.f, Q.t, k),
-    S1 = k === 'all' ? sumStore(P.f, P.t, 'sang') : null,
-    E1 = k === 'all' ? sumStore(P.f, P.t, 'eats') : null,
-    nm = k === 'eats' ? '소담이츠' : '통합';
-  /* 이츠 기록이 아직 하나도 없으면 0원 대신 안내 */
-  var anyE = !!EA || Object.keys(SH).some((d) => SH[d].eats);
-  if (k === 'eats' && !anyE)
-    return '<section class="bcard"><p class="muted" style="margin:0">소담이츠 매출 기록이 아직 없어요. 관리자 탭 → 데이터 연동의 <b>소담이츠 매출</b> 칸에 시트를 연결하면 여기에 보여요.</p></section>';
-  var h =
-    '<div class="btiles">' +
-    tile(nm + ' 매출', wonS(T.sum), '원', delta(T.sum, U.sum, 1), 'main') +
-    tile('영업일 하루 평균', wonS(div(T.sum, T.n)), '원', delta(div(T.sum, T.n), div(U.sum, U.n), 1)) +
-    (S1
-      ? tile('상회', wonS(S1.sum), '원', '<span class="bd flat">' + pct(div(S1.sum, T.sum), 0) + '</span>') +
-        tile('이츠', wonS(E1.sum), '원', '<span class="bd flat">' + pct(div(E1.sum, T.sum), 0) + '</span>')
-      : '') +
-    '</div><p class="small muted">' +
-    Q.lbl +
-    '과 비교 · 이츠 = ' +
-    (EA ? '소담이츠 매출 시트' : '방문자 DB의 소담이츠 매출(J열)') +
-    ' · 지금은 매출 합계만 있어요</p>';
-  /* 날짜별 (45일 넘으면 달별) */
-  var days = datesIn(P.f, P.t),
-    rows = [];
-  if (days.length > 45) {
-    var M = {};
-    days.forEach(function (d) {
-      var v = dayStore(d, k);
-      if (v == null) return;
-      M[d.slice(0, 7)] = (M[d.slice(0, 7)] || 0) + v;
-    });
-    Object.keys(M)
-      .sort()
-      .forEach((m) => rows.push({ n: +m.slice(5) + '월', v: M[m], lab: wonS(M[m]) + '원' }));
-  } else
-    days.forEach(function (d) {
-      var v = dayStore(d, k);
-      if (v != null) rows.push({ n: md(d), v: v, lab: wonS(v) + '원' });
-    });
-  h += card(days.length > 45 ? '달별 매출' : '날짜별 매출', '', hbars(rows, { empty: '이 기간에는 기록이 없어요.' }));
-  var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
-  h += card(
-    '요일별 하루 평균 매출',
-    '',
-    hbars(
-      wdO.map((w) => ({
-        n: WD[w] + ' (' + T.wd[w].n + '일)',
-        v: T.wd[w].s / T.wd[w].n,
-        lab: wonS(T.wd[w].s / T.wd[w].n) + '원',
-      })),
-      { empty: '이 기간에는 기록이 없어요.' },
-    ),
-  );
-  return h;
 }
 function homeHTML(P, pbar) {
   var T = agg(P.f, P.t),
@@ -1886,7 +1733,7 @@ function salesHTML(P) {
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       '</div><p class="small muted">' +
       Q.lbl +
-      '과 비교 · 소담이츠·통합은 위 [통합 | 이츠] 버튼에서</p>';
+      '과 비교</p>';
   h += cmpHTML();
   var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
   h += card(
@@ -2964,11 +2811,6 @@ function xlsBook(EX, P, opt) {
         df: XN.dlp,
         inv: 1,
       },
-      {
-        k: '소담이츠 매출',
-        v: T.jDays ? T.eats : '—',
-        s: T.jDays ? T.jDays + '일 · 시트 합계 − 소담상회' : '시트 합계가 있는 날이 없어요',
-      },
     ]);
     var dd = T.days.filter((d) => POS[d]);
     sec(ws, '일별 매출', '구매 건수 · 객단가');
@@ -3377,7 +3219,6 @@ function boardActs(a, b, id, v) {
     render();
     return true;
   }
-  if (a === 'bstore') return ((B.store = v), (B.sel = null), render(), true);
   if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
   if (a === 'bdtf') return ((B.dtf = v), render(), true);
   if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
