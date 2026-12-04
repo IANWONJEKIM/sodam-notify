@@ -1619,11 +1619,12 @@ function gLabel(lv, k) {
   return md(k);
 }
 function cmpSum(ds) {
-  var o = { s: 0, o: 0, n: 0 };
+  var o = { s: 0, g: 0, o: 0, n: 0 };
   ds.forEach(function (d) {
     var p = POS[d];
     if (p && p.sales > 0) {
       o.s += p.sales;
+      o.g += grossOf(p);
       o.o += p.orders || 0;
       o.n++;
     }
@@ -1690,7 +1691,7 @@ function cmpHTML() {
         )
         .join('') +
       '</div>' +
-      '<div class="brows">' +
+      '<div class="brows gx"><div class="brow bh"><span class="nm"></span><span class="w"></span><b>실 매출</b><span class="gr">할인 포함</span><span class="dl"></span></div>' +
       rows
         .map(
           (r) =>
@@ -1698,18 +1699,19 @@ function cmpHTML() {
             (r.live ? ' now' : '') +
             '"><span class="nm">' +
             gLabel(lv, r.g.k) +
-            (r.live ? ' <span class="muted small">진행 중</span>' : '') +
+            (r.live ? ' <span class="muted small">진행 중' + (r.note ? ' · ' + r.note : '') + '</span>' : '') +
             '</span><span class="muted small w">' +
             (r.A.o ? num(r.A.o) + '건 · 객단가 ' + wonS(r.A.s / r.A.o) : '') +
             '</span><b>' +
             (r.A.n ? won(r.A.s) : '—') +
-            '</b><span class="dl">' +
+            '</b><span class="gr">' +
+            (r.A.n ? won(r.A.g) : '') +
+            '</span><span class="dl">' +
             (r.A.n && r.P != null ? delta(r.A.cmp, r.P, 1) : '') +
-            (r.note ? '<small class="muted"> ' + r.note + '</small>' : '') +
             '</span></div>',
         )
         .join('') +
-      '</div><p class="small muted">증감 = 직전 ' +
+      '</div><p class="small muted">할인 포함 = 할인 전 금액(실 매출 + 할인액) · 증감 = 실 매출의 직전 ' +
       U +
       ' 대비' +
       (lv === 'd' ? '(직전 영업일)' : ' · 진행 중인 기간은 어제까지를 직전 기간 같은 날수와 비교') +
@@ -1727,8 +1729,7 @@ function salesHTML(P) {
     U = agg(Q.f, Q.t),
     h =
       '<div class="btiles">' +
-      tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
-      tile('할인 포함 매출', wonS(T.gross), '원', delta(T.gross, U.gross, 1)) +
+      tile('매출', won(T.sales), '원', delta(T.sales, U.sales, 1), 'main wide') +
       tile('객단가', won(T.aov), '원', delta(T.aov, U.aov, 1)) +
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       '</div><p class="small muted">' +

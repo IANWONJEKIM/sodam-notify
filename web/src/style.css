@@ -5953,6 +5953,10 @@ details.rhelp[open] {
   color: var(--muted);
   margin-left: 2px;
 }
+/* 매출 칸은 두 칸 너비로 금액을 다 보여 줘요 (원제님 2026-12-04) */
+.btile.wide {
+  grid-column: span 2;
+}
 .btile.main {
   background: var(--accent);
   border-color: var(--accent);
@@ -6036,6 +6040,49 @@ details.rhelp[open] {
   flex: none;
   min-width: 58px;
   text-align: right;
+}
+/* 기간별 매출: 실 매출 | 할인 포함 두 줄 칸을 맞춰요 */
+.brows.gx .brow > b,
+.brows.gx .gr {
+  flex: none;
+  width: 88px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.brows.gx .gr {
+  color: var(--muted);
+}
+.brow.bh {
+  min-height: 26px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.brow.bh > b {
+  font-weight: 600;
+}
+.brows.gx .brow .dl {
+  width: 64px;
+  min-width: 0;
+}
+@container (max-width: 480px) {
+  /* 휴대폰: 건수·객단가는 빼고 날짜 · 실 매출 · 할인 포함 · 증감만 */
+  .brows.gx .brow {
+    gap: 6px;
+  }
+  .brows.gx .brow .nm {
+    min-width: 0;
+  }
+  .brows.gx .brow .w {
+    display: none;
+  }
+  .brows.gx .brow > b,
+  .brows.gx .gr {
+    width: 76px;
+    font-size: 12.5px;
+  }
+  .brows.gx .brow .dl {
+    width: 52px;
+  }
 }
 .brow.now {
   background: var(--accent-soft);
@@ -7040,7 +7087,7 @@ details.rhelp[open] {
   border-top: 0;
 }
 
-/* 📅 근무자 이름표 (원제님 2026-12-03): 직급 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘 · 나 = 굵게 + 테두리 · 사람 골라 강조 */
+/* 📅 근무자 이름표 (원제님 2026-12-03): 직급 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘 · 나 = 연두색 이름표(테두리 없음, 원제님 2026-12-04) · 사람 골라 강조 */
 :root {
   --rk-m: #1e3a8a;
   --rk-m-ink: #fff;
@@ -7048,6 +7095,8 @@ details.rhelp[open] {
   --rk-l-ink: #fff;
   --rk-s: #dbeafe;
   --rk-s-ink: #1e3a8a;
+  --me-tag: #b9e986;
+  --me-tag-ink: #234d0b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -7055,6 +7104,8 @@ details.rhelp[open] {
     --rk-l: #3f86f0;
     --rk-s: #20365c;
     --rk-s-ink: #d6e6ff;
+    --me-tag: #4f8a1c;
+    --me-tag-ink: #f1ffe4;
   }
 }
 :root[data-theme='dark'] {
@@ -7062,6 +7113,8 @@ details.rhelp[open] {
   --rk-l: #3f86f0;
   --rk-s: #20365c;
   --rk-s-ink: #d6e6ff;
+  --me-tag: #4f8a1c;
+  --me-tag-ink: #f1ffe4;
 }
 .ce.sh.shl {
   gap: 2px;
@@ -7087,8 +7140,9 @@ details.rhelp[open] {
   color: var(--rk-s-ink);
 }
 .ce.sh i.cme {
-  font-weight: 800;
-  box-shadow: 0 0 0 1.5px var(--ink);
+  background: var(--me-tag);
+  color: var(--me-tag-ink);
+  font-weight: 700;
 }
 .ce.sh i.dim {
   opacity: 0.25;

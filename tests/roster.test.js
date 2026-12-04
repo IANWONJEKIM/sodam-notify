@@ -41,6 +41,7 @@ function fake(seed) {
   const crew = names.map((n, i) => ({
     id: 'c' + i,
     name: n,
+    rk: i === 3 ? 'm' : i === 5 || i === 6 ? 'l' : '',
     email: n + '@x.test',
     phone: '010',
     dh:
@@ -82,10 +83,13 @@ describe('보고용 근무자 명단', () => {
         const a = (((sh[k.slice(0, 7)] || {}).d || {})[k] || {}).a;
         const offIds = ok.filter((o) => o.date === k).map((o) => o.crew);
         expect(dayIds(crew, a, offIds, k)).toEqual(want);
+        /* 예전 앱 순서(sortW): 매니저 → 리더 → 스탭, 같은 직급은 가나다 */
+        const rk = (c) => (c && c.rk === 'm' ? 0 : c && c.rk === 'l' ? 1 : 2);
         const names = want
-          .map((id) => (crew.filter((c) => c.id === id)[0] || {}).name)
+          .map((id) => crew.filter((c) => c.id === id)[0])
           .filter(Boolean)
-          .sort((p, q) => p.localeCompare(q, 'ko'));
+          .sort((p, q) => rk(p) - rk(q) || (p.name || '').localeCompare(q.name || '', 'ko'))
+          .map((c) => c.name);
         expect(R[k] || []).toEqual(names);
       }
     }
@@ -130,6 +134,20 @@ describe('보고용 근무자 명단', () => {
     expect(R['2026-12-08']).toEqual(['이수아']); /* 민아 계약 끝 · 준 퇴사 */
     expect(R['2026-12-15']).toEqual(['김민아', '이수아']); /* 계약 뒤라도 직접 넣으면 (앱과 같게) · 가나다 */
     expect(R['2026-12-03']).toBeUndefined();
+  });
+  it('순서는 앱과 같게: 매니저 → 리더 → 스탭, 같은 직급은 가나다', () => {
+    const crew = [
+      { id: 'a', name: '가스탭', dh: [{ f: '2026-12-01', d: [2] }] },
+      { id: 'b', name: '하매니저', rk: 'm', dh: [{ f: '2026-12-01', d: [2] }] },
+      { id: 'c', name: '나리더', rk: 'l', dh: [{ f: '2026-12-01', d: [2] }] },
+      { id: 'd', name: '다매니저', rk: 'm', dh: [{ f: '2026-12-01', d: [2] }] },
+    ];
+    expect(rosterDays(crew, {}, [], '2026-12-01', '2026-12-01')['2026-12-01']).toEqual([
+      '다매니저',
+      '하매니저',
+      '나리더',
+      '가스탭',
+    ]);
   });
   it('이름 말고는 아무것도 안 담아요', () => {
     const { crew, sh, offs } = fake(3);

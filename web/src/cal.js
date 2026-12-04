@@ -17,7 +17,7 @@ import { setPref } from './people.js';
 import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
-import { fixedOn, onDayOf, dayIds } from '../../functions/calrules.js';
+import { fixedOn, onDayOf, dayIds, rkOf, byRank } from '../../functions/calrules.js';
 
 var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var HOL = {
@@ -294,14 +294,11 @@ function onDay(id, k) {
   return onDayOf(crewById(id), (dayData(k).a || {})[id], k);
 }
 /* 가나다 순 · 내 이름은 맨 앞 */
-/* 근무자 순서 (원제님 2026-12-03): 매니저 → 리더 → 스탭, 같은 직급은 가나다 · 직급은 근무 명단의 rk(m|l|없음=스탭) */
-function rkOf(c) {
-  return c && c.rk === 'm' ? 0 : c && c.rk === 'l' ? 1 : 2;
-}
+/* 근무자 순서 = calrules.byRank (매니저 → 리더 → 스탭, 같은 직급은 가나다 · 보고용 명단과 같음) */
 var RKC = ['rk-m', 'rk-l', 'rk-s'];
 function sortW(w) {
   return w.sort(function (p, q) {
-    return rkOf(p.c) - rkOf(q.c) || ((p.c && p.c.name) || '').localeCompare((q.c && q.c.name) || '', 'ko');
+    return byRank(p.c, q.c);
   });
 }
 /* 이름표 글자: 성 빼고 이름만 (한글 세 글자일 때) · 같은 이름이 둘 이상이면 성까지 */
@@ -326,7 +323,7 @@ function pickHTML(cls) {
       return !c.gone;
     })
     .sort(function (a, b) {
-      return rkOf(a) - rkOf(b) || String(a.name).localeCompare(String(b.name), 'ko');
+      return byRank(a, b);
     });
   if (!L.length) return '';
   return (

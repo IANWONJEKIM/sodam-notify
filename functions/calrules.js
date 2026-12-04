@@ -24,6 +24,14 @@ export function fixedOn(c, k) {
   });
   return !!(r && r.d && r.d.indexOf(dow(k)) >= 0);
 }
+/* 근무자 순서 (원제님 2026-12-03): 매니저 → 리더 → 스탭, 같은 직급은 가나다 · rk = m|l|없음(스탭)
+   앱 캘린더와 보고용 명단이 같은 순서를 쓰도록 여기 한 곳에 */
+export function rkOf(c) {
+  return c && c.rk === 'm' ? 0 : c && c.rk === 'l' ? 1 : 2;
+}
+export function byRank(p, q) {
+  return rkOf(p) - rkOf(q) || String((p && p.name) || '').localeCompare(String((q && q.name) || ''), 'ko');
+}
 /* 그날 근무인지: v = 그날 배치 a[crewId] ('x' 뺌 · 값 있으면 넣음 · 없으면 고정 근무 요일) — 앱 캘린더(cal.js)도 이걸 써요 */
 export function onDayOf(c, v, k) {
   return v === 'x' ? false : v ? true : fixedOn(c, k);
@@ -53,7 +61,7 @@ export function workDays(c, sh, offs, from, to) {
   }
   return out;
 }
-/* 📋 보고용 근무자 명단 (원제님 2026-12-04): 날짜마다 근무자 이름(가나다) — 이름 말고는 아무것도 안 담아요
+/* 📋 보고용 근무자 명단 (원제님 2026-12-04): 날짜마다 근무자 이름(앱과 같은 순서: 직급 → 가나다) — 이름 말고는 아무것도 안 담아요
    sh 는 workDays 와 같음 · offs = 승인된 휴무 [{crew, date}] → {날짜: [이름]} */
 export function rosterDays(crew, sh, offs, from, to) {
   const out = {},
@@ -63,9 +71,10 @@ export function rosterDays(crew, sh, offs, from, to) {
     const a = (((sh[k.slice(0, 7)] || {}).d || {})[k] || {}).a || {},
       off = offs.filter((o) => o.date === k).map((o) => o.crew);
     const names = dayIds(crew, a, off, k)
-      .map((id) => String((byId[id] && byId[id].name) || '').trim())
-      .filter(Boolean)
-      .sort((p, q) => p.localeCompare(q, 'ko'));
+      .map((id) => byId[id])
+      .filter((c) => c && String(c.name || '').trim())
+      .sort(byRank)
+      .map((c) => String(c.name).trim());
     if (names.length) out[k] = names;
   }
   return out;
