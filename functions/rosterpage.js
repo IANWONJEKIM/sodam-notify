@@ -1,5 +1,5 @@
 /* 📋 보고용 근무자 명단 페이지 (원제님 2026-12-04) — 로그인 없이 비밀 주소로 보는 읽기 전용 화면
-   d = {days:{날짜:[{n 이름, r 직급 0·1·2}]}, from, to, today, closed[요일], hol[날짜], at(ms)} → HTML 한 장 (밖의 파일·글꼴 안 씀)
+   d = {days:{날짜:[이름]}, from, to, today, closed[요일], hol[날짜], at(ms)} → HTML 한 장 (밖의 파일·글꼴 안 씀)
    이름 말고는 아무것도 담지 않아요. 계산은 calrules.rosterDays (앱 캘린더와 같은 곳) · 다른 모듈을 불러오지 않아요 */
 
 /* <script> 안에 넣어도 안전한 JSON (</script> 끊기·줄 바꿈 문자 막기) */
@@ -13,8 +13,8 @@ function safeJson(o) {
 }
 
 const CSS = `
-:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--text:#16181d;--sub:#6b7280;--accent:#1E3A8A;--accent-bg:#e8edf8;--sun:#c62828;--sat:#1E5FD0;--r0:#1e3a8a;--r0i:#fff;--r1:#2f6fe0;--r1i:#fff;--r2:#dbeafe;--r2i:#1e3a8a}
-@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--line:#2b2f38;--text:#eceef2;--sub:#9aa1ad;--accent:#3B5FD0;--accent-bg:#1f2840;--sun:#ef6b6b;--sat:#7da2ff;--r0:#3550b8;--r1:#3f86f0;--r2:#20365c;--r2i:#d6e6ff}}
+:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--text:#16181d;--sub:#6b7280;--accent:#1E3A8A;--accent-bg:#e8edf8;--sun:#c62828;--sat:#1E5FD0}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--line:#2b2f38;--text:#eceef2;--sub:#9aa1ad;--accent:#3B5FD0;--accent-bg:#1f2840;--sun:#ef6b6b;--sat:#7da2ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .wrap{max-width:1080px;margin:0 auto;padding:16px}
@@ -33,8 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--accent-bg);color:var(--accent)}
 .tag.off{background:var(--line);color:var(--sub)}
 .names{display:flex;flex-wrap:wrap;gap:8px}
-.t{font-style:normal;display:inline-block;padding:0 5px;border-radius:4px;font-weight:600;line-height:1.5;white-space:nowrap}
-.r0{background:var(--r0);color:var(--r0i)}.r1{background:var(--r1);color:var(--r1i)}.r2{background:var(--r2);color:var(--r2i)}
+.t{font-style:normal;display:inline-block;padding:0 5px;border-radius:4px;font-weight:600;line-height:1.5;white-space:nowrap;background:var(--bg);border:1px solid var(--line);color:var(--text)}
 .names .t{font-size:19px;font-weight:700;padding:6px 14px;border-radius:10px}
 .none{color:var(--sub)}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
@@ -73,7 +72,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp
 var ym=D.today.slice(0,7),sel=D.today;
 function closed(k){return D.closed.indexOf(pk(k).getDay())>=0||D.hol.indexOf(k)>=0;}
 function names(k){return D.days[k]||[];}
-function tg(x){return '<i class="t r'+(+x.r||0)+'">'+esc(x.n)+'</i>';}
+function tg(n){return '<i class="t">'+esc(n)+'</i>';}
 function dcls(k){var w=pk(k).getDay();return w===0?' sun':w===6?' sat':'';}
 function dayCard(){
   var k=sel,d=pk(k),L=names(k),cl=closed(k);
