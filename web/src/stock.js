@@ -23,8 +23,8 @@ var FILTERS = [
   ['all', '전체'],
   ['out', '품절'],
   ['min', '최소 재고 미만'],
-  ['dead', '안 팔림'],
   ['exp', '유통기한 임박'],
+  ['stop', '판매 중단'],
 ];
 /* 정렬(원제님 2026-12-01): 재고 적은·많은 순, 판매량(최근 7일, 같으면 30일) 적은·많은 순 */
 var SORTS = [
@@ -198,17 +198,18 @@ function calc(it) {
       .sort()[0],
     expD = exp ? Math.round((pk(exp) - pk(t)) / 86400000) : null;
   var st = '';
-  if (it.m && it.q <= 0) st = 'out';
+  /* 판매 중단(원제님 2026-12-04): 품절·재고 부족으로 세지 않아요 */
+  if (x.stop) st = 'stop';
+  else if (it.m && it.q <= 0) st = 'out';
   else if (x.min && it.q < x.min) st = 'min'; /* 최소 재고 '미만'일 때 (원제님 2026-12-03) */
-  else if (s30 === 0 && it.q > 0) st = 'dead';
-  return { s7: s7, s30: s30, min: x.min || 0, exp: exp, expD: expD, st: st, days: days };
+  return { s7: s7, s30: s30, min: x.min || 0, exp: exp, expD: expD, st: st, days: days, stop: !!x.stop };
 }
 function pass(it, c, f) {
   if (f === 'all') return true;
-  if (f === 'out') return it.m && it.q <= 0;
-  if (f === 'min') return c.min > 0 && it.q < c.min;
-  if (f === 'dead') return c.s30 === 0 && it.q > 0;
+  if (f === 'out') return !c.stop && it.m && it.q <= 0;
+  if (f === 'min') return !c.stop && c.min > 0 && it.q < c.min;
   if (f === 'exp') return c.expD !== null && c.expD <= EXP_SOON;
+  if (f === 'stop') return c.stop;
   return true;
 }
 function hit(it, q) {
@@ -256,6 +257,7 @@ function updLabel() {
 }
 /* 상태: 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
 function badge(it, c) {
+  if (c.stop) return '<span class="stl stop">판매 중단</span>';
   if (!it.m) return '<span class="stl muted">관리 안 함</span>';
   if (c.st === 'out') return '<b class="stb out">품절</b>';
   if (c.st === 'min') return '<b class="stb min">재고 부족</b>';
@@ -535,6 +537,15 @@ function detailHTML() {
     '<section class="stsec"><p class="lbl">메모</p><textarea class="inp" id="st-memo" rows="2" maxlength="300" placeholder="예: 창고 위 선반, 다음 입고 12/10">' +
     esc(x.memo || '') +
     '</textarea></section>';
+  /* 판매 중단 · 판매 재개 (원제님 2026-12-04) — 맨 아래 */
+  h +=
+    '<section class="stsec ststop">' +
+    (x.stop
+      ? '<p class="small muted" style="margin:0">판매 중단한 상품이에요' +
+        (x.stopAt ? ' · ' + md(new Date(x.stopAt).toISOString().slice(0, 10)) + '부터' : '') +
+        '</p><button class="btn" data-act="stresume">판매 재개</button>'
+      : '<button class="btn ghost" data-act="ststop">판매 중단</button>') +
+    '</section>';
   return h + '</div>';
 }
 
@@ -555,12 +566,16 @@ function saveX(key, patch) {
   if (cur.min) o.min = +cur.min;
   if (cur.exp && cur.exp.length) o.exp = cur.exp;
   if (cur.memo) o.memo = String(cur.memo).slice(0, 300);
+  if (cur.stop) {
+    o.stop = true;
+    o.stopAt = cur.stopAt || Date.now();
+  }
   Object.keys(patch).forEach(function (k) {
     up[k] = o[k] != null ? o[k] : firebase.firestore.FieldValue.delete();
   });
   K.x[xid(key)] = o;
   var ref = dcol('stockx').doc(xid(key));
-  return (o.min || o.exp || o.memo ? ref.set(up, { merge: true }) : ref.delete()).catch(fail);
+  return (o.min || o.exp || o.memo || o.stop ? ref.set(up, { merge: true }) : ref.delete()).catch(fail);
 }
 
 /* ── 클릭 ── */
@@ -627,6 +642,18 @@ function stockActs(a, b, id, v) {
     render();
     var lm2 = document.querySelector('.stmain');
     if (narrow() && lm2 && K.lsc) lm2.scrollTop = K.lsc;
+    return true;
+  }
+  if (a === 'ststop' && K.sel) {
+    saveX(K.sel, { stop: true, stopAt: Date.now() });
+    toast('판매 중단했어요 · 필터 "판매 중단"에서 볼 수 있어요');
+    render();
+    return true;
+  }
+  if (a === 'stresume' && K.sel) {
+    saveX(K.sel, { stop: false, stopAt: null });
+    toast('판매를 다시 시작했어요');
+    render();
     return true;
   }
   if (a === 'stexadd') {

@@ -55,8 +55,9 @@ export function stockAlerts(items, xs, today) {
     const key = it.id || 'n_' + it.n,
       x = (xs || {})[xid(key)] || {},
       q = +it.q || 0;
-    if (it.m && q <= 0) out.push(it.n);
-    else if (x.min && q < x.min) low.push(it.n + ' ' + q + '/' + x.min);
+    /* 판매 중단한 상품은 품절·재고 부족으로 알리지 않아요 */
+    if (!x.stop && it.m && q <= 0) out.push(it.n);
+    else if (!x.stop && x.min && q < x.min) low.push(it.n + ' ' + q + '/' + x.min);
     for (const e of x.exp || []) {
       if (!e || !/^\d{4}-\d\d-\d\d$/.test(e.d || '')) continue;
       const dd = dayDiff(today, e.d);

@@ -26,6 +26,18 @@ describe('업무 알림 규칙', () => {
     expect(dailyText('exp', r)).toBe('⏳ 유통기한 알림\nD-30: 쿠키\nD-7: 배즙\n오늘 만료: 꿀');
     expect(dailyText('out', r)).toBe('🚫 품절 1개 · 사과잼');
   });
+  it('판매 중단한 상품은 품절·재고 부족에서 빠져요', () => {
+    const r = stockAlerts(
+      [
+        { id: 'a', n: '단종잼', q: 0, m: 1 },
+        { id: 'b', n: '단종꿀', q: 1, m: 1 },
+      ],
+      { a: { stop: true }, b: { stop: true, min: 3 } },
+      '2026-12-04',
+    );
+    expect(r.out).toEqual([]);
+    expect(r.low).toEqual([]);
+  });
   it('보낼 게 없으면 빈 글 · 휴무일엔 VMD 오늘 할 일 안 보냄', () => {
     const d = { out: [], low: [], exp: { 30: [], 14: [], 7: [], 3: [], 0: [] }, perf: [], closed: true };
     for (const k of ['out', 'low', 'exp', 'vmdt', 'vmdp']) expect(dailyText(k, d)).toBe('');

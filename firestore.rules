@@ -144,7 +144,9 @@ service cloud.firestore {
     match /stockx/{pid} {
       allow read: if isStaff();
       allow create, update: if isStaff()
-        && request.resource.data.keys().hasOnly(['min', 'exp', 'memo', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['min', 'exp', 'memo', 'stop', 'stopAt', 'by', 'at'])
+        && (!('stop' in request.resource.data) || request.resource.data.stop == true)
+        && (!('stopAt' in request.resource.data) || request.resource.data.stopAt is number)
         && request.resource.data.by == request.auth.uid
         && (!('min' in request.resource.data) || (request.resource.data.min is number && request.resource.data.min >= 0 && request.resource.data.min <= 99999))
         && (!('exp' in request.resource.data) || (request.resource.data.exp is list && request.resource.data.exp.size() <= 30))

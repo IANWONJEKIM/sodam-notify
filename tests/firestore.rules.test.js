@@ -558,6 +558,9 @@ describe('STOCK', () => {
     await assertFails(setDoc(doc(as(P.a), 'stockx', '124'), { ...ok, by: P.b.uid }));
     await assertFails(setDoc(doc(as(P.a), 'stockx', '125'), { ...ok, min: -1 }));
     await assertFails(setDoc(doc(as(P.a), 'stockx', '126'), { ...ok, x: 1 }));
+    /* 판매 중단 (2026-12-04) */
+    await assertSucceeds(setDoc(doc(as(P.a), 'stockx', '127'), { ...ok, stop: true, stopAt: 1 }));
+    await assertFails(setDoc(doc(as(P.a), 'stockx', '128'), { ...ok, stop: 'yes' }));
     await assertFails(setDoc(doc(as(P.stranger), 'stockx', '127'), { min: 1, by: P.stranger.uid }));
     await assertSucceeds(deleteDoc(doc(as(P.b), 'stockx', '123')));
   });

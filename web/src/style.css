@@ -7274,3 +7274,15 @@ details.rhelp[open] {
 .crk {
   max-width: 96px;
 }
+/* STOCK 판매 중단 (원제님 2026-12-04) */
+.stl.stop {
+  color: var(--muted);
+  font-weight: 600;
+}
+.ststop {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ststop .btn {
+  min-height: 44px;
+}
