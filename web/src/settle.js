@@ -199,12 +199,18 @@ var user = {
 /* 예전 아티팩트 저장소와 Firestore 의 차이를 여기서 맞춰요
    · 목록 안의 목록(정산 기록의 품목 [[이름,단가,…]]): Firestore 는 못 담아서 {__a:[…]} 로 바꿔 저장하고 읽을 때 되돌려요
    · update: 예전 저장소는 '깊게 합치기'(없는 문서면 실패) → 문서가 있을 때만 set(merge) */
+/* 정산 창(iframe)에서 만든 목록·객체는 다른 창의 것이라 Firestore 가 '이상한 객체'로 보고 저장을 거부해요
+   → 여기서 이 창의 [] · {} 로 새로 만들어 넘겨요 (v.map 은 정산 창의 목록을 돌려줘서 쓰지 않아요) */
 function enc(v) {
-  if (Array.isArray(v))
-    return v.map(function (x) {
-      return Array.isArray(x) ? { __a: enc(x) } : x === undefined ? null : enc(x);
-    });
-  if (v && typeof v === 'object' && !(v instanceof Date)) {
+  if (Array.isArray(v)) {
+    var a = [];
+    for (var i = 0; i < v.length; i++) {
+      var x = v[i];
+      a.push(Array.isArray(x) ? { __a: enc(x) } : x === undefined ? null : enc(x));
+    }
+    return a;
+  }
+  if (v && typeof v === 'object') {
     var o = {};
     Object.keys(v).forEach(function (k) {
       if (v[k] !== undefined) o[k] = enc(v[k]);
