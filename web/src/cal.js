@@ -16,6 +16,8 @@ import { render } from './ui/render.js';
 import { setPref } from './people.js';
 import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
+/* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
+import { fixedOn, onDayOf, dayIds } from '../../functions/calrules.js';
 
 var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var HOL = {
@@ -288,20 +290,8 @@ function dayData(k) {
   var m = C.sh[k.slice(0, 7)] || {};
   return m[k] || {};
 }
-function fixedOn(c, k) {
-  if (!c || !c.dh || !c.dh.length) return false;
-  if ((c.ce && k > c.ce) || (c.gone && k >= c.gone)) return false;
-  var r = null;
-  c.dh.forEach(function (x) {
-    if (x.f <= k) r = x;
-  });
-  return !!(r && r.d && r.d.indexOf(pk(k).getDay()) >= 0);
-}
 function onDay(id, k) {
-  var v = (dayData(k).a || {})[id];
-  if (v === 'x') return false;
-  if (v) return true;
-  return fixedOn(crewById(id), k);
+  return onDayOf(crewById(id), (dayData(k).a || {})[id], k);
 }
 /* 가나다 순 · 내 이름은 맨 앞 */
 /* 근무자 순서 (원제님 2026-12-03): 매니저 → 리더 → 스탭, 같은 직급은 가나다 · 직급은 근무 명단의 rk(m|l|없음=스탭) */
@@ -361,11 +351,7 @@ function pickHTML(cls) {
   );
 }
 function workers(k) {
-  var a = dayData(k).a || {},
-    ids = Object.keys(a);
-  crewAll().forEach(function (c) {
-    if (ids.indexOf(c.id) < 0 && fixedOn(c, k)) ids.push(c.id);
-  });
+  var a = dayData(k).a || {};
   /* 휴무가 승인된 사람은 그날 근무에서 빠져요 */
   var offOk = (C.off || [])
     .filter(function (o) {
@@ -375,13 +361,9 @@ function workers(k) {
       return o.crew;
     });
   return sortW(
-    ids
-      .filter(function (id) {
-        return onDay(id, k) && offOk.indexOf(id) < 0;
-      })
-      .map(function (id) {
-        return { id: id, t: a[id], c: crewById(id) };
-      }),
+    dayIds(crewAll(), a, offOk, k).map(function (id) {
+      return { id: id, t: a[id], c: crewById(id) };
+    }),
   );
 }
 /* 그날 휴게조: {m: 사람→1·2·3, manual: 이날 직접 고쳤는지}
@@ -774,7 +756,7 @@ function adminHTML() {
   if (tab === 'shift') h += shiftAdmHTML();
   else if (tab === 'brk') h += brkAdmHTML();
   else if (tab === 'ev') h += evAdmHTML();
-  else h += '<div class="page">' + crewHTML() + '</div>';
+  else h += '<div class="page">' + rosterLinkHTML() + crewHTML() + '</div>';
   return h;
 }
 /* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고) — 근무 배치에서 사람을 고르면 보여요 (원제님 2026-12-04) */
@@ -1620,6 +1602,12 @@ function calActs(a, b, id, v) {
     }
     return (ginCall({ act: 'off' }), true);
   }
+  if (a === 'rlnew') {
+    /* 이미 링크가 있으면 두 번 눌러야 바꿔요 (예전 링크는 바로 끊겨서) */
+    if (C.rl && C.rl.key && !C.rl.sure) return ((C.rl.sure = true), render(), true);
+    return (rlCall('new'), true);
+  }
+  if (a === 'rloff') return (rlCall('off').then(() => !(C.rl && C.rl.err) && toast('보고용 링크를 끊었어요')), true);
   if (a === 'gcalcopy') {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
       () => toast('주소를 복사했어요'),
@@ -1995,6 +1983,63 @@ function gcalUrl(k) {
       : 'https://asia-northeast3-sodam-notify.cloudfunctions.net/ical/') +
     k +
     '.ics'
+  );
+}
+/* 📋 보고용 근무자 명단 링크 (관리자, 원제님 2026-12-04): 로그인 없이 날짜별 근무자 이름만 보는 주소 · 서버 rosterLink·roster */
+function rosterUrl(k) {
+  return (
+    (GC_EMU
+      ? 'http://127.0.0.1:5001/demo-sodam/asia-northeast3/roster/'
+      : 'https://asia-northeast3-sodam-notify.cloudfunctions.net/roster/') + k
+  );
+}
+function rlCall(act) {
+  C.rl = Object.assign(C.rl || {}, { busy: true, err: '' });
+  render();
+  return fns
+    .httpsCallable('rosterLink')({ act: act })
+    .then(
+      function (r) {
+        C.rl = { key: (r.data && r.data.key) || '', busy: false };
+        render();
+      },
+      function (e) {
+        C.rl = { key: (C.rl && C.rl.key) || '', busy: false, err: errMsg(e) };
+        render();
+      },
+    );
+}
+function rosterLinkHTML() {
+  if (!C.rl) setTimeout(() => !C.rl && rlCall('get'));
+  var g = C.rl || { busy: true },
+    u = g.key ? rosterUrl(g.key) : '';
+  return (
+    '<div class="card"><h3>📋 보고용 근무자 명단 링크</h3><p class="small muted" style="margin:0">로그인 없이 링크만 있으면 날짜별 근무자 <b>이름만</b> 보는 페이지예요(휴무 신청·휴게조·연락처 등은 안 보여요). 열 때마다 최신 근무표예요.</p>' +
+    (g.busy && !g.key
+      ? '<p class="small muted">불러오는 중…</p>'
+      : g.key
+        ? '<div class="connem"><code class="hkurl">' +
+          esc(u) +
+          '</code><button class="btn sm" data-act="gcalcopy" data-v="' +
+          esc(u) +
+          '">' +
+          ic('copy') +
+          ' 복사</button></div><div class="obtns"><a class="btn sm ghost" href="' +
+          esc(u) +
+          '" target="_blank" rel="noopener">열어 보기</a><button class="btn sm ' +
+          (g.sure ? 'danger' : 'ghost') +
+          '" data-act="rlnew"' +
+          (g.busy ? ' disabled' : '') +
+          '>' +
+          (g.sure ? '정말 새로 만들기 (예전 링크 끊김)' : '새로 만들기') +
+          '</button><button class="btn sm ghost" data-act="rloff"' +
+          (g.busy ? ' disabled' : '') +
+          '>링크 끊기</button></div>'
+        : '<div class="obtns"><button class="btn" data-act="rlnew"' +
+          (g.busy ? ' disabled' : '') +
+          '>보고용 링크 만들기</button></div>') +
+    (g.err ? '<p class="small" style="color:var(--bad);margin:0">' + esc(g.err) + '</p>' : '') +
+    '</div>'
   );
 }
 function gcalCall(act) {

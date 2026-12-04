@@ -149,6 +149,10 @@ service cloud.firestore {
     match /calfeed/{key} {
       allow read, write: if false;
     }
+    // 📋 보고용 근무자 명단 주소: 열쇠가 곧 비밀 → 앱에서는 아무도 못 읽고 못 씀(서버 rosterLink·roster 만)
+    match /roster/{key} {
+      allow read, write: if false;
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();

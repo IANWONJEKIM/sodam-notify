@@ -15,7 +15,8 @@ import { findUrls, fetchPreview } from './preview.js';
 import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
-import { workDays, buildIcs, feedKey, addDay } from './calrules.js';
+import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
+import { rosterHtml } from './rosterpage.js';
 import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
@@ -894,6 +895,60 @@ export const calFeed = onCall(async (req) => {
   const key = randomBytes(24).toString('base64url');
   await db.doc('calfeed/' + key).set({ uid, at: Date.now() });
   return { key };
+});
+/* ══ 📋 보고용 근무자 명단 (원제님 2026-12-04) ══ 로그인 없이 비밀 주소로 보는 읽기 전용 페이지
+   roster/{열쇠} {by, at} — 앱에서 아무도 못 읽고 못 씀(규칙), 서버만 · 한 번에 하나만 살아 있어요
+   GET https://asia-northeast3-sodam-notify.cloudfunctions.net/roster/{열쇠} → 날짜별 근무자 이름만 (지난 2달 ~ 다음 3달)
+   근무자 계산은 calrules.rosterDays (앱 캘린더 cal.js 와 같은 dayIds) */
+export const rosterLink = onCall(async (req) => {
+  await adminOnly(req);
+  const act = String((req.data || {}).act || 'get');
+  const old = await db.collection('roster').get();
+  if (act === 'get') return { key: old.empty ? '' : old.docs[0].id };
+  await Promise.all(old.docs.map((d) => d.ref.delete()));
+  if (act === 'off') return { key: '' };
+  const key = randomBytes(24).toString('base64url');
+  await db.doc('roster/' + key).set({ by: req.auth.uid, at: Date.now() });
+  return { key };
+});
+export const roster = onRequest({ maxInstances: 3, timeoutSeconds: 30 }, async (req, res) => {
+  const key = feedKey(req.path);
+  if (!key || !(await db.doc('roster/' + key).get()).exists) return res.status(404).send('Not found');
+  const now = Date.now(),
+    seoul = new Date(now + 9 * 3600e3).toISOString(),
+    today = seoul.slice(0, 10);
+  const ym = (n) => {
+    const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 + n, 1));
+    return d.toISOString().slice(0, 7);
+  };
+  const from = ym(-2) + '-01',
+    to = addDay(ym(4) + '-01', -1);
+  const crew = ((await db.doc(dataPath('cal/crew')).get()).data() || {}).list || [];
+  const sh = {};
+  for (let i = -2; i <= 3; i++) sh[ym(i)] = (await db.doc(dataPath('shifts/' + ym(i))).get()).data() || {};
+  const offs = (await db.collection(dataPath('offreq')).where('st', '==', 'ok').get()).docs
+    .map((d) => d.data())
+    .filter((o) => o.date >= from && o.date <= to)
+    .map((o) => ({ crew: o.crew, date: o.date }));
+  const bc = (await db.doc(dataPath('board/cfg')).get()).data() || {};
+  const body = rosterHtml({
+    days: rosterDays(crew, sh, offs, from, to),
+    from,
+    to,
+    today,
+    closed: bc.closed || [1],
+    hol: bc.hol || [],
+    stamp: today.slice(5).replace('-', '/') + ' ' + seoul.slice(11, 16),
+  });
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  );
+  return res.send(body);
 });
 /* 구글 캘린더 → 앱 (gcalin.js): 주소 저장·지금 다시·끊기 (본인 것만) */
 export const gcalPull = onCall({ timeoutSeconds: 60 }, async (req) => {

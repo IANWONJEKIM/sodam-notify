@@ -24,6 +24,24 @@ export function fixedOn(c, k) {
   });
   return !!(r && r.d && r.d.indexOf(dow(k)) >= 0);
 }
+/* 그날 근무인지: v = 그날 배치 a[crewId] ('x' 뺌 · 값 있으면 넣음 · 없으면 고정 근무 요일) — 앱 캘린더(cal.js)도 이걸 써요 */
+export function onDayOf(c, v, k) {
+  return v === 'x' ? false : v ? true : fixedOn(c, k);
+}
+/* 그날 근무자 id 목록 (앱 캘린더·보고용 명단이 같이 씀)
+   crew = 근무 명단 · a = 그날 배치 {crewId: 종류|'x'} · offOk = 그날 휴무가 승인된 crewId 목록
+   순서: 배치에 있는 사람(적힌 순) → 고정 근무 요일인 사람(명단 순) */
+export function dayIds(crew, a, offOk, k) {
+  a = a || {};
+  offOk = offOk || [];
+  const byId = {};
+  crew.forEach((c) => (byId[c.id] = c));
+  const ids = Object.keys(a);
+  crew.forEach((c) => {
+    if (ids.indexOf(c.id) < 0 && fixedOn(c, k)) ids.push(c.id);
+  });
+  return ids.filter((id) => onDayOf(byId[id], a[id], k) && offOk.indexOf(id) < 0);
+}
 /* 내 근무일 [날짜] · sh = {YYYY-MM: {d: {날짜: {a: {crewId: 종류}}}}} · offs = 승인된 휴무 날짜 */
 export function workDays(c, sh, offs, from, to) {
   const out = [];
@@ -31,8 +49,24 @@ export function workDays(c, sh, offs, from, to) {
   for (let k = from; k <= to; k = addDay(k, 1)) {
     const m = (sh[k.slice(0, 7)] || {}).d || {},
       v = ((m[k] || {}).a || {})[c.id];
-    const on = v === 'x' ? false : v ? true : fixedOn(c, k);
-    if (on && offs.indexOf(k) < 0) out.push(k);
+    if (onDayOf(c, v, k) && offs.indexOf(k) < 0) out.push(k);
+  }
+  return out;
+}
+/* 📋 보고용 근무자 명단 (원제님 2026-12-04): 날짜마다 근무자 이름(가나다) — 이름 말고는 아무것도 안 담아요
+   sh 는 workDays 와 같음 · offs = 승인된 휴무 [{crew, date}] → {날짜: [이름]} */
+export function rosterDays(crew, sh, offs, from, to) {
+  const out = {},
+    byId = {};
+  crew.forEach((c) => (byId[c.id] = c));
+  for (let k = from; k <= to; k = addDay(k, 1)) {
+    const a = (((sh[k.slice(0, 7)] || {}).d || {})[k] || {}).a || {},
+      off = offs.filter((o) => o.date === k).map((o) => o.crew);
+    const names = dayIds(crew, a, off, k)
+      .map((id) => String((byId[id] && byId[id].name) || '').trim())
+      .filter(Boolean)
+      .sort((p, q) => p.localeCompare(q, 'ko'));
+    if (names.length) out[k] = names;
   }
   return out;
 }

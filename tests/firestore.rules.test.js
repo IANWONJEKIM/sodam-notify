@@ -702,6 +702,19 @@ describe('내 캘린더 구독 주소', () => {
   });
 });
 
+describe('보고용 근무자 명단 주소', () => {
+  it('관리자도 앱에서는 못 읽고 못 써요 (서버만)', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'roster', 'r'.repeat(32)), { by: P.boss.uid }),
+    );
+    await assertFails(getDoc(doc(as(P.boss), 'roster', 'r'.repeat(32))));
+    await assertFails(getDocs(collection(as(P.boss), 'roster')));
+    await assertFails(setDoc(doc(as(P.boss), 'roster', 'n'.repeat(32)), { by: P.boss.uid }));
+    await assertFails(deleteDoc(doc(as(P.boss), 'roster', 'r'.repeat(32))));
+    await assertFails(getDoc(doc(as(P.a), 'roster', 'r'.repeat(32))));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,
