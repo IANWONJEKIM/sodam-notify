@@ -53,13 +53,23 @@ function settleAdminHTML() {
     (m
       ? '<p class="small" style="margin:0">' +
         (m.test && m.test.ok ? '✅ 연결됨' : '⚠️ ' + esc((m.test && m.test.msg) || '확인 안 됨')) +
-        ' · 비밀번호 끝 <b>' +
+        ' · 받는 분께 <b>' +
+        esc((m.name ? m.name + ' <' + (m.from || 'semd@omin.co.kr') + '>' : m.from) || 'semd@omin.co.kr') +
+        '</b>로 보여요 · 비밀번호 끝 <b>' +
         esc(m.last4 || '') +
         '</b> · ' +
         when(m.at) +
         '</p>'
       : '<p class="small" style="margin:0"><b>아직 연결 안 됨</b></p>') +
-    '<div class="row"><input class="inp" id="sm-pass" type="password" autocomplete="new-password" placeholder="앱 비밀번호 16자리" aria-label="앱 비밀번호" style="flex:1 1 180px"><input class="inp" id="sm-test" type="email" autocomplete="email" placeholder="시험 메일 받을 주소" value="' +
+    '<div class="row"><input class="inp" id="sm-from" type="email" autocomplete="off" placeholder="보내는 사람 주소" value="' +
+    esc((m && m.from) || 'semd@omin.co.kr') +
+    '" aria-label="받는 분께 보일 보내는 사람 주소" style="flex:1 1 180px"><input class="inp" id="sm-name" maxlength="40" placeholder="보내는 사람 이름" value="' +
+    esc(m && m.name != null ? m.name : '소담상회') +
+    '" aria-label="보내는 사람 이름" style="flex:1 1 140px"></div>' +
+    '<p class="small muted" style="margin:0">보내는 사람 주소는 ominbpt Gmail 설정 → 계정 및 가져오기 → <b>다른 주소에서 메일 보내기</b>에 등록된 주소여야 그대로 보여요(아니면 ominbpt@gmail.com 으로 바뀌어요).</p>' +
+    '<div class="row"><input class="inp" id="sm-pass" type="password" autocomplete="new-password" placeholder="' +
+    (m ? '앱 비밀번호 (바꿀 때만)' : '앱 비밀번호 16자리') +
+    '" aria-label="앱 비밀번호" style="flex:1 1 180px"><input class="inp" id="sm-test" type="email" autocomplete="email" placeholder="시험 메일 받을 주소" value="' +
     esc((S.u && S.u.email) || '') +
     '" aria-label="시험 메일 받을 주소" style="flex:1 1 180px"><button class="btn" data-act="smsave"' +
     (BUSY === 'mail' ? ' disabled' : '') +
@@ -104,13 +114,22 @@ document.addEventListener('click', function (ev) {
   if (a === 'smsave') {
     var p = document.getElementById('sm-pass'),
       t = document.getElementById('sm-test');
-    if (!p || !p.value.trim()) return toast('앱 비밀번호를 넣어 주세요');
-    var pass = p.value;
-    p.value = '';
-    p.blur();
+    if ((!p || !p.value.trim()) && !META.mail) return toast('앱 비밀번호를 넣어 주세요');
+    var pass = p ? p.value : '',
+      fr = document.getElementById('sm-from'),
+      nm = document.getElementById('sm-name');
+    if (p) {
+      p.value = '';
+      p.blur();
+    }
     return call(
       'settleMailKey',
-      { pass: pass, test: t ? t.value.trim() : '' },
+      {
+        pass: pass,
+        test: t ? t.value.trim() : '',
+        from: fr ? fr.value.trim() : '',
+        name: nm ? nm.value.trim() : '',
+      },
       'mail',
       '연결했어요 · 시험 메일을 확인해 주세요',
     );

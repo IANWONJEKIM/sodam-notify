@@ -16,6 +16,10 @@ const R = { region: 'asia-northeast3', maxInstances: 5 };
 const EMU = process.env.FUNCTIONS_EMULATOR === 'true';
 const OWNER = 'wonjea47@gmail.com';
 const MAIL_USER = 'ominbpt@gmail.com';
+/* 받는 사람에게 보이는 보내는 사람 (원제님 2026-12-04): semd@omin.co.kr
+   · ominbpt Gmail 에 '다른 주소에서 메일 보내기'로 등록돼 있어야 그대로 나가요(아니면 Gmail 이 ominbpt 로 바꿔요) */
+const FROM_DEF = 'semd@omin.co.kr';
+const NAME_DEF = '소담상회';
 
 function emailOf(req) {
   return req.auth && req.auth.token && req.auth.token.email_verified
@@ -124,9 +128,11 @@ async function transport() {
 }
 async function sendOne(tr, a) {
   const s = (await secret('settle_mail').get()).data() || {};
-  const from = '"소담상회" <' + (s.user || MAIL_USER) + '>';
+  const addr = s.from || FROM_DEF,
+    nm = String(s.name != null ? s.name : NAME_DEF).replace(/["<>\r\n]/g, '');
   return tr.sendMail({
-    from,
+    from: nm ? '"' + nm + '" <' + addr + '>' : addr,
+    replyTo: addr,
     to: a.to.join(', '),
     subject: String(a.subject),
     text: String(a.body || ''),
@@ -147,20 +153,47 @@ export const settleMailKey = onCall({ ...R, timeoutSeconds: 60 }, async (req) =>
     await db().doc(dataPath('st_meta/mail')).delete();
     return { ok: true };
   }
-  const pass = String(d.pass || '').replace(/\s+/g, '');
+  const old = (await secret('settle_mail').get()).data() || {};
+  /* 비밀번호를 비우면 이미 넣은 것을 그대로 (보내는 주소·이름만 바꿀 때) */
+  const pass = String(d.pass || '').replace(/\s+/g, '') || old.pass || '';
   const test = String(d.test || '').trim();
+  const from = String(d.from || old.from || FROM_DEF)
+    .trim()
+    .toLowerCase();
+  const name = String(d.name != null ? d.name : old.name != null ? old.name : NAME_DEF)
+    .trim()
+    .slice(0, 40);
   if (!/^[a-zA-Z]{16}$/.test(pass)) return { err: '앱 비밀번호 16자리(영문)를 넣어 주세요' };
   if (!mailOk(test)) return { err: '테스트 메일을 받을 주소를 넣어 주세요' };
-  await secret('settle_mail').set({ user: MAIL_USER, pass, at: Date.now(), by: req.auth.uid });
+  if (!mailOk(from)) return { err: '보내는 사람 주소를 확인해 주세요' };
+  await secret('settle_mail').set({ user: MAIL_USER, pass, from, name, at: Date.now(), by: req.auth.uid });
   const meta = db().doc(dataPath('st_meta/mail'));
   try {
     const tr = await transport();
     await sendOne(tr, {
       to: [test],
       subject: '[소담] 정산 메일 연결 시험',
-      body: '소담 앱에서 정산 메일을 보낼 수 있게 연결됐어요.\n보내는 계정: ' + MAIL_USER,
+      body:
+        '소담 앱에서 정산 메일을 보낼 수 있게 연결됐어요.\n로그인 계정: ' +
+        MAIL_USER +
+        '\n받는 분께 보일 보내는 사람: ' +
+        (name ? name + ' <' + from + '>' : from) +
+        '\n\n이 메일의 보내는 사람이 ' +
+        from +
+        ' 가 아니면, ' +
+        MAIL_USER +
+        " Gmail 설정 → 계정 및 가져오기 → '다른 주소에서 메일 보내기'에 " +
+        from +
+        ' 를 등록해 주세요.',
     });
-    await meta.set({ user: MAIL_USER, last4: pass.slice(-4), at: Date.now(), test: { ok: true, at: Date.now() } });
+    await meta.set({
+      user: MAIL_USER,
+      from,
+      name,
+      last4: pass.slice(-4),
+      at: Date.now(),
+      test: { ok: true, at: Date.now() },
+    });
     return { ok: true };
   } catch (e) {
     const msg = /Invalid login|BadCredentials|535/i.test(String(e))
@@ -168,6 +201,8 @@ export const settleMailKey = onCall({ ...R, timeoutSeconds: 60 }, async (req) =>
       : '보내지 못했어요: ' + String((e && e.message) || e).slice(0, 120);
     await meta.set({
       user: MAIL_USER,
+      from,
+      name,
       last4: pass.slice(-4),
       at: Date.now(),
       test: { ok: false, msg, at: Date.now() },
