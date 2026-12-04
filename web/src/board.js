@@ -505,9 +505,8 @@ function agg(f, t, only) {
         w = pk(d).getDay();
       if (p) {
         T.posDays++;
-        ['sales', 'gross', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach(
-          (k) => (T[k] += p[k] || 0),
-        );
+        ['sales', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach((k) => (T[k] += p[k] || 0));
+        T.gross += grossOf(p);
         addMap(T.hours, p.hours || {});
         addMap(T.cats, p.cats || {});
         addMap(T.prods, p.prods || {});
@@ -564,19 +563,39 @@ function firstDay() {
     .filter((d) => POS[d].sales > 0)
     .sort()[0];
 }
+/* 기간 (원제님 2026-12-04: 오늘·어제·기간 선택 더함) */
 var PRE = [
+  ['today', '오늘'],
+  ['yday', '어제'],
   ['month', '이번 달'],
   ['last', '지난 달'],
   ['7', '최근 7일'],
   ['28', '최근 4주'],
   ['all', '전체'],
+  ['cus', '기간 선택'],
 ];
+/* 할인 포함 매출(할인 전 금액, 원제님 2026-12-04 보고용) · 예전 기록에 gross 가 없으면 매출 + 할인액 */
+function grossOf(p) {
+  return p.gross || (p.sales || 0) + (p.disc || 0);
+}
 function period() {
   var td = TODAY(),
     f,
     t,
     lbl;
-  if (B.pre === 'last') {
+  if (B.pre === 'today') {
+    f = t = td;
+    lbl = '오늘';
+  } else if (B.pre === 'yday') {
+    f = t = addD(td, -1);
+    lbl = '어제';
+  } else if (B.pre === 'cus') {
+    f = B.cf || td.slice(0, 8) + '01';
+    t = B.ct || td;
+    if (t > td) t = td;
+    if (f > t) f = t;
+    lbl = md(f) + ' ~ ' + md(t);
+  } else if (B.pre === 'last') {
     var d = pk(td.slice(0, 8) + '01');
     d.setDate(0);
     t = key(d);
@@ -616,7 +635,7 @@ function prevOf(P) {
     return { f: key(d2), t: addD(P.f, -1), lbl: '그 전 달' };
   }
   var n = dDiff(P.f, P.t) + 1;
-  return { f: addD(P.f, -n), t: addD(P.f, -1), lbl: '직전 ' + n + '일' };
+  return { f: addD(P.f, -n), t: addD(P.f, -1), lbl: n === 1 ? '전날' : '직전 ' + n + '일' };
 }
 
 /* ── KPI ── */
@@ -1256,11 +1275,18 @@ function boardHTML() {
       pbar =
         '<div class="bpbar">' +
         seg('bpre', B.pre, PRE) +
-        '<span class="small muted">' +
-        md(P.f) +
-        ' ~ ' +
-        md(P.t) +
-        '</span></div>' +
+        (B.pre === 'cus'
+          ? '<div class="row xrange"><input class="inp" type="date" id="bp-f" max="' +
+            TODAY() +
+            '" value="' +
+            esc(P.f) +
+            '" aria-label="시작일"><span>~</span><input class="inp" type="date" id="bp-t" max="' +
+            TODAY() +
+            '" value="' +
+            esc(P.t) +
+            '" aria-label="끝나는 날"></div>'
+          : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
+        '</div>' +
         xlsPanel(P);
     body =
       B.v === 'sales'
@@ -1469,6 +1495,7 @@ function homeHTML(P, pbar) {
     pbar +
     '<div class="btiles">' +
     tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+    tile('할인 포함 매출', wonS(T.gross), '원', delta(T.gross, U.gross, 1)) +
     tile('구매 건수', num(T.orders), '건', delta(T.orders, U.orders, 1)) +
     tile('방문자', num(T.vis), '명', delta(T.visD, U.visD, 1)) +
     tile('구매율', pct(T.conv, 2), '', delta(T.conv, U.conv, 1, true)) +
@@ -1707,6 +1734,7 @@ function salesHTML(P) {
     h =
       '<div class="btiles">' +
       tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+      tile('할인 포함 매출', wonS(T.gross), '원', delta(T.gross, U.gross, 1)) +
       tile('객단가', won(T.aov), '원', delta(T.aov, U.aov, 1)) +
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       tile(
@@ -2780,6 +2808,7 @@ function xlsBook(EX, P, opt) {
     band(ws, '매출 분석');
     tiles(ws, [
       { k: '총 매출', v: T.sales, d: dl(T.sales, U.sales) },
+      { k: '할인 포함 매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 전 금액 (매출 + 할인액)' },
       {
         k: '총 수익 (매출의 ' + Math.round(REV_RATE * 100) + '%)',
         v: Math.floor(T.sales * REV_RATE),
@@ -2809,6 +2838,7 @@ function xlsBook(EX, P, opt) {
         ['요일'],
         ['구분'],
         ['매출', XN.won, 1],
+        ['할인 포함 매출', XN.won, 1],
         ['구매 건수', XN.cnt],
         ['객단가', XN.won],
         ['판매 수량', XN.cnt],
@@ -2820,6 +2850,7 @@ function xlsBook(EX, P, opt) {
           WD[pk(d).getDay()],
           DTN[dtype(d)],
           p.sales,
+          grossOf(p),
           p.orders,
           p.orders ? Math.round(p.sales / p.orders) : 0,
           p.qty,
@@ -3283,6 +3314,19 @@ document.addEventListener('change', function (ev) {
   /* 엑셀 기간 직접 정하기 */
   if (t.id === 'bx-f' || t.id === 'bx-t') {
     B[t.id === 'bx-f' ? 'xf' : 'xt'] = t.value;
+    render();
+    return;
+  }
+  /* 기간 선택 */
+  if (t.id === 'bp-f' || t.id === 'bp-t') {
+    if (!t.value) return;
+    B[t.id === 'bp-f' ? 'cf' : 'ct'] = t.value;
+    if (B.cf && B.ct && B.cf > B.ct) {
+      var sw = B.cf;
+      B.cf = B.ct;
+      B.ct = sw;
+    }
+    B.sel = null;
     render();
     return;
   }
