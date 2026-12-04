@@ -35,7 +35,8 @@ export const SOURCES = {
   weather: { label: '날씨', tab: '날씨', must: ['날짜'], hint: '일별 날씨·강수' },
   visit: { label: '방문자 DB', tab: 'DB', hint: '일별 방문자·합계 매출' },
   /* 소담이츠 매출 합계 (원제님 2026-12-04, 임시 · 상세 시트가 완성되면 바꿈) — 탭은 첫 탭, 날짜·매출 칸은 BOARD 가 머리글로 찾아요 */
-  eats: { label: '소담이츠 매출', hint: '일별 소담이츠 매출 합계 (날짜·매출 칸)' },
+  /* 원제님 시트가 아니라 탭 순서를 못 바꿔서 세 번째 탭을 읽어요 (2026-12-04) */
+  eats: { label: '소담이츠 매출', hint: '일별 소담이츠 매출 합계 (세 번째 탭 · 날짜·매출 칸)', tabIdx: 2 },
 };
 
 let AUTH = null;
@@ -103,7 +104,7 @@ export async function saveConn(key, link, tab, by) {
   const want = S.tabs || [tab || S.tab];
   const miss = want.filter((t) => m.tabs.indexOf(t) < 0);
   /* 탭 이름이 다르면 비슷한 탭을 골라 쓰게 해요 */
-  const use = S.tabs ? null : miss.length ? m.tabs[0] : want[0];
+  const use = S.tabs ? null : miss.length ? (S.tabIdx != null && m.tabs[S.tabIdx]) || m.tabs[0] : want[0];
   if (S.tabs && miss.length)
     throw new Error("'" + miss.join("', '") + "' 탭이 없어요. 매출 시트가 맞는지 확인해 주세요.");
   await dref('conn/' + key).set(
