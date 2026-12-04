@@ -791,6 +791,18 @@ function adminHTML() {
   else h += '<div class="page">' + crewHTML() + '</div>';
   return h;
 }
+/* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고) — 근무 배치에서 사람을 고르면 보여요 (원제님 2026-12-04) */
+function crewDaysIn(id, ym) {
+  var n = 0;
+  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = add(k, 1))
+    if (
+      workers(k).some(function (x) {
+        return x.id === id;
+      })
+    )
+      n++;
+  return n;
+}
 function shiftAdmHTML() {
   var crew = crewOn(C.ym + '-01'),
     p = C.aPick && crewById(C.aPick) ? C.aPick : '';
@@ -798,7 +810,13 @@ function shiftAdmHTML() {
   h +=
     '<p class="small muted calme">' +
     (p
-      ? '<b>' + esc(crewById(p).name) + '</b>님 근무일을 눌러서 넣고 빼요 · 고정 근무 요일은 "근무 명단"에서'
+      ? '<b>' +
+        esc(crewById(p).name) +
+        '</b>님 · ' +
+        +C.ym.slice(5) +
+        '월 근무 <b class="adays">' +
+        crewDaysIn(p, C.ym) +
+        '일</b> · 근무일을 눌러서 넣고 빼요 · 고정 근무 요일은 "근무 명단"에서'
       : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 오른쪽(휴대폰은 아래)에 보여요') +
     '</p><div class="pickrow">' +
     crew
