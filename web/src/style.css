@@ -7145,3 +7145,14 @@ details.rhelp[open] {
   background: var(--bg);
   display: none;
 }
+/* BOARD 매장 고르기 [통합 | 상회 | 이츠] — 메뉴 이름 오른쪽 */
+.bstore {
+  display: flex;
+  gap: 4px;
+  margin-left: 10px;
+}
+.bstore .chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
