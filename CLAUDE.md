@@ -145,7 +145,7 @@
 - 결정: 캘린더에서 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30). 직급은 다시 넣음(2026-12-03, 아래 근무자 이름표).
 - 회사(워크스페이스) 단위 구조 전환은 상품화 때 하기로(원제님 2026-11-30, 지금은 안 함). 대신 매장 도구 데이터 위치는 `web/src/store.js`의 dataPath()·`functions/sheets.js`의 dataPath() 한 곳에서만 정해요(나중에 여기만 바꿈).
 - ✅ 데이터 연동(2026-11-30, 시트 공유 방식 · 원제님 결정): 관리 화면 '데이터 연동' 칸. 시트를 서버 계정 이메일에 보기 권한으로 공유 → 링크 붙여 넣기 → 연결. 서버 `syncSheets`(5분마다: 매출 매번, 나머지 30분) · 호출 `connInfo`·`connSave`·`connSync`(관리자만).
-  - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit
+  - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit·eats(소담이츠 매출 합계, 2026-12-04 임시 — 첫 탭, BOARD 가 머리글에서 날짜·매출 칸을 찾음)
   - `tables/{key}` {cols, n, chunks, hash, at} + `tables/{key}/rows/{i}` {j: JSON 1,000줄} (직원 읽기) · `sales/{YYYY-MM-DD}` 하루 매출 요약(주문 탭 기준, 예전 대시보드와 같은 계산) + `tables/sales` {last, days, h}
   - 구글 클라우드에서 Google Sheets API를 켜야 해요.
   - API 키(2026-12-03): 카드마다 [구글 시트 | API]. 키 원문은 `secrets/{key}`(규칙상 앱에서 아무도 못 읽음, 서버만) · 화면엔 `conn/{key}.api` {last4, extra, test} 끝 4자리만. 서버 `apiKeySave`(저장하며 바로 시험 호출)·`apiKeyDel`(관리자만). 지금 시험 호출은 기상청(ASOS 일자료)만, 토스플레이스·방문자는 키만 저장(안내 문서 받으면 가져오기 붙임, 그전엔 시트).

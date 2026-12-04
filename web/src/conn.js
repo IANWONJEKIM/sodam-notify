@@ -6,7 +6,7 @@ import { S } from './state.js';
 import { dcol } from './store.js';
 import { render } from './ui/render.js';
 
-var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit'];
+var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit', 'eats'];
 /* API 로 바꿀 수 있는 데이터 (셀러관리 보드는 매장이 직접 쓰는 시트라 API 없음) · 원제님 2026-12-03 */
 var API = {
   sales: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },

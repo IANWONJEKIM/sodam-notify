@@ -306,10 +306,11 @@ function startBoard() {
       soon();
     }, noop),
   );
-  Promise.all([loadTable('visit'), loadTable('weather')]).then(
+  Promise.all([loadTable('visit'), loadTable('weather'), loadTable('eats').catch(() => ({ cols: [], rows: [] }))]).then(
     function (r) {
       setVisit(r[0]);
       setWeather(r[1]);
+      setEats(r[2]);
       LD.sh = true;
       soon();
       freezeKPI();
@@ -1282,6 +1283,36 @@ function top(title, extra) {
     '</div>'
   );
 }
+/* 소담이츠 매출 시트(데이터 연동 '소담이츠 매출'): 머리글로 날짜 칸·매출 칸을 찾아 EA{날짜: 매출} · 없으면 방문자 DB J열 */
+var EA = null;
+function ymdOf(v) {
+  var m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+}
+function setEats(t) {
+  EA = null;
+  if (!t || !t.rows || !t.rows.length) return;
+  var C = (t.cols || []).map((c) => String(c).replace(/\s+/g, '')),
+    di = C.findIndex((c) => /날짜|일자|date/i.test(c)),
+    si = -1;
+  ['총매출', '합계', '매출', '금액'].some(function (w) {
+    for (var i = C.length - 1; i >= 0; i--)
+      if (C[i].indexOf(w) >= 0 && i !== di) {
+        si = i;
+        return true;
+      }
+    return false;
+  });
+  if (di < 0) di = 0;
+  if (si < 0) return;
+  var o = {};
+  t.rows.forEach(function (r) {
+    var d = ymdOf(r[di]),
+      v = n0(r[si]);
+    if (d && v) o[d] = (o[d] || 0) + v;
+  });
+  EA = Object.keys(o).length ? o : null;
+}
 function boardHTML() {
   startBoard();
   /* 💰 정산: PIN → 예전 정산 앱 그대로 (settle.js) */
@@ -1515,7 +1546,7 @@ function kpiProgHTML() {
 /* 하루 매출: 상회 = 실시간 매출(POS) · 이츠 = 방문자 DB J열 · 통합 = 둘을 더함 (기록 없는 날은 null) */
 function dayStore(d, k) {
   var sg = POS[d] ? POS[d].sales : null,
-    ea = SH[d] && SH[d].eats ? SH[d].eats : null;
+    ea = EA ? (EA[d] != null ? EA[d] : null) : SH[d] && SH[d].eats ? SH[d].eats : null;
   if (k === 'sang') return sg;
   if (k === 'eats') return ea;
   return sg == null && ea == null ? null : (sg || 0) + (ea || 0);
@@ -1552,9 +1583,9 @@ function storeHTML(P) {
     E1 = k === 'all' ? sumStore(P.f, P.t, 'eats') : null,
     nm = k === 'eats' ? '소담이츠' : '통합';
   /* 이츠 기록이 아직 하나도 없으면 0원 대신 안내 */
-  var anyE = Object.keys(SH).some((d) => SH[d].eats);
+  var anyE = !!EA || Object.keys(SH).some((d) => SH[d].eats);
   if (k === 'eats' && !anyE)
-    return '<section class="bcard"><p class="muted" style="margin:0">소담이츠 매출 기록이 아직 없어요. 방문자 DB 시트의 <b>소담이츠 매출(J열)</b>이 비어 있어요. 이츠 매출 시트를 연결하면 여기에 보여요.</p></section>';
+    return '<section class="bcard"><p class="muted" style="margin:0">소담이츠 매출 기록이 아직 없어요. 관리자 탭 → 데이터 연동의 <b>소담이츠 매출</b> 칸에 시트를 연결하면 여기에 보여요.</p></section>';
   var h =
     '<div class="btiles">' +
     tile(nm + ' 매출', wonS(T.sum), '원', delta(T.sum, U.sum, 1), 'main') +
@@ -1565,7 +1596,9 @@ function storeHTML(P) {
       : '') +
     '</div><p class="small muted">' +
     Q.lbl +
-    '과 비교 · 이츠 = 방문자 DB의 소담이츠 매출(J열) · 지금은 매출 합계만 있어요</p>';
+    '과 비교 · 이츠 = ' +
+    (EA ? '소담이츠 매출 시트' : '방문자 DB의 소담이츠 매출(J열)') +
+    ' · 지금은 매출 합계만 있어요</p>';
   /* 날짜별 (45일 넘으면 달별) */
   var days = datesIn(P.f, P.t),
     rows = [];

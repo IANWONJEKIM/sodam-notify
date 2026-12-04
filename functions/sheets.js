@@ -34,6 +34,8 @@ export const SOURCES = {
   },
   weather: { label: '날씨', tab: '날씨', must: ['날짜'], hint: '일별 날씨·강수' },
   visit: { label: '방문자 DB', tab: 'DB', hint: '일별 방문자·합계 매출' },
+  /* 소담이츠 매출 합계 (원제님 2026-12-04, 임시 · 상세 시트가 완성되면 바꿈) — 탭은 첫 탭, 날짜·매출 칸은 BOARD 가 머리글로 찾아요 */
+  eats: { label: '소담이츠 매출', hint: '일별 소담이츠 매출 합계 (날짜·매출 칸)' },
 };
 
 let AUTH = null;
@@ -209,7 +211,15 @@ export async function buildInv() {
   }
   b.set(
     meta,
-    { cols: INV_COLS, n: rows.length, chunks: chunks.length, hash: h, upd, src: 'sheet', at: FieldValue.serverTimestamp() },
+    {
+      cols: INV_COLS,
+      n: rows.length,
+      chunks: chunks.length,
+      hash: h,
+      upd,
+      src: 'sheet',
+      at: FieldValue.serverTimestamp(),
+    },
     { merge: true },
   );
   await b.commit();
