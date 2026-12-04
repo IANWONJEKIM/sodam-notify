@@ -1,6 +1,13 @@
 /* 📋 보고용 근무자 명단: 앱 캘린더와 같은 근무자가 나오는지 (functions/calrules.js 한 곳) */
 import { describe, it, expect } from 'vitest';
-import { rosterDays, dayIds, workDays, addDay } from '../functions/calrules.js';
+import { rosterDays as rosterFull, dayIds, workDays, addDay } from '../functions/calrules.js';
+
+/* 이름만 꺼내 비교 (직급 r 은 아래 따로) */
+const rosterDays = (...a) => {
+  const R = rosterFull(...a);
+  Object.keys(R).forEach((k) => (R[k] = R[k].map((x) => x.n)));
+  return R;
+};
 
 /* 비교용: 공통 파일로 옮기기 전 앱 캘린더(cal.js)의 workers() 계산을 그대로 옮긴 것 */
 function oldWorkers(crew, sh, offs, k) {
@@ -149,6 +156,18 @@ describe('보고용 근무자 명단', () => {
       '가스탭',
     ]);
   });
+  it('이름표 색용 직급: 0 매니저 · 1 리더 · 2 스탭', () => {
+    const crew = [
+      { id: 'a', name: '가스탭', dh: [{ f: '2026-12-01', d: [2] }] },
+      { id: 'b', name: '하매니저', rk: 'm', dh: [{ f: '2026-12-01', d: [2] }] },
+      { id: 'c', name: '나리더', rk: 'l', dh: [{ f: '2026-12-01', d: [2] }] },
+    ];
+    expect(rosterFull(crew, {}, [], '2026-12-01', '2026-12-01')['2026-12-01']).toEqual([
+      { n: '하매니저', r: 0 },
+      { n: '나리더', r: 1 },
+      { n: '가스탭', r: 2 },
+    ]);
+  });
   it('이름 말고는 아무것도 안 담아요', () => {
     const { crew, sh, offs } = fake(3);
     const R = rosterDays(crew, sh, offs, '2026-12-01', '2026-12-31');
@@ -162,7 +181,7 @@ describe('보고용 명단 페이지', () => {
   it('이름에 태그가 있어도 페이지가 깨지지 않고, 검색에 안 잡히게', async () => {
     const { rosterHtml } = await import('../functions/rosterpage.js');
     const h = rosterHtml({
-      days: { '2026-12-04': ['</script><img src=x onerror=alert(1)>'] },
+      days: { '2026-12-04': [{ n: '</script><img src=x onerror=alert(1)>', r: 0 }] },
       from: '2026-10-01',
       to: '2027-03-31',
       today: '2026-12-04',

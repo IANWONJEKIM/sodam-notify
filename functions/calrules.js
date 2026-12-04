@@ -62,7 +62,7 @@ export function workDays(c, sh, offs, from, to) {
   return out;
 }
 /* 📋 보고용 근무자 명단 (원제님 2026-12-04): 날짜마다 근무자 이름(앱과 같은 순서: 직급 → 가나다) — 이름 말고는 아무것도 안 담아요
-   sh 는 workDays 와 같음 · offs = 승인된 휴무 [{crew, date}] → {날짜: [이름]} */
+   sh 는 workDays 와 같음 · offs = 승인된 휴무 [{crew, date}] → {날짜: [{n 이름, r 직급 0 매니저·1 리더·2 스탭 (이름표 색)}]} */
 export function rosterDays(crew, sh, offs, from, to) {
   const out = {},
     byId = {};
@@ -74,7 +74,7 @@ export function rosterDays(crew, sh, offs, from, to) {
       .map((id) => byId[id])
       .filter((c) => c && String(c.name || '').trim())
       .sort(byRank)
-      .map((c) => String(c.name).trim());
+      .map((c) => ({ n: String(c.name).trim(), r: rkOf(c) }));
     if (names.length) out[k] = names;
   }
   return out;
