@@ -864,3 +864,26 @@ describe('구글 캘린더 가져오기 (2026-12-03)', () => {
     await assertFails(getDoc(doc(as(P.b), 'users', P.a.uid, 'priv', 'gcalev')));
   });
 });
+
+describe('정산 (2026-12-04)', () => {
+  it('PIN 을 넣은 사람(settleok.until 이 남음)만 st_* 를 읽고 써요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setDoc(doc(f, 'st_vendors', 'v1'), { name: '업체', account: '은행 123' });
+      await setDoc(doc(f, 'settleok', P.a.uid), { until: Date.now() + 3600e3 });
+      await setDoc(doc(f, 'settleok', P.b.uid), { until: Date.now() - 1000 });
+      await setDoc(doc(f, 'st_meta', 'pin'), { set: true });
+    });
+    await assertSucceeds(getDoc(doc(as(P.a), 'st_vendors', 'v1')));
+    await assertSucceeds(setDoc(doc(as(P.a), 'st_config', 'main'), { rate: 10 }));
+    await assertFails(getDoc(doc(as(P.b), 'st_vendors', 'v1')));
+    await assertFails(getDoc(doc(as(P.c), 'st_vendors', 'v1')));
+    await assertFails(getDoc(doc(as(P.owner), 'st_vendors', 'v1')));
+    /* 열림 기록은 본인만 읽고 아무도 못 써요 · st_meta 는 쓰기 불가 */
+    await assertSucceeds(getDoc(doc(as(P.a), 'settleok', P.a.uid)));
+    await assertFails(getDoc(doc(as(P.b), 'settleok', P.a.uid)));
+    await assertFails(setDoc(doc(as(P.b), 'settleok', P.b.uid), { until: Date.now() + 9e9 }));
+    await assertFails(setDoc(doc(as(P.a), 'st_meta', 'pin'), { set: false }));
+    await assertSucceeds(getDoc(doc(as(P.owner), 'st_meta', 'pin')));
+  });
+});

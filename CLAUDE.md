@@ -191,7 +191,10 @@
 3. STOCK 탭 = 워크툴의 STOCK·발주·입고·이슈. 상품 DB(구글 시트) 읽는 방법(Apps Script 경유 / Cloud Functions) 먼저 정하기.
 4. VMD 탭 = 워크툴의 VMD(진열 기록·요청·효과)
 5. BOARD 탭 = 성과 대시보드
-6. 정산 — **앱으로 옮기기로 바뀜(원제님 2026-12-03)**: 탭을 따로 두지 않고 BOARD 왼쪽 메뉴 '달성 기록' 아래 '정산'. 예전 정산 아티팩트(XwiC2wPfrygiFczUt3KAge)의 **기능을 모두** 그대로(자동 메일링 포함) — 구조·화면은 바꿔도 됨(단계 막대: 데이터→확인할 것→검수·확정→보내기→세금계산서→마감, 업체 한 줄 + 오른쪽 정산서). 쓰는 사람 = BOARD PIN(4자리)을 아는 모두 → BOARD 탭 들어갈 때 PIN. 정산 데이터(계좌 등)는 서버가 PIN을 확인한 사람만 읽게(규칙). 정산 메일 = 회사 공용 Gmail ominbpt@gmail.com(예전 앱도 claude.ai Gmail 커넥터로 이 계정) → 새 앱은 서버가 Gmail SMTP + 앱 비밀번호로 보냄. 앱 비밀번호는 원제님이 관리자 탭에 직접(서버만 읽는 secrets, 끝 4자리만 표시, 저장하면 테스트 메일).
+6. ✅ 정산 옮김(2026-12-04): BOARD 왼쪽 메뉴 '정산'(PIN). **예전 정산 아티팩트 코드를 그대로** web/public/settle.html 로 옮겨 그 칸 위에 띄움(iframe, settle.js 가 window.claude 대신 다리: db → Firestore st_{이름}(목록 안의 목록은 {__a}로 바꿔 저장·update 는 깊게 합치기) · Google Sheets get_values → 서버 settleSheet(settlerules.SHEETS 의 시트·범위만, 읽기만) · Gmail send_message → 서버 settleMail(공용 Gmail SMTP) · assets(사업자등록증) → st_assets 나눠 저장 · downloads → 브라우저 내려받기). 화면·기능은 예전 그대로(정산 만들기·지급 관리·업체 정보·정산 기록·설정), 색만 앱 남색.
+   - PIN: 관리자 탭 → 정산에서 정함(서버 settlePinSet, secrets/settle_pin 해시+소금) → BOARD → 정산에서 넣으면 서버 settleUnlock 이 settleok/{uid}.until(12시간, 10분 5번까지) → 규칙이 st_* 를 이 사람만. '잠그기' = 바로 닫음. 메일 앱 비밀번호도 관리자 탭 → 정산(settleMailKey, 저장하며 시험 메일, st_meta/mail 에 끝 4자리).
+   - 예전 데이터 옮김(읽기만, 예전 앱은 그대로): 정산 기록 2(9~10월 마감·11월 확정) · 업체 195 · 세금계산서·지급 3 · 받은·메일 기록 2 · 설정·상품 이름 연결. 옮기지 않은 것: 상품 DB 복사본(시트에서 다시 불러옴) · 함께 쓰던 매출(실시간 매출 불러오기·리포트 엑셀로 다시) · 사업자등록증 파일 2개(설정에서 다시 올리기). 예전 사람 이름 = st_names/map(김원제·OM·윤주서).
+   - 처음 결정 기록: : 탭을 따로 두지 않고 BOARD 왼쪽 메뉴 '달성 기록' 아래 '정산'. 예전 정산 아티팩트(XwiC2wPfrygiFczUt3KAge)의 **기능을 모두** 그대로(자동 메일링 포함) — 구조·화면은 바꿔도 됨(단계 막대: 데이터→확인할 것→검수·확정→보내기→세금계산서→마감, 업체 한 줄 + 오른쪽 정산서). 쓰는 사람 = BOARD PIN(4자리)을 아는 모두 → BOARD 탭 들어갈 때 PIN. 정산 데이터(계좌 등)는 서버가 PIN을 확인한 사람만 읽게(규칙). 정산 메일 = 회사 공용 Gmail ominbpt@gmail.com(예전 앱도 claude.ai Gmail 커넥터로 이 계정) → 새 앱은 서버가 Gmail SMTP + 앱 비밀번호로 보냄. 앱 비밀번호는 원제님이 관리자 탭에 직접(서버만 읽는 secrets, 끝 4자리만 표시, 저장하면 테스트 메일).
 
 ## 슬랙 UX/UI 참고 메모
 - 맨 왼쪽 세로 탭: 홈 · DM · 내 활동 · 나중에 · 더 보기. 맨 위 가운데 검색창.

@@ -17,6 +17,7 @@ import { canvasHTML, renderCanvas } from './canvas.js';
 import { renderAllPend } from '../files.js';
 import { filesPanelHTML } from './files.js';
 import { POP } from '../pop.js';
+import { placeSettle } from '../settle.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -61,6 +62,7 @@ function render() {
       (narrow() ? botHTML() : '') +
       '</main></div>';
     sct();
+    placeSettle();
     /* 매장 도구의 검색칸도 다시 그린 뒤 적던 글·커서를 되살려요 */
     restoreComposer(keep);
     renderOverlay();
@@ -95,6 +97,7 @@ function render() {
     '</main>' +
     (side2 ? '<section class="thread">' + side2 + '</section>' : '') +
     '</div>';
+  placeSettle();
   renderMsgs();
   renderCmts();
   restoreComposer(keep);

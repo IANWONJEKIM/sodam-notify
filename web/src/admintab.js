@@ -14,6 +14,7 @@ var SECS = [
   ['ch', '채널', ic('reply')],
   ['auto', '자동화', ic('clock')],
   ['data', '데이터 연동', ic('link')],
+  ['settle', '정산', ic('doc')],
 ];
 function unlocked() {
   try {

@@ -9,6 +9,7 @@
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
 import { S, UN, isAdmin, narrow } from './state.js';
+import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
@@ -1211,6 +1212,7 @@ var MENU = [
   ['traffic', 'users', '방문·전환'],
   ['kpi', 'check', 'KPI'],
   ['ach', 'clock', '달성 기록'],
+  ['settle', 'doc', '정산'],
 ];
 function boardSide() {
   startBoard();
@@ -1241,6 +1243,8 @@ function top(title, extra) {
 }
 function boardHTML() {
   startBoard();
+  /* 💰 정산: PIN → 예전 정산 앱 그대로 (settle.js) */
+  if (B.v === 'settle') return top('정산', lockBtn()) + settleHTML();
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
     body;
   if (!LD.pos || !LD.cfg) body = '<p class="muted stempty">매출을 불러오는 중…</p>';

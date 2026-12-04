@@ -19,6 +19,7 @@ import { workDays, buildIcs, feedKey, addDay } from './calrules.js';
 import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
+export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail } from './settle.js';
 import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 
 initializeApp();

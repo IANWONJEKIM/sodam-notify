@@ -7286,3 +7286,16 @@ details.rhelp[open] {
 .ststop .btn {
   min-height: 44px;
 }
+
+/* 💰 정산 (BOARD → 정산): 예전 정산 앱을 이 칸 위에 그대로 띄워요 (settle.js) */
+.stslot {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#st-frame {
+  position: fixed;
+  z-index: 4;
+  border: 0;
+  background: var(--bg);
+  display: none;
+}

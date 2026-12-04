@@ -3,6 +3,7 @@ import { connHTML } from './conn.js';
 import { wfAdminHTML } from './wf.js';
 import { hooksAdminHTML } from './hooks.js';
 import { bizAdminHTML } from './bizn.js';
+import { settleAdminHTML } from './settleadm.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
@@ -36,6 +37,7 @@ function adminHTML() {
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
   if (tab === 'auto') return '<div class="page">' + tabs + bizAdminHTML() + wfAdminHTML() + hooksAdminHTML() + '</div>';
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
+  if (tab === 'settle') return settleAdminHTML();
   /* 직원 칸: 등록 한 줄 + 거르기 + 직원마다 한 줄 (팀·직급은 관리자가 직접 적어요 · 원제님 2026-12-02) */
   var q = String(S.sq2 || '')
       .trim()

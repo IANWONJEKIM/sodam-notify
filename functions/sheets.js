@@ -82,6 +82,8 @@ async function values(sheetId, range) {
   );
   return d.values || [];
 }
+/* 정산(settle.js)이 허락된 범위만 읽을 때 */
+export const sheetValues = values;
 const q = (tab) => "'" + String(tab).replace(/'/g, "''") + "'";
 
 /* 링크 확인 + 저장 (관리자) → {title, tabs, tab} */

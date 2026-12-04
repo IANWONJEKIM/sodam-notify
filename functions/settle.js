@@ -1,0 +1,200 @@
+/* 💰 정산 서버 (원제님 2026-12-04) — 예전 정산 아티팩트를 BOARD → 정산 안으로 옮기며, 아티팩트가 쓰던 것을 서버가 대신해요.
+   · PIN: 관리자가 관리자 탭에서 정해요(secrets/settle_pin {salt, h}). 맞으면 settleok/{uid} {until} → 규칙이 st_* 문서를 이 사람에게만 열어요.
+   · 시트 읽기: 예전 앱이 읽던 시트·범위만(settlerules.SHEETS, 읽기만).
+   · 메일: 회사 공용 Gmail(ominbpt@gmail.com) + 앱 비밀번호(secrets/settle_mail {user, pass}) → SMTP 로 보내요. */
+import { getFirestore } from 'firebase-admin/firestore';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { logger } from 'firebase-functions/v2';
+import { randomBytes } from 'crypto';
+import nodemailer from 'nodemailer';
+import { dataPath, sheetValues } from './sheets.js';
+import { sheetOk, pinHash, pinOk, OPEN_MS, TRY_MAX, TRY_WIN, mailCheck, mailOk } from './settlerules.js';
+
+const db = () => getFirestore();
+/* index.js 의 setGlobalOptions 보다 먼저 읽혀서 지역을 직접 적어요 */
+const R = { region: 'asia-northeast3', maxInstances: 5 };
+const EMU = process.env.FUNCTIONS_EMULATOR === 'true';
+const OWNER = 'wonjea47@gmail.com';
+const MAIL_USER = 'ominbpt@gmail.com';
+
+function emailOf(req) {
+  return req.auth && req.auth.token && req.auth.token.email_verified
+    ? String(req.auth.token.email || '').toLowerCase()
+    : '';
+}
+async function staffOf(req) {
+  const e = emailOf(req);
+  if (!e) return null;
+  if (e === OWNER) return { admin: true };
+  const st = (
+    await db()
+      .doc('staff/' + e)
+      .get()
+  ).data();
+  return st && st.active !== false ? st : null;
+}
+async function needStaff(req) {
+  const st = await staffOf(req);
+  if (!st) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  return st;
+}
+async function needAdmin(req) {
+  const st = await needStaff(req);
+  if (!(st.admin === true || emailOf(req) === OWNER))
+    throw new HttpsError('permission-denied', '관리자만 할 수 있어요');
+}
+/* PIN 으로 열린 사람만 */
+async function needOpen(req) {
+  await needStaff(req);
+  const o = (
+    await db()
+      .doc('settleok/' + req.auth.uid)
+      .get()
+  ).data();
+  if (!o || !(o.until > Date.now())) throw new HttpsError('permission-denied', '정산 PIN 을 다시 넣어 주세요');
+}
+const secret = (k) => db().doc(dataPath('secrets/' + k));
+
+/* 관리자: 정산 PIN 정하기·바꾸기 */
+export const settlePinSet = onCall(R, async (req) => {
+  await needAdmin(req);
+  const pin = String((req.data || {}).pin || '');
+  if (!pinOk(pin)) return { err: '숫자 4자리를 넣어 주세요' };
+  const salt = randomBytes(12).toString('hex');
+  await secret('settle_pin').set({ salt, h: pinHash(salt, pin), at: Date.now(), by: req.auth.uid });
+  /* 바꾸면 이미 열려 있던 사람도 다시 넣어야 해요 */
+  const s = await db().collection('settleok').get();
+  await Promise.all(s.docs.map((d) => d.ref.delete()));
+  await db().doc(dataPath('st_meta/pin')).set({ set: true, at: Date.now() });
+  return { ok: true };
+});
+
+/* 직원: PIN 넣기 → 12시간 열림 (10분에 5번까지) */
+export const settleUnlock = onCall(R, async (req) => {
+  await needStaff(req);
+  /* 잠그기: 이 사람의 열림을 바로 닫아요 */
+  if ((req.data || {}).lock) {
+    await db()
+      .doc('settleok/' + req.auth.uid)
+      .set({ until: 0 }, { merge: true });
+    return { ok: true };
+  }
+  const pin = String((req.data || {}).pin || '');
+  const p = (await secret('settle_pin').get()).data();
+  if (!p) return { err: '관리자가 아직 정산 PIN 을 정하지 않았어요' };
+  const ref = db().doc('settleok/' + req.auth.uid);
+  const now = Date.now();
+  const cur = (await ref.get()).data() || {};
+  const fails = (cur.fails || []).filter((t) => t > now - TRY_WIN);
+  if (fails.length >= TRY_MAX) return { err: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' };
+  if (!pinOk(pin) || pinHash(p.salt, pin) !== p.h) {
+    fails.push(now);
+    await ref.set({ until: 0, fails });
+    return {
+      err: 'PIN 이 맞지 않아요' + (TRY_MAX - fails.length > 0 ? ' (' + (TRY_MAX - fails.length) + '번 남음)' : ''),
+    };
+  }
+  await ref.set({ until: now + OPEN_MS, fails: [], at: now });
+  return { ok: true, until: now + OPEN_MS };
+});
+
+/* 시트 읽기 (예전 앱의 Google Sheets get_values 대신) → {payload:{values}} */
+export const settleSheet = onCall({ ...R, timeoutSeconds: 60, memory: '512MiB' }, async (req) => {
+  await needOpen(req);
+  const id = String((req.data || {}).spreadsheetId || ''),
+    range = String((req.data || {}).range || '');
+  if (!sheetOk(id, range)) throw new HttpsError('invalid-argument', '읽을 수 없는 시트예요');
+  try {
+    return { payload: { values: await sheetValues(id, range) } };
+  } catch (e) {
+    logger.warn('정산 시트 읽기 실패', { id, range, e: String(e) });
+    throw new HttpsError('unavailable', '시트를 읽지 못했어요');
+  }
+});
+
+async function transport() {
+  const s = (await secret('settle_mail').get()).data();
+  if (!s || !s.pass) return null;
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: { user: s.user || MAIL_USER, pass: s.pass },
+  });
+}
+async function sendOne(tr, a) {
+  const s = (await secret('settle_mail').get()).data() || {};
+  const from = '"소담상회" <' + (s.user || MAIL_USER) + '>';
+  return tr.sendMail({
+    from,
+    to: a.to.join(', '),
+    subject: String(a.subject),
+    text: String(a.body || ''),
+    attachments: (a.attachments || []).map((x) => ({
+      filename: String(x.filename),
+      content: Buffer.from(x.content, 'base64'),
+      contentType: x.mimeType || undefined,
+    })),
+  });
+}
+
+/* 관리자: 정산 메일 앱 비밀번호 저장 (+ 바로 테스트 메일) · 원문은 secrets 에만, 화면엔 끝 4자리 */
+export const settleMailKey = onCall({ ...R, timeoutSeconds: 60 }, async (req) => {
+  await needAdmin(req);
+  const d = req.data || {};
+  if (d.del) {
+    await secret('settle_mail').delete();
+    await db().doc(dataPath('st_meta/mail')).delete();
+    return { ok: true };
+  }
+  const pass = String(d.pass || '').replace(/\s+/g, '');
+  const test = String(d.test || '').trim();
+  if (!/^[a-zA-Z]{16}$/.test(pass)) return { err: '앱 비밀번호 16자리(영문)를 넣어 주세요' };
+  if (!mailOk(test)) return { err: '테스트 메일을 받을 주소를 넣어 주세요' };
+  await secret('settle_mail').set({ user: MAIL_USER, pass, at: Date.now(), by: req.auth.uid });
+  const meta = db().doc(dataPath('st_meta/mail'));
+  try {
+    const tr = await transport();
+    await sendOne(tr, {
+      to: [test],
+      subject: '[소담] 정산 메일 연결 시험',
+      body: '소담 앱에서 정산 메일을 보낼 수 있게 연결됐어요.\n보내는 계정: ' + MAIL_USER,
+    });
+    await meta.set({ user: MAIL_USER, last4: pass.slice(-4), at: Date.now(), test: { ok: true, at: Date.now() } });
+    return { ok: true };
+  } catch (e) {
+    const msg = /Invalid login|BadCredentials|535/i.test(String(e))
+      ? '로그인하지 못했어요. 앱 비밀번호를 확인해 주세요'
+      : '보내지 못했어요: ' + String((e && e.message) || e).slice(0, 120);
+    await meta.set({
+      user: MAIL_USER,
+      last4: pass.slice(-4),
+      at: Date.now(),
+      test: { ok: false, msg, at: Date.now() },
+    });
+    return { err: msg };
+  }
+});
+
+/* 정산 메일 한 통 (예전 앱의 Gmail send_message 대신) */
+export const settleMail = onCall({ ...R, timeoutSeconds: 60, memory: '512MiB' }, async (req) => {
+  await needOpen(req);
+  const a = req.data || {};
+  const why = mailCheck(a);
+  if (why) throw new HttpsError('invalid-argument', why);
+  const tr = await transport();
+  if (!tr) {
+    if (EMU) {
+      logger.info('에뮬레이터: 정산 메일을 보내지 않고 기록만', { to: a.to, subject: a.subject });
+      return { ok: true, emu: true };
+    }
+    throw new HttpsError('failed-precondition', '관리자 탭에서 정산 메일(앱 비밀번호)을 먼저 연결해 주세요');
+  }
+  try {
+    await sendOne(tr, a);
+    return { ok: true };
+  } catch (e) {
+    logger.warn('정산 메일 실패', { to: a.to, e: String(e) });
+    throw new HttpsError('unavailable', '메일을 보내지 못했어요');
+  }
+});

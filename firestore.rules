@@ -127,6 +127,21 @@ service cloud.firestore {
     match /gcal/{uid} {
       allow read, write: if false;
     }
+    // 💰 정산 (2026-12-04): PIN 을 넣은 사람(settleok/{uid}.until 이 지나지 않음)만 st_* 문서를 읽고 써요
+    //   PIN·메일 비밀번호는 secrets(아무도 못 읽음) · settleok 는 서버만 씀 · st_meta(PIN 정했는지·메일 끝 4자리)는 관리자만 읽기
+    function settleOpen() {
+      return isStaff() && exists(/databases/$(database)/documents/settleok/$(request.auth.uid))
+        && get(/databases/$(database)/documents/settleok/$(request.auth.uid)).data.until > request.time.toMillis();
+    }
+    match /settleok/{uid} {
+      allow read: if signed() && request.auth.uid == uid;
+    }
+    match /st_meta/{doc} {
+      allow read: if isAdmin() || settleOpen();
+    }
+    match /{col}/{rest=**} {
+      allow read, write: if col.matches('st_.+') && col != 'st_meta' && settleOpen();
+    }
     match /bizn/{doc} {
       allow read, write: if isAdmin();
     }
