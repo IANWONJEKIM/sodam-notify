@@ -6365,7 +6365,9 @@ details.rhelp[open] {
   outline: 2px solid var(--ink);
 }
 .bwx {
-  display: flex;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 4px;
 }
 /* KPI */
 .bkrow {

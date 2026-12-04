@@ -1396,9 +1396,12 @@ function todayHTML() {
   }).join('');
   return card(
     (dl ? dl + ' ' : '') + md(d),
-    (isWE(d) ? '주말·공휴일' : '평일') + (closed ? ' · 정기 휴무' : '') + (d === td && POS[d] ? ' · 실시간' : ''),
-    (WX && WX[d] && !closed ? '<div class="bwx">' + wxTag(d) + '</div>' : '') +
-      '<div class="btstrip"><div class="bts hd"><span></span><span class="tk">목표</span><span>실적</span><span>지난주 ' +
+    (isWE(d) ? '주말·공휴일' : '평일') +
+      (closed ? ' · 정기 휴무' : '') +
+      (d === td && POS[d] ? ' · 실시간' : '') +
+      /* 날씨는 날짜 줄 오른쪽에 (카드를 얇게 · 원제님 2026-12-04) */
+      (WX && WX[d] && !closed ? ' <span class="bwx">' + wxTag(d) + '</span>' : ''),
+    '<div class="btstrip"><div class="bts hd"><span></span><span class="tk">목표</span><span>실적</span><span>지난주 ' +
       WD[w] +
       '</span><span>' +
       WD[w] +
@@ -1495,7 +1498,6 @@ function homeHTML(P, pbar) {
     pbar +
     '<div class="btiles">' +
     tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
-    tile('할인 포함 매출', wonS(T.gross), '원', delta(T.gross, U.gross, 1)) +
     tile('구매 건수', num(T.orders), '건', delta(T.orders, U.orders, 1)) +
     tile('방문자', num(T.vis), '명', delta(T.visD, U.visD, 1)) +
     tile('구매율', pct(T.conv, 2), '', delta(T.conv, U.conv, 1, true)) +
