@@ -12,7 +12,7 @@ var CFG = EMU ? { ...SODAM_CFG.firebase, projectId: 'demo-sodam' } : SODAM_CFG.f
 export var APP_NAME = '[DEFAULT]';
 try {
   APP_NAME = localStorage.getItem('sodam_app') || '[DEFAULT]';
-} catch (e) {}
+} catch {}
 export var app = APP_NAME === '[DEFAULT]' ? firebase.initializeApp(CFG) : firebase.initializeApp(CFG, APP_NAME);
 export var auth = app.auth(),
   db = app.firestore(),
@@ -41,6 +41,6 @@ if (EMU) {
 } else {
   try {
     db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
-  } catch (e) {}
+  } catch {}
 }
 export { firebase };

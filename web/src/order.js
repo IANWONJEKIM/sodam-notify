@@ -65,7 +65,7 @@ function startOrder(UN, soon) {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     CU = [];
     ON = false;
@@ -110,14 +110,14 @@ function orderBadge() {
 function cart() {
   try {
     return JSON.parse(localStorage.getItem(CART_KEY) || '[]');
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 function setCart(L) {
   try {
     localStorage.setItem(CART_KEY, JSON.stringify(L));
-  } catch (e) {}
+  } catch {}
 }
 function cartAdd(it, q) {
   var L = cart(),
@@ -1510,7 +1510,7 @@ document.addEventListener('input', function (ev) {
       e.focus();
       try {
         e.setSelectionRange(keep, keep);
-      } catch (x) {}
+      } catch {}
     }
   }
 });

@@ -14,7 +14,7 @@ import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { poAll, reqAll, who, chPill, isOrderer } from './order.js';
+import { poAll, who, chPill, isOrderer } from './order.js';
 import { invItems } from './stock.js';
 import { shrink } from './files.js';
 
@@ -89,7 +89,7 @@ function startRcv(UN) {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     CU = [];
     ON = false;
@@ -1647,7 +1647,7 @@ document.addEventListener('input', function (ev) {
       e2.focus();
       try {
         e2.setSelectionRange(keep, keep);
-      } catch (x) {}
+      } catch {}
     }
   }
 });

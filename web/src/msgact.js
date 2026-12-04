@@ -156,7 +156,7 @@ function copy(text, done) {
     try {
       document.execCommand('copy');
       ok();
-    } catch (e) {
+    } catch {
       toast('복사하지 못했어요');
     }
     t.remove();

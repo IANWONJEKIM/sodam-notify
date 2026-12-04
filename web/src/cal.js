@@ -133,7 +133,7 @@ function startCal() {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     CU = [];
     ON = false;
@@ -436,20 +436,6 @@ function gcOn(k) {
   return ((C.gc && C.gc.list) || []).filter(function (e) {
     return e.s <= k && (e.e || e.s) >= k;
   });
-}
-function todosOn(k) {
-  return (C.todo || []).filter(function (t) {
-    return t.due === k && !t.done;
-  });
-}
-function projOn(k) {
-  var out = [];
-  Object.keys(C.ptask || {}).forEach(function (cid) {
-    C.ptask[cid].forEach(function (t) {
-      if (t.due === k) out.push(t);
-    });
-  });
-  return out;
 }
 function weekStart(k) {
   var d = pk(k);
@@ -1341,8 +1327,7 @@ function dueCell(x) {
   );
 }
 function todoRow(x) {
-  var t = today(),
-    ed = C.tdEdit === x.id;
+  var ed = C.tdEdit === x.id;
   var h =
     '<div class="tdr' +
     (x.done ? ' done' : '') +

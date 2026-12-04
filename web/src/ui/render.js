@@ -219,7 +219,7 @@ function restoreComposer(o) {
       e.focus();
       try {
         e.setSelectionRange(o[id].s, o[id].s);
-      } catch (x) {}
+      } catch {}
     }
   });
 }

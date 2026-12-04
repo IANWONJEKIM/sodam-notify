@@ -10,14 +10,14 @@ function accounts() {
   try {
     var L = JSON.parse(localStorage.getItem(KEY) || '[]');
     return Array.isArray(L) ? L.filter((a) => a && a.app && a.email) : [];
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 function save(L) {
   try {
     localStorage.setItem(KEY, JSON.stringify(L.slice(0, 8)));
-  } catch (e) {}
+  } catch {}
 }
 /* 로그인이 끝나면 지금 칸을 목록에 (같은 Gmail 이 다른 칸에 있으면 그 줄은 빼요) */
 function remember(email, name, photo, uid) {
@@ -38,7 +38,7 @@ function openFor(link) {
   if (!a || a.app === APP_NAME) return false;
   try {
     localStorage.setItem('sodam_app', a.app);
-  } catch (e) {
+  } catch {
     return false;
   }
   needPinFor(a.app);
@@ -69,7 +69,7 @@ function go(app, noPin) {
   if (!noPin) needPinFor(app);
   try {
     localStorage.setItem('sodam_app', app);
-  } catch (e) {}
+  } catch {}
   location.hash = '';
   location.reload();
 }

@@ -5,7 +5,7 @@ var POP = (function () {
   try {
     var m = /^(c|d)_(.+)$/.exec(new URLSearchParams(location.search).get('pop') || '');
     return m ? { k: m[1], id: m[2] } : null;
-  } catch (e) {
+  } catch {
     return null;
   }
 })();

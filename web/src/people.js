@@ -140,7 +140,7 @@ function applyPrefs() {
   setZoom(p.fs === 's' ? '0.92' : p.fs === 'l' ? '1.12' : '');
   try {
     localStorage.setItem('sodam.look', key); /* 다음에 열 때 깜빡임 없이 먼저 적용 */
-  } catch (e) {}
+  } catch {}
 }
 (function early() {
   try {
@@ -150,7 +150,7 @@ function applyPrefs() {
       document.addEventListener('DOMContentLoaded', function () {
         setZoom(k[1] === 's' ? '0.92' : '1.12');
       });
-  } catch (e) {}
+  } catch {}
 })();
 function setPref(path, val) {
   var up = {};

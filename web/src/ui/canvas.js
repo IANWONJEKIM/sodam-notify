@@ -185,7 +185,7 @@ function renderCanvas() {
       t.focus();
       try {
         t.setSelectionRange(keep.s, keep.s);
-      } catch (x) {}
+      } catch {}
     }
     return;
   }

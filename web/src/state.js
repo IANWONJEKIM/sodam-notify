@@ -42,7 +42,7 @@ function off() {
   UN.forEach(function (f) {
     try {
       f();
-    } catch (e) {}
+    } catch {}
   });
   UN = [];
 }

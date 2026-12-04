@@ -1201,7 +1201,7 @@ document.addEventListener('dragstart', function (ev) {
   ev.dataTransfer.effectAllowed = 'move';
   try {
     ev.dataTransfer.setData('text/plain', DRAG.k);
-  } catch (e) {}
+  } catch {}
   si.classList.add('drag');
 });
 document.addEventListener('dragend', function () {

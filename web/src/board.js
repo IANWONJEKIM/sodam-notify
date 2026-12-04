@@ -268,7 +268,7 @@ function startBoard() {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     CU = [];
     ON = false;

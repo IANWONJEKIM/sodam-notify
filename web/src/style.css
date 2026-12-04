@@ -2010,13 +2010,6 @@ button.me:hover {
   background: var(--accent);
   color: var(--accent-ink);
 }
-.notice {
-  background: var(--men);
-  color: var(--warn);
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-size: 13.5px;
-}
 /* ── 내 사이드바: 묶음 머리 · 메뉴 · 음소거 · 순서 바꾸기 · 끌기 ── */
 .sh .shb {
   flex: 1;
@@ -3320,6 +3313,14 @@ body.dropping .thread {
 .atti.n3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.atti.n1 .ai {
+  aspect-ratio: auto;
+  min-height: 80px;
+}
+.atti.n1 .ai img {
+  object-fit: contain;
+  max-height: 320px;
+}
 .ai {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -3331,19 +3332,11 @@ body.dropping .thread {
   display: block;
   width: 100%;
 }
-.atti.n1 .ai {
-  aspect-ratio: auto;
-  min-height: 80px;
-}
 .ai img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-}
-.atti.n1 .ai img {
-  object-fit: contain;
-  max-height: 320px;
 }
 .ai.gone {
   aspect-ratio: auto;
@@ -3958,10 +3951,6 @@ body.dropping .thread {
   place-items: center;
   color: var(--ink);
 }
-.cseg button[aria-selected='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
 .calme {
   margin: 0;
   padding: 0 16px;
@@ -4022,23 +4011,12 @@ body.dropping .thread {
 .cv-shift i {
   background: var(--accent-hi);
 }
-.cv-off i {
-  background: #e08a2c;
-}
 .cv-ev i {
   background: #c2477a;
 }
 .cv-mine i,
 .d-mine {
   background: #2e8a6e;
-}
-.cv-proj i,
-.d-proj {
-  background: #7048c8;
-}
-.cv-todo i,
-.d-todo {
-  background: #1f7a99;
 }
 .mgrid {
   display: grid;
@@ -4151,9 +4129,7 @@ body.dropping .thread {
   background: color-mix(in srgb, #e08a2c 16%, transparent);
   color: #b4651a;
 }
-.ce.d-mine,
-.ce.d-proj,
-.ce.d-todo {
+.ce.d-mine {
   color: #fff;
 }
 .ce.more {
@@ -4168,65 +4144,6 @@ body.dropping .thread {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-}
-.clist {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.cday {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 10px 12px;
-  color: var(--ink);
-}
-.cdh {
-  font-size: 13px;
-  color: var(--muted);
-}
-.cdh b {
-  color: var(--ink);
-}
-.cdh.sun {
-  color: var(--bad);
-}
-.crow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14.5px;
-}
-.crow i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-.r-ev i {
-  background: #c2477a;
-}
-.r-sh i {
-  background: var(--accent-hi);
-}
-.r-off i {
-  background: #e08a2c;
-}
-.r-mine i {
-  background: #2e8a6e;
-}
-.r-proj i {
-  background: #7048c8;
-}
-.r-todo i {
-  background: #1f7a99;
-}
-.wkwrap {
-  overflow-x: auto;
 }
 .wk {
   border-collapse: separate;
@@ -4250,49 +4167,6 @@ body.dropping .thread {
 }
 .wk th.today b {
   color: var(--accent-text);
-}
-.wk .wkn {
-  text-align: left;
-  white-space: nowrap;
-  color: var(--ink);
-  padding-right: 6px;
-  font-size: 13.5px;
-}
-.wkc {
-  width: 100%;
-  min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.wkc.on {
-  background: var(--accent-soft);
-  border-color: var(--accent-hi);
-  color: var(--accent-text);
-}
-.wkc.off {
-  background: color-mix(in srgb, #e08a2c 16%, transparent);
-  color: #b4651a;
-}
-.wkc.offw {
-  border-style: dashed;
-  border-color: #e08a2c;
-  color: #b4651a;
-}
-.wkc.blk {
-  background: var(--soft);
-  color: var(--muted);
-}
-.wksum td {
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-}
-.wkbtns {
-  gap: 10px;
 }
 .calfab {
   position: sticky;
@@ -4348,22 +4222,10 @@ body.dropping .thread {
   font-size: 13.5px;
   white-space: pre-wrap;
 }
-.evform,
-.offnew,
-.mynew {
+.evform {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.offnew.hl,
-.mynew.hl {
-  outline: 2px solid var(--accent-hi);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-.mynew .inp,
-.offnew .inp {
-  width: 100%;
 }
 .brk {
   display: flex;
@@ -4996,7 +4858,6 @@ body.dropping .thread {
 .stf .chip.f-out b {
   color: var(--bad);
 }
-.stf .chip.f-soon b,
 .stf .chip.f-min b,
 .stf .chip.f-exp b {
   color: var(--warn);
@@ -5096,10 +4957,6 @@ body.dropping .thread {
 .stb.min {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
-}
-.stb.dead {
-  background: var(--soft);
-  color: var(--muted);
 }
 .stl {
   font-size: 12.5px;
@@ -5533,11 +5390,6 @@ body.dropping .thread {
   }
   .stcart {
     bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-  }
-}
-@media (max-width: 899px) {
-  .sttl {
-    display: none;
   }
 }
 /* ══ 🚚 STOCK 입고 ══ */
@@ -6872,14 +6724,6 @@ details.rhelp[open] {
 }
 
 /* 관리 화면 칸 (직원 · 채널 · 자동화 · 데이터 연동) */
-.admtabs {
-  margin: 0 0 4px;
-  flex-wrap: wrap;
-}
-.admtabs .chip {
-  min-height: 44px;
-  padding: 0 16px;
-}
 
 /* 관리 → 직원: 등록 한 줄 · 찾기 · 직원마다 한 줄 (원제님 2026-12-02 · 줄이 두꺼워지지 않게) */
 .sfrow .inp {

@@ -1,7 +1,7 @@
 /* 알림 켜기 (이 기기) · 토큰 저장 · 알림 눌렀을 때 그 메시지로
    토큰: users/{uid}/tokens/{id} {t, at, dev} — 본인만 쓰고 읽어요(규칙) · 서버(Functions)가 이걸로 보내요
    아이폰은 '홈 화면에 추가'한 앱에서만 알림이 돼요(iOS 16.4+). */
-import { db, firebase, FV, app, APP_NAME } from './firebase.js';
+import { db, FV, app, APP_NAME } from './firebase.js';
 import { openFor } from './accounts.js';
 
 /* 알림 켬 표시는 계정(칸)마다 따로 · 예전 키(sodam.push)는 기본 칸 것 */
@@ -9,7 +9,7 @@ var PK = 'sodam.push.' + APP_NAME;
 function pkGet() {
   try {
     return localStorage.getItem(PK) || (APP_NAME === '[DEFAULT]' ? localStorage.getItem('sodam.push') : null);
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -19,7 +19,7 @@ function othersOn() {
       var k = localStorage.key(i);
       if (k && k.indexOf('sodam.push.') === 0 && k !== PK) return true;
     }
-  } catch (e) {}
+  } catch {}
   return false;
 }
 import { toast, errMsg } from './util.js';
@@ -88,7 +88,7 @@ function enablePush(quiet) {
           foreground(r[1], r[0]);
           try {
             localStorage.setItem(PK, hash(t));
-          } catch (e) {}
+          } catch {}
           return db
             .collection('users')
             .doc(S.u.uid)
@@ -113,7 +113,7 @@ function disablePush() {
   try {
     localStorage.removeItem(PK);
     if (APP_NAME === '[DEFAULT]') localStorage.removeItem('sodam.push');
-  } catch (e) {}
+  } catch {}
   S.pushOn = false;
   /* 기기 토큰은 한 기기에 하나라서, 다른 계정이 알림을 켜 두었으면 토큰은 두고 내 계정 연결만 끊어요 */
   var p = msgMod && !othersOn() ? msgMod.deleteToken().catch(function () {}) : Promise.resolve();

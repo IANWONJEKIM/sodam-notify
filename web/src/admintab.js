@@ -19,7 +19,7 @@ var SECS = [
 function unlocked() {
   try {
     return sessionStorage.getItem(KEY) === (S.u && S.u.uid);
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -83,7 +83,7 @@ function tryPin() {
     }
     try {
       sessionStorage.setItem(KEY, S.u.uid);
-    } catch (x) {}
+    } catch {}
     /* 입력칸에서 빠져나와야 바로 열려요 (글 치는 중엔 다시 그리기를 미루는 규칙 때문에) */
     if (e) e.blur();
     render();

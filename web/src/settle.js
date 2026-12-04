@@ -38,6 +38,16 @@ function watchOpen() {
           if (!isOpen()) dropFrame();
           render();
         }
+        /* 열림 시간(12시간)이 끝나면 그 자리에서 잠가요 */
+        clearTimeout(OPEN.t);
+        if (isOpen())
+          OPEN.t = setTimeout(
+            function () {
+              dropFrame();
+              render();
+            },
+            Math.min(u - Date.now() + 500, 2147000000),
+          );
       },
       function () {},
     );
@@ -287,7 +297,7 @@ window.__settleAPI = function (win) {
   try {
     var t = document.documentElement.getAttribute('data-theme');
     if (t) win.document.documentElement.setAttribute('data-theme', t);
-  } catch (e) {}
+  } catch {}
   var downloads = {
     save: function (o) {
       var u = URL.createObjectURL(o.data),

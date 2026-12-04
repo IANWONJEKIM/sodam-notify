@@ -8,7 +8,7 @@
 
 ## 저장소 구조
 - `/`: 예전 '소담상회' 알림 앱은 정리했어요(원제님 2026-12-02). 남은 것 = `index.html`(새 앱 /app/ 으로 넘김) · `firebase-messaging-sw.js`(예전 앱을 깐 휴대폰에서 스스로 꺼지는 파일) · `config.js`(새 앱이 같이 쓰는 Firebase 설정). 예전 Apps Script 의 팀별 알림 트리거는 원제님이 직접 꺼야 해요.
-- `web/`: **새 올인원 앱 소스 (개발 중)**. Vite + 바닐라 JS 모듈, Firebase compat SDK 10.12.2(npm). 실행 중에 `../config.js`(SODAM_CFG)와 `../icon-*.png`를 같이 써요.
+- `web/`: **새 올인원 앱 소스 (개발 중)**. Vite + 바닐라 JS 모듈, Firebase compat SDK 10.12.2(npm). 실행 중에 `../config.js`(SODAM_CFG)를 같이 써요.
   - `web/src/`: `main.js`(시작) · `firebase.js`(연결, 에뮬레이터 전환) · `state.js`(상태 S, 구독 해제 LS) · `util.js` · `auth.js` · `data.js`(구독) · `conv.js`(대화·스레드 열기) · `messages.js`(보내기·반응·수정/삭제) · `tasks.js` · `unread.js` · `mention.js` · `admin.js`(관리·새 DM·채널 설정) · `events.js`(클릭·키 입력) · `ui/`(그리기) · `style.css`
   - 빌드 결과는 `dist/app/` → 사이트의 `/app/`. 저장소에는 빌드 결과를 넣지 않아요.
 - `firestore.rules`: Firestore 보안 규칙(저장소 맨 위). 콘솔에 게시된 것과 같아야 해요. 테스트: `tests/firestore.rules.test.js`
@@ -53,7 +53,7 @@
 - 계정 바꾸기(2026-12-01 원제님, `web/src/accounts.js`): 나 메뉴에서 이 기기에 로그인해 둔 다른 계정을 누르면 다시 로그인 없이 바뀜 · '다른 계정 추가'. 계정마다 Firebase 앱 이름(칸)을 따로 씀(localStorage sodam_app · 목록 sodam_accts). 로그아웃하면 목록에서 빠지고 남은 계정으로.
   - 🔒 계정 PIN(4자리, `web/src/pin.js`): 계정 바꾸기·새 탭·다시 열기(이 기기에 계정이 여럿일 때)마다 PIN. 해시는 users/{uid}/priv/pin(본인만). 다른 계정 추가 전에 지금 계정 PIN 먼저, 새 계정은 구글 로그인 뒤 바로 PIN. 5번 틀리면 그 칸 로그아웃. 나 메뉴 '계정 PIN 바꾸기'.
 - 구글 캘린더 연결(2026-12-01, 선택): 캘린더 보기 칸의 '구글 캘린더에 연결' → 내 구독 주소(.ics) 복사 → 구글 캘린더 'URL로 추가'. 내 근무·승인된 휴무·내 일정·매장 이벤트, 한쪽 방향. 서버 calFeed·ical, 규칙 functions/calrules.js, calfeed/{열쇠} 서버만.
-- 앱 이름·아이콘(2026-12-01 원제님): 새 앱 이름 **소담**(아이콘 글자는 SODAM), 아이콘 = 남색(#1E3A8A) 칸에 흰 'SODAM'(Pretendard Black) `web/public/sodam-180·192·512.png`(/app/ 안). 루트의 icon-*.png·'소담상회'는 지금 직원 앱용이라 그대로(4단계 전환 때 바꿈). 매장·발주 구분 이름 '소담상회'는 그대로.
+- 앱 이름·아이콘(2026-12-01 원제님): 새 앱 이름 **소담**(아이콘 글자는 SODAM), 아이콘 = 남색(#1E3A8A) 칸에 흰 'SODAM'(Pretendard Black) `web/public/sodam-180·192·512.png`(/app/ 안). 매장·발주 구분 이름 '소담상회'는 그대로.
 - 디자인(2026-11-29 원제님 확정): 블랙 뼈대(맨 위 검색 줄·탭 막대 `--rail`, 사이드바 `--side`) + 다크 블루 포인트(`--accent` #1E3A8A, 다크 모드 #3B5FD0, 글자용 `--accent-text`). 글꼴 Pretendard(npm `pretendard`, 필요한 글자만 내려받음). 탭·버튼 아이콘은 `web/src/ui/icons.js`의 선 아이콘 `ic('이름')`, 내용 속 이모지(반응·상태)는 그대로. 시안: docs/design-draft.html
 - 🗗 새 창으로 열기(2026-12-03, PC만, `web/src/pop.js`): 채널·DM ⋯ 메뉴(사이드바·대화 머리) → `/app/?pop=c_{id}|d_{id}` 작은 창(대화만, 목록·탭 막대 없음, 같은 대화는 같은 창). 로그인·PIN 은 연 창 그대로. 새 창은 좁아도 PC 동작(`phoneUI()` = 좁고 새 창 아님: 마우스 도구 막대·Enter 보내기), 화면 넘기기만 narrow().
 - 카카오톡 등 앱 안 브라우저는 구글 로그인이 막혀요 → 카카오톡은 `kakaotalk://web/openExternal`로 기본 브라우저로 넘기고, 나머지는 '사파리·크롬에서 열기' 안내.

@@ -60,7 +60,7 @@ function emoOf(key) {
   if (/^e[0-9A-Fa-f_]+$/.test(key)) {
     try {
       return hexToEmo(key.slice(1));
-    } catch (e) {
+    } catch {
       return '❔';
     }
   }
@@ -72,7 +72,7 @@ var RK = 'sodam.emo.recent';
 function recent() {
   try {
     return JSON.parse(localStorage.getItem(RK) || '[]');
-  } catch (e) {
+  } catch {
     return [];
   }
 }
@@ -83,7 +83,7 @@ function remember(hex) {
   L.unshift(hex);
   try {
     localStorage.setItem(RK, JSON.stringify(L.slice(0, 24)));
-  } catch (e) {}
+  } catch {}
 }
 
 function cell(e) {

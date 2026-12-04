@@ -107,9 +107,6 @@ function pct(v) {
   var n = Math.round(v * 100);
   return (n > 0 ? '+' : '') + n + '%';
 }
-function q1(v) {
-  return String(Math.round(v * 10) / 10);
-}
 function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
@@ -127,7 +124,7 @@ function startVmd() {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     CU = [];
     ON = false;
@@ -661,7 +658,7 @@ function dismissed() {
   try {
     var o = JSON.parse(localStorage.getItem('sodam_vmdskip') || '{}');
     return o.d === today() ? o.k || {} : {};
-  } catch (e) {
+  } catch {
     return {};
   }
 }
@@ -670,7 +667,7 @@ function skip(key) {
   k[key] = 1;
   try {
     localStorage.setItem('sodam_vmdskip', JSON.stringify({ d: today(), k: k }));
-  } catch (e) {}
+  } catch {}
 }
 function todoList(R) {
   var sk = dismissed(),
@@ -1722,7 +1719,7 @@ document.addEventListener('input', function (ev) {
       e.focus();
       try {
         e.setSelectionRange(k, k);
-      } catch (x) {}
+      } catch {}
     }
   }
 });

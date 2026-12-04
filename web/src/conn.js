@@ -292,7 +292,7 @@ function connActs(a, b, id, v) {
           toast(v);
         },
       );
-    } catch (e) {
+    } catch {
       toast(v);
     }
     return true;

@@ -39,7 +39,7 @@ function ss(k, v) {
     if (v === undefined) return sessionStorage.getItem(k);
     if (v === null) sessionStorage.removeItem(k);
     else sessionStorage.setItem(k, v);
-  } catch (e) {}
+  } catch {}
   return null;
 }
 /* 계정 바꾸기로 들어갈 때 표시 (accounts.js go) */
@@ -56,7 +56,7 @@ function tries(k, v) {
     if (v === undefined) return +(localStorage.getItem(key) || 0);
     if (v === 0) localStorage.removeItem(key);
     else localStorage.setItem(key, String(v));
-  } catch (e) {}
+  } catch {}
   return 0;
 }
 

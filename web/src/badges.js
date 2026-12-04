@@ -46,7 +46,7 @@ function startBadges() {
     CU.forEach(function (f) {
       try {
         f();
-      } catch (e) {}
+      } catch {}
     });
     B = { req: 0, rcv: 0, work: 0, dp: 0 };
   });

@@ -230,7 +230,7 @@ function drop(x) {
   if (x.task)
     try {
       x.task.cancel();
-    } catch (e) {}
+    } catch {}
   if (x.p && x.u)
     stor
       .ref(x.p)
