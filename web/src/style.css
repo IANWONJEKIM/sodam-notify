@@ -3444,6 +3444,14 @@ body.dropping .thread {
   max-height: 100%;
   object-fit: contain;
   border-radius: 4px;
+  /* 크게 보기에서만 두 손가락 확대 (ui/files.js 가 직접 처리) */
+  touch-action: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+#lb,
+.lbimg {
+  touch-action: none;
 }
 .lbp,
 .lbn {

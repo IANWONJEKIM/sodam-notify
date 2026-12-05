@@ -131,6 +131,7 @@ function lbDraw() {
     el.setAttribute('aria-label', '사진 크게 보기');
     document.body.appendChild(el);
   }
+  zReset();
   var L = S.lb.list,
     i = S.lb.i,
     f = L[i];
@@ -171,24 +172,92 @@ document.addEventListener('keydown', function (ev) {
   } else if (ev.key === 'ArrowLeft') lbMove(-1);
   else if (ev.key === 'ArrowRight') lbMove(1);
 });
-/* 휴대폰: 옆으로 밀어 넘기기 */
-var SW = null;
+/* 휴대폰: 옆으로 밀어 넘기기 + 두 손가락 확대 (원제님 2026-12-05: 앱 전체는 확대를 막고, 크게 보기에서만)
+   확대 1~5배 · 확대한 채 한 손가락으로 옮기기 · 두 번 톡 = 2.5배 ↔ 원래 · 확대 중엔 넘기기·톡 닫기 안 함 */
+var SW = null,
+  Z = { s: 1, x: 0, y: 0 },
+  PZ = null,
+  PAN = null,
+  lastTap = 0;
+function zImg() {
+  return document.querySelector('#lb .lbimg img');
+}
+function zApply() {
+  var im = zImg(),
+    box = document.querySelector('#lb .lbimg');
+  if (!im) return;
+  if (Z.s <= 1.01) Z = { s: 1, x: 0, y: 0 };
+  im.style.transform = Z.s === 1 ? '' : 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.s + ')';
+  if (box) box.setAttribute('data-act', Z.s === 1 ? 'lbx' : 'lbz');
+}
+function zReset() {
+  Z = { s: 1, x: 0, y: 0 };
+  PZ = PAN = null;
+}
+function dist(t) {
+  return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+}
+function mid(t) {
+  return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
+}
 document.addEventListener(
   'touchstart',
   function (ev) {
-    if (S.lb && ev.target.closest && ev.target.closest('#lb')) SW = ev.touches[0].clientX;
+    if (!S.lb || !ev.target.closest || !ev.target.closest('#lb')) return;
+    var t = ev.touches;
+    if (t.length === 2) {
+      SW = null;
+      PAN = null;
+      PZ = { d: dist(t), s: Z.s, m: mid(t), x: Z.x, y: Z.y };
+    } else if (t.length === 1) {
+      if (Z.s > 1) PAN = { x0: t[0].clientX, y0: t[0].clientY, x: Z.x, y: Z.y };
+      else SW = t[0].clientX;
+    }
+  },
+  { passive: true },
+);
+document.addEventListener(
+  'touchmove',
+  function (ev) {
+    if (!S.lb || (!PZ && !PAN)) return;
+    var t = ev.touches;
+    if (PZ && t.length === 2) {
+      var m = mid(t);
+      Z.s = Math.max(1, Math.min(5, (PZ.s * dist(t)) / PZ.d));
+      Z.x = PZ.x + (m.x - PZ.m.x);
+      Z.y = PZ.y + (m.y - PZ.m.y);
+      zApply();
+    } else if (PAN && t.length === 1) {
+      Z.x = PAN.x + (t[0].clientX - PAN.x0);
+      Z.y = PAN.y + (t[0].clientY - PAN.y0);
+      zApply();
+    }
   },
   { passive: true },
 );
 document.addEventListener(
   'touchend',
   function (ev) {
-    if (SW == null || !S.lb) return;
-    var dx = ev.changedTouches[0].clientX - SW;
-    SW = null;
-    if (Math.abs(dx) > 50) lbMove(dx < 0 ? 1 : -1);
+    if (!S.lb) return;
+    if (ev.touches.length < 2) PZ = null;
+    if (ev.touches.length === 0) PAN = null;
+    if (SW != null) {
+      var dx = ev.changedTouches[0].clientX - SW;
+      SW = null;
+      if (Math.abs(dx) > 50 && Z.s === 1) return lbMove(dx < 0 ? 1 : -1);
+      /* 두 번 톡 → 2.5배 · 확대 중이면 원래대로 */
+      if (Math.abs(dx) < 10 && ev.target.closest && ev.target.closest('.lbimg img')) {
+        var now = Date.now();
+        if (now - lastTap < 300) {
+          Z = Z.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 };
+          zApply();
+          lastTap = 0;
+          ev.preventDefault();
+        } else lastTap = now;
+      }
+    }
   },
-  { passive: true },
+  { passive: false },
 );
 
 /* 대화의 사진·파일 모아보기 (오른쪽 칸 · 휴대폰 한 화면) */
