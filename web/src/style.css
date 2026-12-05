@@ -7293,3 +7293,27 @@ details.rhelp[open] {
 #plugadm .connin .btn {
   min-height: 44px;
 }
+/* BOARD 매장 고르기 [소담상회 | 소담이츠 | 통합] — 매출·상품·카테고리 메뉴 이름 오른쪽 (원제님 2026-12-05) */
+.bstore {
+  display: flex;
+  gap: 4px;
+  margin-left: 10px;
+  flex-wrap: wrap;
+}
+/* 제목이 남는 자리를 다 차지하지 않게 → 버튼이 제목 바로 오른쪽 */
+.top h2:has(+ .bstore) {
+  flex: 0 1 auto;
+}
+.bstore .chip {
+  min-height: 36px;
+}
+.bstore .chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (max-width: 767px) {
+  .bstore .chip {
+    min-height: 44px;
+  }
+}

@@ -19,6 +19,7 @@ import { invItems, startStock } from './stock.js';
 var B = {
   xopt: { sales: 1, prod: 1, brand: 1 },
   v: 'home',
+  store: 'sang' /* 매출·상품·카테고리: 소담상회 sang · 소담이츠 eats · 통합 all (원제님 2026-12-05) */,
   pre: '28',
   dtf: '',
   cmpv: 'm',
@@ -30,12 +31,16 @@ var B = {
 };
 var ON = false,
   CU = [];
-var POS = {},
+/* POS = 지금 그리는 매장의 하루 매출 (평소엔 상회 SANG · 매출·상품 화면에서 이츠·통합을 고르면 그리는 동안만 바꿔 끼움) */
+var SANG = {},
+  EATS = {},
+  POS = SANG,
+  STO = 'sang',
   SH = {},
   WX = null,
   KPI = {},
   SET = { closed: [1], hol: [] },
-  LD = { pos: false, kpi: false, cfg: false, sh: false };
+  LD = { pos: false, kpi: false, cfg: false, sh: false, eats: false };
 var VER = 0,
   RC = {},
   RCV = -1;
@@ -186,6 +191,7 @@ function cache(k, f) {
     RC = {};
     RCV = VER;
   }
+  k = STO + '|' + k; /* 매장마다 따로 */
   if (!(k in RC)) RC[k] = f();
   return RC[k];
 }
@@ -272,20 +278,34 @@ function startBoard() {
     });
     CU = [];
     ON = false;
-    POS = {};
+    SANG = {};
+    EATS = {};
+    POS = SANG;
+    STO = 'sang';
     KPI = {};
-    LD = { pos: false, kpi: false, cfg: false, sh: false };
+    LD = { pos: false, kpi: false, cfg: false, sh: false, eats: false };
     FROZE = {};
   });
   CU.push(
     dcol('sales').onSnapshot(function (s) {
       s.docChanges().forEach(function (c) {
-        if (c.type === 'removed') delete POS[c.doc.id];
-        else POS[c.doc.id] = c.doc.data();
+        if (c.type === 'removed') delete SANG[c.doc.id];
+        else SANG[c.doc.id] = c.doc.data();
       });
       LD.pos = true;
       soon();
       freezeKPI();
+    }, noop),
+  );
+  /* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로) */
+  CU.push(
+    dcol('pos/eats/days').onSnapshot(function (s) {
+      s.docChanges().forEach(function (c) {
+        if (c.type === 'removed') delete EATS[c.doc.id];
+        else EATS[c.doc.id] = c.doc.data();
+      });
+      LD.eats = true;
+      soon();
     }, noop),
   );
   CU.push(
@@ -461,6 +481,56 @@ function addMap(a, b) {
       var x = a[k] || (a[k] = b[k].map((v) => (typeof v === 'number' ? 0 : v)));
       b[k].forEach((v, i) => typeof v === 'number' && (x[i] += v));
     } else a[k] = (a[k] || 0) + b[k];
+  }
+}
+/* 통합 = 상회 + 이츠를 날마다 더함 (VER 이 바뀔 때만 다시) */
+var ALL = {},
+  ALLV = -1;
+function mergeDay(a, b) {
+  if (!a || !b) return a || b;
+  var o = { d: a.d || b.d, hours: {}, cats: {}, prods: {}, discT: {}, internal: { n: 0, q: 0, v: 0 } };
+  ['sales', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach(
+    (k) => (o[k] = (a[k] || 0) + (b[k] || 0)),
+  );
+  o.gross = grossOf(a) + grossOf(b);
+  [a, b].forEach(function (p) {
+    ['hours', 'cats', 'prods', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
+    ['n', 'q', 'v'].forEach((k) => (o.internal[k] += (p.internal || {})[k] || 0));
+  });
+  o.size = [0, 1, 2, 3, 4].map((i) => ((a.size || [])[i] || 0) + ((b.size || [])[i] || 0));
+  o.aovb = [0, 1, 2, 3, 4, 5].map((i) => ((a.aovb || [])[i] || 0) + ((b.aovb || [])[i] || 0));
+  o.maxOrder = Math.max(a.maxOrder || 0, b.maxOrder || 0);
+  return o;
+}
+function allDays() {
+  if (ALLV === VER) return ALL;
+  ALL = {};
+  Object.keys(SANG)
+    .concat(Object.keys(EATS))
+    .forEach((d) => d in ALL || (ALL[d] = mergeDay(SANG[d], EATS[d])));
+  ALLV = VER;
+  return ALL;
+}
+var STORES = [
+  ['sang', '소담상회'],
+  ['eats', '소담이츠'],
+  ['all', '통합'],
+];
+var STORE_V = ['sales', 'prod'];
+/* 지금 화면이 쓰는 매장 (매출·상품·카테고리만 고를 수 있어요, 나머지는 늘 상회) */
+function storeOf() {
+  return STORE_V.indexOf(B.v) >= 0 ? B.store : 'sang';
+}
+function withStore(k, f) {
+  var p0 = POS,
+    s0 = STO;
+  POS = k === 'eats' ? EATS : k === 'all' ? allDays() : SANG;
+  STO = k;
+  try {
+    return f();
+  } finally {
+    POS = p0;
+    STO = s0;
   }
 }
 function agg(f, t, only) {
@@ -1247,7 +1317,22 @@ function top(title, extra) {
     (narrow() ? '<button class="back" data-act="tback" aria-label="BOARD 메뉴">' + ic('back') + '</button>' : '') +
     '<h2>' +
     title +
-    '</h2><span class="sp"></span>' +
+    '</h2>' +
+    (STORE_V.indexOf(B.v) >= 0
+      ? '<div class="bstore" role="group" aria-label="매장">' +
+        STORES.map(
+          (x) =>
+            '<button class="chip" data-act="bstore" data-v="' +
+            x[0] +
+            '" aria-pressed="' +
+            (B.store === x[0]) +
+            '">' +
+            x[1] +
+            '</button>',
+        ).join('') +
+        '</div>'
+      : '') +
+    '<span class="sp"></span>' +
     (extra || '') +
     '</div>'
   );
@@ -1257,8 +1342,26 @@ function boardHTML() {
   /* 💰 정산: PIN → 예전 정산 앱 그대로 (settle.js) */
   if (B.v === 'settle') return top('정산', lockBtn()) + settleHTML();
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
-    body;
-  if (!LD.pos || !LD.cfg) body = '<p class="muted stempty">매출을 불러오는 중…</p>';
+    sto = storeOf(),
+    body = withStore(sto, function () {
+      return boardBody(sto);
+    });
+  /* 엑셀은 소담상회만 (내보내기 칸은 상회 기록으로 만들어요) */
+  var xb =
+    LD.pos && B.v !== 'kpi' && B.v !== 'ach' && sto === 'sang'
+      ? '<button class="btn sm' +
+        (B.xo ? '' : ' ghost') +
+        '" data-act="bxls" aria-expanded="' +
+        !!B.xo +
+        '">' +
+        ic('download') +
+        ' 엑셀</button>'
+      : '';
+  return top(title, xb) + '<div class="stwrap"><div class="stmain ord bmain">' + body + '</div></div>';
+}
+function boardBody(sto) {
+  var body;
+  if (!LD.pos || !LD.cfg || (sto !== 'sang' && !LD.eats)) body = '<p class="muted stempty">매출을 불러오는 중…</p>';
   else if (!Object.keys(POS).length)
     body =
       '<p class="muted stempty">아직 매출 기록이 없어요. 관리 화면 \'데이터 연동\'에서 실시간 매출 시트를 연결해 주세요.</p>';
@@ -1279,7 +1382,7 @@ function boardHTML() {
             '" aria-label="끝나는 날"></div>'
           : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
         '</div>' +
-        xlsPanel(P);
+        (sto === 'sang' ? xlsPanel(P) : '');
     body =
       B.v === 'sales'
         ? pbar + salesHTML(P)
@@ -1295,17 +1398,7 @@ function boardHTML() {
                   ? achHTML()
                   : homeHTML(P, pbar);
   }
-  var xb =
-    LD.pos && B.v !== 'kpi' && B.v !== 'ach'
-      ? '<button class="btn sm' +
-        (B.xo ? '' : ' ghost') +
-        '" data-act="bxls" aria-expanded="' +
-        !!B.xo +
-        '">' +
-        ic('download') +
-        ' 엑셀</button>'
-      : '';
-  return top(title, xb) + '<div class="stwrap"><div class="stmain ord bmain">' + body + '</div></div>';
+  return body;
 }
 
 /* 개요 */
@@ -1862,6 +1955,10 @@ function prodRows(T) {
     .map((n) => ({ n: n, s: T.prods[n][0], q: T.prods[n][1], c: T.prods[n][2] || '' }))
     .filter((p) => p.s > 0 || p.q > 0);
 }
+/* 안 팔린 상품을 0으로 채울 목록 = 소담상회 재고 목록 (이츠만 볼 땐 빼요 · 이츠 상품 목록이 따로 없어서) */
+function invZero() {
+  return STO === 'eats' ? [] : invItems() || [];
+}
 function searchRes() {
   var P = period(),
     T = agg(P.f, P.t),
@@ -1879,7 +1976,7 @@ function searchRes() {
   var seen = {},
     L = prodRows(T).filter((p) => hit(p.n + ' ' + (BM[nn(p.n)] || '')));
   L.forEach((p) => (seen[nn(p.n)] = 1));
-  (invItems() || []).forEach(function (it) {
+  invZero().forEach(function (it) {
     var k = it.nn || nn(it.n);
     if (seen[k] || !hit(it.n + ' ' + (it.br || ''))) return;
     seen[k] = 1;
@@ -1932,7 +2029,7 @@ function prodHTML(P) {
         '</div>',
     );
   /* 카테고리·상품: 안 팔린 것(상품 DB)도 0으로 넣어서 낮은 순으로 볼 수 있게 */
-  var inv = invItems() || [],
+  var inv = invZero(),
     cats = {};
   Object.keys(T.cats).forEach(
     (c) => (cats[c] = { c: c, s: T.cats[c][0], q: T.cats[c][1], ps: U.cats[c] ? U.cats[c][0] : null }),
@@ -1979,7 +2076,7 @@ function prodHTML(P) {
   var lim = B.prAll ? PL.length : 30;
   h += card(
     '상품',
-    PL.length + '개 · 안 팔린 상품 포함',
+    PL.length + '개' + (inv.length ? ' · 안 팔린 상품 포함' : ''),
     '<div class="brows">' +
       PL.slice(0, lim)
         .map(
@@ -3220,6 +3317,7 @@ function boardActs(a, b, id, v) {
     render();
     return true;
   }
+  if (a === 'bstore') return ((B.store = v), (B.sel = null), (B.hsel = null), render(), true);
   if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
   if (a === 'bdtf') return ((B.dtf = v), render(), true);
   if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
@@ -3291,7 +3389,10 @@ document.addEventListener('input', function (ev) {
   if (ev.target.id !== 'b-psq') return;
   B.psq = ev.target.value;
   var el = document.getElementById('b-pres');
-  if (el) el.innerHTML = searchRes();
+  if (el)
+    el.innerHTML = withStore(storeOf(), function () {
+      return searchRes();
+    });
 });
 document.addEventListener('change', function (ev) {
   var t = ev.target;
