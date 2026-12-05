@@ -155,22 +155,33 @@ export function fpOf(h) {
     .slice(0, 6)
     .toUpperCase();
 }
-/* 요청 문서 다음 모양: 같은 열쇠면 처음 시각 유지 · 하루 안에 다른 열쇠가 또 오면 ks 에 쌓여 '여러 기기' 경고 */
+/* 연결 요청 문서 다음 모양 (원제님 2026-12-05: 테스트 단말기가 2대라 기기마다 열쇠가 따로 → 여러 기기)
+   p.d = {지문6자: {h, at, first, n, v}} · 하루 넘게 소식 없는 기기는 빼고 · 많아야 MAXDEV 대 */
+export const MAXDEV = 5;
 export function pairNext(p, h, c, now) {
-  p = p || {};
-  const fresh = p.at && now - p.at < 24 * 3600e3;
-  const ks = (fresh ? p.ks || [] : [])
-    .filter((x) => x !== fpOf(h))
-    .concat(fpOf(h))
-    .slice(-5);
-  return {
-    h,
-    at: now,
-    first: fresh && p.h === h ? p.first || now : now,
-    n: c.items.length,
-    v: c.v || '',
-    ks,
-  };
+  const d = {};
+  Object.entries((p && p.d) || {}).forEach(([k, x]) => {
+    if (x && now - (x.at || 0) < 24 * 3600e3) d[k] = x;
+  });
+  const fp = fpOf(h),
+    old = d[fp];
+  d[fp] = { h, at: now, first: (old && old.first) || now, n: c.items.length, v: c.v || '' };
+  const keep = Object.keys(d)
+    .sort((x, y) => d[y].at - d[x].at)
+    .slice(0, MAXDEV);
+  const out = {};
+  keep.forEach((k) => (out[k] = d[k]));
+  return { d: out, at: now };
+}
+/* 승인된 열쇠 지문들 (예전 한 개짜리 h 도 같이) */
+export function approvedHashes(sec) {
+  if (!sec) return [];
+  const L = Array.isArray(sec.hs) ? sec.hs.slice() : [];
+  if (sec.h && L.indexOf(sec.h) < 0) L.push(sec.h);
+  return L;
+}
+export function keyOkAny(k, sec) {
+  return approvedHashes(sec).some((h) => keyOk(k, h));
 }
 
 /* 포스 소식 {mid, v, diag{ev, err}} → 저장할 모양 · 매장 번호도 남김(다른 매장 포스면 카드에 경고) · 이상하면 null */

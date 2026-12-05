@@ -25,7 +25,19 @@ import {
   PLUG_STALE,
 } from './sheets.js';
 import { normStock, hashOf } from './sheetparse.js';
-import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf, diagOf, STOCK_MID } from './stockrules.js';
+import {
+  cleanPush,
+  keyHash,
+  compareInv,
+  pairKeyOk,
+  pairNext,
+  fpOf,
+  diagOf,
+  STOCK_MID,
+  keyOkAny,
+  approvedHashes,
+  MAXDEV,
+} from './stockrules.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
@@ -1200,7 +1212,7 @@ export const stockPush = onRequest(
     const k = String(req.get('x-sodam-key') || '').trim();
     if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '열쇠가 없어요' });
     const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
-    if (!sec || !keyOk(k, sec.h)) {
+    if (!keyOkAny(k, sec)) {
       /* 처음 보는 열쇠 = 연결 요청 → 관리자가 앱에서 승인해야 재고를 받아요 (재고는 버림) */
       const pr = db.doc(dataPath('secrets/stockpair'));
       const now0 = Date.now();
@@ -1249,37 +1261,41 @@ export const stockPush = onRequest(
     return res.json({ ok: true, n: items.length, changed: old.h !== h });
   },
 );
-/* 관리자: 상태·비교 / 연결 열쇠 만들기 / 재고 출처 바꾸기 */
+/* 관리자: 상태·비교 / 연결 요청 승인·거절 / 처음부터 다시 / 재고 출처 바꾸기 */
 export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
   await adminOnly(req);
   const d = req.data || {},
     act = String(d.act || 'info');
   const cfgRef = db.doc(dataPath('pos/cfg'));
-  if (act === 'key') {
-    /* 포스 설정 칸에 붙여 넣을 열쇠 · 원문은 한 번만 돌려주고 지문만 남김 */
-    const key = randomBytes(24).toString('base64url');
-    const h = keyHash(key);
-    await db.doc(dataPath('secrets/stockpush')).set({ h, at: Date.now(), by: req.auth.uid });
-    await cfgRef.set({ stockKey: { fp: fpOf(h), at: Date.now(), manual: true } }, { merge: true });
-    return { key };
-  }
   if (act === 'approve' || act === 'reject') {
+    /* 30분 안에 요청한 기기 모두를 한 번에 (테스트 단말기 여러 대) */
     const pr = db.doc(dataPath('secrets/stockpair'));
-    const p = (await pr.get()).data();
+    const p = (await pr.get()).data() || {};
     if (act === 'reject') {
       await pr.delete();
       return { ok: true };
     }
-    if (!p || !p.h || Date.now() - (p.at || 0) > PLUG_STALE)
+    const now = Date.now();
+    const fresh = Object.values(p.d || {}).filter((x) => x && x.h && now - (x.at || 0) < PLUG_STALE);
+    if (!fresh.length)
       throw new HttpsError('failed-precondition', '30분 안에 온 연결 요청이 없어요. 포스를 켜 두고 다시 봐 주세요');
-    await db.doc(dataPath('secrets/stockpush')).set({ h: p.h, at: Date.now(), by: req.auth.uid });
-    await cfgRef.set({ stockKey: { fp: fpOf(p.h), at: Date.now() } }, { merge: true });
+    const ref = db.doc(dataPath('secrets/stockpush'));
+    const hs = approvedHashes((await ref.get()).data());
+    fresh.forEach((x) => hs.indexOf(x.h) < 0 && hs.push(x.h));
+    const keep = hs.slice(-MAXDEV);
+    await ref.set({ hs: keep, at: now, by: req.auth.uid });
+    await cfgRef.set({ stockKey: { fps: keep.map(fpOf), at: now } }, { merge: true });
     await pr.delete();
-    return { ok: true };
+    return { ok: true, n: keep.length };
   }
-  if (act === 'unlink') {
-    await db.doc(dataPath('secrets/stockpush')).delete();
+  if (act === 'reset') {
+    /* 처음부터 다시: 승인된 기기·연결 요청·포스 소식을 모두 지우고 STOCK 재고는 시트로 */
     const c0 = (await cfgRef.get()).data() || {};
+    await Promise.all([
+      db.doc(dataPath('secrets/stockpush')).delete(),
+      db.doc(dataPath('secrets/stockpair')).delete(),
+      db.doc(dataPath('pstock/diag')).delete(),
+    ]);
     await cfgRef.set({ stockKey: FieldValue.delete(), stock: 'sheet' }, { merge: true });
     if (c0.stock === 'plugin') await buildInv();
     return { ok: true };
@@ -1311,10 +1327,12 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     src: cfg.stock || 'sheet',
     key: cfg.stockKey || null,
     pair: await (async () => {
-      const p = (await db.doc(dataPath('secrets/stockpair')).get()).data();
-      return p && Date.now() - (p.at || 0) < PLUG_STALE
-        ? { at: p.at, first: p.first, n: p.n, v: p.v, fp: fpOf(p.h), multi: (p.ks || []).length > 1 }
-        : null;
+      const p = (await db.doc(dataPath('secrets/stockpair')).get()).data() || {};
+      const L = Object.entries(p.d || {})
+        .filter(([, x]) => x && Date.now() - (x.at || 0) < PLUG_STALE)
+        .map(([fp, x]) => ({ fp, at: x.at, first: x.first, n: x.n, v: x.v }))
+        .sort((x, y) => y.at - x.at);
+      return L.length ? L : null;
     })(),
     plug: pl
       ? { at: pl.meta.at || 0, chAt: pl.meta.chAt || 0, n: pl.meta.n || 0, v: pl.meta.v || '', cnt: pl.meta.cnt || 0 }

@@ -136,16 +136,34 @@ describe('포스 연결 요청', () => {
       c = { items: [1, 2, 3], v: '1.0.1' };
     expect(fpOf(h1)).toHaveLength(6);
     const p1 = pairNext(null, h1, c, 1000);
-    expect(p1).toMatchObject({ h: h1, at: 1000, first: 1000, n: 3, v: '1.0.1', ks: [fpOf(h1)] });
+    expect(p1.d[fpOf(h1)]).toMatchObject({ h: h1, at: 1000, first: 1000, n: 3, v: '1.0.1' });
     const p2 = pairNext(p1, h1, c, 5000);
-    expect(p2.first).toBe(1000);
-    expect(p2.ks).toHaveLength(1);
+    expect(p2.d[fpOf(h1)].first).toBe(1000);
+    expect(Object.keys(p2.d)).toHaveLength(1);
+    /* 다른 기기(테스트 단말기 2대) = 따로 */
     const p3 = pairNext(p2, h2, c, 9000);
-    expect(p3.first).toBe(9000);
-    expect(p3.ks).toHaveLength(2);
-    /* 하루 지나면 새로 */
-    const p4 = pairNext(p3, h2, c, 9000 + 25 * 3600e3);
-    expect(p4.ks).toHaveLength(1);
+    expect(Object.keys(p3.d)).toHaveLength(2);
+    expect(p3.d[fpOf(h2)].first).toBe(9000);
+    /* 하루 넘게 소식 없는 기기는 빠짐 */
+    const p4 = pairNext(p3, h2, c, 5000 + 25 * 3600e3);
+    expect(Object.keys(p4.d)).toEqual([fpOf(h2)]);
+    /* 많아야 5대 */
+    let p = null;
+    for (let i = 0; i < 8; i++) p = pairNext(p, keyHash('d' + i), c, 1000 + i);
+    expect(Object.keys(p.d)).toHaveLength(5);
+  });
+  it('승인된 기기 여러 대 · 예전 한 개짜리도', async () => {
+    const { keyOkAny, approvedHashes, keyHash } = await import('../functions/stockrules.js');
+    const a = 'A'.repeat(32),
+      b = 'B'.repeat(32),
+      c = 'C'.repeat(32);
+    const sec = { hs: [keyHash(a), keyHash(b)] };
+    expect(keyOkAny(a, sec)).toBe(true);
+    expect(keyOkAny(b, sec)).toBe(true);
+    expect(keyOkAny(c, sec)).toBe(false);
+    expect(keyOkAny(c, { h: keyHash(c) })).toBe(true);
+    expect(keyOkAny(a, null)).toBe(false);
+    expect(approvedHashes({ h: 'x', hs: ['y'] })).toEqual(['y', 'x']);
   });
 });
 

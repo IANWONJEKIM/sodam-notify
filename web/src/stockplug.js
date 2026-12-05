@@ -46,7 +46,7 @@ var EV = {
   main: '시작',
 };
 function diagHTML(g) {
-  if (!g) return '<div class="small muted">포스 소식: 아직 없어요 (플러그인 1.0.2 부터 켜지면 알려 줘요)</div>';
+  if (!g) return '<div class="small muted">포스 소식: 아직 없어요 (포스가 켜지면 알려 줘요)</div>';
   var h =
     '<div class="small muted">포스 소식: ' +
     (g.startAt ? '켜짐 ' + esc(when(g.startAt)) : '켜짐 기록 없음') +
@@ -97,52 +97,52 @@ export function plugHTML() {
     '</div>' +
     diagHTML(p.diag) +
     '</div>';
-  /* 포스 연결 (플러그인이 스스로 만든 열쇠 → 연결 요청 → 승인) */
-  var pr = p.pair;
+  /* 포스 연결 (원제님 2026-12-05: 손으로 넣는 열쇠 없이) — 포스가 스스로 연결 요청 → 여기서 승인 · 기기 여러 대 */
+  var pr = p.pair || [],
+    fps = (k && (k.fps || (k.fp ? [k.fp] : []))) || [];
   h +=
-    '<div class="connrow"><div class="connhd"><b>포스 연결</b><span class="small muted">플러그인을 깔면 포스가 연결을 요청해요 → 여기서 승인</span></div>';
-  if (pr)
+    '<div class="connrow"><div class="connhd"><b>포스 연결</b><span class="small muted">플러그인이 켜진 포스가 연결을 요청해요 → 승인</span></div>';
+  if (pr.length)
     h +=
-      '<div class="plugpair"><div class="small"><b>🔔 연결 요청</b> · 기기 ' +
-      esc(pr.fp) +
-      ' · ' +
-      esc(when(pr.at)) +
-      ' · 상품 ' +
-      n(pr.n) +
-      '개' +
-      (pr.v ? ' · 플러그인 ' + esc(pr.v) : '') +
-      '</div>' +
-      (pr.multi
-        ? '<p class="small bad" style="margin:0">⚠ 하루 안에 서로 다른 기기에서 요청이 왔어요. 방금 포스에 플러그인을 깐 게 아니면 승인하지 마세요</p>'
-        : '') +
-      '<div class="connin"><button class="btn sm" data-act="plugok">승인</button><button class="btn sm ghost" data-act="plugno">거절</button></div></div>';
-  if (k)
+      '<div class="plugpair"><div class="small"><b>🔔 연결 요청 ' +
+      pr.length +
+      '대</b></div>' +
+      pr
+        .map(function (x) {
+          return (
+            '<div class="small">기기 ' +
+            esc(x.fp) +
+            ' · ' +
+            esc(when(x.at)) +
+            ' · 상품 ' +
+            n(x.n) +
+            '개' +
+            (x.v ? ' · 플러그인 ' + esc(x.v) : '') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '<p class="small muted" style="margin:0">테스트 단말기마다 한 대씩 와요. 방금 켠 우리 포스가 맞으면 승인해 주세요</p>' +
+      '<div class="connin"><button class="btn sm" data-act="plugok">' +
+      (pr.length > 1 ? '모두 승인' : '승인') +
+      '</button><button class="btn sm ghost" data-act="plugno">거절</button></div></div>';
+  if (fps.length)
     h +=
-      '<div class="connin"><span class="small" style="align-self:center"><span class="ok">✓ 연결됨</span> · 기기 ' +
-      esc(k.fp || '') +
-      ' · ' +
+      '<div class="small"><span class="ok">✓ 연결됨</span> · 기기 ' +
+      fps.length +
+      '대 (' +
+      esc(fps.join(', ')) +
+      ') · ' +
       esc(when(k.at)) +
-      '</span><button class="btn sm ghost' +
-      (S.plugCut ? ' bad' : '') +
-      '" data-act="plugcut">' +
-      (S.plugCut ? '정말 끊기' : '연결 끊기') +
-      '</button></div>';
-  if (S.plugKey)
-    h +=
-      '<div class="connem"><code>' +
-      esc(S.plugKey) +
-      '</code><button class="btn sm" data-act="plugcopy">복사</button></div>' +
-      '<p class="small bad" style="margin:0">포스 → 설정 → 기타설정 → 서비스 연동 → 소담상회 서울숲a(스톡) → 설정 탭 「소담 연결 열쇠」에 붙여 넣어요. 이 화면을 닫으면 다시 볼 수 없어요 (메신저·채팅엔 올리지 마세요)</p>';
-  else
-    h +=
-      '<div class="connin"><button class="btn sm ghost' +
-      (k && S.plugNew ? ' bad' : '') +
-      '" data-act="plugkey">' +
-      (k && S.plugNew ? '정말 새 열쇠 만들기 (지금 연결 끊김)' : '포스 설정 칸용 열쇠 만들기') +
-      '</button></div>';
-  if (!k && !pr && !S.plugKey)
-    h +=
-      '<div class="small muted">아직 연결 요청이 없어요. 포스에 플러그인을 깔고 켜 두면 1분 안에 여기에 떠요 (새로 보기)</div>';
+      '</div>';
+  else if (!pr.length)
+    h += '<div class="small muted">아직 연결 요청이 없어요. 포스를 켜 두면 1~2분 안에 여기에 떠요 (새로 보기)</div>';
+  h +=
+    '<div class="connin"><button class="btn sm ghost' +
+    (S.plugCut ? ' bad' : '') +
+    '" data-act="plugcut">' +
+    (S.plugCut ? '정말 처음부터 (연결·요청 모두 지움)' : '처음부터 다시') +
+    '</button></div>';
   h += '</div>';
   /* 비교 */
   var c = p.cmp;
@@ -204,47 +204,6 @@ export function plugActs(a, b) {
     load(true);
     return true;
   }
-  if (a === 'plugcopy') {
-    var v = S.plugKey || '';
-    try {
-      navigator.clipboard.writeText(v).then(
-        function () {
-          toast('열쇠를 복사했어요');
-        },
-        function () {
-          toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
-        },
-      );
-    } catch {
-      toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
-    }
-    return true;
-  }
-  if (a === 'plugkey') {
-    if ((S.plug || {}).key && !S.plugNew) {
-      S.plugNew = true;
-      render();
-      return true;
-    }
-    S.plugNew = false;
-    fns
-      .httpsCallable('stockPlug')({ act: 'key' })
-      .then(
-        function (r) {
-          var kk = (r.data || {}).key;
-          if (typeof kk !== 'string' || kk.length < 20) {
-            toast('서버가 아직 예전 버전이에요. 함수 배포 뒤 다시 눌러 주세요');
-            return load();
-          }
-          S.plugKey = kk;
-          load();
-        },
-        function (e) {
-          toast(e.message || '만들지 못했어요');
-        },
-      );
-    return true;
-  }
   if (a === 'plugcut' && !S.plugCut) {
     S.plugCut = true;
     render();
@@ -252,7 +211,7 @@ export function plugActs(a, b) {
   }
   if (a === 'plugok' || a === 'plugno' || a === 'plugcut') {
     S.plugCut = false;
-    var act = a === 'plugok' ? 'approve' : a === 'plugno' ? 'reject' : 'unlink';
+    var act = a === 'plugok' ? 'approve' : a === 'plugno' ? 'reject' : 'reset';
     fns
       .httpsCallable('stockPlug', { timeout: 130000 })({ act: act })
       .then(
@@ -262,7 +221,7 @@ export function plugActs(a, b) {
               ? '승인했어요. 1분 안에 재고가 들어와요'
               : act === 'reject'
                 ? '연결 요청을 거절했어요'
-                : '연결을 끊었어요 (STOCK 재고는 시트로)',
+                : '처음부터 다시 시작해요 (STOCK 재고는 시트로) · 포스를 껐다 켜면 연결 요청이 와요',
           );
           load();
         },
