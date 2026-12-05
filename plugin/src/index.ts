@@ -2,13 +2,14 @@
    하는 일: 포스의 상품·재고 목록을 소담 앱 서버로 보내요 (읽기만 · 포스 데이터는 바꾸지 않아요)
    - 켜질 때 한 번, 결제·취소·주문 완료·상품 변경이 생기면 30초 모았다가, 그리고 10분마다
    - 호출 제한(1분 100번·30분 200번)을 넘지 않게 최소 45초 간격 · 재고가 그대로면 10분에 한 번만
-   - 연결 열쇠: 처음 켜질 때 스스로 만들어 포스 안(secureStore)에 둬요 (코드에 넣지 않아요)
-     → 처음엔 서버가 '연결 요청'으로만 받고(202), 소담 앱 관리자가 승인하면 그때부터 재고를 받아요 */
+   - 연결 열쇠 (코드에 넣지 않아요):
+     ① 포스 → 설정 → 기타설정 → 서비스 연동 → 소담상회 서울숲a(스톡) → 설정 탭 '소담 연결 열쇠' (소담 앱 관리자 화면에서 만든 열쇠)
+     ② 칸이 비어 있으면 스스로 만든 열쇠(secureStore) → 서버엔 '연결 요청'(202) → 소담 앱에서 승인 */
 import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-sdk';
 import { toItems, sig } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.4';
+const VER = '1.0.5';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
@@ -78,6 +79,16 @@ function newKey() {
   return b; /* 32자, 192비트 */
 }
 async function loadKey() {
+  try {
+    const v = await posPluginSdk.setting.getValues<{ key?: string }>();
+    const k = String((v && v.key) || '').trim();
+    if (k) {
+      key = k;
+      return;
+    }
+  } catch (e) {
+    log('설정을 읽지 못했어요', e);
+  }
   try {
     key = String((await posPluginSdk.secureStore.get('sodamKey')) || '').trim();
     if (!key) {
@@ -155,6 +166,26 @@ async function push(force: boolean) {
 }
 
 async function main() {
+  /* 1.0.0 에서 포스가 실제로 실행한 것(설정 칸)을 맨 먼저 */
+  try {
+    await posPluginSdk.setting.setInputs([
+      {
+        id: 'key',
+        label: '소담 연결 열쇠',
+        type: 'password',
+        required: false,
+        default: '',
+        placeholder: '소담 앱 관리자 → 데이터 연동 → 포스 플러그인 재고 → 열쇠 만들기',
+      },
+    ]);
+    posPluginSdk.setting.on('change', async () => {
+      await loadKey();
+      pop('success', 'keyset', '열쇠를 받았어요 · 바로 보내 볼게요');
+      push(true);
+    });
+  } catch (e) {
+    log('설정 칸을 만들지 못했어요', e);
+  }
   pop('success', 'boot', '플러그인 ' + VER + ' 켜졌어요');
   try {
     mid = String((await posPluginSdk.merchant.getMerchant()).id || '');

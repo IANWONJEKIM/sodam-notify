@@ -1255,6 +1255,14 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
   const d = req.data || {},
     act = String(d.act || 'info');
   const cfgRef = db.doc(dataPath('pos/cfg'));
+  if (act === 'key') {
+    /* 포스 설정 칸에 붙여 넣을 열쇠 · 원문은 한 번만 돌려주고 지문만 남김 */
+    const key = randomBytes(24).toString('base64url');
+    const h = keyHash(key);
+    await db.doc(dataPath('secrets/stockpush')).set({ h, at: Date.now(), by: req.auth.uid });
+    await cfgRef.set({ stockKey: { fp: fpOf(h), at: Date.now(), manual: true } }, { merge: true });
+    return { key };
+  }
   if (act === 'approve' || act === 'reject') {
     const pr = db.doc(dataPath('secrets/stockpair'));
     const p = (await pr.get()).data();

@@ -127,7 +127,20 @@ export function plugHTML() {
       '" data-act="plugcut">' +
       (S.plugCut ? '정말 끊기' : '연결 끊기') +
       '</button></div>';
-  else if (!pr)
+  if (S.plugKey)
+    h +=
+      '<div class="connem"><code>' +
+      esc(S.plugKey) +
+      '</code><button class="btn sm" data-act="plugcopy">복사</button></div>' +
+      '<p class="small bad" style="margin:0">포스 → 설정 → 기타설정 → 서비스 연동 → 소담상회 서울숲a(스톡) → 설정 탭 「소담 연결 열쇠」에 붙여 넣어요. 이 화면을 닫으면 다시 볼 수 없어요 (메신저·채팅엔 올리지 마세요)</p>';
+  else
+    h +=
+      '<div class="connin"><button class="btn sm ghost' +
+      (k && S.plugNew ? ' bad' : '') +
+      '" data-act="plugkey">' +
+      (k && S.plugNew ? '정말 새 열쇠 만들기 (지금 연결 끊김)' : '포스 설정 칸용 열쇠 만들기') +
+      '</button></div>';
+  if (!k && !pr && !S.plugKey)
     h +=
       '<div class="small muted">아직 연결 요청이 없어요. 포스에 플러그인을 깔고 켜 두면 1분 안에 여기에 떠요 (새로 보기)</div>';
   h += '</div>';
@@ -189,6 +202,42 @@ export function plugHTML() {
 export function plugActs(a, b) {
   if (a === 'plugre') {
     load(true);
+    return true;
+  }
+  if (a === 'plugcopy') {
+    var v = S.plugKey || '';
+    try {
+      navigator.clipboard.writeText(v).then(
+        function () {
+          toast('열쇠를 복사했어요');
+        },
+        function () {
+          toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
+        },
+      );
+    } catch {
+      toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
+    }
+    return true;
+  }
+  if (a === 'plugkey') {
+    if ((S.plug || {}).key && !S.plugNew) {
+      S.plugNew = true;
+      render();
+      return true;
+    }
+    S.plugNew = false;
+    fns
+      .httpsCallable('stockPlug')({ act: 'key' })
+      .then(
+        function (r) {
+          S.plugKey = (r.data || {}).key || '';
+          load();
+        },
+        function (e) {
+          toast(e.message || '만들지 못했어요');
+        },
+      );
     return true;
   }
   if (a === 'plugcut' && !S.plugCut) {
