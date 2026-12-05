@@ -8,7 +8,7 @@ import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-
 import { toItems, sig } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.6';
+const VER = '1.0.7';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
@@ -127,17 +127,17 @@ async function push(force: boolean) {
       ],
       { timeoutMs: 20000 },
     );
-    if (r.code >= 200 && r.code < 300) {
-      lastSig = s;
-      log('보냄', items.length);
-      pop('success', 'sent', '소담 앱에 재고를 보냈어요 (' + items.length + '개)');
-    } else if (r.code === 202) {
+    if (r.code === 202) {
+      /* 202 = 아직 승인 전 (2xx 라서 성공보다 먼저 봐요) */
       log('소담 앱 관리자 승인을 기다려요');
       pop('warn', 'pair', '소담 앱 관리자 화면에서 연결을 승인해 주세요');
       lastSig = '';
       setTimeout(() => push(true), RETRY);
-    }
-    else {
+    } else if (r.code >= 200 && r.code < 300) {
+      lastSig = s;
+      log('보냄', items.length);
+      pop('success', 'sent', '소담 앱에 재고를 보냈어요 (' + items.length + '개)');
+    } else {
       log('서버 응답', r.code, String(r.body || '').slice(0, 200));
       pop('error', 'code' + r.code, '서버 응답 ' + r.code + ' ' + String(r.body || '').slice(0, 60));
     }
