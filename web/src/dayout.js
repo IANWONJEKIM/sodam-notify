@@ -38,7 +38,7 @@ export function dayoutHTML() {
     c = x.c,
     h =
       '<div class="card conncard" id="dayadm"><h3>📤 일별 매출 시트로 보내기 <span class="small muted">10분마다 자동</span></h3>' +
-      '<p class="small muted" style="margin:0">한 줄에 하루: <b>날짜 · 소담상회 결제 건수 · 소담상회 할인 포함 매출 · 소담이츠 결제 건수 · 소담이츠 매출</b> (BOARD 와 같은 값). 시트에 「일별 매출」 탭을 만들어 A~E 칸에만 써요.</p>';
+      '<p class="small muted" style="margin:0">한 줄에 하루: <b>날짜 · 소담상회 결제 건수 · 소담상회 할인 포함 매출 · 소담이츠 결제 건수 · 소담이츠 매출</b> (BOARD 와 같은 값 · 상회 매출은 할인 전 금액). 머리글에 <b>날짜·결제건수·매출</b> 칸이 있는 탭(예: 매출 기입)이 있으면 그 양식대로 날짜 줄을 찾아 숫자 칸만 채우고(오늘까지), 없으면 「일별 매출」 탭을 만들어 써요.</p>';
   if (!S.dayout) return h + '<p class="small muted" style="margin:0">불러오는 중…</p></div>';
   if (c) {
     h +=
@@ -48,7 +48,9 @@ export function dayoutHTML() {
       esc(c.title || '시트') +
       '</b><span class="small muted">「' +
       esc(c.tab || '일별 매출') +
-      '」 탭</span></div><div class="connst small">' +
+      '」 탭' +
+      (c.form ? ' · 양식에 맞춰' : '') +
+      '</span></div><div class="connst small">' +
       (c.err
         ? '<span class="bad">⚠ ' + esc(c.err) + '</span>'
         : '<span class="ok">✓ ' + esc(when(c.runAt)) + ' 씀 · ' + (c.n || 0) + '일</span>') +

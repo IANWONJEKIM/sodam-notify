@@ -55,3 +55,77 @@ export function patchRows(rows, sang, eats, days) {
     .sort()
     .map((d) => M[d]);
 }
+
+/* ── 양식 탭 (원제님 2026-12-05: '매출 기입' 탭 양식에 맞춰) ──
+   머리글 줄에 날짜 · (상회 결제건수) · (상회 매출) · (이츠 결제건수) · (이츠 매출) 칸이 있는 탭을 찾아,
+   날짜 칸이 있는 줄마다 그 날 숫자만 채워요 (날짜·요일 등 다른 칸·오늘 뒤 날짜 줄은 건드리지 않아요) */
+const norm = (s) => String(s == null ? '' : s).replace(/\s/g, '');
+export function formCols(h) {
+  const H = (h || []).map(norm),
+    f = (re1, re2) => H.findIndex((x) => re1.test(x) && re2.test(x));
+  const c = {
+    date: H.indexOf('날짜'),
+    sc: f(/상회/, /건수/),
+    ss: f(/상회/, /매출/),
+    ec: f(/이츠/, /건수/),
+    es: f(/이츠/, /매출/),
+  };
+  return Object.keys(c).every((k) => c[k] >= 0) ? c : null;
+}
+/* 여러 탭의 첫 3줄 → 양식 탭 {tab, hr(머리글 줄 번호, 1부터), cols} 또는 null */
+export function findForm(tabs) {
+  for (const t of tabs || []) {
+    for (let i = 0; i < Math.min(3, (t.rows || []).length); i++) {
+      const cols = formCols(t.rows[i]);
+      if (cols) return { tab: t.title, hr: i + 1, cols };
+    }
+  }
+  return null;
+}
+function day(v) {
+  const m = String(v == null ? '' : v).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? m[1] + '-' + (+m[2] < 10 ? '0' : '') + +m[2] + '-' + (+m[3] < 10 ? '0' : '') + +m[3] : '';
+}
+export function colName(i) {
+  let s = '';
+  for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s;
+  return s;
+}
+/* below: 머리글 아래 줄들(지금 시트 값) · rows: dayoutRows 줄 · to: 오늘
+   → [{range, values}] · 날짜가 오늘까지인 줄이 이어진 덩어리마다 네 칸(상회 건수·매출, 이츠 건수·매출)
+   날짜 없는 줄·오늘 뒤 줄은 아예 쓰지 않아요 (그 줄의 글·수식을 지키려고) */
+export function formWrites(f, below, rows, to) {
+  const M = {};
+  (rows || []).forEach((r) => (M[r[0]] = r));
+  const c = f.cols,
+    pick = [
+      ['sc', 1],
+      ['ss', 2],
+      ['ec', 3],
+      ['es', 4],
+    ];
+  const out = [];
+  let run = null;
+  const flush = function () {
+    if (!run) return;
+    pick.forEach(function (p) {
+      const L = colName(c[p[0]]);
+      out.push({
+        range: L + run.a + ':' + L + run.b,
+        values: run.ds.map((d) => [M[d] ? M[d][p[1]] : 0]),
+      });
+    });
+    run = null;
+  };
+  (below || []).forEach(function (r, i) {
+    const d = day(r && r[c.date]),
+      row = f.hr + 1 + i;
+    if (d && d <= to) {
+      if (!run) run = { a: row, b: row, ds: [] };
+      run.b = row;
+      run.ds.push(d);
+    } else flush();
+  });
+  flush();
+  return out;
+}

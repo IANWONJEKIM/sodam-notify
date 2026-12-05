@@ -1,6 +1,16 @@
 /* 📤 일별 매출 → 구글 시트 규칙 (원제님 2026-12-05) */
 import { describe, it, expect } from 'vitest';
-import { dayoutRows, patchRows, writeOk, NO_WRITE, DAYOUT_HEAD } from '../functions/dayoutrules.js';
+import {
+  dayoutRows,
+  patchRows,
+  writeOk,
+  NO_WRITE,
+  DAYOUT_HEAD,
+  formCols,
+  findForm,
+  formWrites,
+  colName,
+} from '../functions/dayoutrules.js';
 
 const sang = {
   '2026-12-01': { orders: 3, sales: 90000, disc: 1000, gross: 91000 },
@@ -36,5 +46,39 @@ describe('일별 매출 시트', () => {
     ).toBe(false);
     expect(writeOk('abcdefghijklmnopqrstuvwxyz123', [])).toBe(true);
     expect(writeOk('짧음', [])).toBe(false);
+  });
+  /* 원제님 시트 '매출 기입' 탭 모양 그대로 */
+  const HEAD = ['날짜', '요일', '소담상회 결제건수', '소담상회 매출(할인제외)', '소담이츠 결제건수', '소담이츠 매출'];
+  it('양식 머리글 찾기 (띄어쓰기·괄호 상관없이)', () => {
+    expect(formCols(HEAD)).toEqual({ date: 0, sc: 2, ss: 3, ec: 4, es: 5 });
+    expect(formCols(['날짜', '매출'])).toBe(null);
+    const f = findForm([
+      { title: '메모', rows: [['아무거나']] },
+      { title: '매출 기입', rows: [HEAD, ['2026-12-01', '화']] },
+    ]);
+    expect(f).toEqual({ tab: '매출 기입', hr: 1, cols: { date: 0, sc: 2, ss: 3, ec: 4, es: 5 } });
+    expect(colName(0)).toBe('A');
+    expect(colName(25)).toBe('Z');
+    expect(colName(26)).toBe('AA');
+  });
+  it('양식에 쓰기: 오늘까지 날짜 줄만 · 날짜 없는 줄·오늘 뒤 줄은 안 써요 · 월요일 빠진 줄도 날짜로 맞춰요', () => {
+    const f = { tab: '매출 기입', hr: 1, cols: { date: 0, sc: 2, ss: 3, ec: 4, es: 5 } };
+    const below = [
+      ['2026-12-01', '화', '10', '364400'],
+      ['2026-12-02', '수'],
+      ['', '', '메모 줄'],
+      ['2026-12-04', '금'],
+      ['2026-12-05', '토'],
+    ];
+    const rows = [
+      ['2026-12-01', 10, 364400, 7, 109000],
+      ['2026-12-02', 7, 165200, 10, 80500],
+      ['2026-12-04', 13, 286300, 4, 36000],
+    ];
+    const w = formWrites(f, below, rows, '2026-12-04');
+    expect(w.map((x) => x.range)).toEqual(['C2:C3', 'D2:D3', 'E2:E3', 'F2:F3', 'C5:C5', 'D5:D5', 'E5:E5', 'F5:F5']);
+    expect(w[1].values).toEqual([[364400], [165200]]);
+    expect(w[7].values).toEqual([[36000]]);
+    expect(formWrites(f, below, rows, '2026-11-30')).toEqual([]);
   });
 });

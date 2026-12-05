@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath, SOURCES } from './sheets.js';
 import { sheetIdOf } from './sheetparse.js';
-import { DAYOUT_TAB, DAYOUT_HEAD, writeOk, dayoutRows, patchRows } from './dayoutrules.js';
+import { DAYOUT_TAB, DAYOUT_HEAD, writeOk, dayoutRows, patchRows, findForm, formWrites } from './dayoutrules.js';
 
 const db = () => getFirestore();
 const dref = (p) => db().doc(dataPath(p));
@@ -70,6 +70,35 @@ async function writeTable(id, tab, rows) {
     data: {},
   });
 }
+/* 양식 탭 찾기: 탭마다 첫 3줄을 한 번에 읽어 날짜·결제건수·매출 머리글이 있는 탭 (원제님 '매출 기입') */
+async function detectForm(id) {
+  const m = await req({ url: BASE + id + '?fields=properties.title,sheets.properties.title' });
+  const titles = (m.sheets || []).map((x) => x.properties.title).filter((t) => t !== DAYOUT_TAB);
+  if (!titles.length) return { title: (m.properties && m.properties.title) || '', form: null };
+  const qs = titles
+    .slice(0, 20)
+    .map((t) => 'ranges=' + encodeURIComponent(q(t) + '!A1:Z3'))
+    .join('&');
+  const v = await req({ url: BASE + id + '/values:batchGet?' + qs });
+  const tabs = (v.valueRanges || []).map((r, i) => ({ title: titles[i], rows: r.values || [] }));
+  return { title: (m.properties && m.properties.title) || '', form: findForm(tabs) };
+}
+/* 양식 탭에 쓰기: 머리글 아래를 읽고 날짜 줄마다 네 칸만 */
+async function writeForm(id, f, rows, to) {
+  const v = await req({
+    url: BASE + id + '/values/' + encodeURIComponent(q(f.tab) + '!A' + (f.hr + 1) + ':Z' + (f.hr + 3000)),
+  });
+  const data = formWrites(f, v.values || [], rows, to).map((x) => ({
+    range: q(f.tab) + '!' + x.range,
+    values: x.values,
+  }));
+  if (!data.length) return;
+  await req({
+    url: BASE + id + '/values:batchUpdate',
+    method: 'POST',
+    data: { valueInputOption: 'USER_ENTERED', data },
+  });
+}
 async function ensureTab(id) {
   const m = await req({ url: BASE + id + '?fields=properties.title,sheets.properties.title' });
   const tabs = (m.sheets || []).map((s) => s.properties.title);
@@ -98,12 +127,26 @@ async function runOnce(c, now, full) {
       days,
     );
   }
-  await writeTable(c.sheetId, DAYOUT_TAB, rows);
-  return rows;
+  /* 양식 탭: 처음부터 다시 맞출 때(하루 한 번·연결·지금 쓰기)마다 다시 찾아요 */
+  let form = c.form || null;
+  if (full || c.form === undefined) form = (await detectForm(c.sheetId)).form;
+  if (form) await writeForm(c.sheetId, form, rows, to);
+  else {
+    await ensureTab(c.sheetId);
+    await writeTable(c.sheetId, DAYOUT_TAB, rows);
+  }
+  return { rows, form };
 }
-async function saveRun(ref, rows, now, full) {
+async function saveRun(ref, r, now, full) {
   /* Firestore 는 배열 속 배열을 못 담아서 줄마다 JSON 글로 */
-  const o = { rows: rows.map((r) => JSON.stringify(r)), runAt: now, n: rows.length, err: '' };
+  const o = {
+    rows: r.rows.map((x) => JSON.stringify(x)),
+    runAt: now,
+    n: r.rows.length,
+    err: '',
+    form: r.form || null,
+    tab: r.form ? r.form.tab : DAYOUT_TAB,
+  };
   if (full) o.full = kstDay(now);
   await ref.set(o, { merge: true });
 }
@@ -135,11 +178,11 @@ export async function dayoutAct(d, by, now, email) {
     if (!writeOk(id, await srcIds()))
       return { err: '데이터 연동에서 읽어 오는 시트(원본)에는 쓸 수 없어요. 새 시트를 만들어 주세요.' };
     try {
-      const title = await ensureTab(id);
-      const c = { sheetId: id, title, tab: DAYOUT_TAB, by, at: now };
-      const rows = await runOnce(c, now, true);
+      const m = await detectForm(id);
+      const c = { sheetId: id, title: m.title, tab: m.form ? m.form.tab : DAYOUT_TAB, form: m.form, by, at: now };
+      const r = await runOnce(c, now, true);
       await ref.set(Object.assign(c, { off: false }));
-      await saveRun(ref, rows, now, true);
+      await saveRun(ref, r, now, true);
     } catch (e) {
       return { err: niceErr(e) };
     }
@@ -163,6 +206,15 @@ export async function dayoutAct(d, by, now, email) {
   const c = (await ref.get()).data() || null;
   return {
     email,
-    c: c && { sheetId: c.sheetId, title: c.title, tab: c.tab, at: c.at, runAt: c.runAt, n: c.n, err: c.err },
+    c: c && {
+      sheetId: c.sheetId,
+      title: c.title,
+      tab: c.tab,
+      form: !!c.form,
+      at: c.at,
+      runAt: c.runAt,
+      n: c.n,
+      err: c.err,
+    },
   };
 }
