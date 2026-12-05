@@ -8,7 +8,7 @@ import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-
 import { toItems, sig } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.3';
+const VER = '1.0.4';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
