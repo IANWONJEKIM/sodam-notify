@@ -8,7 +8,22 @@ import { logger } from 'firebase-functions/v2';
 import { randomBytes } from 'crypto';
 import nodemailer from 'nodemailer';
 import { dataPath, sheetValues } from './sheets.js';
-import { sheetOk, pinHash, pinOk, OPEN_MS, TRY_MAX, TRY_WIN, mailCheck, mailOk } from './settlerules.js';
+import {
+  sheetOk,
+  pinHash,
+  pinOk,
+  OPEN_MS,
+  TRY_MAX,
+  TRY_WIN,
+  mailCheck,
+  mailOk,
+  RT_ID,
+  RT_LINES,
+  RT_ORD,
+  SETTLE_CUT,
+  mixRT,
+  settleCmp,
+} from './settlerules.js';
 
 const db = () => getFirestore();
 /* index.js 의 setGlobalOptions 보다 먼저 읽혀서 지역을 직접 적어요 */
@@ -109,11 +124,69 @@ export const settleSheet = onCall({ ...R, timeoutSeconds: 60, memory: '512MiB' }
     range = String((req.data || {}).range || '');
   if (!sheetOk(id, range)) throw new HttpsError('invalid-argument', '읽을 수 없는 시트예요');
   try {
-    return { payload: { values: await sheetValues(id, range) } };
+    const v = await sheetValues(id, range);
+    /* 실시간 매출: 출처가 API 면 SETTLE_CUT 부터는 토스플레이스 API 주문으로 (원제님 2026-12-05) */
+    if (id === RT_ID && (await settleSrcOf()) === 'api')
+      return { payload: { values: mixRT(range, v, await apiOrders(SETTLE_CUT), SETTLE_CUT) }, src: 'api' };
+    return { payload: { values: v } };
   } catch (e) {
     logger.warn('정산 시트 읽기 실패', { id, range, e: String(e) });
     throw new HttpsError('unavailable', '시트를 읽지 못했어요');
   }
+});
+
+/* ── 정산 매출 출처 (pos/cfg.settle: 'sheet' | 'api') ── */
+const cfgRef = () => db().doc(dataPath('pos/cfg'));
+async function settleSrcOf() {
+  return ((await cfgRef().get()).data() || {}).settle === 'api' ? 'api' : 'sheet';
+}
+/* 소담상회 API 주문 (from 영업일부터) → [{row, lines}] (시트와 같은 칸 모양 · 서버가 저장할 때 만듦) */
+async function apiOrders(from, to) {
+  let q = db().collection(dataPath('pos/sang/orders')).where('d', '>=', from);
+  if (to) q = q.where('d', '<=', to);
+  const s = await q.get();
+  const out = [];
+  s.forEach(function (doc) {
+    try {
+      const x = JSON.parse(doc.data().j);
+      if (x && Array.isArray(x.row)) out.push({ row: x.row, lines: x.lines || [] });
+    } catch {
+      /* 깨진 줄은 건너뜀 */
+    }
+  });
+  return out;
+}
+const kstDay = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+/* 관리자: 출처 보기·바꾸기 + 시트 vs API 비교(SETTLE_CUT ~ 어제, 정산 계산 그대로) */
+export const settleSrc = onCall({ ...R, timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  await needAdmin(req);
+  const d = req.data || {};
+  if (d.act === 'set') {
+    const src = d.src === 'api' ? 'api' : 'sheet';
+    await cfgRef().set({ settle: src, settleAt: Date.now(), settleBy: req.auth.uid }, { merge: true });
+    return { ok: true, src };
+  }
+  const to = kstDay(Date.now() - 864e5);
+  const out = { src: await settleSrcOf(), cut: SETTLE_CUT, to };
+  if (to < SETTLE_CUT) return out;
+  try {
+    const [L, O, api] = await Promise.all([
+      sheetValues(RT_ID, RT_LINES),
+      sheetValues(RT_ID, RT_ORD),
+      apiOrders(SETTLE_CUT, to),
+    ]);
+    const aL = [],
+      aO = [];
+    api.forEach(function (x) {
+      aO.push(x.row.slice(0, 9));
+      x.lines.forEach((l) => aL.push(l.slice(0, 10)));
+    });
+    out.cmp = settleCmp(L, O, aL, aO, SETTLE_CUT, to);
+  } catch (e) {
+    logger.warn('정산 비교 실패', { e: String(e) });
+    out.err = '비교하지 못했어요 · ' + String((e && e.message) || e).slice(0, 120);
+  }
+  return out;
 });
 
 async function transport() {

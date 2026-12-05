@@ -8,7 +8,156 @@ import { render } from './ui/render.js';
 
 var ON = false,
   META = { pin: null, mail: null },
-  BUSY = '';
+  BUSY = '',
+  SRC = null /* 정산 매출 출처 + 시트 vs API 비교 (settleSrc) */,
+  SRCL = false,
+  SURE = false;
+/* 정산 매출 출처 (원제님 2026-12-05): 12월부터 토스플레이스 API · 바꾸기 전에 정산 계산 그대로 시트와 비교 */
+function loadSrc(say) {
+  if (SRCL) return;
+  SRCL = true;
+  fns
+    .httpsCallable('settleSrc', { timeout: 130000 })({ act: 'info' })
+    .then(
+      function (r) {
+        SRC = r.data || {};
+        if (say) toast('새로 비교했어요');
+      },
+      function (e) {
+        SRC = { err: (e && e.message) || '불러오지 못했어요' };
+      },
+    )
+    .then(function () {
+      SRCL = false;
+      if (S.tab === 'admin') render();
+    });
+}
+function won(n) {
+  return Math.round(n || 0).toLocaleString('ko-KR');
+}
+function md(d) {
+  return +d.slice(5, 7) + '/' + +d.slice(8);
+}
+function srcHTML() {
+  if (!SRC && !SRCL) loadSrc();
+  var x = SRC || {},
+    api = x.src === 'api',
+    c = x.cmp,
+    h =
+      '<div class="card" id="stsrc"><h3>📊 정산 매출 출처 <button class="btn sm ghost" data-act="stsre" style="margin-left:auto"' +
+      (SRCL ? ' disabled' : '') +
+      '>' +
+      (SRCL ? '비교하는 중…' : '새로 비교') +
+      '</button></h3>' +
+      '<p class="small muted" style="margin:0">정산의 \'실시간 매출 불러오기\'가 읽는 곳이에요. API 로 바꾸면 <b>' +
+      (x.cut ? md(x.cut) : '12/1') +
+      "부터</b>는 토스플레이스 API 주문, 그 전은 지금처럼 매출 시트예요. 바꾼 뒤엔 정산 화면에서 '실시간 매출 불러오기'를 다시 눌러 주세요.</p>";
+  if (x.err) h += '<p class="small bad" style="margin:0">⚠ ' + esc(x.err) + '</p>';
+  if (!SRC) return h + '<p class="small muted" style="margin:0">불러오는 중…</p></div>';
+  /* 비교 */
+  if (c) {
+    h +=
+      '<p class="small" style="margin:0"><b>시트 vs API</b> ' +
+      md(c.from) +
+      ' ~ ' +
+      md(c.to) +
+      ' · 정산 계산 그대로(판매·0원, 상품 줄마다 수량·정가·실판매금액·카테고리) · ' +
+      (c.ok
+        ? '<span class="ok">✓ 모두 같아요 (상품 줄 ' + c.same + ')</span>'
+        : '<span class="ok">같음 ' +
+          c.same +
+          '</span> · <span class="' +
+          (c.diff ? 'bad' : 'muted') +
+          '">다름 ' +
+          c.diff +
+          '</span> · <span class="' +
+          (c.onlySheet ? 'bad' : 'muted') +
+          '">시트에만 ' +
+          c.onlySheet +
+          '</span> · <span class="' +
+          (c.onlyApi ? 'bad' : 'muted') +
+          '">API 에만 ' +
+          c.onlyApi +
+          '</span>') +
+      '</p>';
+    var ds = Object.keys(c.days || {}).sort();
+    if (ds.length)
+      h +=
+        '<div class="stsday">' +
+        ds
+          .map(function (d) {
+            var t = c.days[d],
+              same = t.s.net === t.a.net && t.s.g === t.a.g && t.s.q === t.a.q;
+            return (
+              '<div class="small"><span class="nm">' +
+              md(d) +
+              '</span><span>시트 ' +
+              won(t.s.net) +
+              '</span><span>API ' +
+              won(t.a.net) +
+              '</span><span class="' +
+              (same ? 'ok' : 'bad') +
+              '">' +
+              (same ? '✓' : '차이 ' + won(t.a.net - t.s.net)) +
+              '</span></div>'
+            );
+          })
+          .join('') +
+        '</div><p class="small muted" style="margin:0">금액 = 실판매금액 합 (정가 − 할인)</p>';
+    if (c.ex && c.ex.length)
+      h +=
+        '<div class="stsex">' +
+        c.ex
+          .map(function (e) {
+            var w =
+              e.k === 'diff'
+                ? '시트 ' +
+                  e.s[0] +
+                  '개·' +
+                  won(e.s[2]) +
+                  ' / API ' +
+                  e.a[0] +
+                  '개·' +
+                  won(e.a[2]) +
+                  (e.s[3] !== e.a[3] ? ' · 카테고리 ' + esc(e.s[3]) + '→' + esc(e.a[3]) : '')
+                : e.k === 'sheet'
+                  ? '시트에만 · ' + e.s[0] + '개·' + won(e.s[2])
+                  : 'API 에만 · ' + e.a[0] + '개·' + won(e.a[2]);
+            return (
+              '<div class="small"><span class="muted">' +
+              md(e.d) +
+              '</span> ' +
+              esc(e.n) +
+              ' <span class="bad">' +
+              w +
+              '</span></div>'
+            );
+          })
+          .join('') +
+        '</div>';
+  } else if (!x.err)
+    h +=
+      '<p class="small muted" style="margin:0">비교할 날이 아직 없어요 (' +
+      (x.cut ? md(x.cut) : '') +
+      '부터 어제까지)</p>';
+  h +=
+    '<div class="chips"><button class="chip" data-act="stsrc" data-v="sheet" aria-pressed="' +
+    !api +
+    '">구글 시트</button><button class="chip' +
+    (SURE ? ' bad' : '') +
+    '" data-act="stsrc" data-v="api" aria-pressed="' +
+    api +
+    '">' +
+    (SURE
+      ? c && c.ok
+        ? '한 번 더 누르면 API 로'
+        : c
+          ? '다른 줄이 있어요 · 그래도 API 로'
+          : '비교를 못 했어요 · 그래도 API 로'
+      : 'API (' + (x.cut ? md(x.cut) : '12/1') + '부터)') +
+    '</button></div></div>';
+  return h;
+}
 function start() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
@@ -39,6 +188,7 @@ function settleAdminHTML() {
     m = META.mail;
   return (
     '<div class="page">' +
+    srcHTML() +
     '<div class="card"><h3>💰 정산 PIN</h3><p class="small muted" style="margin:0">BOARD → 정산은 이 PIN 4자리를 아는 사람만 열 수 있어요(한 번 열면 12시간). ' +
     (p && p.set
       ? '지금 PIN 이 정해져 있어요 · ' + when(p.at) + ' 바꿈. 바꾸면 열려 있던 사람도 다시 넣어야 해요.'
@@ -100,9 +250,39 @@ function call(name, data, k, okMsg) {
     });
 }
 document.addEventListener('click', function (ev) {
-  var b = ev.target.closest && ev.target.closest('[data-act="sppin"],[data-act="smsave"],[data-act="smdel"]');
+  var b =
+    ev.target.closest &&
+    ev.target.closest(
+      '[data-act="sppin"],[data-act="smsave"],[data-act="smdel"],[data-act="stsre"],[data-act="stsrc"]',
+    );
   if (!b || !isAdmin()) return;
   var a = b.getAttribute('data-act');
+  if (a === 'stsre') return loadSrc(true);
+  if (a === 'stsrc') {
+    var sv = b.getAttribute('data-v');
+    if (sv === ((SRC && SRC.src) || 'sheet')) return;
+    if (sv === 'api' && !SURE) {
+      SURE = true;
+      return render();
+    }
+    SURE = false;
+    return fns
+      .httpsCallable('settleSrc', { timeout: 70000 })({ act: 'set', src: sv })
+      .then(
+        function () {
+          toast(
+            sv === 'api'
+              ? '정산 매출을 API 로 바꿨어요 · 정산에서 실시간 매출 불러오기를 다시 눌러 주세요'
+              : '정산 매출을 시트로 되돌렸어요',
+          );
+          SRC = Object.assign({}, SRC, { src: sv });
+          render();
+        },
+        function (e) {
+          toast('바꾸지 못했어요 · ' + ((e && e.message) || ''));
+        },
+      );
+  }
   if (a === 'sppin') {
     var e = document.getElementById('sp-new'),
       v = e ? e.value.trim() : '';

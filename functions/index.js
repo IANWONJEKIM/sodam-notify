@@ -45,7 +45,7 @@ import { rosterHtml } from './rosterpage.js';
 import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
-export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail } from './settle.js';
+export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail, settleSrc } from './settle.js';
 import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';

@@ -55,3 +55,112 @@ export function mailCheck(a) {
   if (size > 8 * 1024 * 1024) return '첨부 파일이 너무 커요(8MB까지)';
   return '';
 }
+
+/* ── 정산 매출: 12월부터 토스플레이스 API (원제님 2026-12-05) ──
+   정산 화면은 그대로 '실시간 매출 시트'의 '주문상품'·'주문' 줄을 받아요. 출처가 API 면 서버가
+   SETTLE_CUT 전 날은 시트 줄, 그날부터는 API 로 받은 주문(pos/sang/orders, 시트와 같은 칸 모양)을 넘겨줘요. */
+export const RT_ID = '1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY';
+export const RT_LINES = "'주문상품'!A2:J";
+export const RT_ORD = "'주문'!A2:I";
+export const SETTLE_CUT = '2026-12-01';
+const pad2 = (n) => (n < 10 ? '0' : '') + n;
+/* '2026. 12. 1' · '2026-12-01' · '2026-12-01 13:24' → '2026-12-01' (정산 화면 rtDay 와 같음) */
+export function cellDay(v) {
+  const m = String(v == null ? '' : v).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]) : '';
+}
+/* 시트 줄(자르기 전) + API 주문 [{row, lines}] → 정산 화면에 넘길 줄 */
+export function mixRT(range, sheetRows, api, cut) {
+  const keep = (sheetRows || []).filter((r) => !(r && cellDay(r[1]) >= cut));
+  const add = [];
+  (api || []).forEach(function (x) {
+    if (range === RT_ORD) add.push(x.row.slice(0, 9));
+    else (x.lines || []).forEach((l) => add.push(l.slice(0, 10)));
+  });
+  return keep.concat(add);
+}
+function nc(x) {
+  const v = Number(String(x == null ? '' : x).replace(/[,\s원]/g, ''));
+  return isFinite(v) ? v : 0;
+}
+/* 정산 화면 loadRT 와 같은 계산 (판매·0원만 · 실판매금액 = 정가 − 상품 할인 − 주문 할인 나눈 몫(올림)) */
+export function settleOut(L, O) {
+  const od = {};
+  if (O) O.forEach((r) => r && r[0] && (od[r[0]] = nc(r[8])));
+  const by = {};
+  (L || []).forEach(function (r) {
+    if (!r || !r[0]) return;
+    const k = String(r[3] || '').trim();
+    if (k !== '판매' && k !== '0원') return;
+    (by[r[0]] || (by[r[0]] = [])).push(r);
+  });
+  const out = [];
+  Object.keys(by).forEach(function (id) {
+    const ls = by[id];
+    let tot = 0,
+      idis = 0;
+    ls.forEach(function (r) {
+      tot += nc(r[8]);
+      idis += nc(r[9]);
+    });
+    const odis = O && od[id] != null ? Math.max(0, od[id] - idis) : 0;
+    ls.forEach(function (r) {
+      const d = cellDay(r[1]),
+        n = String(r[4] || '').trim();
+      if (!d || !n) return;
+      const g = nc(r[8]),
+        sh = tot && odis ? Math.ceil((odis * g) / tot) : 0;
+      out.push({ id: String(id), d, n, cat: String(r[6] || ''), q: nc(r[7]), g, net: O ? g - nc(r[9]) - sh : null });
+    });
+  });
+  return out;
+}
+/* 시트 vs API 를 정산 계산 그대로 비교 (from~to 영업일) → 같음·다름·한쪽에만 + 날짜별 합계 */
+export function settleCmp(sheetL, sheetO, apiL, apiO, from, to) {
+  const inR = (x) => x.d >= from && x.d <= to;
+  const pack = function (rows) {
+    const M = {};
+    rows.filter(inR).forEach(function (x) {
+      const k = x.id + '|' + x.n,
+        o = M[k] || (M[k] = { id: x.id, d: x.d, n: x.n, cat: x.cat, q: 0, g: 0, net: 0 });
+      o.q += x.q;
+      o.g += x.g;
+      o.net += x.net || 0;
+    });
+    return M;
+  };
+  const A = pack(settleOut(sheetL, sheetO)),
+    B = pack(settleOut(apiL, apiO));
+  const r = { from, to, same: 0, diff: 0, onlySheet: 0, onlyApi: 0, ex: [], days: {} };
+  const day = (d) => r.days[d] || (r.days[d] = { s: { n: 0, q: 0, g: 0, net: 0 }, a: { n: 0, q: 0, g: 0, net: 0 } });
+  const addT = (t, o) => {
+    t.n++;
+    t.q += o.q;
+    t.g += o.g;
+    t.net += o.net;
+  };
+  Object.keys(A).forEach((k) => addT(day(A[k].d).s, A[k]));
+  Object.keys(B).forEach((k) => addT(day(B[k].d).a, B[k]));
+  const ex = (o) => r.ex.length < 20 && r.ex.push(o);
+  Object.keys(A).forEach(function (k) {
+    const s = A[k],
+      a = B[k];
+    if (!a) {
+      r.onlySheet++;
+      return ex({ k: 'sheet', d: s.d, n: s.n, id: s.id, s: [s.q, s.g, s.net] });
+    }
+    if (s.q === a.q && s.g === a.g && s.net === a.net && s.cat === a.cat) r.same++;
+    else {
+      r.diff++;
+      ex({ k: 'diff', d: s.d, n: s.n, id: s.id, s: [s.q, s.g, s.net, s.cat], a: [a.q, a.g, a.net, a.cat] });
+    }
+  });
+  Object.keys(B).forEach(function (k) {
+    if (A[k]) return;
+    r.onlyApi++;
+    const a = B[k];
+    ex({ k: 'api', d: a.d, n: a.n, id: a.id, a: [a.q, a.g, a.net] });
+  });
+  r.ok = !r.diff && !r.onlySheet && !r.onlyApi && r.same > 0;
+  return r;
+}

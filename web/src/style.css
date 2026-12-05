@@ -7317,3 +7317,22 @@ details.rhelp[open] {
     min-height: 44px;
   }
 }
+/* 관리자 탭 → 정산 → 정산 매출 출처: 날짜별 시트 vs API (한 줄씩, 얇게) */
+#stsrc h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stsday > div {
+  display: grid;
+  grid-template-columns: 3.2em 1fr 1fr auto;
+  gap: 8px;
+  padding: 2px 0;
+}
+.stsex {
+  max-height: 220px;
+  overflow: auto;
+}
+#stsrc .chips .chip {
+  min-height: 44px;
+}
