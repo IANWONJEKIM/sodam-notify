@@ -98,7 +98,8 @@ export function plugHTML() {
     diagHTML(p.diag) +
     '</div>';
   /* 포스 연결 (원제님 2026-12-05: 손으로 넣는 열쇠 없이) — 포스가 스스로 연결 요청 → 여기서 승인 · 기기 여러 대 */
-  var pr = p.pair || [],
+  /* 서버가 아직 예전 버전이면 요청이 하나짜리 모양 → 목록으로 */
+  var pr = Array.isArray(p.pair) ? p.pair : p.pair ? [p.pair] : [],
     fps = (k && (k.fps || (k.fp ? [k.fp] : []))) || [];
   h +=
     '<div class="connrow"><div class="connhd"><b>포스 연결</b><span class="small muted">플러그인이 켜진 포스가 연결을 요청해요 → 승인</span></div>';
