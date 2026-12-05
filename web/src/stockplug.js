@@ -9,7 +9,7 @@ var loading = false;
 function rerender() {
   if (S.tab === 'admin' || (S.view && S.view.k === 'admin')) render();
 }
-function load() {
+function load(say) {
   if (loading) return;
   loading = true;
   fns
@@ -18,6 +18,7 @@ function load() {
       function (r) {
         loading = false;
         S.plug = r.data || {};
+        if (say) toast(S.plug.pair ? '🔔 연결 요청이 왔어요' : S.plug.plug ? '새로 불러왔어요' : '아직 포스에서 온 소식이 없어요');
         rerender();
       },
       function (e) {
@@ -150,7 +151,7 @@ export function plugHTML() {
 }
 export function plugActs(a, b) {
   if (a === 'plugre') {
-    load();
+    load(true);
     return true;
   }
   if (a === 'plugcut' && !S.plugCut) {
