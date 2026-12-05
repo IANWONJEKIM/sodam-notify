@@ -52,6 +52,13 @@ service cloud.firestore {
         allow read, write: if false;
       }
     }
+    // 포스 플러그인이 보낸 재고 원본: 서버만 (화면은 inv 만 읽어요)
+    match /pstock/{d} {
+      allow read, write: if false;
+      match /rows/{i} {
+        allow read, write: if false;
+      }
+    }
     // 토스 웹훅 중복 막기 기록: 서버만
     match /tosswh/{id} {
       allow read, write: if false;

@@ -732,6 +732,9 @@ describe('토스플레이스 API 매출', () => {
     await assertFails(getDoc(doc(as(P.a), 'pos', 'sang')));
     await assertSucceeds(getDoc(doc(as(P.boss), 'pos', 'sang')));
     await assertFails(setDoc(doc(as(P.boss), 'pos', 'cfg'), { src: 'api' }));
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'pstock', 'meta'), { n: 1 }));
+    await assertFails(getDoc(doc(as(P.owner), 'pstock', 'meta')));
+    await assertFails(setDoc(doc(as(P.boss), 'pstock', 'meta', 'rows', '0'), { j: '[]' }));
   });
 });
 

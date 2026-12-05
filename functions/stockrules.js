@@ -1,0 +1,144 @@
+/* 🟦 포스 플러그인 재고 (원제님 2026-12-05) — 소담상회 포스 안의 플러그인(sodam-app-store-stock)이 보내는 재고를
+   재고 시트와 같은 표 모양으로 바꿔요 → sheetparse.normStock 을 그대로 써서 STOCK 화면은 바뀌지 않아요
+   플러그인이 보내는 한 상품 = {i 상품ID, n 이름, b 바코드, c 카테고리, q 현재 재고|null, p 판매가, m 재고 관리(1|0), t 마지막 변경 시각, s 상태}
+   서버(index.js)와 테스트가 같이 써요 · node 기본 모듈(crypto)만 써요 */
+import { createHash, timingSafeEqual } from 'crypto';
+
+export const STOCK_MID = '668938'; /* 소담상회만 */
+export const MAX_ITEMS = 20000;
+/* 재고 시트 '재고' 탭과 같은 머리글 */
+export const SHEET_COLS = [
+  '상품 ID',
+  '상품명',
+  '바코드',
+  '옵션',
+  '카테고리',
+  '현재 재고',
+  '판매가',
+  '재고 관리',
+  '재고 최종 변경 시각',
+  '갱신 시각',
+];
+
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+/* ms → 한국 시각 'YYYY-MM-DD HH:MM:SS' (시트와 같은 모양) */
+export function kstStamp(ms) {
+  const d = new Date(ms + 9 * 3600e3);
+  return (
+    d.getUTCFullYear() +
+    '-' +
+    pad(d.getUTCMonth() + 1) +
+    '-' +
+    pad(d.getUTCDate()) +
+    ' ' +
+    pad(d.getUTCHours()) +
+    ':' +
+    pad(d.getUTCMinutes()) +
+    ':' +
+    pad(d.getUTCSeconds())
+  );
+}
+/* 포스가 주는 마지막 변경 시각 → 시트 모양. 시간대가 있으면 한국 시각으로, 없으면 포스(한국) 시각 그대로 */
+export function stampOf(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) {
+    const t = Date.parse(s);
+    if (isFinite(t)) return kstStamp(t);
+  }
+  const m = s.match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d))?/);
+  return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + (m[6] || '00') : s.slice(0, 19);
+}
+const str = (v, n) =>
+  String(v == null ? '' : v)
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .trim()
+    .slice(0, n);
+function numOr(v, d) {
+  const x = typeof v === 'number' ? v : parseFloat(v);
+  return isFinite(x) ? x : d;
+}
+
+/* 받은 본문 확인 → 깨끗한 상품 목록 · 이상하면 오류 글 */
+export function cleanPush(body) {
+  if (!body || typeof body !== 'object') return { err: '본문이 없어요' };
+  if (String(body.mid || '') !== STOCK_MID) return { err: '소담상회 포스가 아니에요' };
+  if (!Array.isArray(body.items)) return { err: 'items 가 없어요' };
+  if (body.items.length > MAX_ITEMS) return { err: '상품이 너무 많아요' };
+  const seen = {};
+  const items = [];
+  body.items.forEach((x) => {
+    if (!x || typeof x !== 'object') return;
+    const id = str(x.i, 30);
+    if (!/^\d+$/.test(id) || seen[id]) return;
+    if (x.s === 'DELETED') return;
+    seen[id] = 1;
+    items.push({
+      i: id,
+      n: str(x.n, 200),
+      b: str(x.b, 60),
+      c: str(x.c, 60),
+      q: x.q == null || x.q === '' ? null : numOr(x.q, null),
+      p: numOr(x.p, 0),
+      m: x.m ? 1 : 0,
+      t: stampOf(x.t),
+    });
+  });
+  return { items, v: str(body.v, 20) };
+}
+
+/* 상품 목록 → 재고 시트와 같은 표 {cols, rows} (normStock 이 읽는 모양) */
+export function pluginTable(items, at) {
+  const now = kstStamp(at);
+  return {
+    cols: SHEET_COLS.slice(),
+    rows: items
+      .filter((x) => x.n)
+      .map((x) => [x.i, x.n, x.b, '', x.c, x.q == null ? '' : String(x.q), String(x.p), x.m ? 'Y' : 'N', x.t, now]),
+  };
+}
+
+/* 연결 열쇠: 원문은 저장하지 않고 sha256 만 */
+export function keyHash(k) {
+  return createHash('sha256')
+    .update('sodam-stock:' + String(k || ''))
+    .digest('hex');
+}
+export function keyOk(k, h) {
+  if (!k || !h) return false;
+  const a = Buffer.from(keyHash(k)),
+    b = Buffer.from(String(h));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/* 시트 재고 vs 플러그인 재고 비교 (normStock 결과 줄 끼리, 상품 ID 로) — 관리자 화면 */
+export function compareInv(sheetRows, plugRows) {
+  const P = {};
+  plugRows.forEach((r) => (P[r[0]] = r));
+  let same = 0,
+    diff = 0,
+    onlySheet = 0;
+  const ex = [];
+  const S = {};
+  sheetRows.forEach((r) => {
+    S[r[0]] = 1;
+    const p = P[r[0]];
+    if (!p) {
+      onlySheet++;
+      return;
+    }
+    if (!r[7] && !p[7]) {
+      same++;
+      return;
+    }
+    if (r[5] === p[5]) same++;
+    else {
+      diff++;
+      if (ex.length < 8) ex.push({ n: r[1], s: r[5], p: p[5], st: r[8], pt: p[8] });
+    }
+  });
+  const onlyPlug = plugRows.filter((r) => !S[r[0]]).length;
+  return { same, diff, onlySheet, onlyPlug, ex };
+}

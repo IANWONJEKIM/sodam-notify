@@ -1,0 +1,125 @@
+/* 🟦 포스 플러그인 재고 → 재고 시트와 같은 표 → normStock (STOCK 화면은 그대로) */
+import { describe, it, expect } from 'vitest';
+import { cleanPush, pluginTable, keyHash, keyOk, compareInv, stampOf, SHEET_COLS } from '../functions/stockrules.js';
+import { normStock } from '../functions/sheetparse.js';
+
+const push = (items, mid = '668938') => ({ mid, v: '1.0.0', items });
+const it1 = {
+  i: 18585082,
+  n: '[925 Silver] VASE Flute Earring',
+  b: '201183105135',
+  c: 'ACCESSORY',
+  q: 2,
+  p: 99000,
+  m: 1,
+  t: '2026-11-21T18:24:39',
+};
+
+describe('포스 플러그인 재고', () => {
+  it('시트와 같은 줄 모양 → normStock 이 같은 결과', () => {
+    const c = cleanPush(push([it1]));
+    const T = pluginTable(c.items, Date.UTC(2026, 11, 5, 4, 31, 54));
+    expect(T.cols).toEqual(SHEET_COLS);
+    const sheet = {
+      cols: SHEET_COLS,
+      rows: [
+        [
+          '18585082',
+          '[925 Silver] VASE Flute Earring',
+          '201183105135',
+          '',
+          'ACCESSORY',
+          '2',
+          '99000',
+          'Y',
+          '2026-11-21 18:24:39',
+          '2026-12-05 13:31:54',
+        ],
+      ],
+    };
+    expect(normStock(T, null, null)).toEqual(normStock(sheet, null, null));
+  });
+  it('다른 매장·이상한 본문·지운 상품·같은 ID 두 번은 걸러요', () => {
+    expect(cleanPush(push([it1], '645347')).err).toBeTruthy();
+    expect(cleanPush(null).err).toBeTruthy();
+    expect(cleanPush({ mid: '668938' }).err).toBeTruthy();
+    const c = cleanPush(
+      push([
+        it1,
+        { ...it1 },
+        { ...it1, i: 'x1' },
+        { ...it1, i: 5, s: 'DELETED' },
+        { i: 7, n: '재고 안 셈', m: 0, q: null },
+      ]),
+    );
+    expect(c.items.map((x) => x.i)).toEqual(['18585082', '7']);
+    expect(c.items[1].q).toBeNull();
+    const T = pluginTable(c.items, 0);
+    expect(T.rows[1][5]).toBe('');
+    expect(T.rows[1][7]).toBe('N');
+  });
+  it('시각: 시간대 있으면 한국 시각, 없으면 그대로', () => {
+    expect(stampOf('2026-11-21T09:24:39Z')).toBe('2026-11-21 18:24:39');
+    expect(stampOf('2026-11-21T18:24:39+09:00')).toBe('2026-11-21 18:24:39');
+    expect(stampOf('2026-11-21 18:24')).toBe('2026-11-21 18:24:00');
+    expect(stampOf('')).toBe('');
+  });
+  it('연결 열쇠: 원문 없이 지문으로만 확인', () => {
+    const h = keyHash('abc');
+    expect(h).not.toContain('abc');
+    expect(keyOk('abc', h)).toBe(true);
+    expect(keyOk('abd', h)).toBe(false);
+    expect(keyOk('', h)).toBe(false);
+    expect(keyOk('abc', '')).toBe(false);
+  });
+  it('비교: 같음·다름·한쪽에만', () => {
+    const r = (id, q, m = 1) => [id, 'n' + id, '', '', '', q, 0, m, '', '', ''];
+    const c = compareInv(
+      [r('1', 2), r('2', 3), r('3', 1), r('5', 0, 0)],
+      [r('1', 2), r('2', 1), r('4', 9), r('5', 7, 0)],
+    );
+    expect(c).toMatchObject({ same: 2, diff: 1, onlySheet: 1, onlyPlug: 1 });
+    expect(c.ex[0]).toMatchObject({ s: 3, p: 1 });
+  });
+});
+
+describe('포스 플러그인 코드 → 서버', () => {
+  it('포스 상품 목록을 서버가 그대로 받아요 (재고 관리 안 하는 상품은 재고 칸 비움)', async () => {
+    const { toItems, sig } = await import('../plugin/src/items.ts');
+    const list = [
+      {
+        id: 18585082,
+        title: '귀걸이',
+        state: 'ON_SALE',
+        category: { title: 'ACCESSORY' },
+        price: {
+          barcode: '2011',
+          priceValue: 99000,
+          isStockable: true,
+          stockQuantity: { remainQuantity: 2, lastChangeDateTime: '2026-11-21T18:24:39' },
+        },
+      },
+      {
+        id: 7,
+        title: '커피',
+        state: 'SOLD_OUT',
+        category: { title: 'F&B' },
+        price: { priceValue: 4000, isStockable: false },
+      },
+      { id: 8, title: '지움', state: 'DELETED', price: {} },
+    ];
+    const items = toItems(list);
+    expect(items.map((x) => x.i)).toEqual([18585082, 7]);
+    const c = cleanPush({ mid: '668938', v: '1.0.0', items });
+    expect(c.items[0]).toMatchObject({ i: '18585082', q: 2, m: 1, b: '2011', t: '2026-11-21 18:24:39' });
+    expect(c.items[1]).toMatchObject({ i: '7', q: null, m: 0 });
+    expect(sig(items)).toBe(sig(toItems(list)));
+    expect(sig(items)).not.toBe(
+      sig(
+        toItems([
+          { ...list[0], price: { ...list[0].price, stockQuantity: { remainQuantity: 1, lastChangeDateTime: '' } } },
+        ]),
+      ),
+    );
+  });
+});

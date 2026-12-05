@@ -12,7 +12,20 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
-import { SOURCES, serverEmail, saveConn, syncOne, syncDue, dataPath } from './sheets.js';
+import {
+  SOURCES,
+  serverEmail,
+  saveConn,
+  syncOne,
+  syncDue,
+  dataPath,
+  buildInv,
+  readTable,
+  readPlugin,
+  PLUG_STALE,
+} from './sheets.js';
+import { normStock, hashOf } from './sheetparse.js';
+import { cleanPush, keyOk, keyHash, compareInv } from './stockrules.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
@@ -1135,4 +1148,111 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
     return { src, sync: r };
   }
   throw new HttpsError('invalid-argument', '알 수 없는 동작이에요');
+});
+
+/* ══ 🟦 포스 플러그인 재고 (원제님 2026-12-05) ══ stockrules.js
+   소담상회 포스 안의 플러그인(sodam-app-store-stock)이 재고를 통째로 보내요 → pstock/meta + rows (서버만)
+   POST https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush · 머리 x-sodam-key = 관리자 화면에서 만든 연결 열쇠
+   pos/cfg.stock = 'plugin' 이면 STOCK 재고(inv)를 플러그인 값으로 · 30분 넘게 소식이 없으면 시트로 */
+export const stockPush = onRequest({ maxInstances: 3, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '너무 커요' });
+  const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
+  if (!sec || !keyOk(String(req.get('x-sodam-key') || '').trim(), sec.h)) {
+    logger.warn('포스 재고: 열쇠가 맞지 않아요', { ip: req.ip });
+    return res.status(401).json({ ok: false, err: '연결 열쇠가 맞지 않아요' });
+  }
+  let body = req.body;
+  if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) {
+    try {
+      body = JSON.parse((req.rawBody || '').toString('utf8'));
+    } catch {
+      return res.status(400).json({ ok: false, err: 'JSON 이 아니에요' });
+    }
+  }
+  const c = cleanPush(body);
+  if (c.err) return res.status(400).json({ ok: false, err: c.err });
+  const meta = db.doc(dataPath('pstock/meta'));
+  const now = Date.now();
+  /* 10초 안에 또 오면 건너뜀 (플러그인이 너무 자주 보내도 서버는 편하게) */
+  const old = await db.runTransaction(async (t) => {
+    const m = (await t.get(meta)).data() || {};
+    if (m.at && now - m.at < 10000) return null;
+    t.set(meta, { at: now }, { merge: true });
+    return m;
+  });
+  if (!old) return res.status(429).json({ ok: false, err: '조금 뒤에 다시' });
+  const items = c.items,
+    h = hashOf(items),
+    chunks = [];
+  for (let i = 0; i < items.length; i += 1500) chunks.push(items.slice(i, i + 1500));
+  const b = db.batch();
+  if (old.h !== h) {
+    chunks.forEach((x, i) => b.set(db.doc(dataPath('pstock/meta/rows/' + i)), { j: JSON.stringify(x) }));
+    for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(db.doc(dataPath('pstock/meta/rows/' + i)));
+  }
+  b.set(
+    meta,
+    {
+      at: now,
+      n: items.length,
+      chunks: chunks.length,
+      h,
+      v: c.v,
+      cnt: FieldValue.increment(1),
+      chAt: old.h !== h ? now : old.chAt || now,
+    },
+    { merge: true },
+  );
+  await b.commit();
+  const cfg = (await db.doc(dataPath('pos/cfg')).get()).data() || {};
+  if (cfg.stock === 'plugin' && (old.h !== h || !old.at || now - old.at > PLUG_STALE))
+    await buildInv().catch((e) => logger.error('포스 재고 → inv 실패', { e: String(e) }));
+  return res.json({ ok: true, n: items.length, changed: old.h !== h });
+});
+/* 관리자: 상태·비교 / 연결 열쇠 만들기 / 재고 출처 바꾸기 */
+export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  await adminOnly(req);
+  const d = req.data || {},
+    act = String(d.act || 'info');
+  const cfgRef = db.doc(dataPath('pos/cfg'));
+  if (act === 'key') {
+    const key = randomBytes(24).toString('base64url');
+    await db.doc(dataPath('secrets/stockpush')).set({ h: keyHash(key), at: Date.now(), by: req.auth.uid });
+    await cfgRef.set({ stockKey: { last4: key.slice(-4), at: Date.now() } }, { merge: true });
+    return { key };
+  }
+  if (act === 'src') {
+    const src = d.src === 'plugin' ? 'plugin' : 'sheet';
+    if (src === 'plugin') {
+      const m = (await db.doc(dataPath('pstock/meta')).get()).data();
+      if (!m || !m.chunks || Date.now() - (m.at || 0) > PLUG_STALE)
+        throw new HttpsError('failed-precondition', '플러그인에서 30분 안에 받은 재고가 없어요');
+    }
+    await cfgRef.set({ stock: src, stockAt: Date.now() }, { merge: true });
+    await buildInv();
+    return { src };
+  }
+  const cfg = (await cfgRef.get()).data() || {};
+  const pl = await readPlugin();
+  const sheet = await readTable('stock');
+  let cmp = null;
+  if (pl && sheet) {
+    try {
+      cmp = compareInv(normStock(sheet, null, null).rows, normStock(pl.table, null, null).rows);
+    } catch (e) {
+      cmp = { err: String((e && e.message) || e) };
+    }
+  }
+  const inv = (await db.doc(dataPath('inv/meta')).get()).data() || {};
+  return {
+    src: cfg.stock || 'sheet',
+    key: cfg.stockKey || null,
+    plug: pl
+      ? { at: pl.meta.at || 0, chAt: pl.meta.chAt || 0, n: pl.meta.n || 0, v: pl.meta.v || '', cnt: pl.meta.cnt || 0 }
+      : null,
+    invSrc: inv.src || 'sheet',
+    invUpd: inv.upd || '',
+    cmp,
+  };
 });

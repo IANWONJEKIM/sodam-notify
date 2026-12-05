@@ -11,6 +11,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { sheetIdOf, tableOf, parseSales, hashOf, normStock, INV_COLS } from './sheetparse.js';
+import { pluginTable } from './stockrules.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
 export function dataPath(p) {
@@ -189,7 +190,7 @@ async function syncSales(c) {
 }
 
 /* 저장해 둔 표 읽기 */
-async function readTable(key) {
+export async function readTable(key) {
   const m = (await dref('tables/' + key).get()).data();
   if (!m) return null;
   let rows = [];
@@ -199,9 +200,36 @@ async function readTable(key) {
   }
   return { cols: m.cols || [], rows };
 }
-/* 재고 → inv (브랜드·업체를 붙여 정해진 모양으로 · 바뀐 때만 줄을 씀) */
+/* 포스 플러그인이 보낸 재고 (pstock/meta + rows) → 재고 시트와 같은 표 · 없으면 null */
+export const PLUG_STALE = 30 * 60000; /* 30분 넘게 소식이 없으면 시트로 */
+export async function readPlugin() {
+  const m = (await dref('pstock/meta').get()).data();
+  if (!m || !m.chunks) return null;
+  let items = [];
+  for (let i = 0; i < m.chunks; i++) {
+    const d = (await dref('pstock/meta/rows/' + i).get()).data();
+    if (d) items = items.concat(JSON.parse(d.j));
+  }
+  return { meta: m, table: pluginTable(items, m.at || Date.now()) };
+}
+/* 재고 → inv (브랜드·업체를 붙여 정해진 모양으로 · 바뀐 때만 줄을 씀)
+   재고 출처: pos/cfg.stock = 'plugin' 이고 플러그인 소식이 30분 안이면 플러그인, 아니면 시트 */
 export async function buildInv() {
-  const [st, pdb, sel] = await Promise.all([readTable('stock'), readTable('pdb'), readTable('seller')]);
+  const [sheet, pdb, sel, cfgDoc] = await Promise.all([
+    readTable('stock'),
+    readTable('pdb'),
+    readTable('seller'),
+    dref('pos/cfg').get(),
+  ]);
+  let st = sheet,
+    src = 'sheet';
+  if ((cfgDoc.data() || {}).stock === 'plugin') {
+    const pl = await readPlugin();
+    if (pl && Date.now() - (pl.meta.at || 0) < PLUG_STALE) {
+      st = pl.table;
+      src = 'plugin';
+    }
+  }
   if (!st) return 0;
   const { rows, upd } = normStock(st, pdb, sel);
   const chunks = [];
@@ -222,7 +250,7 @@ export async function buildInv() {
       chunks: chunks.length,
       hash: h,
       upd,
-      src: 'sheet',
+      src,
       at: FieldValue.serverTimestamp(),
     },
     { merge: true },

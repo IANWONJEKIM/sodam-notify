@@ -6,3 +6,5 @@ dist/
 .secret.local
 functions/.secret.local
 .env*
+plugin/dist/
+plugin/*.zip

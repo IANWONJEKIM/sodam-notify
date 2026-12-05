@@ -1,0 +1,28 @@
+{
+  "name": "sodam-app-store-stock",
+  "private": true,
+  "version": "1.0.0",
+  "description": "소담상회 포스 → 소담 앱 재고 보내기 (토스 POS 웹 워커 플러그인)",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "webpack --config webpack.config.mjs",
+    "test:dev": "jest src/__test__/test.e2e.ts",
+    "zip": "npm run build && node zip.mjs"
+  },
+  "dependencies": {
+    "@tossplace/pos-plugin-sdk": "0.0.36"
+  },
+  "devDependencies": {
+    "@tossplace/pos-plugin-test": "0.0.9",
+    "@types/jest": "^29",
+    "@types/node": "^22.13.16",
+    "jest": "^29",
+    "process": "^0.11.10",
+    "ts-jest": "^29",
+    "ts-loader": "^9.5.2",
+    "ts-node": "^10",
+    "typescript": "^4.7.3",
+    "webpack": "^5",
+    "webpack-cli": "^6.0.1"
+  }
+}
