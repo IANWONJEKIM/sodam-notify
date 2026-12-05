@@ -130,8 +130,18 @@ async function runOnce(c, now, full) {
   /* 양식 탭: 처음부터 다시 맞출 때(하루 한 번·연결·지금 쓰기)마다 다시 찾아요 */
   let form = c.form || null;
   if (full || c.form === undefined) form = (await detectForm(c.sheetId)).form;
-  if (form) await writeForm(c.sheetId, form, rows, to);
-  else {
+  if (form) {
+    try {
+      await writeForm(c.sheetId, form, rows, to);
+    } catch (e) {
+      /* 탭 이름이 바뀌었거나 지워졌으면(원제님 2026-12-05 '매출 기입' → '자동 매출 기입') 양식을 다시 찾아 한 번 더 */
+      if (full) throw e;
+      form = (await detectForm(c.sheetId)).form;
+      if (!form) throw e;
+      await writeForm(c.sheetId, form, rows, to);
+    }
+  }
+  if (!form) {
     await ensureTab(c.sheetId);
     await writeTable(c.sheetId, DAYOUT_TAB, rows);
   }
