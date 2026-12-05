@@ -169,3 +169,11 @@ export function pairNext(p, h, c, now) {
     ks,
   };
 }
+
+/* 포스 소식 {mid, v, diag{ev, err}} → 저장할 모양 · 소담상회가 아니거나 이상하면 null */
+export function diagOf(body) {
+  if (!body || String(body.mid || '') !== STOCK_MID || !body.diag) return null;
+  const ev = str(body.diag.ev, 20);
+  if (!/^[a-z]{2,20}$/.test(ev)) return null;
+  return { ev, err: str(body.diag.err, 500), v: str(body.v, 20) };
+}

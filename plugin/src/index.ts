@@ -8,7 +8,7 @@ import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-
 import { toItems, sig } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.1';
+const VER = '1.0.2';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
@@ -24,6 +24,35 @@ let backoffUntil = 0;
 
 function log(...a: unknown[]) {
   console.log('[소담 재고]', ...a);
+}
+/* 포스 소식(켜짐·오류)을 서버에 짧게 알려요 → 관리자 카드에 보임 (재고는 안 보냄) */
+let errAt = 0;
+function errText(e: unknown) {
+  if (e instanceof Error) return e.name + ': ' + e.message;
+  try {
+    return JSON.stringify(e);
+  } catch {
+    return String(e);
+  }
+}
+async function diag(ev: string, e?: unknown) {
+  if (e) {
+    if (Date.now() - errAt < 5 * 60 * 1000) return; /* 오류 알림은 5분에 한 번 */
+    errAt = Date.now();
+  }
+  try {
+    await posPluginSdk.http.post(
+      URL_,
+      { mid, v: VER, at: Date.now(), diag: { ev, err: e ? errText(e).slice(0, 500) : '' } },
+      [
+        ['content-type', 'application/json'],
+        ['x-sodam-key', key],
+      ],
+      { timeoutMs: 15000 },
+    );
+  } catch (x) {
+    log('소식을 보내지 못했어요', x);
+  }
 }
 function newKey() {
   const a = new Uint8Array(32);
@@ -43,6 +72,7 @@ async function loadKey() {
     }
   } catch (e) {
     log('열쇠를 읽지 못했어요', e);
+    diag('key', e);
   }
 }
 /* 다음 보내기 예약 (이미 예약돼 있으면 그대로) */
@@ -60,7 +90,15 @@ async function push(force: boolean) {
   if (!key) return;
   busy = true;
   try {
-    const items = toItems(await posPluginSdk.catalog.getCatalogs());
+    let list;
+    try {
+      list = await posPluginSdk.catalog.getCatalogs();
+    } catch (e) {
+      log('상품 목록을 읽지 못했어요', e);
+      diag('catalog', e);
+      return;
+    }
+    const items = toItems(list);
     const s = sig(items);
     /* 재고가 그대로면 10분에 한 번만 (서버에 '살아 있어요' 알리기) */
     if (!force && s === lastSig && Date.now() - lastAt < EVERY - 5000) return;
@@ -87,7 +125,10 @@ async function push(force: boolean) {
     if (PosPluginSdkRateLimitError.isPosPluginSdkRateLimitError(e)) {
       backoffUntil = Date.now() + 2 * 60 * 1000;
       log('호출 제한 → 2분 쉬어요');
-    } else log('보내지 못했어요', e);
+    } else {
+      log('보내지 못했어요', e);
+      diag('push', e);
+    }
   } finally {
     busy = false;
   }
@@ -98,6 +139,7 @@ async function main() {
     mid = String((await posPluginSdk.merchant.getMerchant()).id || '');
   } catch (e) {
     log('매장 정보를 읽지 못했어요', e);
+    diag('merchant', e);
   }
   await loadKey();
   const soon = () => schedule(WAIT);
@@ -108,7 +150,8 @@ async function main() {
   posPluginSdk.catalog.on('add', soon);
   posPluginSdk.catalog.on('delete', soon);
   setInterval(() => push(false), EVERY);
+  await diag('start');
   push(true);
 }
 
-main();
+main().catch((e) => diag('main', e));

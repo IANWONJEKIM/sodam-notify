@@ -25,7 +25,7 @@ import {
   PLUG_STALE,
 } from './sheets.js';
 import { normStock, hashOf } from './sheetparse.js';
-import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf } from './stockrules.js';
+import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf, diagOf } from './stockrules.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
@@ -1165,6 +1165,18 @@ export const stockPush = onRequest({ maxInstances: 3, timeoutSeconds: 60, memory
       return res.status(400).json({ ok: false, err: 'JSON 이 아니에요' });
     }
   }
+  /* 포스 소식(켜짐·오류) — 재고 없이 짧게, 열쇠 없어도 받음(관리자 카드에 보여 주기만) */
+  if (body && body.diag && typeof body.diag === 'object') {
+    const g = diagOf(body);
+    if (!g) return res.status(400).json({ ok: false });
+    logger.info('포스 플러그인 소식', g);
+    await db
+      .doc(dataPath('pstock/diag'))
+      .set(g.err ? { errAt: Date.now(), errEv: g.ev, err: g.err, v: g.v } : { [g.ev + 'At']: Date.now(), v: g.v }, {
+        merge: true,
+      });
+    return res.json({ ok: true });
+  }
   const c = cleanPush(body);
   if (c.err) return res.status(400).json({ ok: false, err: c.err });
   const k = String(req.get('x-sodam-key') || '').trim();
@@ -1280,6 +1292,7 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     plug: pl
       ? { at: pl.meta.at || 0, chAt: pl.meta.chAt || 0, n: pl.meta.n || 0, v: pl.meta.v || '', cnt: pl.meta.cnt || 0 }
       : null,
+    diag: (await db.doc(dataPath('pstock/diag')).get()).data() || null,
     invSrc: inv.src || 'sheet',
     invUpd: inv.upd || '',
     cmp,

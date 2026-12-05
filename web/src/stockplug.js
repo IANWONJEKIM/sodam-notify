@@ -18,7 +18,10 @@ function load(say) {
       function (r) {
         loading = false;
         S.plug = r.data || {};
-        if (say) toast(S.plug.pair ? '🔔 연결 요청이 왔어요' : S.plug.plug ? '새로 불러왔어요' : '아직 포스에서 온 소식이 없어요');
+        if (say)
+          toast(
+            S.plug.pair ? '🔔 연결 요청이 왔어요' : S.plug.plug ? '새로 불러왔어요' : '아직 포스에서 온 소식이 없어요',
+          );
         rerender();
       },
       function (e) {
@@ -33,6 +36,25 @@ function when(t) {
 }
 function n(x) {
   return Number(x || 0).toLocaleString('ko-KR');
+}
+var EV = { key: '열쇠 읽기', catalog: '상품 목록 읽기', push: '보내기', merchant: '매장 정보 읽기', main: '시작' };
+function diagHTML(g) {
+  if (!g) return '<div class="small muted">포스 소식: 아직 없어요 (플러그인 1.0.2 부터 켜지면 알려 줘요)</div>';
+  var h =
+    '<div class="small muted">포스 소식: ' +
+    (g.startAt ? '켜짐 ' + esc(when(g.startAt)) : '켜짐 기록 없음') +
+    (g.v ? ' · 플러그인 ' + esc(g.v) : '') +
+    '</div>';
+  if (g.err && (!g.startAt || g.errAt >= g.startAt))
+    h +=
+      '<div class="small bad">⚠ ' +
+      esc(when(g.errAt)) +
+      ' ' +
+      esc(EV[g.errEv] || g.errEv) +
+      ' 오류: ' +
+      esc(g.err) +
+      '</div>';
+  return h;
 }
 export function plugHTML() {
   if (!S.plug && !loading) load();
@@ -59,7 +81,9 @@ export function plugHTML() {
         (pl.v ? ' · <span class="muted">플러그인 ' + esc(pl.v) + '</span>' : '') +
         (fresh ? '' : ' · <span class="bad">30분 넘게 소식이 없어요 (포스가 꺼졌을 수 있어요)</span>')
       : '<span class="muted">아직 포스에서 받은 재고가 없어요</span>') +
-    '</div></div>';
+    '</div>' +
+    diagHTML(p.diag) +
+    '</div>';
   /* 포스 연결 (플러그인이 스스로 만든 열쇠 → 연결 요청 → 승인) */
   var pr = p.pair;
   h +=

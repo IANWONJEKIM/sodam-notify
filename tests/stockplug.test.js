@@ -148,3 +148,14 @@ describe('포스 연결 요청', () => {
     expect(p4.ks).toHaveLength(1);
   });
 });
+
+describe('포스 소식', () => {
+  it('소담상회만 · 모양 확인', async () => {
+    const { diagOf } = await import('../functions/stockrules.js');
+    expect(diagOf({ mid: '668938', v: '1.0.2', diag: { ev: 'start' } })).toEqual({ ev: 'start', err: '', v: '1.0.2' });
+    expect(diagOf({ mid: '668938', diag: { ev: 'catalog', err: 'x'.repeat(900) } }).err).toHaveLength(500);
+    expect(diagOf({ mid: '1', diag: { ev: 'start' } })).toBeNull();
+    expect(diagOf({ mid: '668938', diag: { ev: 'bad ev!' } })).toBeNull();
+    expect(diagOf({ mid: '668938' })).toBeNull();
+  });
+});
