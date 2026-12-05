@@ -10,12 +10,12 @@
 import { S, UN, isAdmin, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
-import { db, firebase, stor } from './firebase.js';
+import { db, firebase } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
 import { invItems, invVer, startStock } from './stock.js';
-import { shrink } from './files.js';
+import { upStockPhotos, upProg } from './files.js';
 
 var V = { v: 'todo', pf: 'all' };
 var ON = false,
@@ -1419,17 +1419,7 @@ function upPh(g, files) {
   if (!files.length) return;
   f.up = g;
   render();
-  Promise.all(
-    files.map(function (file) {
-      return shrink(file).then(function (r) {
-        var p = 'stock/dp/' + S.u.uid + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg',
-          ref = stor.ref(p);
-        return ref
-          .put(r ? r.blob : file, { contentType: 'image/jpeg' })
-          .then(() => ref.getDownloadURL().then((u) => ({ u: u, p: p })));
-      });
-    }),
-  ).then(
+  upStockPhotos(files, 'stock/dp', upProg).then(
     function (L) {
       if (V.f !== f) return;
       f[g] = (f[g] || []).concat(L);

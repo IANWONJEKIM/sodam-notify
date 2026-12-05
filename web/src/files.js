@@ -75,17 +75,19 @@ function decode(file) {
     })
     .catch(viaImg);
 }
-/* 사진 줄이기: 실패하면 원본 그대로 */
-function shrink(file) {
+/* 사진 줄이기: 실패하면 원본 그대로 · max·q 를 주면 그 크기로 한 번만 (매장 기록 사진) */
+function shrink(file, max, q) {
   if (!isImg(file) || file.type === 'image/gif' || file.type === 'image/svg+xml') return Promise.resolve(null);
   return decode(file)
     .then(function (bm) {
       var long = Math.max(bm.width, bm.height),
         /* 휴대폰에서 여러 번 다시 만들면 느려서 많아야 두 번 */
-        tries = [
-          [1600, 0.8],
-          [1280, 0.68],
-        ];
+        tries = max
+          ? [[max, q || 0.72]]
+          : [
+              [1600, 0.8],
+              [1280, 0.68],
+            ];
       function go(i) {
         var t = tries[i],
           sc = Math.min(1, t[0] / long),
@@ -416,7 +418,54 @@ function progOne(w, x) {
   if (el) el.style.width = Math.round((x.prog || 0) * 100) + '%';
 }
 
+/* 매장 기록 사진(DP·검수·이슈·로스) 올리기 — 느리다는 말씀(원제님 2026-12-05)에:
+   긴 변 1280px·0.72 로 더 작게 · 휴대폰 메모리 아끼려 하나씩 줄이고, 줄인 것부터 바로 올려요(줄이기와 올리기가 겹침)
+   dir = 'stock/dp' 같은 앞부분 · 끝나면 [{u 주소, p 경로}] (고른 순서대로) · onProg(끝난 수, 전체) */
+function upStockPhotos(files, dir, onProg) {
+  var out = new Array(files.length),
+    ups = [],
+    done = 0,
+    chain = Promise.resolve();
+  files.forEach(function (file, i) {
+    chain = chain
+      .then(function () {
+        return shrink(file, 1280, 0.72);
+      })
+      .then(function (r) {
+        var p = dir + '/' + S.u.uid + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg',
+          ref = stor.ref(p);
+        ups.push(
+          ref
+            .put(r ? r.blob : file, { contentType: 'image/jpeg' })
+            .then(function () {
+              return ref.getDownloadURL();
+            })
+            .then(function (u) {
+              out[i] = { u: u, p: p };
+              done++;
+              if (onProg) onProg(done, files.length);
+            }),
+        );
+      });
+  });
+  return chain
+    .then(function () {
+      return Promise.all(ups);
+    })
+    .then(function () {
+      return out;
+    });
+}
+/* 올리는 중 글자만 바꿔요 (다시 그리지 않고) */
+function upProg(d, n) {
+  document.querySelectorAll('.rphi.up').forEach(function (el) {
+    el.textContent = '올리는 중 ' + d + '/' + n;
+  });
+}
+
 export {
+  upStockPhotos,
+  upProg,
   shrink,
   busy,
   queueSend,

@@ -88,6 +88,10 @@
 html,
 body {
   height: 100%;
+  /* 휴대폰: 화면 확대·좌우로 밀리는 것 막기 (원제님 2026-12-05) — 세로 스크롤·가로 칩 줄 스크롤은 그대로 */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-x pan-y;
 }
 body {
   margin: 0;

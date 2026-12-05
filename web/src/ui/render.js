@@ -64,6 +64,7 @@ function render() {
     sct();
     placeSettle();
     /* 매장 도구의 검색칸도 다시 그린 뒤 적던 글·커서를 되살려요 */
+    restoreDirty();
     restoreComposer(keep);
     renderOverlay();
     return;
@@ -100,6 +101,7 @@ function render() {
   placeSettle();
   renderMsgs();
   renderCmts();
+  restoreDirty();
   restoreComposer(keep);
   sc();
   if (S.cv) renderCanvas();
@@ -144,6 +146,82 @@ function keepScroll() {
 function vkey() {
   var v = S.view;
   return [S.tab, v && v.k, v && v.id, v && v.tab, S.thread, S.task, S.cf && S.cf._t, S.cv && S.cvEdit].join('|');
+}
+/* ── 어느 화면이든 적던 칸 지키기 (원제님 2026-12-05: DP 기록 등에서 적고 스크롤하면 사라짐) ──
+   데이터가 바뀌어 화면을 다시 그리면 입력칸이 새로 만들어져 적던 값이 지워졌어요.
+   → 손으로 바꾼 칸(input·change)을 같은 화면 안에서 기억했다가 다시 그린 뒤 되살려요.
+   버튼(data-act)을 누르면 잊어요: 저장·취소 뒤엔 새 화면이 맞고, 버튼 동작은 각 화면이 값을 따로 챙겨요(keepF 등). */
+var DIRTY = {},
+  DK = '';
+function fkey(e) {
+  if (e.id) return '#' + e.id;
+  var a = e.attributes;
+  for (var i = 0; i < a.length; i++)
+    if (/^data-/.test(a[i].name) && a[i].name !== 'data-act') return '[' + a[i].name + '="' + a[i].value + '"]';
+  return e.name ? '[name="' + e.name + '"]' : '';
+}
+function isField(e) {
+  return (
+    e &&
+    (e.tagName === 'TEXTAREA' ||
+      e.tagName === 'SELECT' ||
+      (e.tagName === 'INPUT' && !/^(file|button|submit|hidden)$/.test(e.type)))
+  );
+}
+['input', 'change'].forEach(function (n) {
+  document.addEventListener(
+    n,
+    function (ev) {
+      var e = ev.target,
+        app = document.getElementById('app');
+      if (!isField(e) || !app || !app.contains(e)) return;
+      var k = fkey(e);
+      /* 대화 입력칸 등(CK)은 snapComposer 가 지금 값으로 따로 챙겨요 (보낸 뒤 비운 칸이 되살아나지 않게) */
+      if (!k || (e.id && CK.indexOf(e.id) >= 0)) return;
+      if (DK !== vkey()) {
+        DIRTY = {};
+        DK = vkey();
+      }
+      DIRTY[k] = e.type === 'checkbox' || e.type === 'radio' ? { c: e.checked } : { v: e.value };
+    },
+    true,
+  );
+});
+document.addEventListener(
+  'click',
+  function (ev) {
+    if (ev.target.closest && ev.target.closest('[data-act]') && !isField(ev.target)) DIRTY = {};
+  },
+  true,
+);
+/* Enter 로 저장·보내기 하는 칸도 버튼과 같이 잊어요 */
+document.addEventListener(
+  'keydown',
+  function (ev) {
+    if (ev.key === 'Enter' && !ev.isComposing && isField(ev.target) && ev.target.tagName !== 'TEXTAREA') DIRTY = {};
+  },
+  true,
+);
+function restoreDirty() {
+  if (DK !== vkey()) {
+    DIRTY = {};
+    return;
+  }
+  Object.keys(DIRTY).forEach(function (k) {
+    var e;
+    try {
+      e = document.querySelector('#app ' + (k[0] === '#' ? '[id="' + k.slice(1) + '"]' : k));
+    } catch {
+      return;
+    }
+    if (!e || !isField(e)) return;
+    var d = DIRTY[k];
+    if ('c' in d) e.checked = d.c;
+    else if (e.value !== d.v) {
+      e.value = d.v;
+      if (e.tagName === 'TEXTAREA' && e.parentNode.classList.contains('cbox')) grow(e);
+    }
+  });
 }
 /* 다시 그려도 쓰던 글이 지워지지 않게 */
 var CK = [

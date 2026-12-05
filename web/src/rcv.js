@@ -16,7 +16,7 @@ import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { poAll, who, chPill, isOrderer } from './order.js';
 import { invItems } from './stock.js';
-import { shrink } from './files.js';
+import { upStockPhotos, upProg } from './files.js';
 
 var R = { v: 'chk', isf: 'open' };
 var ON = false,
@@ -1037,26 +1037,7 @@ function upPhotos(files) {
   f.up = true;
   render();
   var kind = f.k === 'is' ? 'iss' : 'loss';
-  Promise.all(
-    files.map(function (file) {
-      return shrink(file).then(function (r) {
-        var blob = r ? r.blob : file,
-          p =
-            'stock/' +
-            kind +
-            '/' +
-            S.u.uid +
-            '/' +
-            Date.now().toString(36) +
-            Math.random().toString(36).slice(2, 6) +
-            '.jpg',
-          ref = stor.ref(p);
-        return ref.put(blob, { contentType: 'image/jpeg' }).then(function () {
-          return ref.getDownloadURL().then((u) => ({ u: u, p: p }));
-        });
-      });
-    }),
-  ).then(
+  upStockPhotos(files, 'stock/' + kind, upProg).then(
     function (L) {
       if (R.f !== f) return;
       f.ph = (f.ph || []).concat(L);
