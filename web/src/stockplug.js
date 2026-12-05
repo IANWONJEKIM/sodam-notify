@@ -37,7 +37,14 @@ function when(t) {
 function n(x) {
   return Number(x || 0).toLocaleString('ko-KR');
 }
-var EV = { key: '열쇠 읽기', catalog: '상품 목록 읽기', push: '보내기', merchant: '매장 정보 읽기', main: '시작' };
+var EV = {
+  mid: '매장 확인',
+  key: '열쇠 읽기',
+  catalog: '상품 목록 읽기',
+  push: '보내기',
+  merchant: '매장 정보 읽기',
+  main: '시작',
+};
 function diagHTML(g) {
   if (!g) return '<div class="small muted">포스 소식: 아직 없어요 (플러그인 1.0.2 부터 켜지면 알려 줘요)</div>';
   var h =
@@ -45,6 +52,12 @@ function diagHTML(g) {
     (g.startAt ? '켜짐 ' + esc(when(g.startAt)) : '켜짐 기록 없음') +
     (g.v ? ' · 플러그인 ' + esc(g.v) : '') +
     '</div>';
+  if (g.mid && g.mid !== '668938')
+    h +=
+      '<div class="small bad">⚠ 소담상회가 아닌 매장 포스에서 왔어요 (매장 번호 ' +
+      esc(g.mid) +
+      (g.mid === '645347' ? ' · 소담이츠' : '') +
+      ') — 소담상회 포스에 플러그인을 깔아 주세요</div>';
   if (g.err && (!g.startAt || g.errAt >= g.startAt))
     h +=
       '<div class="small bad">⚠ ' +

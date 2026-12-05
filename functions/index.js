@@ -25,7 +25,7 @@ import {
   PLUG_STALE,
 } from './sheets.js';
 import { normStock, hashOf } from './sheetparse.js';
-import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf, diagOf } from './stockrules.js';
+import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf, diagOf, STOCK_MID } from './stockrules.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
@@ -1154,82 +1154,101 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
    소담상회 포스 안의 플러그인(sodam-app-store-stock)이 재고를 통째로 보내요 → pstock/meta + rows (서버만)
    POST https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush · 머리 x-sodam-key = 플러그인이 처음 켜질 때 스스로 만든 열쇠 → 처음엔 연결 요청(202), 관리자가 앱에서 승인하면 받음
    pos/cfg.stock = 'plugin' 이면 STOCK 재고(inv)를 플러그인 값으로 · 30분 넘게 소식이 없으면 시트로 */
-export const stockPush = onRequest({ maxInstances: 3, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
-  if (req.method !== 'POST') return res.status(405).json({ ok: false });
-  if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '너무 커요' });
-  let body = req.body;
-  if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) {
-    try {
-      body = JSON.parse((req.rawBody || '').toString('utf8'));
-    } catch {
-      return res.status(400).json({ ok: false, err: 'JSON 이 아니에요' });
+/* cors: 포스 플러그인 http.post 는 브라우저처럼 먼저 OPTIONS(확인)를 보내요 → 받아 줘야 본 요청이 와요 (열쇠로 지키니 어디서 와도 됨) */
+export const stockPush = onRequest(
+  { maxInstances: 3, timeoutSeconds: 60, memory: '512MiB', cors: true },
+  async (req, res) => {
+    if (req.method !== 'POST') return res.status(405).json({ ok: false });
+    if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '너무 커요' });
+    let body = req.body;
+    if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) {
+      try {
+        body = JSON.parse((req.rawBody || '').toString('utf8'));
+      } catch {
+        return res.status(400).json({ ok: false, err: 'JSON 이 아니에요' });
+      }
     }
-  }
-  /* 포스 소식(켜짐·오류) — 재고 없이 짧게, 열쇠 없어도 받음(관리자 카드에 보여 주기만) */
-  if (body && body.diag && typeof body.diag === 'object') {
-    const g = diagOf(body);
-    if (!g) return res.status(400).json({ ok: false });
-    logger.info('포스 플러그인 소식', g);
-    await db
-      .doc(dataPath('pstock/diag'))
-      .set(g.err ? { errAt: Date.now(), errEv: g.ev, err: g.err, v: g.v } : { [g.ev + 'At']: Date.now(), v: g.v }, {
-        merge: true,
+    /* 포스 소식(켜짐·오류) — 재고 없이 짧게, 열쇠 없어도 받음(관리자 카드에 보여 주기만) */
+    if (body && body.diag && typeof body.diag === 'object') {
+      const g = diagOf(body);
+      if (!g) return res.status(400).json({ ok: false });
+      logger.info('포스 플러그인 소식', g);
+      await db
+        .doc(dataPath('pstock/diag'))
+        .set(
+          g.err
+            ? { errAt: Date.now(), errEv: g.ev, err: g.err, v: g.v, mid: g.mid }
+            : { [g.ev + 'At']: Date.now(), v: g.v, mid: g.mid },
+          {
+            merge: true,
+          },
+        );
+      return res.json({ ok: true });
+    }
+    const c = cleanPush(body);
+    if (c.err) {
+      const m = String((body && body.mid) || '');
+      if (/^\d{1,12}$/.test(m) && m !== STOCK_MID)
+        await db
+          .doc(dataPath('pstock/diag'))
+          .set(
+            { errAt: Date.now(), errEv: 'mid', err: '다른 매장 포스예요 (매장 번호 ' + m + ')', mid: m },
+            { merge: true },
+          );
+      return res.status(400).json({ ok: false, err: c.err });
+    }
+    const k = String(req.get('x-sodam-key') || '').trim();
+    if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '열쇠가 없어요' });
+    const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
+    if (!sec || !keyOk(k, sec.h)) {
+      /* 처음 보는 열쇠 = 연결 요청 → 관리자가 앱에서 승인해야 재고를 받아요 (재고는 버림) */
+      const pr = db.doc(dataPath('secrets/stockpair'));
+      const now0 = Date.now();
+      await db.runTransaction(async (t) => {
+        const p = (await t.get(pr)).data() || {};
+        t.set(pr, pairNext(p, keyHash(k), c, now0));
       });
-    return res.json({ ok: true });
-  }
-  const c = cleanPush(body);
-  if (c.err) return res.status(400).json({ ok: false, err: c.err });
-  const k = String(req.get('x-sodam-key') || '').trim();
-  if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '열쇠가 없어요' });
-  const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
-  if (!sec || !keyOk(k, sec.h)) {
-    /* 처음 보는 열쇠 = 연결 요청 → 관리자가 앱에서 승인해야 재고를 받아요 (재고는 버림) */
-    const pr = db.doc(dataPath('secrets/stockpair'));
-    const now0 = Date.now();
-    await db.runTransaction(async (t) => {
-      const p = (await t.get(pr)).data() || {};
-      t.set(pr, pairNext(p, keyHash(k), c, now0));
+      return res.status(202).json({ ok: false, pending: true, err: '관리자 승인을 기다려요' });
+    }
+    const meta = db.doc(dataPath('pstock/meta'));
+    const now = Date.now();
+    /* 10초 안에 또 오면 건너뜀 (플러그인이 너무 자주 보내도 서버는 편하게) */
+    const old = await db.runTransaction(async (t) => {
+      const m = (await t.get(meta)).data() || {};
+      if (m.at && now - m.at < 10000) return null;
+      t.set(meta, { at: now }, { merge: true });
+      return m;
     });
-    return res.status(202).json({ ok: false, pending: true, err: '관리자 승인을 기다려요' });
-  }
-  const meta = db.doc(dataPath('pstock/meta'));
-  const now = Date.now();
-  /* 10초 안에 또 오면 건너뜀 (플러그인이 너무 자주 보내도 서버는 편하게) */
-  const old = await db.runTransaction(async (t) => {
-    const m = (await t.get(meta)).data() || {};
-    if (m.at && now - m.at < 10000) return null;
-    t.set(meta, { at: now }, { merge: true });
-    return m;
-  });
-  if (!old) return res.status(429).json({ ok: false, err: '조금 뒤에 다시' });
-  const items = c.items,
-    h = hashOf(items),
-    chunks = [];
-  for (let i = 0; i < items.length; i += 1500) chunks.push(items.slice(i, i + 1500));
-  const b = db.batch();
-  if (old.h !== h) {
-    chunks.forEach((x, i) => b.set(db.doc(dataPath('pstock/meta/rows/' + i)), { j: JSON.stringify(x) }));
-    for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(db.doc(dataPath('pstock/meta/rows/' + i)));
-  }
-  b.set(
-    meta,
-    {
-      at: now,
-      n: items.length,
-      chunks: chunks.length,
-      h,
-      v: c.v,
-      cnt: FieldValue.increment(1),
-      chAt: old.h !== h ? now : old.chAt || now,
-    },
-    { merge: true },
-  );
-  await b.commit();
-  const cfg = (await db.doc(dataPath('pos/cfg')).get()).data() || {};
-  if (cfg.stock === 'plugin' && (old.h !== h || !old.at || now - old.at > PLUG_STALE))
-    await buildInv().catch((e) => logger.error('포스 재고 → inv 실패', { e: String(e) }));
-  return res.json({ ok: true, n: items.length, changed: old.h !== h });
-});
+    if (!old) return res.status(429).json({ ok: false, err: '조금 뒤에 다시' });
+    const items = c.items,
+      h = hashOf(items),
+      chunks = [];
+    for (let i = 0; i < items.length; i += 1500) chunks.push(items.slice(i, i + 1500));
+    const b = db.batch();
+    if (old.h !== h) {
+      chunks.forEach((x, i) => b.set(db.doc(dataPath('pstock/meta/rows/' + i)), { j: JSON.stringify(x) }));
+      for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(db.doc(dataPath('pstock/meta/rows/' + i)));
+    }
+    b.set(
+      meta,
+      {
+        at: now,
+        n: items.length,
+        chunks: chunks.length,
+        h,
+        v: c.v,
+        cnt: FieldValue.increment(1),
+        chAt: old.h !== h ? now : old.chAt || now,
+      },
+      { merge: true },
+    );
+    await b.commit();
+    const cfg = (await db.doc(dataPath('pos/cfg')).get()).data() || {};
+    if (cfg.stock === 'plugin' && (old.h !== h || !old.at || now - old.at > PLUG_STALE))
+      await buildInv().catch((e) => logger.error('포스 재고 → inv 실패', { e: String(e) }));
+    return res.json({ ok: true, n: items.length, changed: old.h !== h });
+  },
+);
 /* 관리자: 상태·비교 / 연결 열쇠 만들기 / 재고 출처 바꾸기 */
 export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
   await adminOnly(req);

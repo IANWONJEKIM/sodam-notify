@@ -159,7 +159,10 @@ export function fpOf(h) {
 export function pairNext(p, h, c, now) {
   p = p || {};
   const fresh = p.at && now - p.at < 24 * 3600e3;
-  const ks = (fresh ? p.ks || [] : []).filter((x) => x !== fpOf(h)).concat(fpOf(h)).slice(-5);
+  const ks = (fresh ? p.ks || [] : [])
+    .filter((x) => x !== fpOf(h))
+    .concat(fpOf(h))
+    .slice(-5);
   return {
     h,
     at: now,
@@ -170,10 +173,10 @@ export function pairNext(p, h, c, now) {
   };
 }
 
-/* 포스 소식 {mid, v, diag{ev, err}} → 저장할 모양 · 소담상회가 아니거나 이상하면 null */
+/* 포스 소식 {mid, v, diag{ev, err}} → 저장할 모양 · 매장 번호도 남김(다른 매장 포스면 카드에 경고) · 이상하면 null */
 export function diagOf(body) {
-  if (!body || String(body.mid || '') !== STOCK_MID || !body.diag) return null;
+  if (!body || !/^\d{1,12}$/.test(String(body.mid || '')) || !body.diag) return null;
   const ev = str(body.diag.ev, 20);
   if (!/^[a-z]{2,20}$/.test(ev)) return null;
-  return { ev, err: str(body.diag.err, 500), v: str(body.v, 20) };
+  return { ev, err: str(body.diag.err, 500), v: str(body.v, 20), mid: String(body.mid) };
 }
