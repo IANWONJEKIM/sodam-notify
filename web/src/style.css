@@ -7272,3 +7272,12 @@ details.rhelp[open] {
 .plugex .nm {
   font-weight: 600;
 }
+#plugadm .plugpair {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+#plugadm .connin .btn {
+  min-height: 44px;
+}

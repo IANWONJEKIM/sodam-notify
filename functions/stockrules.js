@@ -142,3 +142,30 @@ export function compareInv(sheetRows, plugRows) {
   const onlyPlug = plugRows.filter((r) => !S[r[0]]).length;
   return { same, diff, onlySheet, onlyPlug, ex };
 }
+
+/* 연결 요청 (포스 설정 칸이 워커 플러그인엔 안 보여서 · 원제님 2026-12-05)
+   플러그인이 처음 켜질 때 열쇠를 스스로 만들어 포스 안(secureStore)에 두고 보냄 → 처음 보는 열쇠면 '연결 요청'
+   → 관리자가 앱에서 승인하면 그 열쇠의 지문을 secrets/stockpush 에 · 열쇠 모양 = 영문·숫자·-_ 32~100자 */
+export function pairKeyOk(k) {
+  return typeof k === 'string' && /^[A-Za-z0-9_-]{32,100}$/.test(k);
+}
+/* 화면에 보여 줄 짧은 표시 (지문 앞 6자) */
+export function fpOf(h) {
+  return String(h || '')
+    .slice(0, 6)
+    .toUpperCase();
+}
+/* 요청 문서 다음 모양: 같은 열쇠면 처음 시각 유지 · 하루 안에 다른 열쇠가 또 오면 ks 에 쌓여 '여러 기기' 경고 */
+export function pairNext(p, h, c, now) {
+  p = p || {};
+  const fresh = p.at && now - p.at < 24 * 3600e3;
+  const ks = (fresh ? p.ks || [] : []).filter((x) => x !== fpOf(h)).concat(fpOf(h)).slice(-5);
+  return {
+    h,
+    at: now,
+    first: fresh && p.h === h ? p.first || now : now,
+    n: c.items.length,
+    v: c.v || '',
+    ks,
+  };
+}

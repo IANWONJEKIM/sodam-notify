@@ -1,5 +1,5 @@
 /* 관리 → 데이터 연동 → 🟦 포스 플러그인 재고 (소담상회) · 관리자만 (원제님 2026-12-05)
-   연결 열쇠 만들기(한 번만 보여 줘요 → 포스 설정에 붙여 넣기) · 받은 상태 · 시트와 비교 · STOCK 재고 출처 [시트 | 포스 플러그인] */
+   포스 연결 요청 승인·거절·끊기 · 받은 상태 · 시트와 비교 · STOCK 재고 출처 [시트 | 포스 플러그인] */
 import { fns } from './firebase.js';
 import { esc, toast, hm, dayLabel } from './util.js';
 import { S } from './state.js';
@@ -59,30 +59,39 @@ export function plugHTML() {
         (fresh ? '' : ' · <span class="bad">30분 넘게 소식이 없어요 (포스가 꺼졌을 수 있어요)</span>')
       : '<span class="muted">아직 포스에서 받은 재고가 없어요</span>') +
     '</div></div>';
-  /* 연결 열쇠 */
+  /* 포스 연결 (플러그인이 스스로 만든 열쇠 → 연결 요청 → 승인) */
+  var pr = p.pair;
   h +=
-    '<div class="connrow"><div class="connhd"><b>연결 열쇠</b><span class="small muted">포스 → 설정 → 외부 서비스 설정 → 소담 재고 연동에 붙여 넣어요</span></div>';
-  if (S.plugKey)
+    '<div class="connrow"><div class="connhd"><b>포스 연결</b><span class="small muted">플러그인을 깔면 포스가 연결을 요청해요 → 여기서 승인</span></div>';
+  if (pr)
     h +=
-      '<div class="connem"><code>' +
-      esc(S.plugKey) +
-      '</code><button class="btn sm" data-act="plugcopy">복사</button></div>' +
-      '<p class="small bad" style="margin:0">이 화면을 닫으면 다시 볼 수 없어요. 포스에 붙여 넣은 뒤 닫아 주세요 (메신저·채팅엔 올리지 마세요)</p>';
-  else
-    h +=
-      '<div class="connin">' +
-      (k
-        ? '<span class="small muted" style="align-self:center">🔑 ••••' +
-          esc(k.last4) +
-          ' · ' +
-          esc(when(k.at)) +
-          '</span>'
+      '<div class="plugpair"><div class="small"><b>🔔 연결 요청</b> · 기기 ' +
+      esc(pr.fp) +
+      ' · ' +
+      esc(when(pr.at)) +
+      ' · 상품 ' +
+      n(pr.n) +
+      '개' +
+      (pr.v ? ' · 플러그인 ' + esc(pr.v) : '') +
+      '</div>' +
+      (pr.multi
+        ? '<p class="small bad" style="margin:0">⚠ 하루 안에 서로 다른 기기에서 요청이 왔어요. 방금 포스에 플러그인을 깐 게 아니면 승인하지 마세요</p>'
         : '') +
-      '<button class="btn sm' +
-      (k && S.plugNew ? ' bad' : '') +
-      '" data-act="plugkey">' +
-      (k ? (S.plugNew ? '정말 새로 만들기 (예전 열쇠 끊김)' : '새로 만들기') : '열쇠 만들기') +
+      '<div class="connin"><button class="btn sm" data-act="plugok">승인</button><button class="btn sm ghost" data-act="plugno">거절</button></div></div>';
+  if (k)
+    h +=
+      '<div class="connin"><span class="small" style="align-self:center"><span class="ok">✓ 연결됨</span> · 기기 ' +
+      esc(k.fp || '') +
+      ' · ' +
+      esc(when(k.at)) +
+      '</span><button class="btn sm ghost' +
+      (S.plugCut ? ' bad' : '') +
+      '" data-act="plugcut">' +
+      (S.plugCut ? '정말 끊기' : '연결 끊기') +
       '</button></div>';
+  else if (!pr)
+    h +=
+      '<div class="small muted">아직 연결 요청이 없어요. 포스에 플러그인을 깔고 켜 두면 1분 안에 여기에 떠요 (새로 보기)</div>';
   h += '</div>';
   /* 비교 */
   var c = p.cmp;
@@ -144,39 +153,29 @@ export function plugActs(a, b) {
     load();
     return true;
   }
-  if (a === 'plugcopy') {
-    var v = S.plugKey || '';
-    try {
-      navigator.clipboard.writeText(v).then(
-        function () {
-          toast('열쇠를 복사했어요');
-        },
-        function () {
-          toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
-        },
-      );
-    } catch {
-      toast('복사하지 못했어요. 길게 눌러 복사해 주세요');
-    }
+  if (a === 'plugcut' && !S.plugCut) {
+    S.plugCut = true;
+    render();
     return true;
   }
-  if (a === 'plugkey') {
-    if ((S.plug || {}).key && !S.plugNew) {
-      S.plugNew = true;
-      render();
-      return true;
-    }
-    S.plugNew = false;
+  if (a === 'plugok' || a === 'plugno' || a === 'plugcut') {
+    S.plugCut = false;
+    var act = a === 'plugok' ? 'approve' : a === 'plugno' ? 'reject' : 'unlink';
     fns
-      .httpsCallable('stockPlug')({ act: 'key' })
+      .httpsCallable('stockPlug', { timeout: 130000 })({ act: act })
       .then(
-        function (r) {
-          S.plugKey = (r.data || {}).key || '';
-          S.plug = Object.assign({}, S.plug, { key: { last4: S.plugKey.slice(-4), at: Date.now() } });
-          render();
+        function () {
+          toast(
+            act === 'approve'
+              ? '승인했어요. 1분 안에 재고가 들어와요'
+              : act === 'reject'
+                ? '연결 요청을 거절했어요'
+                : '연결을 끊었어요 (STOCK 재고는 시트로)',
+          );
+          load();
         },
         function (e) {
-          toast(e.message || '만들지 못했어요');
+          toast(e.message || '하지 못했어요');
         },
       );
     return true;

@@ -123,3 +123,28 @@ describe('포스 플러그인 코드 → 서버', () => {
     );
   });
 });
+
+describe('포스 연결 요청', () => {
+  it('열쇠 모양 · 지문 · 요청 문서', async () => {
+    const { pairKeyOk, pairNext, fpOf, keyHash } = await import('../functions/stockrules.js');
+    expect(pairKeyOk('a'.repeat(32))).toBe(true);
+    expect(pairKeyOk('a'.repeat(31))).toBe(false);
+    expect(pairKeyOk('a'.repeat(31) + '!')).toBe(false);
+    expect(pairKeyOk(undefined)).toBe(false);
+    const h1 = keyHash('k1'),
+      h2 = keyHash('k2'),
+      c = { items: [1, 2, 3], v: '1.0.1' };
+    expect(fpOf(h1)).toHaveLength(6);
+    const p1 = pairNext(null, h1, c, 1000);
+    expect(p1).toMatchObject({ h: h1, at: 1000, first: 1000, n: 3, v: '1.0.1', ks: [fpOf(h1)] });
+    const p2 = pairNext(p1, h1, c, 5000);
+    expect(p2.first).toBe(1000);
+    expect(p2.ks).toHaveLength(1);
+    const p3 = pairNext(p2, h2, c, 9000);
+    expect(p3.first).toBe(9000);
+    expect(p3.ks).toHaveLength(2);
+    /* 하루 지나면 새로 */
+    const p4 = pairNext(p3, h2, c, 9000 + 25 * 3600e3);
+    expect(p4.ks).toHaveLength(1);
+  });
+});

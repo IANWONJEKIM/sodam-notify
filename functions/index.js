@@ -25,7 +25,7 @@ import {
   PLUG_STALE,
 } from './sheets.js';
 import { normStock, hashOf } from './sheetparse.js';
-import { cleanPush, keyOk, keyHash, compareInv } from './stockrules.js';
+import { cleanPush, keyOk, keyHash, compareInv, pairKeyOk, pairNext, fpOf } from './stockrules.js';
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays } from './calrules.js';
@@ -1152,16 +1152,11 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
 
 /* ══ 🟦 포스 플러그인 재고 (원제님 2026-12-05) ══ stockrules.js
    소담상회 포스 안의 플러그인(sodam-app-store-stock)이 재고를 통째로 보내요 → pstock/meta + rows (서버만)
-   POST https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush · 머리 x-sodam-key = 관리자 화면에서 만든 연결 열쇠
+   POST https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush · 머리 x-sodam-key = 플러그인이 처음 켜질 때 스스로 만든 열쇠 → 처음엔 연결 요청(202), 관리자가 앱에서 승인하면 받음
    pos/cfg.stock = 'plugin' 이면 STOCK 재고(inv)를 플러그인 값으로 · 30분 넘게 소식이 없으면 시트로 */
 export const stockPush = onRequest({ maxInstances: 3, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
   if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '너무 커요' });
-  const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
-  if (!sec || !keyOk(String(req.get('x-sodam-key') || '').trim(), sec.h)) {
-    logger.warn('포스 재고: 열쇠가 맞지 않아요', { ip: req.ip });
-    return res.status(401).json({ ok: false, err: '연결 열쇠가 맞지 않아요' });
-  }
   let body = req.body;
   if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) {
     try {
@@ -1172,6 +1167,19 @@ export const stockPush = onRequest({ maxInstances: 3, timeoutSeconds: 60, memory
   }
   const c = cleanPush(body);
   if (c.err) return res.status(400).json({ ok: false, err: c.err });
+  const k = String(req.get('x-sodam-key') || '').trim();
+  if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '열쇠가 없어요' });
+  const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
+  if (!sec || !keyOk(k, sec.h)) {
+    /* 처음 보는 열쇠 = 연결 요청 → 관리자가 앱에서 승인해야 재고를 받아요 (재고는 버림) */
+    const pr = db.doc(dataPath('secrets/stockpair'));
+    const now0 = Date.now();
+    await db.runTransaction(async (t) => {
+      const p = (await t.get(pr)).data() || {};
+      t.set(pr, pairNext(p, keyHash(k), c, now0));
+    });
+    return res.status(202).json({ ok: false, pending: true, err: '관리자 승인을 기다려요' });
+  }
   const meta = db.doc(dataPath('pstock/meta'));
   const now = Date.now();
   /* 10초 안에 또 오면 건너뜀 (플러그인이 너무 자주 보내도 서버는 편하게) */
@@ -1216,11 +1224,26 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
   const d = req.data || {},
     act = String(d.act || 'info');
   const cfgRef = db.doc(dataPath('pos/cfg'));
-  if (act === 'key') {
-    const key = randomBytes(24).toString('base64url');
-    await db.doc(dataPath('secrets/stockpush')).set({ h: keyHash(key), at: Date.now(), by: req.auth.uid });
-    await cfgRef.set({ stockKey: { last4: key.slice(-4), at: Date.now() } }, { merge: true });
-    return { key };
+  if (act === 'approve' || act === 'reject') {
+    const pr = db.doc(dataPath('secrets/stockpair'));
+    const p = (await pr.get()).data();
+    if (act === 'reject') {
+      await pr.delete();
+      return { ok: true };
+    }
+    if (!p || !p.h || Date.now() - (p.at || 0) > PLUG_STALE)
+      throw new HttpsError('failed-precondition', '30분 안에 온 연결 요청이 없어요. 포스를 켜 두고 다시 봐 주세요');
+    await db.doc(dataPath('secrets/stockpush')).set({ h: p.h, at: Date.now(), by: req.auth.uid });
+    await cfgRef.set({ stockKey: { fp: fpOf(p.h), at: Date.now() } }, { merge: true });
+    await pr.delete();
+    return { ok: true };
+  }
+  if (act === 'unlink') {
+    await db.doc(dataPath('secrets/stockpush')).delete();
+    const c0 = (await cfgRef.get()).data() || {};
+    await cfgRef.set({ stockKey: FieldValue.delete(), stock: 'sheet' }, { merge: true });
+    if (c0.stock === 'plugin') await buildInv();
+    return { ok: true };
   }
   if (act === 'src') {
     const src = d.src === 'plugin' ? 'plugin' : 'sheet';
@@ -1248,6 +1271,12 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
   return {
     src: cfg.stock || 'sheet',
     key: cfg.stockKey || null,
+    pair: await (async () => {
+      const p = (await db.doc(dataPath('secrets/stockpair')).get()).data();
+      return p && Date.now() - (p.at || 0) < PLUG_STALE
+        ? { at: p.at, first: p.first, n: p.n, v: p.v, fp: fpOf(p.h), multi: (p.ks || []).length > 1 }
+        : null;
+    })(),
     plug: pl
       ? { at: pl.meta.at || 0, chAt: pl.meta.chAt || 0, n: pl.meta.n || 0, v: pl.meta.v || '', cnt: pl.meta.cnt || 0 }
       : null,
