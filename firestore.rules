@@ -40,6 +40,22 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if false;
     }
+    // 토스플레이스 API 매출 (2026-12-05): 매장별 상태·설정은 관리자만 읽기, 하루 요약은 직원 읽기, 주문 원본은 서버만
+    match /pos/{store} {
+      allow read: if isAdmin();
+      allow write: if false;
+      match /days/{day} {
+        allow read: if isStaff();
+        allow write: if false;
+      }
+      match /orders/{id} {
+        allow read, write: if false;
+      }
+    }
+    // 토스 웹훅 중복 막기 기록: 서버만
+    match /tosswh/{id} {
+      allow read, write: if false;
+    }
     // STOCK: 재고(정해진 모양, 서버가 씀) · 직원 읽기만
     match /inv/{d} {
       allow read: if isStaff();

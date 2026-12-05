@@ -7199,3 +7199,58 @@ details.rhelp[open] {
   background: var(--bg);
   display: none;
 }
+
+/* 토스플레이스 API: 최근 14일 시트 vs API (2026-12-05) */
+.tosscmp {
+  display: grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tosscmp .tc {
+  display: grid;
+  grid-template-columns: 44px 1fr 1.3fr 1fr;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.tosscmp .th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tosscmp i {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tosscmp .ok {
+  color: var(--ok);
+}
+.tosscmp .bad {
+  color: var(--bad);
+  font-size: 12px;
+}
+.tossfrom {
+  flex: 0 1 170px !important;
+}
+#tossadm h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .tosscmp .tc {
+    grid-template-columns: 36px 1fr 1.2fr 0.9fr;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .tosscmp i {
+    display: none;
+  }
+}
+#tossadm .chip {
+  min-height: 44px;
+  padding: 0 16px;
+}

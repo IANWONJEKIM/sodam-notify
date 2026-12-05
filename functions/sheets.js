@@ -152,7 +152,10 @@ async function syncTable(key, c) {
 async function syncSales(c) {
   const [O, L] = await Promise.all([values(c.sheetId, "'주문'!A2:P"), values(c.sheetId, "'주문상품'!A2:J")]);
   const days = parseSales(O, L);
-  const metaRef = dref('tables/sales');
+  /* 상회 매출을 토스 API 로 바꿨으면(pos/cfg.src) 시트 값은 비교용 칸(pos/sheet/days)에만 */
+  const api = ((await dref('pos/cfg').get()).data() || {}).src === 'api';
+  const col = api ? 'pos/sheet/days/' : 'sales/';
+  const metaRef = dref(api ? 'pos/sheet' : 'tables/sales');
   const old = (await metaRef.get()).data() || {};
   const H = Object.assign({}, old.h || {});
   const ks = Object.keys(days).sort();
@@ -164,11 +167,15 @@ async function syncSales(c) {
       const h = hashOf(days[d]);
       if (H[d] === h) return;
       H[d] = h;
-      b.set(dref('sales/' + d), Object.assign({}, days[d], { up: FieldValue.serverTimestamp() }));
+      b.set(dref(col + d), Object.assign({}, days[d], { up: FieldValue.serverTimestamp() }));
       any = true;
       w++;
     });
     if (any) await b.commit();
+  }
+  if (api) {
+    await metaRef.set({ at: FieldValue.serverTimestamp(), last: ks[ks.length - 1] || '', h: H });
+    return ks.length;
   }
   await metaRef.set({
     at: FieldValue.serverTimestamp(),

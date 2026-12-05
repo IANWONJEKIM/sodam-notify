@@ -3,3 +3,6 @@ dist/
 .emu/
 *.log
 .firebase/
+.secret.local
+functions/.secret.local
+.env*

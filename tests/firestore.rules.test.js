@@ -715,6 +715,26 @@ describe('보고용 근무자 명단 주소', () => {
   });
 });
 
+describe('토스플레이스 API 매출', () => {
+  it('하루 요약은 직원 읽기 · 주문 원본·웹훅 기록은 서버만 · 상태는 관리자만', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'pos', 'sang'), { syncAt: 1 });
+      await setDoc(doc(db, 'pos', 'sang', 'days', '2026-12-05'), { sales: 1000 });
+      await setDoc(doc(db, 'pos', 'sang', 'orders', 'o1'), { j: '{}' });
+      await setDoc(doc(db, 'tosswh', 'w1'), { at: 1 });
+    });
+    await assertSucceeds(getDoc(doc(as(P.a), 'pos', 'sang', 'days', '2026-12-05')));
+    await assertFails(getDoc(doc(as(P.stranger), 'pos', 'sang', 'days', '2026-12-05')));
+    await assertFails(setDoc(doc(as(P.boss), 'pos', 'sang', 'days', '2026-12-05'), { sales: 1 }));
+    await assertFails(getDoc(doc(as(P.boss), 'pos', 'sang', 'orders', 'o1')));
+    await assertFails(getDoc(doc(as(P.owner), 'tosswh', 'w1')));
+    await assertFails(getDoc(doc(as(P.a), 'pos', 'sang')));
+    await assertSucceeds(getDoc(doc(as(P.boss), 'pos', 'sang')));
+    await assertFails(setDoc(doc(as(P.boss), 'pos', 'cfg'), { src: 'api' }));
+  });
+});
+
 describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
   const off = (p, extra = {}) => ({
     email: p.email,

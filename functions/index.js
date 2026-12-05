@@ -22,12 +22,26 @@ import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
 export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail } from './settle.js';
 import { oreqTitle, oreqChange, poChange } from './bizrules.js';
+import { defineSecret } from 'firebase-functions/params';
+import { storeOf, sigOk, STORE_ID } from './tossrules.js';
+import { tossDue, backfill, onOrderEvent, tossInfo, recompute } from './toss.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
 const db = getFirestore();
 const EMU = process.env.FUNCTIONS_EMULATOR === 'true';
 const APP = 'https://ianwonjekim.github.io/sodam-notify/app/';
+/* 토스플레이스 Open API 키 (원제님이 firebase functions:secrets:set 으로 직접 넣어요 · 저장소엔 없어요) */
+const TOSS_A = defineSecret('TOSS_ACCESS_KEY');
+const TOSS_S = defineSecret('TOSS_SECRET_KEY');
+const TOSS_W = defineSecret('TOSS_WEBHOOK_SECRET');
+function tossKeys() {
+  try {
+    return { a: TOSS_A.value() || '', s: TOSS_S.value() || '' };
+  } catch {
+    return { a: '', s: '' };
+  }
+}
 
 /* 사람 이름: 표시 이름 → 관리자가 등록한 이름 → 구글 이름 */
 async function nameOf(uid) {
@@ -332,7 +346,7 @@ async function sendReminder(ref, d) {
   }
   return ref.update({ st: 'done', doneAt: FieldValue.serverTimestamp() });
 }
-async function runDue(now) {
+async function runDue(now, tk) {
   let n = 0;
   const s = await db.collectionGroup('sched').where('st', '==', 'wait').where('at', '<=', now).limit(50).get();
   for (const doc of s.docs) {
@@ -376,14 +390,18 @@ async function runDue(now) {
   n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
   n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
   n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
+  n += await tossDue(now, tk).catch((e) => (logger.error('토스 맞춰 보기 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
-export const tick = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0 }, () =>
-  runDue(Date.now()),
+export const tick = onSchedule(
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: [TOSS_A, TOSS_S] },
+  () => runDue(Date.now(), tossKeys()),
 );
 /* 에뮬레이터 전용: 1분을 기다리지 않고 바로 처리 (배포되지 않아요) */
-export const runDueNow = EMU ? onRequest(async (req, res) => res.json({ n: await runDue(Date.now()) })) : undefined;
+export const runDueNow = EMU
+  ? onRequest(async (req, res) => res.json({ n: await runDue(Date.now(), tossKeys()) }))
+  : undefined;
 
 /* 업무 댓글: 담당자·업무를 만든 사람·댓글에서 부른 사람 (프로젝트 멤버 안에서) · 누르면 그 업무 */
 export const onTaskComment = onDocumentCreated('channels/{cid}/tasks/{tid}/cmts/{xid}', async (ev) => {
@@ -995,4 +1013,113 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
   res.set('Content-Type', 'text/calendar; charset=utf-8');
   res.set('Cache-Control', 'private, max-age=900');
   return res.send(body);
+});
+
+/* ══ 토스플레이스 Open API 매출 (원제님 2026-12-05) ══ toss.js · tossrules.js
+   웹훅 주소: https://asia-northeast3-sodam-notify.cloudfunctions.net/tossHook
+   개발자센터에 등록 · 서명(x-toss-signature) 확인 · 같은 웹훅(x-toss-webhook-id)은 한 번만 · 연결한 두 매장만 */
+export const tossHook = onRequest(
+  { maxInstances: 5, timeoutSeconds: 60, secrets: [TOSS_A, TOSS_S, TOSS_W] },
+  async (req, res) => {
+    if (req.method !== 'POST') return res.status(405).json({ ok: false });
+    let wsec = '';
+    try {
+      wsec = TOSS_W.value() || '';
+    } catch {
+      wsec = '';
+    }
+    const raw = req.rawBody || Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
+    if (!sigOk(wsec, req.get('x-toss-timestamp'), raw, req.get('x-toss-signature'), Date.now())) {
+      logger.warn('토스 웹훅 서명이 맞지 않아요', { ip: req.ip });
+      return res.status(401).json({ ok: false });
+    }
+    let ev = req.body;
+    if (!ev || typeof ev !== 'object' || Buffer.isBuffer(ev)) {
+      try {
+        ev = JSON.parse(raw.toString('utf8'));
+      } catch {
+        return res.status(400).json({ ok: false });
+      }
+    }
+    const type = String(ev.type || '');
+    if (/^_test/.test(type)) return res.json({ ok: true, test: true });
+    const store = storeOf(ev.merchantId);
+    if (!store) return res.json({ ok: true, skip: 'store' });
+    const wid = String(req.get('x-toss-webhook-id') || ev.id || '')
+      .replace(/[^A-Za-z0-9_.:-]/g, '_')
+      .slice(0, 200);
+    if (!wid) return res.status(400).json({ ok: false });
+    const wref = db.doc(dataPath('tosswh/' + wid));
+    try {
+      await wref.create({ at: Date.now(), type, store });
+    } catch (e) {
+      if (e && (e.code === 6 || /already exists/i.test(String(e.message || e))))
+        return res.json({ ok: true, dup: true });
+      logger.error('토스 웹훅 기록 실패', { e: String(e) });
+      return res.status(500).json({ ok: false });
+    }
+    if (!/^order\.order\.(completed|cancelled)\.v1$/.test(type)) return res.json({ ok: true, skip: 'type' });
+    try {
+      const r = await onOrderEvent(tossKeys(), store, ev);
+      await db.doc(dataPath('pos/' + store)).set({ hookAt: Date.now() }, { merge: true });
+      return res.json({ ok: true, days: r.days || [] });
+    } catch (e) {
+      /* 실패하면 기록을 지워서 토스가 다시 보낼 때 처리되게 */
+      await wref.delete().catch(() => {});
+      logger.error('토스 웹훅 처리 실패', { store, e: String((e && e.message) || e) });
+      return res.status(500).json({ ok: false });
+    }
+  },
+);
+/* 관리자 화면: 매장별 상태 + 최근 14일 시트 vs API */
+export const tossInfoGet = onCall(async (req) => {
+  await adminOnly(req);
+  return tossInfo(Date.now());
+});
+/* 관리자: 처음 가져오기(이어서) · 상회 BOARD 를 API 로 / 시트로 */
+export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: [TOSS_A, TOSS_S] }, async (req) => {
+  await adminOnly(req);
+  const d = req.data || {},
+    act = String(d.act || '');
+  if (act === 'backfill') {
+    const store = String(d.store || '');
+    const from = String(d.from || '');
+    if (!STORE_ID[store]) throw new HttpsError('invalid-argument', '매장을 골라 주세요');
+    if (!/^20\d\d-\d\d-\d\d$/.test(from) || from < '2025-01-01')
+      throw new HttpsError('invalid-argument', '날짜를 확인해 주세요');
+    const k = tossKeys();
+    if (!k.a || !k.s) throw new HttpsError('failed-precondition', '토스플레이스 키가 아직 없어요');
+    try {
+      return await backfill(k, store, from, Date.now(), 420000);
+    } catch (e) {
+      const err = String((e && e.message) || e).slice(0, 200);
+      await db.doc(dataPath('pos/' + store)).set({ err, errAt: Date.now() }, { merge: true });
+      throw new HttpsError('unavailable', err);
+    }
+  }
+  if (act === 'src') {
+    const src = d.src === 'api' ? 'api' : 'sheet';
+    if (src === 'api') {
+      const m = (await db.doc(dataPath('pos/sang')).get()).data() || {};
+      if (!m.bf || !m.bf.done) throw new HttpsError('failed-precondition', '상회 처음 가져오기를 먼저 끝내 주세요');
+    }
+    await db.doc(dataPath('pos/cfg')).set({ src, at: Date.now(), by: req.auth.uid }, { merge: true });
+    if (src === 'api') {
+      /* API 로 계산한 날을 모두 sales/{날짜} 로 (예전 대시보드에서 옮긴 날은 그대로) */
+      const s = await db.collection(dataPath('pos/sang/days')).get();
+      await recompute(
+        'sang',
+        s.docs.map((x) => x.id),
+      );
+      return { src, days: s.size };
+    }
+    /* 시트로 되돌리기: 시트 값을 sales/ 에 다시 다 씀 */
+    await db
+      .doc(dataPath('tables/sales'))
+      .update({ h: FieldValue.delete() })
+      .catch(() => {});
+    const r = await syncOne('sales');
+    return { src, sync: r };
+  }
+  throw new HttpsError('invalid-argument', '알 수 없는 동작이에요');
 });
