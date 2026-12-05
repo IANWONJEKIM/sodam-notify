@@ -8,7 +8,7 @@ import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-
 import { toItems, sig } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.2';
+const VER = '1.0.3';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
@@ -25,6 +25,17 @@ let backoffUntil = 0;
 function log(...a: unknown[]) {
   console.log('[소담 재고]', ...a);
 }
+/* 포스 화면 알림 (켜짐·승인 대기·처음 보냄·오류) — 같은 글은 30분에 한 번만 */
+const shown: Record<string, number> = {};
+function pop(kind: 'success' | 'warn' | 'error', id: string, message: string) {
+  if (shown[id] && Date.now() - shown[id] < 30 * 60 * 1000) return;
+  shown[id] = Date.now();
+  try {
+    posPluginSdk.toast[kind]({ message: '소담 재고 · ' + message });
+  } catch (e) {
+    log('알림을 띄우지 못했어요', e);
+  }
+}
 /* 포스 소식(켜짐·오류)을 서버에 짧게 알려요 → 관리자 카드에 보임 (재고는 안 보냄) */
 let errAt = 0;
 function errText(e: unknown) {
@@ -40,8 +51,9 @@ async function diag(ev: string, e?: unknown) {
     if (Date.now() - errAt < 5 * 60 * 1000) return; /* 오류 알림은 5분에 한 번 */
     errAt = Date.now();
   }
+  if (e) pop('error', 'e_' + ev, ev + ' 오류: ' + errText(e).slice(0, 80));
   try {
-    await posPluginSdk.http.post(
+    const r = await posPluginSdk.http.post(
       URL_,
       { mid, v: VER, at: Date.now(), diag: { ev, err: e ? errText(e).slice(0, 500) : '' } },
       [
@@ -50,8 +62,11 @@ async function diag(ev: string, e?: unknown) {
       ],
       { timeoutMs: 15000 },
     );
+    if (r.code < 200 || r.code >= 300) pop('error', 'srv', '서버 응답 ' + r.code);
+    else if (ev === 'start') pop('success', 'start', '서버 연결 OK (매장 ' + (mid || '?') + ')');
   } catch (x) {
     log('소식을 보내지 못했어요', x);
+    pop('error', 'net', '서버에 닿지 못했어요: ' + errText(x).slice(0, 80));
   }
 }
 function newKey() {
@@ -115,12 +130,17 @@ async function push(force: boolean) {
     if (r.code >= 200 && r.code < 300) {
       lastSig = s;
       log('보냄', items.length);
+      pop('success', 'sent', '소담 앱에 재고를 보냈어요 (' + items.length + '개)');
     } else if (r.code === 202) {
       log('소담 앱 관리자 승인을 기다려요');
+      pop('warn', 'pair', '소담 앱 관리자 화면에서 연결을 승인해 주세요');
       lastSig = '';
       setTimeout(() => push(true), RETRY);
     }
-    else log('서버 응답', r.code, String(r.body || '').slice(0, 200));
+    else {
+      log('서버 응답', r.code, String(r.body || '').slice(0, 200));
+      pop('error', 'code' + r.code, '서버 응답 ' + r.code + ' ' + String(r.body || '').slice(0, 60));
+    }
   } catch (e) {
     if (PosPluginSdkRateLimitError.isPosPluginSdkRateLimitError(e)) {
       backoffUntil = Date.now() + 2 * 60 * 1000;
@@ -135,6 +155,7 @@ async function push(force: boolean) {
 }
 
 async function main() {
+  pop('success', 'boot', '플러그인 ' + VER + ' 켜졌어요');
   try {
     mid = String((await posPluginSdk.merchant.getMerchant()).id || '');
   } catch (e) {
