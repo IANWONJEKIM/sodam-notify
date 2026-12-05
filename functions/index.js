@@ -50,6 +50,7 @@ import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';
 import { tossDue, backfill, onOrderEvent, tossInfo, recompute } from './toss.js';
+import { dayoutDue, dayoutAct } from './dayout.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -434,6 +435,7 @@ async function runDue(now, tk) {
   n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
   n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
   n += await tossDue(now, tk).catch((e) => (logger.error('토스 맞춰 보기 실패', { e: String(e) }), 0));
+  n += await dayoutDue(now).catch((e) => (logger.error('일별 매출 시트 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
@@ -480,6 +482,11 @@ async function isAdminReq(req) {
 async function adminOnly(req) {
   if (!(await isAdminReq(req))) throw new HttpsError('permission-denied', '관리자만 할 수 있어요');
 }
+/* 📤 일별 매출 → 구글 시트 (dayout.js): 연결·지금 쓰기·끊기·보기 (관리자만) */
+export const dayout = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
+  await adminOnly(req);
+  return dayoutAct(req.data || {}, req.auth.uid, Date.now(), await serverEmail());
+});
 export const connInfo = onCall(async (req) => {
   await adminOnly(req);
   return { email: await serverEmail(), sources: SOURCES };

@@ -7,6 +7,7 @@ import { dcol } from './store.js';
 import { render } from './ui/render.js';
 import { tossHTML, tossActs } from './toss.js';
 import { plugHTML, plugActs } from './stockplug.js';
+import { dayoutHTML, dayoutActs } from './dayout.js';
 
 var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit'];
 /* API 로 바꿀 수 있는 데이터 (셀러관리 보드는 매장이 직접 쓰는 시트라 API 없음) · 원제님 2026-12-03 */
@@ -208,7 +209,8 @@ function connHTML() {
     h +
     '<p class="small muted" style="margin:0">시트에는 쓰지 않아요(보기 권한만 받아요). 매출은 5분, 나머지는 30분마다 새로 가져와요.</p></div>' +
     tossHTML() +
-    plugHTML()
+    plugHTML() +
+    dayoutHTML()
   );
 }
 function keepInputs() {
@@ -228,6 +230,7 @@ function restoreInputs(o) {
 function connActs(a, b, id, v) {
   if (tossActs(a, b, id, v)) return true;
   if (plugActs(a, b)) return true;
+  if (dayoutActs(a)) return true;
   /* 가져오는 방법 고르기 (화면만 바꿔요 · API 키를 저장해야 API 로 바뀌어요) */
   if (a === 'connmode') {
     S.connMode = S.connMode || {};
