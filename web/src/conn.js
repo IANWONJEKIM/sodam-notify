@@ -206,12 +206,33 @@ function connHTML() {
       '</div>';
   });
   return (
-    h +
-    '<p class="small muted" style="margin:0">시트에는 쓰지 않아요(보기 권한만 받아요). 매출은 5분, 나머지는 30분마다 새로 가져와요.</p></div>' +
-    tossHTML() +
-    plugHTML() +
-    dayoutHTML()
+    fold(
+      'sheet',
+      h +
+        '<p class="small muted" style="margin:0">시트에는 쓰지 않아요(보기 권한만 받아요). 매출은 5분, 나머지는 30분마다 새로 가져와요.</p></div>',
+    ) +
+    fold('toss', tossHTML()) +
+    fold('plug', plugHTML()) +
+    fold('dayout', dayoutHTML())
   );
+}
+/* 카드 접기·펼치기 (원제님 2026-12-05: 데이터 연동 내용이 많아져서) — 카드 제목 줄을 누르면 접혀요.
+   제목 안 버튼(새로 보기 등)은 그 버튼 동작만. 펼친 카드는 이 기기에 기억(localStorage sodam_cfold), 처음엔 모두 접힘 */
+var FOLD = (function () {
+  try {
+    return JSON.parse(localStorage.getItem('sodam_cfold') || '{}') || {};
+  } catch {
+    return {};
+  }
+})();
+function fold(k, html) {
+  var open = !!FOLD[k];
+  return html
+    .replace('class="card conncard"', 'class="card conncard fold' + (open ? '' : ' folded') + '"')
+    .replace(
+      '<h3>',
+      '<h3 data-act="cfold" data-v="' + k + '" role="button" tabindex="0" aria-expanded="' + open + '">',
+    );
 }
 function keepInputs() {
   var o = {};
@@ -228,6 +249,15 @@ function restoreInputs(o) {
   });
 }
 function connActs(a, b, id, v) {
+  if (a === 'cfold') {
+    if (FOLD[v]) delete FOLD[v];
+    else FOLD[v] = 1;
+    try {
+      localStorage.setItem('sodam_cfold', JSON.stringify(FOLD));
+    } catch {}
+    render();
+    return true;
+  }
   if (tossActs(a, b, id, v)) return true;
   if (plugActs(a, b)) return true;
   if (dayoutActs(a)) return true;

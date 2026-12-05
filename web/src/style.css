@@ -7332,3 +7332,35 @@ details.rhelp[open] {
 #stsrc .chips .chip {
   min-height: 44px;
 }
+/* 데이터 연동 카드 접기·펼치기 (원제님 2026-12-05) — 제목 줄을 누르면 접힘 · 접히면 제목만 */
+.conncard.fold > h3[data-act='cfold'] {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+  user-select: none;
+}
+.conncard.fold > h3[data-act='cfold']::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  margin: 0 4px 4px 2px;
+  transition: transform 0.15s;
+  flex: none;
+}
+.conncard.fold.folded > h3[data-act='cfold']::before {
+  transform: rotate(-45deg);
+  margin-bottom: 0;
+}
+.conncard.fold.folded > :not(h3) {
+  display: none !important;
+}
+.conncard.fold.folded > h3 button {
+  display: none;
+}
