@@ -5965,10 +5965,6 @@ details.rhelp[open] {
   color: var(--muted);
   margin-left: 2px;
 }
-/* 매출 칸은 두 칸 너비로 금액을 다 보여 줘요 (원제님 2026-12-04) */
-.btile.wide {
-  grid-column: span 2;
-}
 .btile.main {
   background: var(--accent);
   border-color: var(--accent);

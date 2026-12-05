@@ -1822,7 +1822,9 @@ function salesHTML(P) {
     U = agg(Q.f, Q.t),
     h =
       '<div class="btiles">' +
-      tile('매출', won(T.sales), '원', delta(T.sales, U.sales, 1), 'main wide') +
+      tile('매출', won(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+      /* 할인 포함 매출 = 할인 전 금액 (원제님 2026-12-05: 매출 칸을 반으로 나눠서) */
+      tile('할인 포함 매출', won(T.gross), '원', delta(T.gross, U.gross, 1)) +
       tile('객단가', won(T.aov), '원', delta(T.aov, U.aov, 1)) +
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       '</div><p class="small muted">' +
