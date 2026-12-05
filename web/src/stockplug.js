@@ -231,7 +231,12 @@ export function plugActs(a, b) {
       .httpsCallable('stockPlug')({ act: 'key' })
       .then(
         function (r) {
-          S.plugKey = (r.data || {}).key || '';
+          var kk = (r.data || {}).key;
+          if (typeof kk !== 'string' || kk.length < 20) {
+            toast('서버가 아직 예전 버전이에요. 함수 배포 뒤 다시 눌러 주세요');
+            return load();
+          }
+          S.plugKey = kk;
           load();
         },
         function (e) {
