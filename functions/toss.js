@@ -159,12 +159,14 @@ export async function pull(keys, store, from, to, cursor, stopAt) {
   return { n, days: ds, cursor: cur };
 }
 
-/* 5분마다 맞춰 보기 (tick 에서) · 마지막으로 맞춘 시각 10분 전부터 지금까지 */
-export async function tossDue(now, keys) {
-  if (!keys || !keys.a || !keys.s) return 0;
+/* 5분마다 맞춰 보기 (tick 에서) · 마지막으로 맞춘 시각 10분 전부터 지금까지
+   all = {sang:{a,s}, eats:{a,s}} 매장마다 토스 앱이 따로라 키도 따로 (원제님 2026-12-05) */
+export async function tossDue(now, all) {
   if (new Date(now).getUTCMinutes() % 5) return 0;
   let n = 0;
   for (const store of Object.keys(STORE_ID)) {
+    const keys = (all || {})[store];
+    if (!keys || !keys.a || !keys.s) continue;
     const ref = dref('pos/' + store);
     const m = (await ref.get()).data() || {};
     /* 처음 가져오기를 하기 전에는 맞춰 보기도 안 해요 (관리자가 시작) */

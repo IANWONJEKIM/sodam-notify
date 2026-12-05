@@ -32,15 +32,33 @@ const db = getFirestore();
 const EMU = process.env.FUNCTIONS_EMULATOR === 'true';
 const APP = 'https://ianwonjekim.github.io/sodam-notify/app/';
 /* 토스플레이스 Open API 키 (원제님이 firebase functions:secrets:set 으로 직접 넣어요 · 저장소엔 없어요) */
-const TOSS_A = defineSecret('TOSS_ACCESS_KEY');
-const TOSS_S = defineSecret('TOSS_SECRET_KEY');
-const TOSS_W = defineSecret('TOSS_WEBHOOK_SECRET');
-function tossKeys() {
+/* 매장마다 토스 개발자센터 앱이 따로라(store·eats) 키·웹훅 비밀값도 매장마다 */
+const TOSS = {
+  sang: {
+    a: defineSecret('TOSS_SANG_ACCESS_KEY'),
+    s: defineSecret('TOSS_SANG_SECRET_KEY'),
+    w: defineSecret('TOSS_SANG_WEBHOOK_SECRET'),
+  },
+  eats: {
+    a: defineSecret('TOSS_EATS_ACCESS_KEY'),
+    s: defineSecret('TOSS_EATS_SECRET_KEY'),
+    w: defineSecret('TOSS_EATS_WEBHOOK_SECRET'),
+  },
+};
+const TOSS_API = [TOSS.sang.a, TOSS.sang.s, TOSS.eats.a, TOSS.eats.s];
+const TOSS_ALL = TOSS_API.concat([TOSS.sang.w, TOSS.eats.w]);
+function sv(p) {
   try {
-    return { a: TOSS_A.value() || '', s: TOSS_S.value() || '' };
+    return p.value() || '';
   } catch {
-    return { a: '', s: '' };
+    return '';
   }
+}
+/* {sang:{a,s}, eats:{a,s}} */
+function tossKeys() {
+  const o = {};
+  Object.keys(TOSS).forEach((k) => (o[k] = { a: sv(TOSS[k].a), s: sv(TOSS[k].s) }));
+  return o;
 }
 
 /* 사람 이름: 표시 이름 → 관리자가 등록한 이름 → 구글 이름 */
@@ -395,7 +413,7 @@ async function runDue(now, tk) {
   return n;
 }
 export const tick = onSchedule(
-  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: [TOSS_A, TOSS_S] },
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: TOSS_API },
   () => runDue(Date.now(), tossKeys()),
 );
 /* 에뮬레이터 전용: 1분을 기다리지 않고 바로 처리 (배포되지 않아요) */
@@ -1018,66 +1036,61 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
 /* ══ 토스플레이스 Open API 매출 (원제님 2026-12-05) ══ toss.js · tossrules.js
    웹훅 주소: https://asia-northeast3-sodam-notify.cloudfunctions.net/tossHook
    개발자센터에 등록 · 서명(x-toss-signature) 확인 · 같은 웹훅(x-toss-webhook-id)은 한 번만 · 연결한 두 매장만 */
-export const tossHook = onRequest(
-  { maxInstances: 5, timeoutSeconds: 60, secrets: [TOSS_A, TOSS_S, TOSS_W] },
-  async (req, res) => {
-    if (req.method !== 'POST') return res.status(405).json({ ok: false });
-    let wsec = '';
+export const tossHook = onRequest({ maxInstances: 5, timeoutSeconds: 60, secrets: TOSS_ALL }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  const raw = req.rawBody || Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
+  let ev = req.body;
+  if (!ev || typeof ev !== 'object' || Buffer.isBuffer(ev)) {
     try {
-      wsec = TOSS_W.value() || '';
+      ev = JSON.parse(raw.toString('utf8'));
     } catch {
-      wsec = '';
+      return res.status(400).json({ ok: false });
     }
-    const raw = req.rawBody || Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
-    if (!sigOk(wsec, req.get('x-toss-timestamp'), raw, req.get('x-toss-signature'), Date.now())) {
-      logger.warn('토스 웹훅 서명이 맞지 않아요', { ip: req.ip });
-      return res.status(401).json({ ok: false });
-    }
-    let ev = req.body;
-    if (!ev || typeof ev !== 'object' || Buffer.isBuffer(ev)) {
-      try {
-        ev = JSON.parse(raw.toString('utf8'));
-      } catch {
-        return res.status(400).json({ ok: false });
-      }
-    }
-    const type = String(ev.type || '');
-    if (/^_test/.test(type)) return res.json({ ok: true, test: true });
-    const store = storeOf(ev.merchantId);
-    if (!store) return res.json({ ok: true, skip: 'store' });
-    const wid = String(req.get('x-toss-webhook-id') || ev.id || '')
-      .replace(/[^A-Za-z0-9_.:-]/g, '_')
-      .slice(0, 200);
-    if (!wid) return res.status(400).json({ ok: false });
-    const wref = db.doc(dataPath('tosswh/' + wid));
-    try {
-      await wref.create({ at: Date.now(), type, store });
-    } catch (e) {
-      if (e && (e.code === 6 || /already exists/i.test(String(e.message || e))))
-        return res.json({ ok: true, dup: true });
-      logger.error('토스 웹훅 기록 실패', { e: String(e) });
-      return res.status(500).json({ ok: false });
-    }
-    if (!/^order\.order\.(completed|cancelled)\.v1$/.test(type)) return res.json({ ok: true, skip: 'type' });
-    try {
-      const r = await onOrderEvent(tossKeys(), store, ev);
-      await db.doc(dataPath('pos/' + store)).set({ hookAt: Date.now() }, { merge: true });
-      return res.json({ ok: true, days: r.days || [] });
-    } catch (e) {
-      /* 실패하면 기록을 지워서 토스가 다시 보낼 때 처리되게 */
-      await wref.delete().catch(() => {});
-      logger.error('토스 웹훅 처리 실패', { store, e: String((e && e.message) || e) });
-      return res.status(500).json({ ok: false });
-    }
-  },
-);
+  }
+  /* 매장(merchantId)으로 그 매장 앱의 비밀값을 골라 확인 · 매장을 모르면(시험 이벤트) 둘 중 하나라도 맞아야 */
+  const store = storeOf(ev.merchantId);
+  const secs = store ? [sv(TOSS[store].w)] : [sv(TOSS.sang.w), sv(TOSS.eats.w)];
+  const ts = req.get('x-toss-timestamp'),
+    sig = req.get('x-toss-signature'),
+    now = Date.now();
+  if (!secs.some((w) => sigOk(w, ts, raw, sig, now))) {
+    logger.warn('토스 웹훅 서명이 맞지 않아요', { ip: req.ip, store });
+    return res.status(401).json({ ok: false });
+  }
+  const type = String(ev.type || '');
+  if (/^_test/.test(type)) return res.json({ ok: true, test: true });
+  if (!store) return res.json({ ok: true, skip: 'store' });
+  const wid = String(req.get('x-toss-webhook-id') || ev.id || '')
+    .replace(/[^A-Za-z0-9_.:-]/g, '_')
+    .slice(0, 200);
+  if (!wid) return res.status(400).json({ ok: false });
+  const wref = db.doc(dataPath('tosswh/' + wid));
+  try {
+    await wref.create({ at: Date.now(), type, store });
+  } catch (e) {
+    if (e && (e.code === 6 || /already exists/i.test(String(e.message || e)))) return res.json({ ok: true, dup: true });
+    logger.error('토스 웹훅 기록 실패', { e: String(e) });
+    return res.status(500).json({ ok: false });
+  }
+  if (!/^order\.order\.(completed|cancelled)\.v1$/.test(type)) return res.json({ ok: true, skip: 'type' });
+  try {
+    const r = await onOrderEvent(tossKeys()[store], store, ev);
+    await db.doc(dataPath('pos/' + store)).set({ hookAt: Date.now() }, { merge: true });
+    return res.json({ ok: true, days: r.days || [] });
+  } catch (e) {
+    /* 실패하면 기록을 지워서 토스가 다시 보낼 때 처리되게 */
+    await wref.delete().catch(() => {});
+    logger.error('토스 웹훅 처리 실패', { store, e: String((e && e.message) || e) });
+    return res.status(500).json({ ok: false });
+  }
+});
 /* 관리자 화면: 매장별 상태 + 최근 14일 시트 vs API */
 export const tossInfoGet = onCall(async (req) => {
   await adminOnly(req);
   return tossInfo(Date.now());
 });
 /* 관리자: 처음 가져오기(이어서) · 상회 BOARD 를 API 로 / 시트로 */
-export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: [TOSS_A, TOSS_S] }, async (req) => {
+export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: TOSS_API }, async (req) => {
   await adminOnly(req);
   const d = req.data || {},
     act = String(d.act || '');
@@ -1087,8 +1100,8 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
     if (!STORE_ID[store]) throw new HttpsError('invalid-argument', '매장을 골라 주세요');
     if (!/^20\d\d-\d\d-\d\d$/.test(from) || from < '2025-01-01')
       throw new HttpsError('invalid-argument', '날짜를 확인해 주세요');
-    const k = tossKeys();
-    if (!k.a || !k.s) throw new HttpsError('failed-precondition', '토스플레이스 키가 아직 없어요');
+    const k = tossKeys()[store];
+    if (!k.a || !k.s) throw new HttpsError('failed-precondition', '이 매장 토스플레이스 키가 아직 없어요');
     try {
       return await backfill(k, store, from, Date.now(), 420000);
     } catch (e) {

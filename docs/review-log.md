@@ -342,7 +342,7 @@
 - 한계: 퇴사일·계약 종료 뒤라도 그날 '근무'를 직접 넣으면 근무자로 나와요(앱 캘린더와 같게 둠). 정기 휴무는 BOARD 설정(기본 월), 법정 공휴일은 휴무로 안 침.
 
 ## 🟦 토스플레이스 Open API 매출 (2026-12-05)
-- 키: Secret Manager(defineSecret) 3개만. 코드·저장소·Firestore 어디에도 키 원문 없음. `.gitignore` 에 `.secret.local`·`.env*` 추가.
+- 키: 매장마다 토스 앱이 따로라 Secret Manager(defineSecret) 6개(상회·이츠 × Access·Secret·웹훅). 웹훅은 본문의 merchantId 로 그 매장 비밀값을 골라 서명 확인(매장을 모르는 시험 이벤트는 둘 중 하나). 코드·저장소·Firestore 어디에도 키 원문 없음. `.gitignore` 에 `.secret.local`·`.env*` 추가.
 - 웹훅: 받은 그대로의 본문(rawBody)으로 HMAC-SHA256 확인(timingSafeEqual), 시각 5분 넘으면 거절, 연결한 두 매장(merchantId)만, x-toss-webhook-id 로 create() 해서 두 번째부터 무시. 웹훅 본문의 금액은 믿지 않고 주문을 다시 조회. 처리 실패면 기록을 지우고 500 → 토스가 다시 보내면 처리.
 - 맞춰 보기: tick 이 5분마다(처음 가져오기를 한 매장만), 마지막 맞춘 시각 10분 전부터. 35초 안에 못 끝내면 맞춘 시각을 안 올려 다음 번에 다시.
 - 계산: 주문을 시트와 같은 줄로 바꿔 parseSales 를 그대로 → BOARD 계산이 시트 때와 같음. 판매·취소(주문 취소·전부 취소)·부분 취소(승인 결제만 매출)·내부출고(주문 할인·상품 할인 이름)·0원·자정 넘김을 테스트.
