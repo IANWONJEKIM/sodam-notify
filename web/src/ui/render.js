@@ -4,7 +4,7 @@ import { ic } from './icons.js';
 import { vis, joined, narrow, typingIn, redoLater, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
-import { threadHTML, renderMsgs } from '../ui/messages.js';
+import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
 import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
@@ -84,6 +84,7 @@ function render() {
               : S.calDay && S.view && S.view.k === 'cal'
                 ? calDayHTML()
                 : '';
+  holdScroll(); /* 채팅·스레드 스크롤 자리 (다시 그려도 그대로) */
   app.innerHTML =
     '<div class="shell' +
     (side2 && !narrow() ? ' thr' : '') +
@@ -100,6 +101,8 @@ function render() {
     '</div>';
   placeSettle();
   renderMsgs();
+  if (S.thread && !document.getElementById('msgs')) renderThread();
+  holdScroll(true);
   renderCmts();
   restoreDirty();
   restoreComposer(keep);

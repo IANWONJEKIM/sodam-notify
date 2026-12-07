@@ -306,18 +306,43 @@ function threadHTML() {
     compHTML('tta', '답글 달기')
   );
 }
+/* 화면 전체를 다시 그리면 채팅 칸이 새로 만들어져 스크롤이 0 → '맨 아래 근처'로 잘못 보고 맨 아래로 내려가던 것
+   (원제님 2026-12-07: 두 번 톡톡 반응 뒤 가끔 맨 아래로) → 다시 그리기 전 자리를 적어 두고 그대로 되돌려요 */
+var HOLD = {};
+function posOf(id, key) {
+  var el = document.getElementById(id);
+  return el
+    ? {
+        key: key,
+        top: el.scrollTop,
+        h: el.scrollHeight,
+        near: el.scrollHeight - el.scrollTop - el.clientHeight < 80,
+      }
+    : null;
+}
+function holdScroll(clear) {
+  if (clear) return (HOLD = {}); /* 다 그린 뒤 남은 건 버려요 (나중에 엉뚱하게 쓰이지 않게) */
+  HOLD.msgs = posOf('msgs', S.view ? S.view.k + '_' + S.view.id : '');
+  HOLD.tmsgs = posOf('tmsgs', S.thread || '');
+}
+function takeHold(id, key) {
+  var h = HOLD[id];
+  HOLD[id] = null;
+  return h && h.key === key ? h : null;
+}
 function renderMsgs() {
   var el = document.getElementById('msgs');
   if (!el) return;
   /* 메시지 고치는 칸에서 글을 치는 중이면 다 친 뒤에 (한글 조합이 끊기지 않게) */
   if (typingIn(el)) return redoLater('msgs', renderMsgs);
-  var near = el.scrollHeight - el.scrollTop - el.clientHeight < 80 || S.atBottom;
+  var hold = takeHold('msgs', S.view ? S.view.k + '_' + S.view.id : '');
+  var near = (hold ? hold.near : el.scrollHeight - el.scrollTop - el.clientHeight < 80) || S.atBottom;
   var h = S.more ? '<button class="more" data-act="more">이전 메시지 더 보기</button>' : '';
   h += S.msgs.length
     ? listHTML(S.msgs)
     : '<div class="empty">' + (S.view.k === 'c' ? '첫 메시지를 남겨 보세요.' : '아직 나눈 대화가 없어요.') + '</div>';
-  var oh = el.scrollHeight,
-    ot = el.scrollTop;
+  var oh = hold ? hold.h : el.scrollHeight,
+    ot = hold ? hold.top : el.scrollTop;
   el.innerHTML = h;
   /* ⋯ 메뉴를 열고 닫을 때는 채팅을 움직이지 않아요 */
   if (S.menuKeep) {
@@ -340,6 +365,8 @@ function renderMsgs() {
   } else if (S.keepTop) {
     el.scrollTop = el.scrollHeight - oh + ot;
     S.keepTop = false;
+  } else if (hold) {
+    el.scrollTop = ot;
   }
   doJump(el, false);
   jumpBtn();
@@ -395,18 +422,19 @@ function renderThread() {
   var el = document.getElementById('tmsgs');
   if (!el) return;
   if (typingIn(el)) return redoLater('thread', renderThread);
+  var hold = takeHold('tmsgs', S.thread || '');
   var root = S.msgs.filter(function (x) {
       return x.id === S.thread;
     })[0],
-    near = el.scrollHeight - el.scrollTop - el.clientHeight < 80 && !S.menuKeep,
-    ot = el.scrollTop;
+    near = (hold ? hold.near : el.scrollHeight - el.scrollTop - el.clientHeight < 80) && !S.menuKeep,
+    ot = hold ? hold.top : el.scrollTop;
   el.innerHTML =
     (root ? '<div class="troot">' + msgHTML(root, null, null, 1) + '</div>' : '') +
     (S.replies.length
       ? '<div class="tcnt">답글 ' + S.replies.length + '개</div>' + listHTML(S.replies, true)
       : '<div class="empty" style="padding:20px">첫 답글을 달아 보세요.</div>');
   if (near) el.scrollTop = el.scrollHeight;
-  else if (S.menuKeep) el.scrollTop = ot;
+  else if (S.menuKeep || hold) el.scrollTop = ot;
   fitMenu(el);
   doJump(el, true);
 }
@@ -417,4 +445,4 @@ function fitMenu(el) {
   if (mn.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom - 4) mn.classList.add('up');
 }
 
-export { msgHTML, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn };
+export { msgHTML, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };
