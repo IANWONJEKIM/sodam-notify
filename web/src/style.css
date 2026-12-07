@@ -225,12 +225,12 @@ button {
 /* 레이아웃 */
 .shell {
   display: grid;
-  grid-template-columns: 64px 260px minmax(0, 1fr);
+  grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr);
   height: 100%;
   height: calc(100dvh / var(--z, 1));
 }
 .shell.thr {
-  grid-template-columns: 64px 260px minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr) var(--tw, 380px);
 }
 .side {
   background: var(--side);
@@ -400,6 +400,7 @@ button {
 }
 .thread {
   border-left: 1px solid var(--line);
+  position: relative;
 }
 .top {
   display: flex;
@@ -4823,6 +4824,7 @@ body.dropping .thread {
   flex: 1;
   min-height: 0;
   display: flex;
+  position: relative;
 }
 .stmain {
   flex: 1;
@@ -4837,7 +4839,7 @@ body.dropping .thread {
 }
 .stside {
   flex: none;
-  width: 400px;
+  width: var(--stw, 400px);
   border-left: 1px solid var(--line);
   overflow-y: auto;
   padding: 14px 16px 40px;
@@ -7084,7 +7086,7 @@ details.rhelp[open] {
   grid-template-columns: minmax(0, 1fr);
 }
 .shell.pop.thr {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-columns: minmax(0, 1fr) var(--tw, 380px);
 }
 .shell.pop[data-pane='conv'] > .main > .top > .back {
   display: none;
@@ -7424,4 +7426,94 @@ details.rhelp[open] {
   40% {
     transform: scale(1.3);
   }
+}
+
+/* ↔ 칸 경계 끌기 (PC만, resize.js) */
+.rsz {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 7px;
+  margin-left: -3px;
+  cursor: col-resize;
+  z-index: 6;
+  touch-action: none;
+}
+.rsz::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.rsz:hover::after,
+.rsz.on::after {
+  background: var(--accent-text);
+}
+.main > .rsz[data-rz='sw'] {
+  margin-left: 0;
+}
+.stwrap > .rsz[data-rz='stw'] {
+  left: auto;
+  right: var(--stw, 400px);
+  margin: 0 -4px 0 0;
+}
+.pjsplit > .rsz[data-rz='pw'] {
+  left: var(--pw, 50%);
+}
+html.rzing,
+html.rzing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+html.rzing iframe {
+  pointer-events: none;
+}
+@media (max-width: 899px) {
+  .rsz {
+    display: none;
+  }
+}
+/* 프로젝트 PC 넓은 화면: 왼쪽 업무 | 오른쪽 대화 */
+.pjsplit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--pw, 50%) minmax(0, 1fr);
+  position: relative;
+}
+.pjt,
+.pjc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.pjt {
+  background: var(--bg);
+}
+.pjt > .bdpage {
+  flex: 1;
+  overflow-y: auto;
+}
+.pjc {
+  border-left: 1px solid var(--line);
+}
+.pjh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.pjh b {
+  color: var(--ink);
 }

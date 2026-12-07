@@ -35,6 +35,7 @@ import { grow, applyFmt, insertAt } from './ui/common.js';
 import { renderMsgs, renderThread, jumpBtn } from './ui/messages.js';
 import { renderCmts } from './ui/board.js';
 import { render } from './ui/render.js';
+import { pjSplit } from './resize.js';
 import { adminAct, openCset, csBack, csetSave } from './admin.js';
 import { mpUpdate, mpPick, MP } from './mention.js';
 import { renderOverlay } from './ui/overlay.js';
@@ -634,7 +635,9 @@ var rzT,
 window.addEventListener('resize', function () {
   clearTimeout(rzT);
   rzT = setTimeout(function () {
-    if (narrow() !== wasN) {
+    /* 프로젝트 반반(업무 | 대화) ↔ 탭이 바뀌어도 다시 그려요 (resize.js) */
+    var pj = S.view && S.view.tab && !narrow() && pjSplit() !== !!document.querySelector('.pjsplit');
+    if (narrow() !== wasN || pj) {
       wasN = narrow();
       render();
     }

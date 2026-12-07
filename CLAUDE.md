@@ -37,6 +37,8 @@
   - 프로젝트 업무 보드(2026-11-29, Flow 참고): `channels/{cid}/tasks/{tid}` {title, memo(설명), who[Gmail], start, due(YYYY-MM-DD), st(req 요청|prog 진행|fb 피드백|done 완료|hold 보류 — 예전 todo→요청, doing→진행으로 보임), pri(low|mid|high|urg), subN·subD(세부업무 수·끝난 수, 세부업무 바꿀 때 트랜잭션으로 같이), doneAt, by, at, cc} → `cmts/{id}` {uid, text, at, men[]}
     - 세부업무 `tasks/{tid}/subs/{sid}` {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}: 멤버 누구나 만들고·체크하고·지움. 진척률 = subD/subN.
     - 화면: 업무 목록(펼치면 세부업무) + 업무 상세(상태·우선순위·담당·기간·진척·세부업무·설명·댓글). 가운데 칸 너비 640px 아래면 카드 모양(컨테이너 쿼리).
+    - PC 반반(원제님 2026-12-07): 가운데 칸이 860px 이상이면 탭 없이 왼쪽 업무 | 오른쪽 대화(`.pjsplit`, `resize.js` pjSplit). 좁으면(오른쪽 칸이 열려 모자랄 때 등)·휴대폰·새 창은 예전 [업무 | 대화] 탭.
+- ↔ 칸 경계 끌기(원제님 2026-12-07, PC만, `web/src/resize.js`): 왼쪽 목록(--sw 200~420) · 오른쪽 칸(--tw 300~640, 스레드·업무 상세 등) · STOCK 상세 칸(--stw 300~700) · 프로젝트 업무/대화(--pw 30~70%). 기기에 기억(localStorage sodam_w), 경계 두 번 누르면 처음대로.
   - `channels/{cid}/msgs/{mid}` {uid, text, at, men[], re{like|heart|lol|ok|eyes|pray:[uid]}, rc, ru[], lastReplyAt, ed, del} → `replies/{rid}`
   - 사이드바 안 읽은 개수: 읽은 시각 이후 남이 보낸 메시지를 100개까지 세서 표시(99+)
   - 읽음 숫자(카카오톡처럼, 2026-11-28 원제님 요청): `channels/{cid}/rd/{uid}`·`dms/{did}/rd/{uid}` {at} = 각자 마지막으로 읽은 시각. 그 대화를 볼 수 있는 사람만 읽고 본인 칸만 씀(규칙+테스트). 메시지 글 바로 뒤에 (멤버 − 보낸 사람 − 읽은 사람) 숫자, 모두 읽으면 안 보임. 채널 멤버 = 들어간 사람(mem), 앱에 로그인한 적 있는 사람만 셈. 스레드 답글엔 없음.

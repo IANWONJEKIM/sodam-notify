@@ -24,6 +24,7 @@ import {
 import { ucount, cntHTML } from '../unread.js';
 import { av, pav, gav, compHTML } from '../ui/common.js';
 import { boardHTML } from '../ui/board.js';
+import { pjSplit } from '../resize.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { infoBtn, infoBox } from '../tabinfo.js';
 import { adminSide } from '../admintab.js';
@@ -387,6 +388,20 @@ function mainHTML() {
         return t.st !== 'done';
       }).length,
       n = ucount('c_' + v.id, c, convRef(v));
+    /* PC 넓은 화면: 탭 없이 왼쪽 업무 | 오른쪽 대화 (원제님 2026-12-07) */
+    if (pjSplit())
+      return (
+        h +
+        '<div class="pjsplit"><div class="pjt"><div class="pjh">업무 <b>' +
+        open +
+        '</b></div>' +
+        boardHTML(c) +
+        '</div><div class="pjc"><div class="pjh">대화' +
+        (n ? ' ' + cntHTML(n) : '') +
+        '</div><div class="msgs" id="msgs"></div>' +
+        compHTML('ta', ph) +
+        '</div></div>'
+      );
     h +=
       '<div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="task" aria-selected="' +
       (v.tab === 'task') +

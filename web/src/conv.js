@@ -3,6 +3,7 @@ import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
 import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S, LS } from './state.js';
 import { phoneUI } from './pop.js';
+import { pjSplit } from './resize.js';
 import { unread } from './unread.js';
 import { listenTasks, stopSubs } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
@@ -97,7 +98,7 @@ function seeing() {
   return !narrow() || S.pane === 'conv';
 }
 function markRead() {
-  if (!S.view || !seeing() || (S.view.k !== 'c' && S.view.k !== 'd') || S.view.tab === 'task') return;
+  if (!S.view || !seeing() || (S.view.k !== 'c' && S.view.k !== 'd') || (S.view.tab === 'task' && !pjSplit())) return;
   var k = convKey(),
     c = S.view.k === 'c' ? chan(S.view.id) : dm(S.view.id);
   if (c && !unread(k, c) && S.reads[k]) return;
@@ -136,7 +137,8 @@ function listenRd() {
         /* 내 칸이 없거나 마지막 메시지보다 옛날이면 (보고 있는 중이니) 지금으로 */
         var c = v.k === 'c' ? chan(v.id) : dm(v.id),
           mine = S.rd[S.u.uid] || 0;
-        if (seeing() && v.tab !== 'task' && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000))) writeRd();
+        if (seeing() && (v.tab !== 'task' || pjSplit()) && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000)))
+          writeRd();
         renderMsgs();
       },
       function () {},
