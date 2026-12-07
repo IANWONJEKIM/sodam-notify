@@ -330,10 +330,12 @@ function taskHTML() {
     '</p><div class="sbl">' +
     subsHTML(t, false) +
     '</div></div>';
-  h +=
-    '<div class="tsec"><p class="lbl">설명</p><textarea class="inp" id="td-memo" rows="3" maxlength="2000" placeholder="자세한 내용 (선택)" style="resize:vertical">' +
-    esc(t.memo || '') +
-    '</textarea></div>';
+  /* 설명 칸은 뺌(원제님 2026-12-07: 아래 댓글에 적기) · 예전에 적어 둔 설명만 읽기로 보여 줘요 */
+  if (t.memo)
+    h +=
+      '<div class="tsec"><p class="lbl">설명</p><p class="small" style="white-space:pre-wrap;margin:0">' +
+      esc(t.memo) +
+      '</p></div>';
   h +=
     '<div class="row small muted">' +
     esc(nameOf(t.by)) +
