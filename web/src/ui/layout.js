@@ -319,7 +319,7 @@ function mainHTML() {
     d0 = v.k === 'd' ? dm(v.id) : null,
     ph =
       v.k === 'c'
-        ? ((c || {}).name || '') + '에 메시지 보내기'
+        ? ((c || {}).name || '') + '에 메시지'
         : d0 && d0.g
           ? dmName(d0) + '에게 메시지'
           : nameOf(d0 ? dmOther(d0) : '') + '님에게 메시지';

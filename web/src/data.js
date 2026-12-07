@@ -226,7 +226,9 @@ function start() {
       .onSnapshot(function (s) {
         S.reads = {};
         s.forEach(function (d) {
-          S.reads[d.id] = d.data();
+          S.reads[d.id] = d.data({
+            serverTimestamps: 'estimate',
+          }); /* 저장 중에도 시각이 비지 않게 (활동 숫자 깜빡임) */
         });
         soon();
       }),

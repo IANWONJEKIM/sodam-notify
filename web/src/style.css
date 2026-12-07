@@ -3522,6 +3522,17 @@ body.dropping .thread {
     gap: 2px;
     padding-left: 4px;
   }
+  /* 한 줄일 때 버튼(44px)과 글자 줄이 같은 높이 → 위아래 가운데 */
+  .cbox textarea {
+    padding: 10px 0;
+    min-height: 44px;
+  }
+}
+/* 안내 문구는 한 줄만 (길면 …) — 두 줄로 늘어나지 않게 */
+.cbox textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pf.sending img {
   opacity: 0.55;
