@@ -7517,3 +7517,41 @@ html.rzing iframe {
 .pjh b {
   color: var(--ink);
 }
+/* ✅ 완료된 프로젝트 = 읽기 전용 (입력칸 자리 안내 · 업무 상세는 fieldset disabled) */
+.robar {
+  margin: 8px 12px 12px;
+  padding: 11px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bdpage > .robar {
+  margin: 0;
+}
+.rofs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: contents;
+}
+.rofs :disabled {
+  opacity: 1;
+  cursor: default;
+}
+.rofs .inp:disabled {
+  background: transparent;
+  color: var(--ink);
+}
+/* 반반 화면에선 오른쪽 대화 아래 안내로 충분해요 */
+.pjt .bdpage > .robar {
+  display: none;
+}

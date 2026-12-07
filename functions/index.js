@@ -321,6 +321,9 @@ async function sendScheduled(ref, d) {
   const me = (await db.doc('users/' + uid).get()).data() || {};
   const conv = await canSee(uid, me.email, d.k, d.cid);
   if (!conv) return ref.update({ st: 'fail', err: '이 대화를 볼 수 없어요' });
+  /* 완료된 프로젝트는 읽기 전용 (규칙 chW 와 같이) */
+  if (d.k === 'c' && conv.kind === 'proj' && conv.done === true)
+    return ref.update({ st: 'fail', err: '완료된 프로젝트예요' });
   const base = (d.k === 'c' ? 'channels/' : 'dms/') + d.cid;
   const m = { uid, text: String(d.text || '').slice(0, 4000), at: FieldValue.serverTimestamp(), men: d.men || [] };
   if (d.files && d.files.length) {

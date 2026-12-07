@@ -401,6 +401,12 @@ service cloud.firestore {
       let c = get(/databases/$(database)/documents/channels/$(cid)).data;
       return isStaff() && (c.get('priv', false) == false || em() in c.get('mem', []));
     }
+    // 쓰기: 볼 수 있고 + 완료된 프로젝트가 아님 (원제님 2026-12-07: 완료되면 읽기 전용 · 다시 '진행 중'으로 바꾸면 풀림)
+    function chW(cid) {
+      let c = get(/databases/$(database)/documents/channels/$(cid)).data;
+      return isStaff() && (c.get('priv', false) == false || em() in c.get('mem', []))
+        && !(c.get('kind', '') == 'proj' && c.get('done', false) == true);
+    }
     match /channels/{cid} {
       // 목록(list) 검사에서 .get('priv', false) 는 조건 없는 전체 요청까지 통과시켜요 → priv == false 로 비교해요 (테스트로 확인)
       allow read: if isStaff() && (isAdmin() || resource.data.priv == false || em() in resource.data.mem);
@@ -424,14 +430,14 @@ service cloud.firestore {
         && !('text' in request.resource.data.get('last', {})));
       match /msgs/{mid} {
         allow read: if chOk(cid);
-        allow create: if chOk(cid) && msgNewOk();
-        allow update: if chOk(cid) && msgUpdOk();
-        allow delete: if chOk(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
+        allow create: if chW(cid) && msgNewOk();
+        allow update: if chW(cid) && msgUpdOk();
+        allow delete: if chW(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
         match /replies/{rid} {
           allow read: if chOk(cid);
-          allow create: if chOk(cid) && msgNewOk();
-          allow update: if chOk(cid) && (resource.data.uid == request.auth.uid ? ownMsgOk() : (onlyKeys(['re', 'rk']) && reOk()));
-          allow delete: if chOk(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
+          allow create: if chW(cid) && msgNewOk();
+          allow update: if chW(cid) && (resource.data.uid == request.auth.uid ? ownMsgOk() : (onlyKeys(['re', 'rk']) && reOk()));
+          allow delete: if chW(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
         }
       }
       // 읽음 표시(카카오톡처럼): 각자 마지막으로 읽은 시각. 그 채널을 볼 수 있는 사람만 보고, 본인 것만 써요
@@ -441,15 +447,16 @@ service cloud.firestore {
       }
       // 캔버스: 채널을 볼 수 있는 사람이 같이 쓰는 문서. 한 줄 = 문서 하나라 동시에 고쳐도 다른 줄을 덮어쓰지 않아요
       match /canvas/{bid} {
-        allow read, delete: if chOk(cid);
-        allow create, update: if chOk(cid) && cvOk();
+        allow read: if chOk(cid);
+        allow delete: if chW(cid);
+        allow create, update: if chW(cid) && cvOk();
       }
       // 프로젝트 업무: 멤버 누구나 만들고 고쳐요. 지우기는 만든 사람이나 관리자
       match /tasks/{tid} {
         allow read: if chOk(cid);
-        allow create: if chOk(cid) && request.resource.data.by == request.auth.uid;
-        allow update: if chOk(cid) && request.resource.data.by == resource.data.by;
-        allow delete: if chOk(cid) && (isAdmin() || resource.data.by == request.auth.uid);
+        allow create: if chW(cid) && request.resource.data.by == request.auth.uid;
+        allow update: if chW(cid) && request.resource.data.by == resource.data.by;
+        allow delete: if chW(cid) && (isAdmin() || resource.data.by == request.auth.uid);
         // 세부업무: 멤버 누구나 만들고·체크하고·지워요 (체크한 사람은 나로만)
         match /subs/{sid} {
           function subOk() {
@@ -460,15 +467,16 @@ service cloud.firestore {
               && (!('doneBy' in d) || d.doneBy == null || d.doneBy == request.auth.uid
                 || (resource != null && d.doneBy == resource.data.get('doneBy', null)));
           }
-          allow read, delete: if chOk(cid);
-          allow create: if chOk(cid) && subOk() && request.resource.data.by == request.auth.uid;
-          allow update: if chOk(cid) && subOk() && request.resource.data.by == resource.data.by;
+          allow read: if chOk(cid);
+          allow delete: if chW(cid);
+          allow create: if chW(cid) && subOk() && request.resource.data.by == request.auth.uid;
+          allow update: if chW(cid) && subOk() && request.resource.data.by == resource.data.by;
         }
         match /cmts/{xid} {
           allow read: if chOk(cid);
-          allow create: if chOk(cid) && mine()
+          allow create: if chW(cid) && mine()
             && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 4000;
-          allow delete: if chOk(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
+          allow delete: if chW(cid) && (isAdmin() || resource.data.uid == request.auth.uid);
         }
       }
     }

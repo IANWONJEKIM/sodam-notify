@@ -34,6 +34,7 @@
 - 구글 로그인, `staff/{gmail소문자}` 에 등록된 사람만 입장. 원제님 Gmail은 자동 관리자.
 - 데이터: `staff/{email}` {name, teams[](소속), rank(직급, 관리자가 관리 화면에서 적음 · 2026-11-29), admin, active} · `users/{uid}` {email, name, photo, seen} · `users/{uid}/reads/{c_채널id|d_dmid}` {at}
 - `channels/{cid}` {name, topic, ord, priv(bool), mem[Gmail], kind('proj'|없음), start, end, done, last, lastAt} — priv면 mem만 메시지·할 일 접근(관리자는 설정만). 프로젝트 = kind 'proj' + 비공개, 관리자만 만듦
+  - 완료된 프로젝트 = 읽기 전용(원제님 2026-12-07): 관리자가 설정에서 done → 사이드바 '완료된 프로젝트 n개 보기' 안으로. 메시지·답글·반응·고정·업무·세부업무·댓글·캔버스 쓰기를 규칙(chW)이 막고, 화면은 입력칸 자리에 안내(state.js roProj · 업무 상세 fieldset disabled · events.js RO 버튼 막기). 읽기·읽음 표시·나중에 보기·전달은 됨. 예약 메시지도 서버가 보내지 않음. '진행 중'으로 바꾸면 풀림.
   - 프로젝트 업무 보드(2026-11-29, Flow 참고): `channels/{cid}/tasks/{tid}` {title, memo(설명), who[Gmail], start, due(YYYY-MM-DD), st(req 요청|prog 진행|fb 피드백|done 완료|hold 보류 — 예전 todo→요청, doing→진행으로 보임), pri(low|mid|high|urg), subN·subD(세부업무 수·끝난 수, 세부업무 바꿀 때 트랜잭션으로 같이), doneAt, by, at, cc} → `cmts/{id}` {uid, text, at, men[]}
     - 세부업무 `tasks/{tid}/subs/{sid}` {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}: 멤버 누구나 만들고·체크하고·지움. 진척률 = subD/subN.
     - 화면: 업무 목록(펼치면 세부업무) + 업무 상세(상태·우선순위·담당·기간·진척·세부업무·댓글 — 설명 칸은 뺌, 원제님 2026-12-07: 댓글에 적기 · 예전 설명만 읽기로). 가운데 칸 너비 640px 아래면 카드 모양(컨테이너 쿼리).

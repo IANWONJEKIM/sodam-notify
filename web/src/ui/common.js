@@ -5,7 +5,7 @@ import { ic } from './icons.js';
 import { esc, colorOf } from '../util.js';
 import { rich } from './rich.js';
 import { isOnline, prefs } from '../people.js';
-import { nameOf, userOfEmail, sname, narrow, S } from '../state.js';
+import { nameOf, userOfEmail, sname, narrow, roProj, S } from '../state.js';
 
 function av(uid, sm) {
   var u = S.users[uid] || {},
@@ -86,6 +86,9 @@ function fbarHTML(id) {
   );
 }
 function compHTML(id, ph) {
+  /* 완료된 프로젝트: 입력칸 대신 안내 한 줄 */
+  if (roProj() && /^(ta|tta|tkc)$/.test(id))
+    return '<div class="robar">' + '✅ 완료된 프로젝트예요 · 읽기만 할 수 있어요' + '</div>';
   return (
     '<div class="comp"><div class="mpop" id="' +
     id +

@@ -2,7 +2,7 @@
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
 import { esc, num, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
-import { isAdmin, nameOf, chan, memOf, sname, narrow, typingIn, redoLater, S } from '../state.js';
+import { isAdmin, nameOf, chan, memOf, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
 import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
 import { filesHTML } from './files.js';
@@ -107,10 +107,14 @@ function boardHTML() {
     f = S.tkf || 'all',
     s = S.tks || '',
     L = filtered();
+  var ro = roProj();
   var h =
-    '<div class="page wide bdpage"><div class="bdadd"><input class="inp" id="tk-title" placeholder="새 업무 (Enter로 추가)" maxlength="200" aria-label="새 업무"><button class="btn" data-act="tkadd">' +
-    ic('plus') +
-    ' 업무 추가</button></div>';
+    '<div class="page wide bdpage">' +
+    (ro
+      ? '<div class="robar">✅ 완료된 프로젝트예요 · 업무는 읽기만 할 수 있어요</div>'
+      : '<div class="bdadd"><input class="inp" id="tk-title" placeholder="새 업무 (Enter로 추가)" maxlength="200" aria-label="새 업무"><button class="btn" data-act="tkadd">' +
+        ic('plus') +
+        ' 업무 추가</button></div>');
   h +=
     '<div class="bdf"><div class="chips">' +
     chip('tkf', 'all', f === 'all', '전체 ' + all.length) +
@@ -189,7 +193,9 @@ function subsHTML(t, inList) {
       !!x.done +
       '" aria-label="' +
       esc(x.title) +
-      ' 끝냄"><span>' +
+      ' 끝냄"' +
+      (roProj() ? ' disabled' : '') +
+      '><span>' +
       (x.done ? ic('check') : '') +
       '</span></button>' +
       (inList
@@ -235,7 +241,7 @@ function subsHTML(t, inList) {
   });
   if (!L.length && inList)
     h += '<p class="small muted" style="margin:6px 0">세부업무가 없어요. 업무를 눌러 추가해요.</p>';
-  if (!inList)
+  if (!inList && !roProj())
     h +=
       '<div class="sbnew"><input class="inp" id="sb-new" data-id="' +
       esc(t.id) +
@@ -255,13 +261,15 @@ function taskHTML() {
   if (!t || !S.view) return '';
   var c = chan(S.view.id);
   var st = stOf(t),
-    canDel = isAdmin() || t.by === S.u.uid;
+    ro = roProj(),
+    canDel = !ro && (isAdmin() || t.by === S.u.uid);
   var h =
     '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
     ic('back') +
     '</button><h2>업무</h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +
-    '">닫기</button></div><div class="msgs" id="tkd"><div class="tkd">';
+    '">닫기</button></div><div class="msgs" id="tkd"><div class="tkd">' +
+    (ro ? '<fieldset class="rofs" disabled>' : '');
   h +=
     '<textarea class="inp tdt" id="td-title" rows="1" maxlength="200" aria-label="업무 이름">' +
     esc(t.title) +
@@ -336,6 +344,7 @@ function taskHTML() {
       '<div class="tsec"><p class="lbl">설명</p><p class="small" style="white-space:pre-wrap;margin:0">' +
       esc(t.memo) +
       '</p></div>';
+  if (ro) h += '</fieldset>';
   h +=
     '<div class="row small muted">' +
     esc(nameOf(t.by)) +
@@ -377,7 +386,7 @@ function renderCmts() {
             ' ' +
             hm(x.at) +
             '</time>' +
-            (x.uid === S.u.uid || isAdmin()
+            (!roProj() && (x.uid === S.u.uid || isAdmin())
               ? '<button class="x" data-act="cmdel" data-id="' +
                 esc(x.id) +
                 '">' +

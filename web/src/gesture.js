@@ -1,7 +1,7 @@
 /* 휴대폰 메시지 손동작 (원제님 2026-12-07)
    · 두 번 톡톡 → 👍 반응 넣기/빼기
    · 오른쪽 → 왼쪽으로 당기기 → 그 메시지 스레드 열기 (대화 목록에서만, 스레드 안에선 안 함) */
-import { S } from './state.js';
+import { S, roProj } from './state.js';
 import { react } from './messages.js';
 import { openThread } from './conv.js';
 import { findMsg } from './msgact.js';
@@ -14,7 +14,7 @@ var FAR = 60; /* 이만큼 당기면 스레드 */
 
 function msgOf(ev) {
   var m = ev.target.closest && ev.target.closest('.m[data-id]');
-  if (!m || ev.target.closest(SKIP) || S.edit) return null;
+  if (!m || ev.target.closest(SKIP) || S.edit || roProj()) return null;
   return m;
 }
 function ok(m) {

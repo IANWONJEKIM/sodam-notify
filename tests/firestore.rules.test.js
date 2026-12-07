@@ -243,6 +243,36 @@ describe('비공개 채널 · 프로젝트', () => {
   it('프로젝트 멤버가 아니면 할 일을 못 봐요', async () => {
     await assertFails(getDocs(collection(as(P.c), 'channels', 'proj', 'tasks')));
   });
+  it('완료된 프로젝트는 읽기 전용 (다시 진행 중이면 풀려요)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'channels', 'proj', 'msgs', 'm1'), { uid: P.a.uid, text: '끝', re: {} });
+      await setDoc(doc(db, 'channels', 'proj', 'tasks', 't1', 'subs', 's1'), { title: '조명', by: P.a.uid });
+    });
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'channels', 'proj'), { done: true }));
+    const db = as(P.a),
+      t1 = doc(db, 'channels', 'proj', 'tasks', 't1');
+    await assertSucceeds(getDocs(collection(db, 'channels', 'proj', 'msgs')));
+    await assertSucceeds(getDoc(t1));
+    await assertSucceeds(setDoc(doc(db, 'channels', 'proj', 'rd', P.a.uid), { at: serverTimestamp() }));
+    await assertFails(
+      setDoc(doc(db, 'channels', 'proj', 'msgs', 'm2'), { uid: P.a.uid, text: '더', at: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(doc(db, 'channels', 'proj', 'msgs', 'm1'), { 're.like': [P.a.uid], rk: 'like' }));
+    await assertFails(deleteDoc(doc(db, 'channels', 'proj', 'msgs', 'm1')));
+    await assertFails(updateDoc(t1, { st: 'done' }));
+    await assertFails(setDoc(doc(db, 'channels', 'proj', 'tasks', 't2'), { title: '새 업무', by: P.a.uid }));
+    await assertFails(deleteDoc(doc(db, 'channels', 'proj', 'tasks', 't1', 'subs', 's1')));
+    await assertFails(
+      setDoc(doc(db, 'channels', 'proj', 'tasks', 't1', 'cmts', 'x1'), {
+        uid: P.a.uid,
+        text: '댓글',
+        at: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'channels', 'proj'), { done: false }));
+    await assertSucceeds(updateDoc(t1, { st: 'done' }));
+  });
 });
 
 describe('DM', () => {

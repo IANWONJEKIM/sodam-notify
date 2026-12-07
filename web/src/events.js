@@ -14,7 +14,7 @@ import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { off, isAdmin, chan, narrow, S } from './state.js';
+import { off, isAdmin, chan, narrow, roProj, S } from './state.js';
 import { cjoin, cleave } from './chmem.js';
 import { browseList } from './ui/layout.js';
 import { login, pinRelogin } from './auth.js';
@@ -264,6 +264,33 @@ document.addEventListener('keydown', function (ev) {
     renderThread();
   }
 });
+var RO = [
+  'react',
+  'epre',
+  'emo',
+  'pin',
+  'edit',
+  'del',
+  'edsave',
+  'tkadd',
+  'tkst',
+  'tkpri',
+  'tkwho',
+  'tkdel',
+  'sbck',
+  'sbadd',
+  'sbdel',
+  'cmdel',
+  'cvadd',
+  'cvedit',
+  'cvdone',
+  'cvck',
+  'cvmenu',
+  'cvtype',
+  'cvup',
+  'cvdown',
+  'cvdel',
+];
 document.addEventListener('click', function (ev) {
   var b = ev.target.closest('[data-act]');
   if (S.emo && (!b || ['react', 'emo'].indexOf(b.getAttribute('data-act')) < 0)) {
@@ -281,6 +308,13 @@ document.addEventListener('click', function (ev) {
   /* 길게 누른 직후 손을 뗄 때 생기는 클릭은 무시해요 */
   if (Date.now() - LP.fired < 600 && !(b && b.closest('#ov'))) return;
   if (!b || b.disabled) return;
+  /* 완료된 프로젝트: 쓰는 버튼은 막아요 (규칙 chW 도 막음) */
+  if (roProj() && RO.indexOf(b.getAttribute('data-act')) >= 0) {
+    ev.preventDefault();
+    S.sheet = S.emo = null;
+    toast('완료된 프로젝트는 읽기만 할 수 있어요');
+    return;
+  }
   /* 사이드바 메뉴: 고르면 닫아요 (섹션 고르기·새 섹션은 이어서) */
   if (
     b.closest('#ov') &&

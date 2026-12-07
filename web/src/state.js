@@ -245,11 +245,17 @@ function soon() {
     else render();
   }, 30);
 }
+/* 완료된 프로젝트 = 읽기 전용 (원제님 2026-12-07 · 규칙 chW 와 같이) */
+function roProj() {
+  var c = S.view && S.view.k === 'c' ? chan(S.view.id) : null;
+  return !!(c && c.kind === 'proj' && c.done);
+}
 function narrow() {
   return window.innerWidth < 900;
 }
 
 export {
+  roProj,
   roleOf,
   roleOfEmail,
   isComposing,

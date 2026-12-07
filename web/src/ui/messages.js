@@ -4,7 +4,7 @@ import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
-import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, S } from '../state.js';
+import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, roProj, S } from '../state.js';
 import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
@@ -224,15 +224,17 @@ function menuItems(x, rid, ids) {
         '</button>'
       );
     };
+  /* 완료된 프로젝트: 고정·고치기·지우기 없음 */
+  var ro = roProj();
   return (
-    (rid ? '' : it('pin', ic('pin'), x.pinAt ? '고정 풀기' : '채널에 고정')) +
+    (rid || ro ? '' : it('pin', ic('pin'), x.pinAt ? '고정 풀기' : '채널에 고정')) +
     it('remind', ic('clock'), '나중에 알려줘') +
     it('totodo', ic('check'), '할 일로 만들기') +
     it('fwd', ic('fwd'), '전달하기') +
     it('link', ic('link'), '링크 복사') +
     (x.text ? it('copy', ic('copy'), '글 복사') : '') +
-    (mine && !x.fwd ? it('edit', ic('edit'), '고치기') : '') +
-    (mine || (isAdmin() && S.view.k === 'c') ? it('del', ic('trash'), '지우기', 'bad') : '')
+    (mine && !x.fwd && !ro ? it('edit', ic('edit'), '고치기') : '') +
+    (!ro && (mine || (isAdmin() && S.view.k === 'c')) ? it('del', ic('trash'), '지우기', 'bad') : '')
   );
 }
 function fwdHTML(f) {
