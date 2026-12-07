@@ -135,6 +135,16 @@ function memOf(c) {
 function sname(e) {
   return (S.staff[e] && S.staff[e].name) || e;
 }
+/* 팀 · 직급 한 줄 (예: "MD · 매니저") — DM 머리 · @멘션 · 사람 고르기 · 채널 멤버 (원제님 2026-12-07) */
+function roleOfEmail(e) {
+  var st = S.staff[e];
+  if (!st) return '';
+  return (st.teams || []).concat(st.rank ? [st.rank] : []).join(' · ');
+}
+function roleOf(uid) {
+  var u = S.users[uid];
+  return u && u.email ? roleOfEmail(u.email) : '';
+}
 var rT;
 /* 데이터가 바뀌어 다시 그릴 때: 한글을 조합하는 중이면 끝날 때까지 미뤄요 (글자가 빠지거나 두 번 들어가지 않게) */
 var composing = false,
@@ -240,6 +250,8 @@ function narrow() {
 }
 
 export {
+  roleOf,
+  roleOfEmail,
   isComposing,
   typingIn,
   redoLater,

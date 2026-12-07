@@ -1,6 +1,6 @@
 /* @멘션 고르기 */
 import { esc } from './util.js';
-import { nameOf, chan, S } from './state.js';
+import { nameOf, chan, roleOf, S } from './state.js';
 import { av, grow } from './ui/common.js';
 import { slashList, find } from './slash.js';
 
@@ -73,7 +73,11 @@ function mpUpdate(t) {
         '">' +
         (u === '*'
           ? '<span class="av sm" style="background:var(--accent)">@</span><b>전체</b><span class="small muted">채널 모두에게</span>'
-          : av(u, 1) + '<b>' + esc(nameOf(u)) + '</b>') +
+          : av(u, 1) +
+            '<b>' +
+            esc(nameOf(u)) +
+            '</b>' +
+            (roleOf(u) ? '<span class="small muted">' + esc(roleOf(u)) + '</span>' : '')) +
         '</button>'
       );
     })

@@ -7,7 +7,7 @@ import { settleAdminHTML } from './settleadm.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
-import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, S } from './state.js';
+import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, roleOfEmail, S } from './state.js';
 import { stopConv, openConv, GMAX } from './conv.js';
 import { av, pav } from './ui/common.js';
 import { render } from './ui/render.js';
@@ -225,7 +225,7 @@ function newdmHTML() {
         esc(S.staff[e].name || e) +
         (uid === S.u.uid ? ' (나 · 메모용)' : '') +
         '</b><br><span class="small muted">' +
-        (uid ? esc((S.staff[e].teams || []).join(' · ') || '') : '아직 앱에 로그인하지 않았어요') +
+        (uid ? esc(roleOfEmail(e)) : '아직 앱에 로그인하지 않았어요') +
         '</span></span></button>'
       );
     }).join('') +

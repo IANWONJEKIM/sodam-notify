@@ -17,6 +17,8 @@ import {
   vis,
   sname,
   narrow,
+  roleOf,
+  roleOfEmail,
   S,
 } from '../state.js';
 import { ucount, cntHTML } from '../unread.js';
@@ -53,7 +55,13 @@ function convTitle(v) {
   var d = dm(v.id);
   if (d && d.g) return esc(dmName(d)) + '<small>그룹 DM · ' + (d.m || []).length + '명</small>';
   return d
-    ? esc(nameOf(dmOther(d))) + zzBadge(dmOther(d)) + (dmOther(d) === S.u.uid ? ' <small>나에게 메모</small>' : '')
+    ? esc(nameOf(dmOther(d))) +
+        zzBadge(dmOther(d)) +
+        (dmOther(d) === S.u.uid
+          ? ' <small>나에게 메모</small>'
+          : roleOf(dmOther(d))
+            ? '<small>' + esc(roleOf(dmOther(d))) + '</small>'
+            : '')
     : 'DM';
 }
 /* 나 (사진·이름·로그아웃) */
@@ -536,7 +544,7 @@ function cinfoHTML(c) {
           esc(sname(e)) +
           (e === S.email ? ' (나)' : '') +
           '</b><br><span class="small muted">' +
-          esc(((S.staff[e] || {}).teams || []).join(' · ')) +
+          esc(roleOfEmail(e)) +
           '</span></span></button>'
         );
       })
