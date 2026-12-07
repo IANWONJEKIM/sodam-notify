@@ -381,7 +381,7 @@ function resHTML() {
     L = r.out.slice(0, n);
   K.cnt = r.cnt;
   var h =
-    '<div class="sth"><span>상품</span><span>재고</span><span>상태</span></div>' +
+    '<div class="sth"><span>상품</span><span>판매가</span><span>재고</span><span>상태</span></div>' +
     (L.length
       ? L.map(function (x) {
           var it = x.it,
@@ -395,6 +395,8 @@ function resHTML() {
             esc(it.n) +
             '</b>' +
             (it.br ? '<small>' + esc(it.br) + '</small>' : '') +
+            '</span><span class="stpr">' +
+            (it.p ? won(it.p) : '') +
             '</span><span class="stqn' +
             (it.q <= 0 ? ' zero' : '') +
             '">' +
