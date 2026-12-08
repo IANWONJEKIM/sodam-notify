@@ -632,7 +632,7 @@ function newFormHTML(f) {
             ic('x') +
             '</button></span></li>',
         ).join('')
-      : '<li class="muted">아직 담은 상품이 없어요. 아래에서 찾아 담거나, STOCK 상품 화면에서 담아요.</li>') +
+      : '<li class="muted">아직 담은 상품이 없어요. 아래에서 찾아 담거나, OPS 상품 화면에서 담아요.</li>') +
     '</ul>';
   /* 상품 찾아 담기 */
   h +=

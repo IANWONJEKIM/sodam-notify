@@ -31,7 +31,7 @@ import { adminSide } from '../admintab.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
-import { peopleSide } from '../peopletab.js';
+import { peopleHomeHTML } from '../peopletab.js';
 import { wfEditHTML, wfBtnHTML } from '../wf.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
@@ -102,7 +102,11 @@ function sideHTML() {
       '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>' +
       '<button class="si' +
       (S.view && S.view.k === 'todo' ? ' on' : '') +
-      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>';
+      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>' +
+      /* 👥 직원 PEOPLE (원제님 2026-12-08: 탭 대신 To Do List 아래) */
+      '<button class="si' +
+      (S.view && S.view.k === 'people' ? ' on' : '') +
+      '" data-act="pphome"><span class="hash">👥</span><span class="nm">PEOPLE</span></button>';
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {
@@ -325,6 +329,7 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
   if (v.k === 'todo') return todoHTML();
+  if (v.k === 'people') return peopleHomeHTML();
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,
     ph =
@@ -570,7 +575,7 @@ function cinfoHTML(c) {
 }
 
 /* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
-var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD', people: 'PEOPLE', admin: '관리자' };
+var TOOLN = { stock: 'OPS', vmd: 'VMD', board: 'BOARD', admin: '관리자' };
 function toolList(t) {
   return t === 'stock'
     ? stockSide()
@@ -578,9 +583,7 @@ function toolList(t) {
       ? vmdSide()
       : t === 'admin'
         ? adminSide()
-        : t === 'people'
-          ? peopleSide()
-          : boardSide();
+        : boardSide();
 }
 /* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
 function toolChipsHTML(t) {

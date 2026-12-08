@@ -6,7 +6,7 @@ import { schedListHTML } from '../sched.js';
 import { stockHTML } from '../stock.js';
 import { vmdHTML } from '../vmd.js';
 import { boardHTML } from '../board.js';
-import { peopleHTML, ckDue } from '../peopletab.js';
+import { ckDue } from '../peopletab.js';
 import { adminTabHTML } from '../admintab.js';
 import { toolBadges } from '../badges.js';
 import { ic } from './icons.js';
@@ -22,17 +22,15 @@ import { others } from '../accounts.js';
 var TABS = [
   ['home', '홈', ic('home')],
   ['act', '활동', ic('bell')],
-  ['stock', 'STOCK', ic('box')],
+  ['stock', 'OPS', ic('box')],
   ['vmd', 'VMD', ic('layout')],
   ['board', 'BOARD', ic('chart')],
-  ['people', 'PEOPLE', ic('users')],
 ];
 /* 매장 도구 탭 (목록 없이 화면 전체를 써요) */
 var TOOLS = {
-  stock: ['STOCK', ic('box'), '워크툴의 STOCK(재고 찾기·위치·유통기한), 발주, 입고·이슈를 옮겨 올 자리예요.'],
+  stock: ['OPS', ic('box'), '상품·발주·입고/검수·정산'],
   vmd: ['VMD', ic('layout'), '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
   board: ['BOARD', ic('chart'), '매출·KPI 성과'],
-  people: ['PEOPLE', ic('users'), 'OKR·HR'],
   admin: ['관리자', ic('shield'), '관리'],
 };
 function isTool(t) {
@@ -42,7 +40,6 @@ function toolHTML(t) {
   if (t === 'stock') return stockHTML();
   if (t === 'vmd') return vmdHTML();
   if (t === 'board') return boardHTML();
-  if (t === 'people') return peopleHTML();
   if (t === 'admin') return adminTabHTML();
   var x = TOOLS[t];
   return (
@@ -66,7 +63,7 @@ function badges() {
     if (!isMuted(k) && unread(k, d)) dmn += (UC[k] && UC[k].n) || 1;
   });
   var tb = toolBadges();
-  return { home: dmn || (home ? -1 : 0), act: actNew(), stock: tb.stock, vmd: tb.vmd, people: ckDue() };
+  return { home: dmn || (home ? -1 : 0), act: actNew(), stock: tb.stock, vmd: tb.vmd, board: ckDue() };
 }
 function actSeenAt() {
   var r = S.reads.act;

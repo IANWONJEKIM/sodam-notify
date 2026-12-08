@@ -5,6 +5,7 @@
    - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
    데이터 위치는 store.js dataPath() 한 곳에서 */
 import { fns, firebase } from './firebase.js';
+import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg } from './util.js';
 import { S, UN, narrow } from './state.js';
 import { dref, dcol } from './store.js';
@@ -285,8 +286,18 @@ function stockHTML() {
     pull();
   }
   var back = narrow()
-    ? '<button class="back" data-act="tback" aria-label="STOCK 메뉴">' + ic('back') + '</button>'
+    ? '<button class="back" data-act="tback" aria-label="OPS 메뉴">' + ic('back') + '</button>'
     : '';
+  /* 💰 정산 (원제님 2026-12-08: BOARD → OPS) · PIN → 예전 정산 앱 그대로 (settle.js) */
+  if (K.sub === 'settle')
+    return (
+      '<div class="top">' +
+      back +
+      '<h2>정산</h2><span class="sp"></span>' +
+      lockBtn() +
+      '</div>' +
+      settleHTML()
+    );
   if (K.sub === 'rcv')
     return (
       '<div class="top">' +
@@ -729,7 +740,7 @@ function stockOpened() {
 /* 왼쪽 메뉴: 상품 · 발주 · 입고/검수 (홈 목록과 같은 모양) */
 function stockSide() {
   startStock();
-  var cur = K.sub === 'order' || K.sub === 'rcv' ? K.sub : 'list',
+  var cur = K.sub === 'order' || K.sub === 'rcv' || K.sub === 'settle' ? K.sub : 'list',
     on = S.tpane !== 'list' || !narrow(),
     it = function (v, icon, name, n) {
       return (
@@ -749,7 +760,8 @@ function stockSide() {
   return (
     it('list', 'box', '상품', 0) +
     it('order', 'doc', '발주', orderBadge()) +
-    it('rcv', 'check', '입고/검수', rcvBadge())
+    it('rcv', 'check', '입고/검수', rcvBadge()) +
+    it('settle', 'doc', '정산', 0)
   );
 }
 function invItems() {
@@ -773,7 +785,7 @@ function findItem(b, n) {
 /* 링크(#stock/order)로 들어올 때 */
 function stockGo(sub) {
   S.tab = 'stock';
-  K.sub = sub === 'order' || sub === 'rcv' ? sub : 'list';
+  K.sub = sub === 'order' || sub === 'rcv' || sub === 'settle' ? sub : 'list';
   S.tpane = 'conv';
   if (K.sub === 'order') orderGo('req');
   if (K.sub === 'rcv') rcvGo('chk');

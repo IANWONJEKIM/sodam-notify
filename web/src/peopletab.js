@@ -10,7 +10,7 @@
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
-import { S, UN, isAdmin, narrow, sname, roleOfEmail, nameOf } from './state.js';
+import { S, UN, isAdmin, sname, roleOfEmail, nameOf } from './state.js';
 import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { db, firebase, stor } from './firebase.js';
@@ -422,49 +422,63 @@ function lastCk(id) {
   return (P.ck || []).filter((c) => c.okr === id)[0];
 }
 
-/* ── 메뉴 ── */
+/* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
+   P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
+          | 'admin' 관리자 탭 → 인력 관리 (직원 카드 · 근태 · 평가 · 1:1 면담)
+          | 'home'  홈 → PEOPLE (내 평가 · 1:1 면담 · 칭찬 · 내 근태 · 내 정보·서류) — 관리자도 여기선 직원 화면 */
+function hrAdm() {
+  return isAdmin() && P.mode === 'admin';
+}
 function menu() {
   var adm = isAdmin(),
     L = [];
-  if (on('okr')) {
-    L.push(['okr', 'check', '내 OKR']);
-    L.push(['tree', 'chart', adm ? 'OKR 관리' : '회사·팀 OKR']);
-    if (adm && on('ck')) L.push(['ck', 'clock', '체크인 현황']);
+  if (P.mode === 'board') {
+    if (on('okr')) {
+      L.push(['okr', 'check', '내 OKR']);
+      L.push(['tree', 'chart', '회사·팀']);
+      if (adm && on('ck')) L.push(['ck', 'clock', '체크인 현황']);
+    }
+  } else if (P.mode === 'admin') {
+    if (on('card') || on('cl')) L.push(['card', 'users', '직원 카드']);
+    if (on('att')) L.push(['att', 'clock', '근태']);
+    if (on('eval')) L.push(['eval', 'doc', '평가']);
+    if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
+  } else {
+    if (on('eval')) L.push(['eval', 'doc', '내 평가']);
+    if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
+    if (on('kudo')) L.push(['kudo', 'smile', '칭찬']);
+    if (on('att')) L.push(['att', 'clock', '내 근태']);
+    if (on('card') || on('cl')) L.push(['me', 'users', '내 정보·서류']);
   }
-  if (on('eval')) L.push(['eval', 'doc', adm ? '평가 관리' : '내 평가']);
-  if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
-  if (on('kudo')) L.push(['kudo', 'smile', '칭찬']);
-  if (on('att')) L.push(['att', 'clock', adm ? '근태 관리' : '내 근태']);
-  if (on('card') || on('cl')) L.push(adm ? ['card', 'users', '직원 카드'] : ['me', 'users', '내 정보·서류']);
   return L;
 }
 function curV() {
   var L = menu();
   if (!L.length) return '';
-  return L.some((m) => m[0] === P.v) ? P.v : L[0][0];
+  var v = (P.vm || {})[P.mode];
+  return L.some((m) => m[0] === v) ? v : L[0][0];
 }
-function peopleSide() {
-  startPeople();
-  var v = curV(),
-    act = S.tpane !== 'list' || !narrow();
-  return menu()
-    .map(function (m) {
+/* 위쪽 칩 줄 (세 곳 모두) */
+function chipsHTML(v) {
+  var L = menu();
+  if (L.length < 2) return '';
+  return (
+    '<div class="ppchips" role="tablist">' +
+    L.map(function (m) {
       var n = m[0] === 'okr' ? ckDue() : 0;
       return (
-        '<button class="si' +
-        (act && v === m[0] ? ' on' : '') +
-        '" data-act="ppv" data-v="' +
+        '<button class="chip" role="tab" data-act="ppv" data-v="' +
         m[0] +
-        '"><span class="hash">' +
-        ic(m[1]) +
-        '</span><span class="nm">' +
+        '" aria-pressed="' +
+        (v === m[0]) +
+        '">' +
         m[2] +
-        '</span>' +
-        (n ? '<span class="cnt">' + n + '</span>' : '') +
+        (n ? ' <b>' + n + '</b>' : '') +
         '</button>'
       );
-    })
-    .join('');
+    }).join('') +
+    '</div>'
+  );
 }
 /* 이번 주 체크인 안 한 내 OKR 수 */
 function ckDue() {
@@ -481,30 +495,21 @@ function ckDue() {
     );
   }).length;
 }
-function top(title, extra) {
-  return (
-    '<div class="top">' +
-    (narrow() ? '<button class="back" data-act="tback" aria-label="PEOPLE 메뉴">' + ic('back') + '</button>' : '') +
-    '<h2>' +
-    title +
-    '</h2><span class="sp"></span>' +
-    (extra || '') +
-    '</div>'
-  );
-}
 function wrap(h) {
   return '<div class="stwrap"><div class="stmain ord pp">' + h + '</div></div>';
 }
-function peopleHTML() {
+/* 본문: {t 제목, btn 오른쪽 위 버튼, h 내용} — 머리(뒤로 버튼 등)는 부르는 쪽이 그려요 */
+function ppPage(mode) {
+  P.mode = mode;
   startPeople();
-  var v = curV();
-  if (!v) return top('PEOPLE') + wrap('<p class="muted stempty">관리자가 PEOPLE 기능을 모두 꺼 두었어요.</p>');
-  if (!P.cfg || !P.okr) return top('PEOPLE') + wrap('<p class="muted stempty">불러오는 중…</p>');
-  var title = (menu().filter((m) => m[0] === v)[0] || [])[2] || 'PEOPLE';
-  if (v === 'okr' || v === 'tree') {
-    if (P.f) return top(P.f.id ? 'OKR 고치기' : '새 OKR') + wrap(okrFormHTML());
-    if (P.ckf) return top('체크인') + wrap(ckFormHTML());
-    if (P.open && okr(P.open)) return top('OKR') + wrap(okrDetailHTML(okr(P.open)));
+  var v = curV(),
+    nm = mode === 'board' ? 'OKR' : mode === 'admin' ? '인력 관리' : 'PEOPLE';
+  if (!v) return { t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 이 기능을 모두 꺼 두었어요.</p>') };
+  if (!P.cfg || !P.okr) return { t: nm, btn: '', h: wrap('<p class="muted stempty">불러오는 중…</p>') };
+  if (v === 'okr' || v === 'tree' || v === 'ck') {
+    if (P.f) return { t: P.f.id ? 'OKR 고치기' : '새 OKR', btn: '', h: wrap(okrFormHTML()) };
+    if (P.ckf) return { t: '체크인', btn: '', h: wrap(ckFormHTML()) };
+    if (P.open && okr(P.open)) return { t: 'OKR', btn: '', h: wrap(okrDetailHTML(okr(P.open))) };
   }
   var body = '';
   if (v === 'okr') body = myOkrHTML();
@@ -516,7 +521,21 @@ function peopleHTML() {
   else if (v === 'att') body = attHTML();
   else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
   else if (v === 'me') body = personHTML(S.email);
-  return top(title, topBtn(v)) + wrap(body);
+  return { t: nm, btn: topBtn(v), h: wrap(chipsHTML(v) + body) };
+}
+/* 홈 → PEOPLE (To Do List 아래 줄을 누르면) */
+function peopleHomeHTML() {
+  var r = ppPage('home');
+  return (
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>' +
+    r.t +
+    '</h2><span class="sp"></span>' +
+    r.btn +
+    '</div>' +
+    r.h
+  );
 }
 function topBtn(v) {
   if (v === 'okr') return '<button class="btn sm" data-act="ppokrnew" data-v="me">' + ic('plus') + ' 내 OKR</button>';
@@ -528,9 +547,9 @@ function topBtn(v) {
       ic('plus') +
       ' 회사</button>'
     );
-  if (v === 'oo' && isAdmin() && !P.ooOpen)
+  if (v === 'oo' && hrAdm() && !P.ooOpen)
     return '<button class="btn sm" data-act="ppoonew">' + ic('plus') + ' 면담</button>';
-  if (v === 'eval' && isAdmin() && !P.evOpen && !P.evf)
+  if (v === 'eval' && hrAdm() && !P.evOpen && !P.evf)
     return '<button class="btn sm" data-act="ppevnew">' + ic('plus') + ' 새 평가</button>';
   return '';
 }
@@ -1173,12 +1192,12 @@ function evalHTML() {
   var L = P.evc || [];
   if (P.evOpen) {
     var c = L.filter((x) => x.id === P.evOpen)[0];
-    if (c) return isAdmin() ? evAdmHTML(c) : evMineHTML(c);
+    if (c) return hrAdm() ? evAdmHTML(c) : evMineHTML(c);
   }
   if (!L.length)
     return (
       '<p class="muted stempty">' +
-      (isAdmin() ? '아직 평가가 없어요. 오른쪽 위 + 새 평가로 시작해요.' : '진행 중인 평가가 없어요.') +
+      (hrAdm() ? '아직 평가가 없어요. 오른쪽 위 + 새 평가로 시작해요.' : '진행 중인 평가가 없어요.') +
       '</p>'
     );
   return L.map(function (c) {
@@ -1264,7 +1283,7 @@ function evListen(c) {
   P.evL = c.id;
   P.evSelf = {};
   P.evMgr = {};
-  if (isAdmin()) {
+  if (hrAdm()) {
     DU.push(
       dcol('evc/' + c.id + '/self').onSnapshot(function (s) {
         P.evSelf = {};
@@ -1512,7 +1531,7 @@ function scoresOf(box) {
 
 /* ── 1:1 면담 ── 함께 보는 의제·메모·다음 할 일 + 관리자만 보는 메모 */
 function ooHTML() {
-  var L = P.oo || [];
+  var L = (P.oo || []).filter((x) => hrAdm() || x.email === S.email);
   if (P.ooNew)
     return (
       '<div class="ppform"><label>누구와 <select class="inp" id="oo-who">' +
@@ -1529,7 +1548,7 @@ function ooHTML() {
   if (!L.length)
     return (
       '<p class="muted stempty">' +
-      (isAdmin() ? '아직 면담이 없어요. 오른쪽 위 + 면담으로 잡아요.' : '잡힌 면담이 없어요.') +
+      (hrAdm() ? '아직 면담이 없어요. 오른쪽 위 + 면담으로 잡아요.' : '잡힌 면담이 없어요.') +
       '</p>'
     );
   return L.map(function (x) {
@@ -1540,7 +1559,7 @@ function ooHTML() {
       '"><div class="ohd"><b>' +
       md(x.date) +
       '</b><span class="otl">' +
-      esc(isAdmin() ? sname(x.email) : '1:1 면담') +
+      esc(hrAdm() ? sname(x.email) : '1:1 면담') +
       '</span>' +
       (x.date >= today() ? '<b class="pill info">예정</b>' : '') +
       '</div><span class="small muted">의제 ' +
@@ -1551,7 +1570,7 @@ function ooHTML() {
   }).join('');
 }
 function ooDetailHTML(o) {
-  if (isAdmin() && P.ooL !== o.id) {
+  if (hrAdm() && P.ooL !== o.id) {
     stopDetail();
     P.ooL = o.id;
     P.ooMemo = '';
@@ -1566,7 +1585,7 @@ function ooDetailHTML(o) {
     '<div class="row"><button class="btn sm ghost" data-act="ppooback">' +
     ic('back') +
     ' 목록</button><span class="sp"></span>' +
-    (isAdmin()
+    (hrAdm()
       ? '<button class="btn sm ghost danger" data-act="ppoodel" data-v="' +
         esc(o.id) +
         '">' +
@@ -1616,7 +1635,7 @@ function ooDetailHTML(o) {
   });
   h +=
     '<div class="row"><input class="inp" id="oo-td" maxlength="200" placeholder="할 일"><button class="btn sm" data-act="pptdadd">더하기</button></div></section>';
-  if (isAdmin())
+  if (hrAdm())
     h +=
       '<section><p class="lbl">🔒 관리자만 보는 메모</p><textarea class="inp" id="oo-px" rows="3" maxlength="3000">' +
       esc(P.ooMemo || '') +
@@ -1759,7 +1778,7 @@ function attRows(L, edit) {
 }
 function attHTML() {
   var ym = ymNow();
-  if (isAdmin()) {
+  if (hrAdm()) {
     var h =
       ymBar() +
       '<div class="row"><span class="small muted">출근 기준 ' +
@@ -1953,7 +1972,7 @@ function personListen(email) {
       soon();
     }, noop),
   );
-  if (isAdmin())
+  if (hrAdm())
     DU.push(
       dref('hrx/' + email).onSnapshot(function (d) {
         P.pmemo = (d.data() || {}).memo || '';
@@ -1963,7 +1982,7 @@ function personListen(email) {
 }
 function personHTML(email) {
   personListen(email);
-  var adm = isAdmin(),
+  var adm = hrAdm(),
     c = (P.hr || {})[email] || {},
     em = c.emerg || {},
     dis = adm ? '' : ' disabled',
@@ -2078,7 +2097,7 @@ function personHTML(email) {
 }
 /* 입사·퇴사 체크리스트: 관리자가 양식으로 시작 · 직원은 입사 체크리스트만 체크 */
 function clHTML(email) {
-  var adm = isAdmin(),
+  var adm = hrAdm(),
     c = (P.cl || {})[email] || {},
     h = '<div class="card"><h3>입사·퇴사 체크리스트</h3>';
   [
@@ -2171,7 +2190,8 @@ function cfgSet(d) {
 
 /* ── 버튼 동작 ── */
 function goView(v) {
-  P.v = v;
+  P.vm = P.vm || {};
+  P.vm[P.mode] = v;
   P.f = P.ckf = P.open = P.evOpen = P.evf = P.evWho = P.ooOpen = P.ooNew = P.who = P.attWho = P.del = null;
   P.dId = P.evL = P.ooL = P.pL = null;
   stopDetail();
@@ -2196,6 +2216,12 @@ function peopleActs(a, b, id, v) {
   if (String(a).indexOf('pp') !== 0) return false;
   var g = (x) => document.getElementById(x);
   switch (a) {
+    case 'pphome':
+      P.mode = 'home';
+      S.view = { k: 'people' };
+      S.pane = 'conv';
+      render();
+      return true;
     case 'ppv':
       goView(v);
       return true;
@@ -2206,7 +2232,8 @@ function peopleActs(a, b, id, v) {
       return true;
     }
     case 'ppokrnew':
-      P.v = P.v === 'tree' && v !== 'me' ? 'tree' : v === 'me' ? 'okr' : 'tree';
+      P.vm = P.vm || {};
+      P.vm.board = P.vm.board === 'tree' && v !== 'me' ? 'tree' : v === 'me' ? 'okr' : 'tree';
       P.f = {
         lv: isAdmin() ? v : 'me',
         owner: S.email,
@@ -2581,7 +2608,7 @@ function hrSave(email) {
       p: g('hr-ep').trim().slice(0, 20),
     };
   var d = { birth: g('hr-birth'), emerg: emerg };
-  if (isAdmin())
+  if (hrAdm())
     Object.assign(d, {
       hire: g('hr-hire'),
       ctype: g('hr-ctype'),
@@ -2614,7 +2641,7 @@ document.addEventListener('change', function (ev) {
       var d = { k: k, n: file.name.slice(0, 100), p: p, u: u, exp: exp, by: S.u.uid, at: FV.serverTimestamp() };
       var bt = db.batch();
       bt.set(dcol('hr/' + email + '/docs').doc(), d);
-      if (k === '보건증' && exp && isAdmin()) bt.set(dref('hr/' + email), { hcExp: exp }, { merge: true });
+      if (k === '보건증' && exp && hrAdm()) bt.set(dref('hr/' + email), { hcExp: exp }, { merge: true });
       return bt.commit();
     })
     .then(() => toast('올렸어요'), fail);
@@ -2623,7 +2650,7 @@ document.addEventListener('change', function (ev) {
 /* 관리자 근태 시각 고치기: 입력칸을 바꾸면 바로 */
 document.addEventListener('change', function (ev) {
   var t = ev.target;
-  if (!t || !t.getAttribute || !t.getAttribute('data-att') || !isAdmin()) return;
+  if (!t || !t.getAttribute || !t.getAttribute('data-att') || !hrAdm()) return;
   var id = t.getAttribute('data-att'),
     a = (P.att || []).filter((x) => x.id === id)[0];
   if (!a) return;
@@ -2634,4 +2661,4 @@ document.addEventListener('change', function (ev) {
     .update({ [t.getAttribute('data-k')]: v ? firebase.firestore.Timestamp.fromMillis(v) : FV.delete(), fix: S.u.uid })
     .then(() => toast('고쳤어요'), fail);
 });
-export { peopleHTML, peopleSide, peopleActs, peopleCfgHTML, startPeople, ckDue };
+export { ppPage, peopleHomeHTML, peopleActs, peopleCfgHTML, startPeople, ckDue };

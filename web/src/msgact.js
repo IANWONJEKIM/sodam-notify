@@ -1,6 +1,7 @@
 /* 메시지 다루기: 고정 · 나중에 보기 · 전달 · 링크 · 내 활동 기록 */
 import { openTask } from './tasks.js';
 import { stockGo } from './stock.js';
+import { boardGo } from './board.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convKey, convRef, chan, dm, dmName, joined, S, LS } from './state.js';
@@ -176,7 +177,7 @@ function readHash() {
     t = /^#t\/([^/]+)\/([^/]+)$/.exec(h); /* 업무 댓글 알림: #t/프로젝트/업무 */
   var st = /^#stock(?:\/(order|rcv))?$/.exec(h); /* STOCK 알림: #stock/order · #stock/rcv */
   if (st) return { k: 'tool', tab: 'stock', sub: st[1] || '' };
-  if (h === '#people') return { k: 'tool', tab: 'people' }; /* OKR 체크인 알림 */
+  if (h === '#people') return { k: 'tool', tab: 'people' }; /* OKR 체크인 알림 → BOARD → OKR */
   if (t) return { k: 'c', id: t[1], task: t[2] };
   var p = /^#p\/([^/]+)$/.exec(h); /* 프로젝트 초대 알림: #p/프로젝트 → 업무 */
   if (p) return { k: 'c', id: p[1], proj: true };
@@ -188,10 +189,8 @@ function jump(t) {
   if (t.k === 'tool') {
     S.pendJump = null;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    if (t.tab === 'people') {
-      S.tab = 'people';
-      S.tpane = 'conv';
-    } else stockGo(t.sub);
+    if (t.tab === 'people') boardGo('okr');
+    else stockGo(t.sub);
     render();
     return;
   }

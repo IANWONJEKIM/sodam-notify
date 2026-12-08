@@ -185,7 +185,7 @@ export function plugHTML() {
   h += '</div>';
   /* 재고 출처 */
   h +=
-    '<div class="connrow"><div class="connhd"><b>STOCK 재고</b><span class="small muted">' +
+    '<div class="connrow"><div class="connhd"><b>OPS 재고</b><span class="small muted">' +
     (on
       ? p.invSrc === 'plugin'
         ? '포스 플러그인으로 보여 줘요'
@@ -222,7 +222,7 @@ export function plugActs(a, b) {
               ? '승인했어요. 1분 안에 재고가 들어와요'
               : act === 'reject'
                 ? '연결 요청을 거절했어요'
-                : '처음부터 다시 시작해요 (STOCK 재고는 시트로) · 포스를 껐다 켜면 연결 요청이 와요',
+                : '처음부터 다시 시작해요 (OPS 재고는 시트로) · 포스를 껐다 켜면 연결 요청이 와요',
           );
           load();
         },
@@ -239,7 +239,7 @@ export function plugActs(a, b) {
       .httpsCallable('stockPlug', { timeout: 130000 })({ act: 'src', src: v2 })
       .then(
         function () {
-          toast(v2 === 'plugin' ? 'STOCK 재고를 포스 플러그인으로 바꿨어요' : 'STOCK 재고를 시트로 되돌렸어요');
+          toast(v2 === 'plugin' ? 'OPS 재고를 포스 플러그인으로 바꿨어요' : 'OPS 재고를 시트로 되돌렸어요');
           load();
         },
         function (e) {

@@ -9,12 +9,12 @@
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
 import { S, UN, isAdmin, narrow } from './state.js';
-import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { invItems, startStock } from './stock.js';
+import { ppPage, ckDue, startPeople } from './peopletab.js';
 
 var B = {
   xopt: { sales: 1, prod: 1, brand: 1 },
@@ -1165,7 +1165,7 @@ function dailyChart(days) {
       so: p ? p.sales : null,
       vis: (s && s.vis) || null,
       note: (s && s.note) || '',
-      tg: dayTarget(d, 'sales'),
+      tg: null /* 숫자 화면엔 목표를 안 그려요 (원제님 2026-12-08: 목표는 KPI 메뉴에서만) */,
     };
   });
   var mx = niceMax(Math.max(dmax(rows.map((r) => r.so || 0)), dmax(rows.map((r) => r.tg || 0)))),
@@ -1277,7 +1277,7 @@ function dailyChart(days) {
     '" role="img" aria-label="일별 매출">' +
     g +
     '</svg></div>' +
-    '<div class="blegend"><span><i class="lb"></i>매출</span><span><i class="lt"></i>하루 목표</span><span><i class="lv"></i>방문자(오른쪽)</span><span><i class="lw"></i>주말·공휴일</span><span><i class="ln"></i>비고</span></div>' +
+    '<div class="blegend"><span><i class="lb"></i>매출</span><span><i class="lv"></i>방문자(오른쪽)</span><span><i class="lw"></i>주말·공휴일</span><span><i class="ln"></i>비고</span></div>' +
     '<p class="bsel small">' +
     info +
     '</p>'
@@ -1292,11 +1292,11 @@ var MENU = [
   ['brand', 'layout', '브랜드'],
   ['traffic', 'users', '방문·전환'],
   ['kpi', 'check', 'KPI'],
-  ['ach', 'clock', '달성 기록'],
-  ['settle', 'doc', '정산'],
+  ['okr', 'doc', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
 ];
 function boardSide() {
   startBoard();
+  startPeople();
   var on = S.tpane !== 'list' || !narrow();
   return MENU.map(
     (m) =>
@@ -1308,8 +1308,16 @@ function boardSide() {
       ic(m[1]) +
       '</span><span class="nm">' +
       m[2] +
-      '</span></button>',
+      '</span>' +
+      (m[0] === 'okr' && ckDue() ? '<span class="cnt">' + ckDue() + '</span>' : '') +
+      '</button>',
   ).join('');
+}
+/* 알림(#people)에서: BOARD → OKR */
+function boardGo(v) {
+  B.v = v;
+  S.tab = 'board';
+  S.tpane = 'conv';
 }
 function top(title, extra) {
   return (
@@ -1339,8 +1347,12 @@ function top(title, extra) {
 }
 function boardHTML() {
   startBoard();
-  /* 💰 정산: PIN → 예전 정산 앱 그대로 (settle.js) */
-  if (B.v === 'settle') return top('정산', lockBtn()) + settleHTML();
+  if (B.v === 'settle') B.v = 'home'; /* 정산은 OPS 로 옮겼어요 (2026-12-08) */
+  if (B.v === 'ach') B.v = 'kpi'; /* 달성 기록은 KPI 안으로 (2026-12-08) */
+  if (B.v === 'okr') {
+    var r = ppPage('board');
+    return top(r.t, r.btn) + r.h;
+  }
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
     sto = storeOf(),
     body = withStore(sto, function () {
@@ -1357,6 +1369,11 @@ function boardHTML() {
         ic('download') +
         ' 엑셀</button>'
       : '';
+  if (B.v === 'kpi' && isAdmin())
+    xb = B.kset
+      ? '<button class="btn sm ghost" data-act="bkset">' + ic('back') + ' KPI</button>'
+      : '<button class="btn sm ghost" data-act="bkset">KPI 설정</button>';
+  if (B.v === 'kpi' && B.kset) title = 'KPI 설정';
   return top(title, xb) + '<div class="stwrap"><div class="stmain ord bmain">' + body + '</div></div>';
 }
 function boardBody(sto) {
@@ -1393,10 +1410,10 @@ function boardBody(sto) {
             : B.v === 'traffic'
               ? pbar + trafficHTML(P)
               : B.v === 'kpi'
-                ? kpiHTML()
-                : B.v === 'ach'
-                  ? achHTML()
-                  : homeHTML(P, pbar);
+                ? B.kset && isAdmin()
+                  ? kpiSetHTML()
+                  : kpiViewHTML()
+                : homeHTML(P, pbar);
   }
   return body;
 }
@@ -1437,7 +1454,7 @@ function dfmt(x, v) {
   if (x.u === '원') return wonS(v);
   return num(v, x.k === 'orders' && v % 1 ? 1 : 0);
 }
-function todayHTML() {
+function todayHTML(withT) {
   var td = TODAY(),
     d = B.sd || td,
     w = pk(d).getDay(),
@@ -1464,13 +1481,17 @@ function todayHTML() {
     );
   };
   var rows = DK.map(function (x) {
-    var tg = dayTarget(d, x.k);
+    var tg = withT ? dayTarget(d, x.k) : null;
     return (
-      '<div class="bts"><span class="nm">' +
+      '<div class="bts' +
+      (withT ? '' : ' not') +
+      '"><span class="nm">' +
       x.nm +
-      '</span><span class="tk">' +
-      (tg == null ? '<span class="muted">—</span>' : '<b>' + dfmt(x, tg) + '</b>') +
-      '</span><span>' +
+      '</span>' +
+      (withT
+        ? '<span class="tk">' + (tg == null ? '<span class="muted">—</span>' : '<b>' + dfmt(x, tg) + '</b>') + '</span>'
+        : '') +
+      '<span>' +
       cell(x, V ? V[x.k] : null, tg) +
       '</span><span>' +
       cell(x, L ? L[x.k] : null, tg) +
@@ -1486,7 +1507,11 @@ function todayHTML() {
       (d === td && POS[d] ? ' · 실시간' : '') +
       /* 날씨는 날짜 줄 오른쪽에 (카드를 얇게 · 원제님 2026-12-04) */
       (WX && WX[d] && !closed ? ' <span class="bwx">' + wxTag(d) + '</span>' : ''),
-    '<div class="btstrip"><div class="bts hd"><span></span><span class="tk">목표</span><span>실적</span><span>지난주 ' +
+    '<div class="btstrip"><div class="bts hd' +
+      (withT ? '' : ' not') +
+      '"><span></span>' +
+      (withT ? '<span class="tk">목표</span>' : '') +
+      '<span>실적</span><span>지난주 ' +
       WD[w] +
       '</span><span>' +
       WD[w] +
@@ -1578,8 +1603,7 @@ function homeHTML(P, pbar) {
     Q = prevOf(P),
     U = agg(Q.f, Q.t);
   var h =
-    todayHTML() +
-    kpiProgHTML() +
+    todayHTML(false) +
     pbar +
     '<div class="btiles">' +
     tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
@@ -2442,7 +2466,8 @@ function trafficHTML(P) {
 function kmon() {
   return B.kmon || TODAY().slice(0, 7);
 }
-function kpiHTML() {
+/* KPI 설정 (관리자 · 'KPI 설정' 버튼): 목표 수준 · 월 목표 · 영업 설정 */
+function kpiSetHTML() {
   var mon = kmon(),
     K = KPI[mon] || {},
     man = K.t || {},
@@ -2533,7 +2558,6 @@ function kpiHTML() {
         ? '<div class="obtns"><button class="btn" data-act="bksave">' + +mon.slice(5) + '월 목표 저장</button></div>'
         : ''),
   );
-  h += kpiDailyHTML(mon);
   if (adm) {
     var cl = closedSet();
     h += card(
@@ -2564,6 +2588,76 @@ function kpiHTML() {
         '<div class="bsel2"><input class="inp" type="date" id="b-hol"><button class="btn sm" data-act="bhol">더하기</button></div>',
     );
   }
+  return h;
+}
+/* KPI 실적: 그 달 1일 ~ 오늘(지난달이면 말일). 하루 지표는 그날 종류(평일·주말)의 하루 평균, 오늘은 마감 전이라 빼요 */
+function kpiActual(def, mon) {
+  var td = TODAY(),
+    end = mEnd(mon) < td ? mEnd(mon) : td,
+    T = agg(mon + '-01', end);
+  if (def.month) return T.sales;
+  if (def.k === 'disc') return div(T.disc, T.gross);
+  if (def.k === 'cancel') return div(T.cancelN, T.orders + T.cancelN);
+  var cl = closedSet(),
+    vs = datesIn(mon + '-01', end)
+      .filter((d) => (d < td || end < td) && POS[d] && POS[d].sales > 0 && !cl[pk(d).getDay()] && dtype(d) === def.ty)
+      .map((d) => def.val(POS[d], SH[d]))
+      .filter((v) => v != null && isFinite(v));
+  return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
+}
+/* 표 칸이 두 줄로 꺾이지 않게 금액은 짧게 (173만) */
+function kshort(def, v) {
+  return def.u === '원' ? wonS(v) + '원' : kfmt(def, v);
+}
+/* KPI 보기 (원제님 2026-12-08): 영역별 목표·실적·달성률 → 오늘 → 월 매출 페이스 → 일별 달성 → 달성 기록 */
+function kpiViewHTML() {
+  var mon = kmon(),
+    KT = kpiT(mon),
+    mons = [],
+    d = pk(TODAY().slice(0, 8) + '01');
+  d.setMonth(d.getMonth() - 2);
+  for (var i = 0; i < 3; i++) {
+    mons.push(key(d).slice(0, 7));
+    d.setMonth(d.getMonth() + 1);
+  }
+  if (mons.indexOf(mon) < 0) mon = mons[2];
+  var h =
+    '<div class="bpbar">' +
+    seg(
+      'bkmon',
+      mon,
+      mons.map((m) => [m, +m.slice(5) + '월']),
+    ) +
+    '</div>';
+  var cur = mon === TODAY().slice(0, 7);
+  h += card(
+    +mon.slice(5) + '월 영역별 KPI',
+    KT.lvl[1] + ' ×' + KT.lvl[2] + (cur ? ' · 오늘까지' : ''),
+    '<div class="bkpi"><div class="bkr hd"><span>영역</span><span>목표</span><span>실적</span><span>달성률</span></div>' +
+      KDEF.map(function (def) {
+        var tg = KT.v[def.k],
+          av = kpiActual(def, mon),
+          r = tg != null && av != null && tg > 0 ? (def.dir < 0 ? (av > 0 ? tg / av : 1) : av / tg) : null;
+        return (
+          '<div class="bkr"><span class="nm">' +
+          def.nm +
+          '</span><span class="muted">' +
+          (tg != null ? kshort(def, tg) : '—') +
+          '</span><b>' +
+          (av != null ? kshort(def, av) : '—') +
+          '</b><span class="dl">' +
+          (r != null
+            ? def.month && cur
+              ? '<b>' + pct(r, 0) + '</b>'
+              : '<b class="' + (r >= 1 ? 'up' : 'down') + '">' + pct(Math.min(r, 9.99), 0) + '</b> ' + achPill(r, cur)
+            : '') +
+          '</span></div>'
+        );
+      }).join('') +
+      '</div><p class="small muted">하루 지표(평일·주말 매출·건수·구매율)는 그 종류 날의 하루 평균이에요. 할인율·취소율은 상한이라 목표보다 낮으면 달성이에요.</p>',
+  );
+  if (cur) h += todayHTML(true) + kpiProgHTML();
+  h += kpiDailyHTML(mon) + achHTML();
   return h;
 }
 function achPill(r, live) {
@@ -3325,6 +3419,7 @@ function boardActs(a, b, id, v) {
   if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
   if (a === 'bachv') return ((B.achv = v), render(), true);
   if (a === 'bkmon') return ((B.kmon = v), render(), true);
+  if (a === 'bkset') return ((B.kset = !B.kset), render(), true);
   if (a === 'bdaysel') return ((B.sel = B.sel === v ? null : v), render(), true);
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
@@ -3425,4 +3520,4 @@ document.addEventListener('change', function (ev) {
 });
 /* 링크(#board)로 들어올 때 */
 
-export { boardHTML, boardSide, boardActs, startBoard };
+export { boardHTML, boardSide, boardActs, startBoard, boardGo };
