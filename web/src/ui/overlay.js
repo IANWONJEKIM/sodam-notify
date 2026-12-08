@@ -12,6 +12,34 @@ import { stSheetHTML, meMenuHTML } from './profile.js';
 import { itemMenuHTML, secMenuHTML, secNewHTML } from './sidemenu.js';
 import { qsHTML, qsListHTML } from '../search.js';
 import { wfSheetHTML } from '../wf.js';
+import { phoneUI } from '../pop.js';
+
+/* PC: 채널·DM·섹션 ⋯ 메뉴는 아래에서 올라오지 않고 누른 자리에 펼쳐져요 (원제님 2026-12-08 · 휴대폰은 그대로 아래 메뉴)
+   마지막으로 누른 곳(버튼이면 그 버튼 아래, 오른쪽 클릭이면 마우스 자리)을 기억해 둬요 */
+var LASTPT = null;
+function notePt(ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest('button, .si');
+  if (ev.type === 'click' && b && b.closest('#ov')) return; /* 메뉴 안에서 누른 건 자리 그대로 */
+  if (ev.type === 'contextmenu' || !b) LASTPT = { x: ev.clientX, y: ev.clientY };
+  else {
+    var r = b.getBoundingClientRect();
+    LASTPT = { x: r.left, y: r.bottom + 2, r: r.right };
+  }
+}
+document.addEventListener('click', notePt, true);
+document.addEventListener('contextmenu', notePt, true);
+function placePop(o) {
+  var sh = o.querySelector('.sheet');
+  if (!sh || !S.anc) return;
+  var w = sh.offsetWidth,
+    hh = sh.offsetHeight,
+    x = S.anc.x,
+    y = S.anc.y;
+  if (x + w > window.innerWidth - 8) x = Math.max(8, (S.anc.r || x) - w);
+  if (y + hh > window.innerHeight - 8) y = Math.max(8, window.innerHeight - hh - 8);
+  sh.style.left = x + 'px';
+  sh.style.top = y + 'px';
+}
 
 function ovEl() {
   var o = document.getElementById('ov');
@@ -62,7 +90,10 @@ function renderOverlay() {
   else if (S.gcal) h = gcalHTML();
   else if (S.wfp || S.wff) h = wfSheetHTML();
   else if (S.sheet) h = sheetHTML();
-  o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') : 'ov';
+  var pop = !!h && !phoneUI() && !S.secnew && !!(S.sim || S.secm) && !S.delc && !S.lvc && !S.fwd && !S.stp && !S.mem;
+  if (pop && !S.anc) S.anc = LASTPT || { x: 240, y: 120 };
+  if (!S.sim && !S.secm) S.anc = null;
+  o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') + (pop ? ' popm' : '') : 'ov';
   /* 전달 창이 이미 떠 있으면 입력칸은 그대로 두고 목록만 바꿔요 (한글 입력이 끊기지 않게) */
   if (S.fwd && o.querySelector('#fw-q')) {
     var l = o.querySelector('#fw-list');
@@ -74,6 +105,7 @@ function renderOverlay() {
   /* 떠 있는 창의 입력칸에서 글을 치는 중이면 다 친 뒤에 (한글 조합이 끊기지 않게 · 버튼을 누른 건 바로) */
   if (h && typingIn(o)) return redoLater('ov', renderOverlay);
   o.innerHTML = h;
+  if (pop) placePop(o);
 }
 /* 휴대폰: 메시지를 길게 누르면 아래에서 올라오는 메뉴 */
 function sheetHTML() {

@@ -7927,3 +7927,42 @@ button.pptrow:hover,
 .spmenu button:hover {
   background: var(--soft);
 }
+/* PC: 채널·DM·섹션 ⋯ 메뉴 = 누른 자리에 펼침 (원제님 2026-12-08 · 휴대폰은 아래에서 올라오는 메뉴 그대로) */
+.ov.popm .ovbg {
+  background: transparent;
+}
+.ov.popm .sheet {
+  right: auto;
+  bottom: auto;
+  width: 260px;
+  max-height: 70vh;
+  padding: 6px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  animation: none;
+}
+.ov.popm .grab,
+.ov.popm .sheet-x[data-act='ovclose'] {
+  display: none;
+}
+.ov.popm .sheet-q {
+  padding: 4px 8px 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ov.popm .sheet-list button {
+  min-height: 34px;
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.ov.popm .sheet-list button:hover {
+  background: var(--soft);
+}
+.ov.popm .sheet-x {
+  min-height: 34px;
+}
+.ov.popm .sheet .row {
+  padding: 0 4px;
+}
