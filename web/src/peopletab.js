@@ -1,0 +1,2636 @@
+/* 👥 PEOPLE 탭 (원제님 2026-12-08, peopletab.js · 프로필·접속 표시는 people.js) — OKR + HR 한 탭 · 직원과 관리자가 보는 메뉴·범위가 달라요
+   무겁게 시작해서 덜어내기: 기능마다 관리자 탭 → PEOPLE 에서 켜고 꺼요(꺼도 기록은 남아요)
+   데이터 (보안 규칙 firestore.rules · 테스트 tests/firestore.rules.test.js)
+   - people/cfg {off{기능:true}, unit q|m|h(OKR 주기), ckDay(0~6), ckTime 'HH:MM', inT, outT(출퇴근 기준), onT[], offT[](입·퇴사 체크리스트 양식), lastCk}
+   - okr/{id} {lv co|team|me, team, owner(Gmail), vis all|me, cyc, title, parent, krs[{id,t,k num|pct|won|done,s,g,c,conf g|y|r,auto ''|sales|orders|aov,pj}], st on|closed, score, retro{good,bad,next}, by, at}
+     · okr/{id}/cm/{x} {uid, text, emo, at} 댓글·응원
+   - okrck/{id} {okr, owner, vis, cyc, wk(그 주 월요일), vals[{kr,v,conf}], note, block, by, at} 주간 체크인
+   - hr/{email} {hire, ctype full|contract|part, cfrom, cto, days, birth, emerg{n,rel,p}, al(연차 조정), hcExp(보건증 만료)} · hr/{email}/docs/{id} {k, n, p, u, exp, by, at} · hrx/{email} {memo} 관리자만
+   - att/{email}_{날짜} {email, date, in, out, fix, memo, by} 출퇴근
+   - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
+   - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
+   - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
+import { S, UN, isAdmin, narrow, sname, roleOfEmail, nameOf } from './state.js';
+import { esc, toast, errMsg } from './util.js';
+import { dref, dcol } from './store.js';
+import { db, firebase, stor } from './firebase.js';
+import { render } from './ui/render.js';
+import { ic } from './ui/icons.js';
+
+var FV = firebase.firestore.FieldValue;
+var P = { v: '', cyc: '' };
+var ON = false,
+  CU = [],
+  DU = []; /* 상세 화면에서만 듣는 구독 */
+var WD = ['일', '월', '화', '수', '목', '금', '토'];
+var FEAT = [
+  ['okr', 'OKR (목표·핵심 결과)'],
+  ['ck', '주간 체크인 · 알림'],
+  ['eval', '평가'],
+  ['oo', '1:1 면담'],
+  ['kudo', '칭찬 카드'],
+  ['att', '출퇴근 기록 · 근무시간'],
+  ['card', '직원 카드 · 서류함 · 연차'],
+  ['cl', '입사·퇴사 체크리스트'],
+];
+var CTYPE = { full: '정규직', contract: '계약직', part: '아르바이트' };
+var KK = { num: '숫자', pct: '%', won: '금액', done: '완료 여부' };
+var AUTO = { '': '직접 적기', sales: 'BOARD 매출(기간 합)', orders: 'BOARD 결제 건수(기간 합)', aov: 'BOARD 객단가' };
+var CONF = { g: '🟢', y: '🟡', r: '🔴' };
+var DOCK = ['근로계약서', '보건증', '통장 사본', '신분증 사본', '기타'];
+
+/* ── 날짜 ── */
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+function dk(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function pk(k) {
+  var p = String(k).split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]);
+}
+function today() {
+  return dk(new Date());
+}
+function addD(k, n) {
+  var d = pk(k);
+  d.setDate(d.getDate() + n);
+  return dk(d);
+}
+function md(k) {
+  if (!k) return '';
+  var d = pk(String(k).slice(0, 10));
+  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
+}
+function ddiff(k) {
+  return Math.round((pk(k) - pk(today())) / 86400000);
+}
+function wkOf(k) {
+  var d = pk(k),
+    w = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - w);
+  return dk(d);
+}
+function hmOf(ms) {
+  if (!ms) return '';
+  var d = new Date(ms);
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function msOf(v) {
+  return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
+}
+function hrsTxt(m) {
+  m = Math.round(m);
+  return Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '');
+}
+/* OKR 주기: q 분기(기본) · m 월 · h 반기 → {id, n, from, to} */
+function cycOf(k, unit) {
+  var y = +k.slice(0, 4),
+    m = +k.slice(5, 7);
+  unit = unit || 'q';
+  if (unit === 'm') return mkCyc(y + '-' + pad(m), y + '년 ' + m + '월', y, m, 1);
+  if (unit === 'h') {
+    var h = m <= 6 ? 1 : 2;
+    return mkCyc(y + '-H' + h, y + '년 ' + (h === 1 ? '상반기' : '하반기'), y, h === 1 ? 1 : 7, 6);
+  }
+  var q = Math.ceil(m / 3);
+  return mkCyc(y + '-Q' + q, y + '년 ' + q + '분기', y, (q - 1) * 3 + 1, 3);
+}
+function mkCyc(id, n, y, m0, len) {
+  var from = y + '-' + pad(m0) + '-01',
+    e = new Date(y, m0 - 1 + len, 0);
+  return { id: id, n: n, from: from, to: dk(e) };
+}
+function cycShift(c, n) {
+  var unit = cfg().unit,
+    d = pk(c.from);
+  d.setMonth(d.getMonth() + n * (unit === 'm' ? 1 : unit === 'h' ? 6 : 3));
+  return cycOf(dk(d), unit);
+}
+function curCyc() {
+  var c = cycOf(today(), cfg().unit);
+  if (P.cyc && P.cyc !== c.id) {
+    for (var i = -8; i <= 4; i++) {
+      var x = cycShift(c, i);
+      if (x.id === P.cyc) return x;
+    }
+  }
+  return c;
+}
+function cycName(id) {
+  var c = cycOf(today(), cfg().unit);
+  for (var i = -12; i <= 4; i++) {
+    var x = cycShift(c, i);
+    if (x.id === id) return x.n;
+  }
+  return id;
+}
+function noop() {}
+function fail(e) {
+  toast('저장하지 못했어요 · ' + errMsg(e));
+}
+function soon() {
+  if (S.tab === 'people') render();
+}
+function snap(s) {
+  return s.docs.map(function (d) {
+    var o = d.data();
+    o.id = d.id;
+    return o;
+  });
+}
+function cfg() {
+  var c = P.cfg || {};
+  return {
+    off: c.off || {},
+    unit: c.unit || 'q',
+    ckDay: c.ckDay == null ? 5 : +c.ckDay,
+    ckTime: c.ckTime || '17:00',
+    inT: c.inT || '11:00',
+    outT: c.outT || '20:00',
+    onT: c.onT || ['근로계약서 받기', '보건증 받기', '앱 계정 등록', '매장 안내', 'POS 사용법 안내'],
+    offT: c.offT || ['유니폼·열쇠 반납', '앱 계정 끄기', '마지막 급여 정리', '근무 명단 퇴사 처리'],
+  };
+}
+function on(f) {
+  return !cfg().off[f];
+}
+function staffList() {
+  return Object.keys(S.staff)
+    .filter(function (e) {
+      return S.staff[e].active !== false;
+    })
+    .sort(function (a, b) {
+      return sname(a).localeCompare(sname(b), 'ko');
+    });
+}
+function teams() {
+  var t = {};
+  Object.keys(S.staff).forEach(function (e) {
+    (S.staff[e].teams || []).forEach(function (x) {
+      if (x) t[x] = 1;
+    });
+  });
+  return Object.keys(t).sort();
+}
+function myTeams() {
+  return (S.staff[S.email] && S.staff[S.email].teams) || [];
+}
+
+/* ── 데이터 ── */
+function startPeople() {
+  if (ON) return;
+  ON = true;
+  UN.push(function () {
+    CU.concat(DU).forEach(function (f) {
+      try {
+        f();
+      } catch {}
+    });
+    CU = [];
+    DU = [];
+    ON = false;
+    P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.cl = null;
+    P.sales = null;
+    P.salesKey = '';
+  });
+  var adm = isAdmin(),
+    me = S.email;
+  CU.push(
+    dref('people/cfg').onSnapshot(function (d) {
+      P.cfg = d.data() || {};
+      soon();
+    }, noop),
+  );
+  /* OKR: 관리자는 전부 · 직원은 회사·팀(vis all) + 내 것 */
+  if (adm)
+    CU.push(
+      dcol('okr').onSnapshot(function (s) {
+        P.okr = snap(s);
+        soon();
+      }, noop),
+    );
+  else {
+    var A = [],
+      B = [];
+    var mix = function () {
+      var seen = {};
+      P.okr = A.concat(B).filter(function (o) {
+        return seen[o.id] ? false : (seen[o.id] = true);
+      });
+      soon();
+    };
+    CU.push(
+      dcol('okr')
+        .where('vis', '==', 'all')
+        .onSnapshot(function (s) {
+          A = snap(s);
+          mix();
+        }, noop),
+    );
+    CU.push(
+      dcol('okr')
+        .where('owner', '==', me)
+        .onSnapshot(function (s) {
+          B = snap(s);
+          mix();
+        }, noop),
+    );
+  }
+  /* 체크인: 관리자는 최근 것 전부 · 직원은 내 것 */
+  CU.push(
+    (adm
+      ? dcol('okrck').where('wk', '>=', addD(wkOf(today()), -7 * 13))
+      : dcol('okrck').where('owner', '==', me)
+    ).onSnapshot(function (s) {
+      P.ck = snap(s).sort(function (a, b) {
+        return msOf(b.at) - msOf(a.at);
+      });
+      soon();
+    }, noop),
+  );
+  /* 직원 카드: 관리자 전부 · 직원 내 것 */
+  if (adm)
+    CU.push(
+      dcol('hr').onSnapshot(function (s) {
+        P.hr = {};
+        s.docs.forEach(function (d) {
+          P.hr[d.id] = d.data();
+        });
+        soon();
+      }, noop),
+    );
+  else
+    CU.push(
+      dref('hr/' + me).onSnapshot(function (d) {
+        P.hr = {};
+        if (d.exists) P.hr[me] = d.data();
+        soon();
+      }, noop),
+    );
+  /* 출퇴근: 최근 3달 */
+  var from = addD(today(), -95);
+  CU.push(
+    (adm ? dcol('att').where('date', '>=', from) : dcol('att').where('email', '==', me)).onSnapshot(function (s) {
+      P.att = snap(s);
+      soon();
+    }, noop),
+  );
+  CU.push(
+    dcol('evc').onSnapshot(function (s) {
+      P.evc = snap(s).sort(function (a, b) {
+        return String(b.from || '').localeCompare(String(a.from || ''));
+      });
+      soon();
+    }, noop),
+  );
+  CU.push(
+    (adm ? dcol('oo') : dcol('oo').where('email', '==', me)).onSnapshot(function (s) {
+      P.oo = snap(s).sort(function (a, b) {
+        return String(b.date || '').localeCompare(String(a.date || ''));
+      });
+      soon();
+    }, noop),
+  );
+  CU.push(
+    dcol('kudo')
+      .orderBy('at', 'desc')
+      .limit(200)
+      .onSnapshot(function (s) {
+        P.kudo = snap(s);
+        soon();
+      }, noop),
+  );
+  if (adm)
+    CU.push(
+      dcol('cl').onSnapshot(function (s) {
+        P.cl = {};
+        s.docs.forEach(function (d) {
+          P.cl[d.id] = d.data();
+        });
+        soon();
+      }, noop),
+    );
+  else
+    CU.push(
+      dref('cl/' + me).onSnapshot(function (d) {
+        P.cl = {};
+        if (d.exists) P.cl[me] = d.data();
+        soon();
+      }, noop),
+    );
+  /* 연차 계산용 휴무 신청 (직원 모두 읽을 수 있어요) */
+  CU.push(
+    dcol('offreq')
+      .where('st', '==', 'ok')
+      .onSnapshot(function (s) {
+        P.offs = snap(s);
+        soon();
+      }, noop),
+  );
+}
+function stopDetail() {
+  DU.forEach(function (f) {
+    try {
+      f();
+    } catch {}
+  });
+  DU = [];
+}
+/* BOARD 매출(sales/{날짜}) 을 주기 기간만큼 → KR 자동 값 */
+function loadSales(c) {
+  var key = c.from + '_' + c.to;
+  if (P.salesKey === key) return;
+  P.salesKey = key;
+  P.sales = null;
+  var to = c.to < today() ? c.to : today();
+  dcol('sales')
+    .where(firebase.firestore.FieldPath.documentId(), '>=', c.from)
+    .where(firebase.firestore.FieldPath.documentId(), '<=', to)
+    .get()
+    .then(function (s) {
+      var t = { sales: 0, orders: 0 };
+      s.docs.forEach(function (d) {
+        var x = d.data();
+        t.sales += +x.sales || 0;
+        t.orders += +x.orders || 0;
+      });
+      t.aov = t.orders ? Math.round(t.sales / t.orders) : 0;
+      P.sales = t;
+      soon();
+    }, noop);
+}
+
+/* ── OKR 계산 ── */
+function krVal(o, kr) {
+  if (kr.auto && P.sales && o.cyc === curCyc().id) return P.sales[kr.auto] || 0;
+  return kr.c;
+}
+function krProg(o, kr) {
+  var c = krVal(o, kr);
+  if (kr.k === 'done') return c ? 1 : 0;
+  var s = +kr.s || 0,
+    g = +kr.g || 0;
+  c = +c || 0;
+  if (g === s) return c >= g ? 1 : 0;
+  return Math.max(0, Math.min(1, (c - s) / (g - s)));
+}
+function okrProg(o) {
+  var L = o.krs || [];
+  if (!L.length) return 0;
+  return (
+    L.reduce(function (t, kr) {
+      return t + krProg(o, kr);
+    }, 0) / L.length
+  );
+}
+function fmtV(kr, v) {
+  if (kr.k === 'done') return v ? '완료' : '아직';
+  v = +v || 0;
+  if (kr.k === 'won') return v >= 10000 ? Math.round(v / 1000) / 10 + '만원' : v.toLocaleString('ko-KR') + '원';
+  if (kr.k === 'pct') return v + '%';
+  return v.toLocaleString('ko-KR');
+}
+function bar(p, cls) {
+  var n = Math.round(p * 100);
+  return (
+    '<span class="ppbar' +
+    (cls ? ' ' + cls : '') +
+    '" role="img" aria-label="진척 ' +
+    n +
+    '%"><i style="width:' +
+    n +
+    '%"></i></span><b class="pppct">' +
+    n +
+    '%</b>'
+  );
+}
+var LV = { co: '회사', team: '팀', me: '개인' };
+function okrsOf(cyc) {
+  return (P.okr || []).filter(function (o) {
+    return o.cyc === cyc;
+  });
+}
+function okr(id) {
+  return (P.okr || []).filter((o) => o.id === id)[0];
+}
+function canEdit(o) {
+  return isAdmin() || (o && o.owner === S.email);
+}
+function lastCk(id) {
+  return (P.ck || []).filter((c) => c.okr === id)[0];
+}
+
+/* ── 메뉴 ── */
+function menu() {
+  var adm = isAdmin(),
+    L = [];
+  if (on('okr')) {
+    L.push(['okr', 'check', '내 OKR']);
+    L.push(['tree', 'chart', adm ? 'OKR 관리' : '회사·팀 OKR']);
+    if (adm && on('ck')) L.push(['ck', 'clock', '체크인 현황']);
+  }
+  if (on('eval')) L.push(['eval', 'doc', adm ? '평가 관리' : '내 평가']);
+  if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
+  if (on('kudo')) L.push(['kudo', 'smile', '칭찬']);
+  if (on('att')) L.push(['att', 'clock', adm ? '근태 관리' : '내 근태']);
+  if (on('card') || on('cl')) L.push(adm ? ['card', 'users', '직원 카드'] : ['me', 'users', '내 정보·서류']);
+  return L;
+}
+function curV() {
+  var L = menu();
+  if (!L.length) return '';
+  return L.some((m) => m[0] === P.v) ? P.v : L[0][0];
+}
+function peopleSide() {
+  startPeople();
+  var v = curV(),
+    act = S.tpane !== 'list' || !narrow();
+  return menu()
+    .map(function (m) {
+      var n = m[0] === 'okr' ? ckDue() : 0;
+      return (
+        '<button class="si' +
+        (act && v === m[0] ? ' on' : '') +
+        '" data-act="ppv" data-v="' +
+        m[0] +
+        '"><span class="hash">' +
+        ic(m[1]) +
+        '</span><span class="nm">' +
+        m[2] +
+        '</span>' +
+        (n ? '<span class="cnt">' + n + '</span>' : '') +
+        '</button>'
+      );
+    })
+    .join('');
+}
+/* 이번 주 체크인 안 한 내 OKR 수 */
+function ckDue() {
+  if (!on('okr') || !on('ck') || !P.okr) return 0;
+  var c = cycOf(today(), cfg().unit),
+    wk = wkOf(today());
+  return okrsOf(c.id).filter(function (o) {
+    return (
+      o.owner === S.email &&
+      o.st !== 'closed' &&
+      !(P.ck || []).some(function (k) {
+        return k.okr === o.id && k.wk === wk;
+      })
+    );
+  }).length;
+}
+function top(title, extra) {
+  return (
+    '<div class="top">' +
+    (narrow() ? '<button class="back" data-act="tback" aria-label="PEOPLE 메뉴">' + ic('back') + '</button>' : '') +
+    '<h2>' +
+    title +
+    '</h2><span class="sp"></span>' +
+    (extra || '') +
+    '</div>'
+  );
+}
+function wrap(h) {
+  return '<div class="stwrap"><div class="stmain ord pp">' + h + '</div></div>';
+}
+function peopleHTML() {
+  startPeople();
+  var v = curV();
+  if (!v) return top('PEOPLE') + wrap('<p class="muted stempty">관리자가 PEOPLE 기능을 모두 꺼 두었어요.</p>');
+  if (!P.cfg || !P.okr) return top('PEOPLE') + wrap('<p class="muted stempty">불러오는 중…</p>');
+  var title = (menu().filter((m) => m[0] === v)[0] || [])[2] || 'PEOPLE';
+  if (v === 'okr' || v === 'tree') {
+    if (P.f) return top(P.f.id ? 'OKR 고치기' : '새 OKR') + wrap(okrFormHTML());
+    if (P.ckf) return top('체크인') + wrap(ckFormHTML());
+    if (P.open && okr(P.open)) return top('OKR') + wrap(okrDetailHTML(okr(P.open)));
+  }
+  var body = '';
+  if (v === 'okr') body = myOkrHTML();
+  else if (v === 'tree') body = treeHTML();
+  else if (v === 'ck') body = ckBoardHTML();
+  else if (v === 'eval') body = evalHTML();
+  else if (v === 'oo') body = ooHTML();
+  else if (v === 'kudo') body = kudoHTML();
+  else if (v === 'att') body = attHTML();
+  else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
+  else if (v === 'me') body = personHTML(S.email);
+  return top(title, topBtn(v)) + wrap(body);
+}
+function topBtn(v) {
+  if (v === 'okr') return '<button class="btn sm" data-act="ppokrnew" data-v="me">' + ic('plus') + ' 내 OKR</button>';
+  if (v === 'tree' && isAdmin())
+    return (
+      '<button class="btn sm ghost" data-act="ppokrnew" data-v="team">' +
+      ic('plus') +
+      ' 팀</button><button class="btn sm" data-act="ppokrnew" data-v="co">' +
+      ic('plus') +
+      ' 회사</button>'
+    );
+  if (v === 'oo' && isAdmin() && !P.ooOpen)
+    return '<button class="btn sm" data-act="ppoonew">' + ic('plus') + ' 면담</button>';
+  if (v === 'eval' && isAdmin() && !P.evOpen && !P.evf)
+    return '<button class="btn sm" data-act="ppevnew">' + ic('plus') + ' 새 평가</button>';
+  return '';
+}
+function cycBar() {
+  var c = curCyc(),
+    now = cycOf(today(), cfg().unit).id;
+  return (
+    '<div class="ppcyc"><button class="btn sm ghost" data-act="ppcyc" data-v="-1" aria-label="이전 주기">‹</button><b>' +
+    esc(c.n) +
+    '</b><span class="small muted">' +
+    md(c.from) +
+    ' ~ ' +
+    md(c.to) +
+    '</span><button class="btn sm ghost" data-act="ppcyc" data-v="1" aria-label="다음 주기">›</button>' +
+    (c.id !== now ? '<button class="btn sm ghost" data-act="ppcyc" data-v="0">지금</button>' : '') +
+    '</div>'
+  );
+}
+
+/* ── 내 OKR ── */
+function myOkrHTML() {
+  var c = curCyc();
+  loadSales(c);
+  var L = okrsOf(c.id).filter((o) => o.owner === S.email);
+  var h = cycBar();
+  if (!L.length)
+    return (
+      h +
+      '<div class="card ppempty"><h3>이번 ' +
+      (cfg().unit === 'm' ? '달' : cfg().unit === 'h' ? '반기' : '분기') +
+      ' 내 OKR이 없어요</h3><p class="small muted" style="margin:0">목표(O) 하나에 결과로 잴 수 있는 핵심 결과(KR) 2~4개를 적어요. 예) O 단골이 늘어나는 매장 · KR 재방문 고객 30% → 40%</p>' +
+      '<div class="row"><button class="btn" data-act="ppokrnew" data-v="me">' +
+      ic('plus') +
+      ' 내 OKR 만들기</button></div></div>'
+    );
+  return h + L.map(okrCardHTML).join('');
+}
+function okrCardHTML(o) {
+  var p = okrProg(o),
+    par = o.parent && okr(o.parent),
+    lc = lastCk(o.id),
+    wk = wkOf(today()),
+    done = lc && lc.wk === wk,
+    cur = o.cyc === cycOf(today(), cfg().unit).id;
+  var h =
+    '<div class="ocard ppokr" data-act="ppopen" data-v="' +
+    esc(o.id) +
+    '"><div class="ohd"><b class="pill">' +
+    LV[o.lv] +
+    (o.lv === 'team' && o.team ? ' · ' + esc(o.team) : '') +
+    '</b><span class="otl">' +
+    esc(o.title) +
+    '</span>' +
+    (o.st === 'closed' ? '<b class="pill ok">마감 ' + (o.score != null ? (+o.score).toFixed(1) : '') + '</b>' : '') +
+    '</div>' +
+    (par ? '<p class="small muted ppsub">↑ ' + esc(par.title) + '</p>' : '') +
+    '<div class="ppprog">' +
+    bar(p) +
+    '</div>';
+  (o.krs || []).forEach(function (kr) {
+    h +=
+      '<div class="ppkr"><span class="ppkt">' +
+      (kr.conf ? CONF[kr.conf] + ' ' : '') +
+      esc(kr.t) +
+      (kr.auto ? ' <small class="muted">자동</small>' : '') +
+      '</span><span class="ppkv">' +
+      fmtV(kr, krVal(o, kr)) +
+      (kr.k === 'done' ? '' : ' <small class="muted">/ ' + fmtV(kr, kr.g) + '</small>') +
+      '</span>' +
+      bar(krProg(o, kr), 'sm') +
+      '</div>';
+  });
+  if (o.owner === S.email && on('ck') && o.st !== 'closed' && cur)
+    h +=
+      '<div class="row ppckrow"><span class="small ' +
+      (done ? 'muted' : 'warnt') +
+      '">' +
+      (done ? '이번 주 체크인 했어요' : '이번 주 체크인 아직') +
+      (lc ? ' · 마지막 ' + md(dk(new Date(msOf(lc.at)))) : '') +
+      '</span><span class="sp"></span><button class="btn sm' +
+      (done ? ' ghost' : '') +
+      '" data-act="ppck" data-v="' +
+      esc(o.id) +
+      '">체크인</button></div>';
+  return h + '</div>';
+}
+
+/* ── 회사·팀 OKR (트리) ── */
+function treeHTML() {
+  var c = curCyc();
+  loadSales(c);
+  var L = okrsOf(c.id),
+    co = L.filter((o) => o.lv === 'co'),
+    tm = L.filter((o) => o.lv === 'team'),
+    me = L.filter((o) => o.lv === 'me');
+  var h = cycBar();
+  if (!co.length && !tm.length)
+    h +=
+      '<p class="muted stempty">' +
+      (isAdmin()
+        ? '아직 회사·팀 OKR이 없어요. 오른쪽 위 + 회사 / + 팀 으로 만들어요.'
+        : '아직 회사·팀 OKR이 없어요. 관리자가 만들면 여기 보여요.') +
+      '</p>';
+  var kids = function (pid, lvl) {
+    var out = '';
+    tm.concat(me)
+      .filter((o) => o.parent === pid)
+      .forEach(function (o) {
+        out += treeRow(o, lvl) + kids(o.id, lvl + 1);
+      });
+    return out;
+  };
+  co.forEach(function (o) {
+    h += '<div class="pptree">' + treeRow(o, 0) + kids(o.id, 1) + '</div>';
+  });
+  var loose = tm.filter((o) => !o.parent || !okr(o.parent));
+  if (loose.length) {
+    h += '<p class="lbl">연결 안 된 팀 OKR</p><div class="pptree">';
+    loose.forEach(function (o) {
+      h += treeRow(o, 0) + kids(o.id, 1);
+    });
+    h += '</div>';
+  }
+  if (isAdmin()) {
+    var lm = me.filter((o) => !o.parent || !okr(o.parent));
+    if (lm.length) {
+      h += '<p class="lbl">연결 안 된 개인 OKR <span class="muted">(관리자만 보여요)</span></p><div class="pptree">';
+      lm.forEach(function (o) {
+        h += treeRow(o, 0);
+      });
+      h += '</div>';
+    }
+  }
+  return h;
+}
+function treeRow(o, lvl) {
+  return (
+    '<button class="pptrow" style="--lv:' +
+    lvl +
+    '" data-act="ppopen" data-v="' +
+    esc(o.id) +
+    '"><b class="pill">' +
+    LV[o.lv] +
+    (o.lv === 'team' && o.team ? ' · ' + esc(o.team) : '') +
+    '</b><span class="pptt">' +
+    esc(o.title) +
+    '<small class="muted"> · ' +
+    esc(sname(o.owner)) +
+    '</small></span>' +
+    bar(okrProg(o), 'sm') +
+    '</button>'
+  );
+}
+
+/* ── OKR 상세: KR · 체크인 기록 · 댓글·응원 · 마감 ── */
+function okrDetailHTML(o) {
+  if (P.dId !== o.id) listenDetail(o);
+  var ed = canEdit(o),
+    h =
+      '<div class="row"><button class="btn sm ghost" data-act="ppclose">' +
+      ic('back') +
+      ' 목록</button><span class="sp"></span>' +
+      (ed && o.st !== 'closed'
+        ? '<button class="btn sm ghost" data-act="ppokred" data-v="' +
+          esc(o.id) +
+          '">' +
+          ic('edit') +
+          ' 고치기</button>'
+        : '') +
+      '</div>';
+  h += okrCardHTML(o).replace(' data-act="ppopen" data-v="' + esc(o.id) + '"', '');
+  var pjs = (o.krs || [])
+    .filter((k) => k.pj && S.channels.some((x) => x.id === k.pj))
+    .map(function (k) {
+      var x = S.channels.filter((y) => y.id === k.pj)[0];
+      return '<button class="btn sm ghost" data-act="ppproj" data-v="' + esc(x.id) + '">▦ ' + esc(x.name) + '</button>';
+    });
+  h +=
+    '<p class="small muted">담당 ' +
+    esc(sname(o.owner)) +
+    ' · ' +
+    esc(cycName(o.cyc)) +
+    '</p>' +
+    (pjs.length ? '<div class="row">' + pjs.join('') + '</div>' : '');
+  /* 체크인 기록 */
+  var L = P.dck || [];
+  h += '<section><p class="lbl">체크인 기록 ' + L.length + '</p>';
+  if (!L.length) h += '<p class="small muted">아직 체크인이 없어요.</p>';
+  L.slice(0, 20).forEach(function (c) {
+    h +=
+      '<div class="ppckh"><b>' +
+      md(c.wk) +
+      ' 주</b><span class="small muted">' +
+      esc(sname(c.owner)) +
+      '</span><div class="small">' +
+      (c.vals || [])
+        .map(function (x) {
+          var kr = (o.krs || []).filter((k) => k.id === x.kr)[0];
+          return kr ? (x.conf ? CONF[x.conf] + ' ' : '') + esc(kr.t) + ' ' + fmtV(kr, x.v) : '';
+        })
+        .filter(Boolean)
+        .join(' · ') +
+      '</div>' +
+      (c.note ? '<p>' + esc(c.note) + '</p>' : '') +
+      (c.block ? '<p class="warnt small">막힌 점: ' + esc(c.block) + '</p>' : '') +
+      '</div>';
+  });
+  h += '</section>';
+  /* 마감 */
+  if (o.st === 'closed')
+    h +=
+      '<section><p class="lbl">마감 · 점수 ' +
+      (o.score != null ? (+o.score).toFixed(1) : '-') +
+      '</p>' +
+      (o.retro
+        ? ['good', 'bad', 'next']
+            .map(function (k) {
+              return o.retro[k]
+                ? '<p class="small"><b>' +
+                    { good: '잘된 점', bad: '아쉬운 점', next: '다음엔' }[k] +
+                    '</b> ' +
+                    esc(o.retro[k]) +
+                    '</p>'
+                : '';
+            })
+            .join('')
+        : '') +
+      (isAdmin()
+        ? '<button class="btn sm ghost" data-act="ppreopen" data-v="' + esc(o.id) + '">다시 열기</button>'
+        : '') +
+      '</section>';
+  else if (ed)
+    h +=
+      '<details class="ppclosebox"><summary>마감하기 (점수 · 회고)</summary><div class="ppform">' +
+      '<label>점수 (0~1.0, 비우면 진척률) <input class="inp" id="pp-score" type="number" min="0" max="1" step="0.1" placeholder="' +
+      okrProg(o).toFixed(1) +
+      '"></label><label>잘된 점 <textarea class="inp" id="pp-rg" maxlength="500"></textarea></label><label>아쉬운 점 <textarea class="inp" id="pp-rb" maxlength="500"></textarea></label><label>다음엔 <textarea class="inp" id="pp-rn" maxlength="500"></textarea></label>' +
+      '<button class="btn" data-act="ppdone" data-v="' +
+      esc(o.id) +
+      '">마감</button></div></details>';
+  /* 댓글·응원 */
+  var C = P.dcm || [],
+    cheers = C.filter((x) => x.emo),
+    mine = cheers.filter((x) => x.uid === S.u.uid)[0];
+  h +=
+    '<section><p class="lbl">응원 · 댓글</p><div class="row"><button class="btn sm' +
+    (mine ? '' : ' ghost') +
+    '" data-act="ppcheer" data-v="' +
+    esc(o.id) +
+    '" aria-pressed="' +
+    !!mine +
+    '">👏 ' +
+    cheers.length +
+    '</button><span class="small muted">' +
+    cheers
+      .slice(0, 5)
+      .map((x) => esc(nameOf(x.uid)))
+      .join(', ') +
+    '</span></div>';
+  C.filter((x) => !x.emo).forEach(function (x) {
+    h +=
+      '<div class="ppcm"><b>' +
+      esc(nameOf(x.uid)) +
+      '</b> <span>' +
+      esc(x.text) +
+      '</span>' +
+      (x.uid === S.u.uid || isAdmin()
+        ? ' <button class="btn sm ghost" data-act="ppcmdel" data-v="' + esc(o.id + '|' + x.id) + '">지우기</button>'
+        : '') +
+      '</div>';
+  });
+  h +=
+    '<div class="row"><input class="inp" id="pp-cm" maxlength="300" placeholder="댓글 남기기"><button class="btn sm" data-act="ppcm" data-v="' +
+    esc(o.id) +
+    '">남기기</button></div></section>';
+  if (ed && o.st !== 'closed')
+    h +=
+      '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-act="ppokrdel" data-v="' +
+      esc(o.id) +
+      '">' +
+      (P.del === o.id ? '정말 지우기' : 'OKR 지우기') +
+      '</button></div>';
+  return h;
+}
+function listenDetail(o) {
+  stopDetail();
+  P.dId = o.id;
+  P.dck = null;
+  P.dcm = null;
+  var q = dcol('okrck').where('okr', '==', o.id);
+  q = o.vis === 'all' ? q.where('vis', '==', 'all') : isAdmin() ? q : q.where('owner', '==', S.email);
+  DU.push(
+    q.onSnapshot(function (s) {
+      P.dck = snap(s).sort((a, b) => msOf(b.at) - msOf(a.at));
+      soon();
+    }, noop),
+  );
+  DU.push(
+    dcol('okr/' + o.id + '/cm').onSnapshot(function (s) {
+      P.dcm = snap(s).sort((a, b) => msOf(a.at) - msOf(b.at));
+      soon();
+    }, noop),
+  );
+}
+
+/* ── OKR 만들기·고치기 ── */
+function newKr() {
+  return { id: Math.random().toString(36).slice(2, 8), t: '', k: 'num', s: 0, g: 0, c: 0, conf: '', auto: '' };
+}
+function okrFormHTML() {
+  var f = P.f,
+    adm = isAdmin(),
+    c = curCyc(),
+    parents = okrsOf(f.cyc || c.id).filter((o) => o.id !== f.id && (o.lv === 'co' || o.lv === 'team'));
+  var h = '<div class="ppform">';
+  if (adm)
+    h +=
+      '<label>단계 <select class="inp" id="pf-lv">' +
+      ['co', 'team', 'me']
+        .map((k) => '<option value="' + k + '"' + (f.lv === k ? ' selected' : '') + '>' + LV[k] + '</option>')
+        .join('') +
+      '</select></label>';
+  if (f.lv === 'team')
+    h +=
+      '<label>팀 <input class="inp" id="pf-team" list="pf-teams" maxlength="20" value="' +
+      esc(f.team || '') +
+      '"><datalist id="pf-teams">' +
+      teams()
+        .map((t) => '<option value="' + esc(t) + '">')
+        .join('') +
+      '</datalist></label>';
+  if (adm)
+    h +=
+      '<label>담당 <select class="inp" id="pf-owner">' +
+      staffList()
+        .map(
+          (e) =>
+            '<option value="' + esc(e) + '"' + (f.owner === e ? ' selected' : '') + '>' + esc(sname(e)) + '</option>',
+        )
+        .join('') +
+      '</select></label>';
+  h +=
+    '<label>목표 (O) <input class="inp" id="pf-title" maxlength="120" value="' +
+    esc(f.title || '') +
+    '" placeholder="예) 단골이 늘어나는 매장"></label>';
+  if (f.lv !== 'co')
+    h +=
+      '<label>위 목표와 잇기 <select class="inp" id="pf-parent"><option value="">잇지 않음</option>' +
+      parents
+        .map(
+          (o) =>
+            '<option value="' +
+            esc(o.id) +
+            '"' +
+            (f.parent === o.id ? ' selected' : '') +
+            '>' +
+            LV[o.lv] +
+            ' · ' +
+            esc(o.title) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label>';
+  h += '<p class="lbl">핵심 결과 (KR)</p>';
+  (f.krs || []).forEach(function (kr, i) {
+    h +=
+      '<div class="ppkrf" data-i="' +
+      i +
+      '"><input class="inp kt" maxlength="100" placeholder="예) 재방문 고객 비율" value="' +
+      esc(kr.t) +
+      '"><div class="row"><select class="inp kk" aria-label="종류">' +
+      Object.keys(KK)
+        .map((k) => '<option value="' + k + '"' + (kr.k === k ? ' selected' : '') + '>' + KK[k] + '</option>')
+        .join('') +
+      '</select>' +
+      (kr.k === 'done'
+        ? ''
+        : '<input class="inp ks" type="number" aria-label="시작값" placeholder="시작" value="' +
+          esc(kr.s) +
+          '"><span>→</span><input class="inp kg" type="number" aria-label="목표값" placeholder="목표" value="' +
+          esc(kr.g) +
+          '">') +
+      '<button class="btn sm ghost" data-act="ppkrdel" data-v="' +
+      i +
+      '" aria-label="KR 빼기">' +
+      ic('x') +
+      '</button></div>' +
+      (kr.k === 'done'
+        ? ''
+        : '<label class="small">값 가져오기 <select class="inp ka">' +
+          Object.keys(AUTO)
+            .map(
+              (k) =>
+                '<option value="' + k + '"' + ((kr.auto || '') === k ? ' selected' : '') + '>' + AUTO[k] + '</option>',
+            )
+            .join('') +
+          '</select></label>') +
+      '<label class="small">프로젝트와 잇기 <select class="inp kp"><option value="">없음</option>' +
+      S.channels
+        .filter((x) => x.kind === 'proj' && !x.done && (x.mem || []).indexOf(S.email) >= 0)
+        .map(
+          (x) =>
+            '<option value="' +
+            esc(x.id) +
+            '"' +
+            (kr.pj === x.id ? ' selected' : '') +
+            '>▦ ' +
+            esc(x.name) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label></div>';
+  });
+  if ((f.krs || []).length < 6)
+    h += '<button class="btn sm ghost" data-act="ppkradd">' + ic('plus') + ' KR 더하기</button>';
+  h +=
+    '<div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppokrsave">저장</button></div></div>';
+  return h;
+}
+/* 입력칸 값을 P.f 로 (다시 그리기 전에) */
+function readForm() {
+  var f = P.f;
+  if (!f) return;
+  var g = (id) => document.getElementById(id);
+  if (g('pf-lv')) f.lv = g('pf-lv').value;
+  if (g('pf-team')) f.team = g('pf-team').value.trim();
+  if (g('pf-owner')) f.owner = g('pf-owner').value;
+  if (g('pf-title')) f.title = g('pf-title').value;
+  if (g('pf-parent')) f.parent = g('pf-parent').value;
+  document.querySelectorAll('.ppkrf').forEach(function (el) {
+    var kr = f.krs[+el.getAttribute('data-i')];
+    if (!kr) return;
+    var q = (c) => el.querySelector('.' + c);
+    kr.t = q('kt').value;
+    kr.k = q('kk').value;
+    if (q('ks')) kr.s = q('ks').value === '' ? 0 : +q('ks').value;
+    if (q('kg')) kr.g = q('kg').value === '' ? 0 : +q('kg').value;
+    kr.auto = q('ka') ? q('ka').value : '';
+    kr.pj = q('kp') ? q('kp').value : '';
+  });
+}
+function okrSave() {
+  readForm();
+  var f = P.f,
+    adm = isAdmin();
+  var title = String(f.title || '').trim();
+  if (!title) return toast('목표를 적어 주세요.');
+  var krs = (f.krs || [])
+    .filter((k) => String(k.t || '').trim())
+    .map(function (k) {
+      var o = {
+        id: k.id,
+        t: String(k.t).trim().slice(0, 100),
+        k: KK[k.k] ? k.k : 'num',
+        s: +k.s || 0,
+        g: +k.g || 0,
+        c: k.c == null || k.c === '' ? +k.s || 0 : k.c,
+        conf: k.conf || '',
+        auto: k.k === 'done' ? '' : k.auto || '',
+        pj: k.pj || '',
+      };
+      if (o.k === 'done') o.c = !!k.c && k.c !== 0;
+      return o;
+    });
+  if (!krs.length) return toast('핵심 결과(KR)를 하나 이상 적어 주세요.');
+  if (!adm) f.lv = 'me';
+  if (f.lv === 'team' && !f.team) return toast('팀 이름을 적어 주세요.');
+  var d = {
+    lv: f.lv,
+    team: f.lv === 'team' ? f.team : '',
+    owner: adm ? f.owner || S.email : S.email,
+    vis: f.lv === 'me' ? 'me' : 'all',
+    cyc: f.cyc,
+    title: title.slice(0, 120),
+    parent: f.lv === 'co' ? '' : f.parent || '',
+    krs: krs,
+  };
+  var p = f.id
+    ? dref('okr/' + f.id).update(d)
+    : dcol('okr')
+        .doc()
+        .set(Object.assign(d, { st: 'on', by: S.u.uid, at: FV.serverTimestamp() }));
+  p.then(function () {
+    toast('저장했어요');
+    P.f = null;
+    render();
+  }, fail);
+}
+
+/* ── 체크인 ── */
+function ckFormHTML() {
+  var o = okr(P.ckf);
+  if (!o) return '';
+  var h = '<div class="ppform"><p><b>' + esc(o.title) + '</b></p>';
+  (o.krs || []).forEach(function (kr) {
+    h +=
+      '<div class="ppckf" data-kr="' +
+      esc(kr.id) +
+      '"><span class="ppkt">' +
+      esc(kr.t) +
+      '</span><div class="row">' +
+      (kr.auto
+        ? '<span class="small muted">자동 ' + fmtV(kr, krVal(o, kr)) + '</span>'
+        : kr.k === 'done'
+          ? '<label class="row small"><input type="checkbox" class="cv"' + (kr.c ? ' checked' : '') + '> 완료</label>'
+          : '<input class="inp cv" type="number" aria-label="지금 값" value="' +
+            esc(kr.c) +
+            '"><span class="small muted">/ ' +
+            fmtV(kr, kr.g) +
+            '</span>') +
+      '<span class="sp"></span>' +
+      ['g', 'y', 'r']
+        .map(
+          (c) =>
+            '<button class="btn sm ghost ppconf" data-act="ppconf" data-v="' +
+            c +
+            '" aria-pressed="' +
+            ((kr.conf || 'g') === c) +
+            '" aria-label="자신감 ' +
+            { g: '높음', y: '보통', r: '낮음' }[c] +
+            '">' +
+            CONF[c] +
+            '</button>',
+        )
+        .join('') +
+      '</div></div>';
+  });
+  h +=
+    '<label>이번 주 한 줄 <textarea class="inp" id="ck-note" maxlength="500" placeholder="무엇을 했고, 다음 주엔 무엇을 할지"></textarea></label>' +
+    '<label>막힌 점 (선택) <input class="inp" id="ck-block" maxlength="200" placeholder="도움이 필요한 것"></label>' +
+    '<div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppcksave" data-v="' +
+    esc(o.id) +
+    '">체크인 저장</button></div></div>';
+  return h;
+}
+function ckSave(id) {
+  var o = okr(id);
+  if (!o) return;
+  var vals = [],
+    krs = (o.krs || []).map(function (kr) {
+      var el = document.querySelector('.ppckf[data-kr="' + kr.id + '"]');
+      if (!el) return kr;
+      var cv = el.querySelector('.cv'),
+        cf = el.querySelector('.ppconf[aria-pressed="true"]'),
+        n = Object.assign({}, kr);
+      if (cv) n.c = cv.type === 'checkbox' ? cv.checked : cv.value === '' ? 0 : +cv.value;
+      n.conf = cf ? cf.getAttribute('data-v') : 'g';
+      vals.push({ kr: kr.id, v: kr.auto ? krVal(o, kr) : n.c, conf: n.conf });
+      return n;
+    });
+  var note = ((document.getElementById('ck-note') || {}).value || '').trim().slice(0, 500),
+    block = ((document.getElementById('ck-block') || {}).value || '').trim().slice(0, 200);
+  var bt = db.batch();
+  bt.update(dref('okr/' + id), { krs: krs });
+  bt.set(dcol('okrck').doc(), {
+    okr: id,
+    owner: o.owner,
+    vis: o.vis,
+    cyc: o.cyc,
+    wk: wkOf(today()),
+    vals: vals,
+    note: note,
+    block: block,
+    by: S.u.uid,
+    at: FV.serverTimestamp(),
+  });
+  bt.commit().then(function () {
+    toast('체크인했어요 👍');
+    P.ckf = null;
+    render();
+  }, fail);
+}
+/* 체크인 현황 (관리자): 이번 주 OKR 담당자별 */
+function ckBoardHTML() {
+  var c = cycOf(today(), cfg().unit),
+    wk = wkOf(today()),
+    L = okrsOf(c.id).filter((o) => o.st !== 'closed'),
+    by = {};
+  L.forEach(function (o) {
+    (by[o.owner] = by[o.owner] || []).push(o);
+  });
+  var ppl = Object.keys(by).sort((a, b) => sname(a).localeCompare(sname(b), 'ko')),
+    doneN = ppl.filter((e) => by[e].every((o) => (P.ck || []).some((k) => k.okr === o.id && k.wk === wk))).length;
+  var h =
+    '<p class="small muted">' +
+    md(wk) +
+    ' 주 · ' +
+    ppl.length +
+    '명 중 <b>' +
+    doneN +
+    '명</b> 체크인 · 알림 ' +
+    WD[cfg().ckDay] +
+    '요일 ' +
+    cfg().ckTime +
+    '</p>';
+  if (!ppl.length) return h + '<p class="muted stempty">이번 주기에 OKR이 있는 사람이 없어요.</p>';
+  ppl.forEach(function (e) {
+    var cks = (P.ck || []).filter((k) => k.wk === wk && by[e].some((o) => o.id === k.okr)),
+      ok = by[e].every((o) => cks.some((k) => k.okr === o.id)),
+      reds = 0,
+      blocks = [];
+    cks.forEach(function (k) {
+      (k.vals || []).forEach((x) => x.conf === 'r' && reds++);
+      if (k.block) blocks.push(k.block);
+    });
+    h +=
+      '<div class="ocard"><div class="ohd"><b>' +
+      esc(sname(e)) +
+      '</b><span class="small muted">' +
+      esc(roleOfEmail(e)) +
+      '</span><span class="sp"></span><b class="pill ' +
+      (ok ? 'ok' : 'warn') +
+      '">' +
+      (ok ? '했어요' : '아직') +
+      '</b>' +
+      (reds ? '<b class="pill bad">🔴 ' + reds + '</b>' : '') +
+      '</div>' +
+      by[e]
+        .map(
+          (o) =>
+            '<button class="pptrow" data-act="ppopen" data-v="' +
+            esc(o.id) +
+            '"><span class="pptt">' +
+            esc(o.title) +
+            '</span>' +
+            bar(okrProg(o), 'sm') +
+            '</button>',
+        )
+        .join('') +
+      (blocks.length ? '<p class="small warnt" style="margin:0">막힌 점: ' + esc(blocks.join(' / ')) + '</p>' : '') +
+      '</div>';
+  });
+  return h;
+}
+
+/* ── 평가 ── 관리자: 주기·항목 → 자기 평가 → 평가자(관리자) → 결과 공유 → 끝 · 직원: 자기 평가 · 공유된 결과 */
+var EVST = { self: '자기 평가', mgr: '평가자 평가', share: '결과 공유', done: '끝' };
+function evalHTML() {
+  if (P.evf) return evFormHTML();
+  var L = P.evc || [];
+  if (P.evOpen) {
+    var c = L.filter((x) => x.id === P.evOpen)[0];
+    if (c) return isAdmin() ? evAdmHTML(c) : evMineHTML(c);
+  }
+  if (!L.length)
+    return (
+      '<p class="muted stempty">' +
+      (isAdmin() ? '아직 평가가 없어요. 오른쪽 위 + 새 평가로 시작해요.' : '진행 중인 평가가 없어요.') +
+      '</p>'
+    );
+  return L.map(function (c) {
+    return (
+      '<button class="ocard pprow" data-act="ppevopen" data-v="' +
+      esc(c.id) +
+      '"><div class="ohd"><span class="otl">' +
+      esc(c.name) +
+      '</span><b class="pill' +
+      (c.st === 'done' ? ' ok' : '') +
+      '">' +
+      EVST[c.st || 'self'] +
+      '</b></div><span class="small muted">' +
+      md(c.from) +
+      ' ~ ' +
+      md(c.to) +
+      ' · 항목 ' +
+      (c.items || []).length +
+      '개</span></button>'
+    );
+  }).join('');
+}
+function evFormHTML() {
+  var f = P.evf;
+  return (
+    '<div class="ppform"><label>이름 <input class="inp" id="ev-name" maxlength="40" value="' +
+    esc(f.name || '') +
+    '" placeholder="예) 2026 하반기 평가"></label><div class="row"><label>시작 <input class="inp" type="date" id="ev-from" value="' +
+    esc(f.from || '') +
+    '"></label><label>끝 <input class="inp" type="date" id="ev-to" value="' +
+    esc(f.to || '') +
+    '"></label></div><label>평가 항목 (한 줄에 하나 · "항목: 설명") <textarea class="inp" id="ev-items" rows="6">' +
+    esc((f.items || []).map((x) => x.l + (x.d ? ': ' + x.d : '')).join('\n')) +
+    '</textarea></label><p class="small muted" style="margin:0">점수는 항목마다 1~5점이에요. 그 기간의 OKR 결과가 참고로 같이 보여요.</p>' +
+    '<div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppevsave">저장</button></div></div>'
+  );
+}
+var EVDEF = [
+  { l: '업무 성과', d: '맡은 일을 해낸 정도' },
+  { l: '고객 응대', d: '친절·응대 품질' },
+  { l: '팀워크', d: '동료와 협업' },
+  { l: '성장', d: '새로 배우고 나아진 점' },
+  { l: '근태', d: '지각·결근 없이 성실하게' },
+];
+function evSave() {
+  var g = (id) => (document.getElementById(id) || {}).value || '';
+  var name = g('ev-name').trim(),
+    items = g('ev-items')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 15)
+      .map(function (s) {
+        var i = s.indexOf(':');
+        return i > 0
+          ? {
+              l: s.slice(0, i).trim().slice(0, 30),
+              d: s
+                .slice(i + 1)
+                .trim()
+                .slice(0, 80),
+            }
+          : { l: s.slice(0, 30), d: '' };
+      });
+  if (!name) return toast('이름을 적어 주세요.');
+  if (!items.length) return toast('항목을 하나 이상 적어 주세요.');
+  var d = { name: name.slice(0, 40), from: g('ev-from'), to: g('ev-to'), items: items };
+  var p = P.evf.id
+    ? dref('evc/' + P.evf.id).update(d)
+    : dcol('evc')
+        .doc()
+        .set(Object.assign(d, { st: 'self', by: S.u.uid, at: FV.serverTimestamp() }));
+  p.then(function () {
+    P.evf = null;
+    toast('저장했어요');
+    render();
+  }, fail);
+}
+/* 평가 한 주기: 단계 바꾸기 · 사람마다 자기 평가 / 평가자 평가 */
+function evListen(c) {
+  if (P.evL === c.id) return;
+  stopDetail();
+  P.evL = c.id;
+  P.evSelf = {};
+  P.evMgr = {};
+  if (isAdmin()) {
+    DU.push(
+      dcol('evc/' + c.id + '/self').onSnapshot(function (s) {
+        P.evSelf = {};
+        s.docs.forEach((d) => (P.evSelf[d.id] = d.data()));
+        soon();
+      }, noop),
+    );
+    DU.push(
+      dcol('evc/' + c.id + '/mgr').onSnapshot(function (s) {
+        P.evMgr = {};
+        s.docs.forEach((d) => (P.evMgr[d.id] = d.data()));
+        soon();
+      }, noop),
+    );
+  } else {
+    DU.push(
+      dref('evc/' + c.id + '/self/' + S.email).onSnapshot(function (d) {
+        P.evSelf = {};
+        if (d.exists) P.evSelf[S.email] = d.data();
+        soon();
+      }, noop),
+    );
+    DU.push(
+      dref('evc/' + c.id + '/mgr/' + S.email).onSnapshot(
+        function (d) {
+          P.evMgr = {};
+          if (d.exists) P.evMgr[S.email] = d.data();
+          soon();
+        },
+        function () {
+          P.evMgr = {}; /* 공유 전에는 못 읽어요 */
+        },
+      ),
+    );
+  }
+}
+function scoreSel(cls, item, v, dis) {
+  return (
+    '<div class="ppscore" role="group" aria-label="' +
+    esc(item.l) +
+    ' 점수">' +
+    [1, 2, 3, 4, 5]
+      .map(
+        (n) =>
+          '<button class="btn sm ghost ' +
+          cls +
+          '" data-act="ppscore" data-v="' +
+          n +
+          '" data-l="' +
+          esc(item.l) +
+          '" aria-pressed="' +
+          (+v === n) +
+          '"' +
+          (dis ? ' disabled' : '') +
+          '>' +
+          n +
+          '</button>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
+function evItemsHTML(c, cls, a, dis) {
+  return (c.items || [])
+    .map(function (it) {
+      return (
+        '<div class="ppevi" data-l="' +
+        esc(it.l) +
+        '"><b>' +
+        esc(it.l) +
+        '</b>' +
+        (it.d ? '<span class="small muted">' + esc(it.d) + '</span>' : '') +
+        scoreSel(cls, it, (a || {})[it.l], dis) +
+        '</div>'
+      );
+    })
+    .join('');
+}
+function avgOf(a) {
+  var v = Object.keys(a || {})
+    .map((k) => +a[k])
+    .filter((n) => n > 0);
+  return v.length ? (v.reduce((t, n) => t + n, 0) / v.length).toFixed(1) : '-';
+}
+function okrRef(email, c) {
+  /* 그 사람 OKR 중 평가 기간과 같은 해 것 (최근 것부터) */
+  var yr = (c.from || today()).slice(0, 4);
+  var L = (P.okr || [])
+    .filter((o) => o.owner === email && String(o.cyc || '').slice(0, 4) === yr)
+    .sort((p, q) => String(q.cyc).localeCompare(String(p.cyc)));
+  if (!L.length) return '';
+  return (
+    '<p class="lbl">참고 · OKR</p>' +
+    L.slice(0, 6)
+      .map(
+        (o) =>
+          '<div class="pptrow"><span class="pptt">' +
+          esc(o.title) +
+          '<small class="muted"> · ' +
+          esc(cycName(o.cyc)) +
+          (o.st === 'closed' && o.score != null ? ' · 점수 ' + (+o.score).toFixed(1) : '') +
+          '</small></span>' +
+          bar(okrProg(o), 'sm') +
+          '</div>',
+      )
+      .join('')
+  );
+}
+function evAdmHTML(c) {
+  evListen(c);
+  var h =
+    '<div class="row"><button class="btn sm ghost" data-act="ppevback">' +
+    ic('back') +
+    ' 목록</button><span class="sp"></span><button class="btn sm ghost" data-act="ppeved" data-v="' +
+    esc(c.id) +
+    '">' +
+    ic('edit') +
+    ' 고치기</button></div><h3 style="margin:0">' +
+    esc(c.name) +
+    '</h3><div class="chips">' +
+    Object.keys(EVST)
+      .map(
+        (k) =>
+          '<button class="chip" data-act="ppevst" data-v="' +
+          k +
+          '" aria-pressed="' +
+          ((c.st || 'self') === k) +
+          '">' +
+          EVST[k] +
+          '</button>',
+      )
+      .join('') +
+    '</div><p class="small muted">단계를 누르면 바뀌어요. 자기 평가 단계에서만 직원이 적을 수 있고, 결과 공유 뒤에 직원이 결과를 봐요.</p>';
+  if (P.evWho) {
+    var e = P.evWho,
+      sf = P.evSelf[e] || {},
+      mg = P.evMgr[e] || {};
+    h +=
+      '<div class="card"><div class="row"><b>' +
+      esc(sname(e)) +
+      '</b><span class="small muted">' +
+      esc(roleOfEmail(e)) +
+      '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppevwho" data-v="">닫기</button></div>' +
+      '<p class="lbl">자기 평가 ' +
+      (sf.at ? '· 평균 ' + avgOf(sf.a) : '· 아직') +
+      '</p>' +
+      (sf.at
+        ? (c.items || [])
+            .map((it) => '<div class="small">' + esc(it.l) + ' <b>' + ((sf.a || {})[it.l] || '-') + '</b></div>')
+            .join('') + (sf.note ? '<p class="small">' + esc(sf.note) + '</p>' : '')
+        : '') +
+      okrRef(e, c) +
+      '<p class="lbl">평가자 평가</p><div class="ppform" id="ev-mgr">' +
+      evItemsHTML(c, 'mg', mg.a, false) +
+      '<label>의견 <textarea class="inp" id="ev-mnote" maxlength="1000">' +
+      esc(mg.note || '') +
+      '</textarea></label><label>면담 날짜 <input class="inp" type="date" id="ev-meet" value="' +
+      esc(mg.meet || '') +
+      '"></label><label class="row small"><input type="checkbox" id="ev-shared"' +
+      (mg.shared ? ' checked' : '') +
+      '> 직원에게 결과 보여 주기</label><div class="row"><span class="sp"></span><button class="btn" data-act="ppevmsave" data-v="' +
+      esc(e) +
+      '">저장</button></div></div></div>';
+    return h;
+  }
+  h += '<div class="pplist">';
+  staffList().forEach(function (e) {
+    var sf = P.evSelf[e],
+      mg = P.evMgr[e];
+    h +=
+      '<button class="pprow2" data-act="ppevwho" data-v="' +
+      esc(e) +
+      '"><b>' +
+      esc(sname(e)) +
+      '</b><span class="small muted">' +
+      esc(roleOfEmail(e)) +
+      '</span><span class="sp"></span><span class="pill' +
+      (sf && sf.at ? ' ok' : '') +
+      '">자기 ' +
+      (sf && sf.at ? avgOf(sf.a) : '-') +
+      '</span><span class="pill' +
+      (mg && mg.at ? ' ok' : '') +
+      '">평가자 ' +
+      (mg && mg.at ? avgOf(mg.a) : '-') +
+      '</span>' +
+      (mg && mg.shared ? '<span class="pill info">공유</span>' : '') +
+      '</button>';
+  });
+  return h + '</div>';
+}
+function evMineHTML(c) {
+  evListen(c);
+  var sf = P.evSelf[S.email] || {},
+    mg = P.evMgr[S.email],
+    canW = (c.st || 'self') === 'self';
+  var h =
+    '<div class="row"><button class="btn sm ghost" data-act="ppevback">' +
+    ic('back') +
+    ' 목록</button></div><h3 style="margin:0">' +
+    esc(c.name) +
+    '</h3><p class="small muted">' +
+    md(c.from) +
+    ' ~ ' +
+    md(c.to) +
+    ' · 지금 단계: ' +
+    EVST[c.st || 'self'] +
+    '</p>';
+  h +=
+    '<div class="card"><h3>자기 평가</h3><div class="ppform">' +
+    evItemsHTML(c, 'sf', sf.a, !canW) +
+    '<label>하고 싶은 말 <textarea class="inp" id="ev-snote" maxlength="1000"' +
+    (canW ? '' : ' disabled') +
+    '>' +
+    esc(sf.note || '') +
+    '</textarea></label>' +
+    (canW
+      ? '<div class="row"><span class="small muted">' +
+        (sf.at ? '저장했어요 · 이 단계 동안 고칠 수 있어요' : '') +
+        '</span><span class="sp"></span><button class="btn" data-act="ppevssave" data-v="' +
+        esc(c.id) +
+        '">저장</button></div>'
+      : '<p class="small muted" style="margin:0">자기 평가 기간이 지났어요.</p>') +
+    '</div></div>';
+  if (mg && mg.shared)
+    h +=
+      '<div class="card"><h3>평가 결과 · 평균 ' +
+      avgOf(mg.a) +
+      '</h3>' +
+      (c.items || [])
+        .map((it) => '<div class="small">' + esc(it.l) + ' <b>' + ((mg.a || {})[it.l] || '-') + '</b></div>')
+        .join('') +
+      (mg.note ? '<p>' + esc(mg.note) + '</p>' : '') +
+      (mg.meet ? '<p class="small muted">면담 ' + md(mg.meet) + '</p>' : '') +
+      '</div>';
+  return h;
+}
+function scoresOf(box) {
+  var a = {};
+  document.querySelectorAll('#' + box + ' .ppevi, .' + box + ' .ppevi').forEach(function (el) {
+    var b = el.querySelector('button[aria-pressed="true"]');
+    if (b) a[el.getAttribute('data-l')] = +b.getAttribute('data-v');
+  });
+  return a;
+}
+
+/* ── 1:1 면담 ── 함께 보는 의제·메모·다음 할 일 + 관리자만 보는 메모 */
+function ooHTML() {
+  var L = P.oo || [];
+  if (P.ooNew)
+    return (
+      '<div class="ppform"><label>누구와 <select class="inp" id="oo-who">' +
+      staffList()
+        .filter((e) => e !== S.email)
+        .map((e) => '<option value="' + esc(e) + '">' + esc(sname(e)) + '</option>')
+        .join('') +
+      '</select></label><label>날짜 <input class="inp" type="date" id="oo-date" value="' +
+      today() +
+      '"></label><div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppoosave">만들기</button></div></div>'
+    );
+  var o = P.ooOpen && L.filter((x) => x.id === P.ooOpen)[0];
+  if (o) return ooDetailHTML(o);
+  if (!L.length)
+    return (
+      '<p class="muted stempty">' +
+      (isAdmin() ? '아직 면담이 없어요. 오른쪽 위 + 면담으로 잡아요.' : '잡힌 면담이 없어요.') +
+      '</p>'
+    );
+  return L.map(function (x) {
+    var open = (x.todo || []).filter((t) => !t.done).length;
+    return (
+      '<button class="ocard pprow" data-act="ppooopen" data-v="' +
+      esc(x.id) +
+      '"><div class="ohd"><b>' +
+      md(x.date) +
+      '</b><span class="otl">' +
+      esc(isAdmin() ? sname(x.email) : '1:1 면담') +
+      '</span>' +
+      (x.date >= today() ? '<b class="pill info">예정</b>' : '') +
+      '</div><span class="small muted">의제 ' +
+      (x.agenda || []).length +
+      (open ? ' · 남은 할 일 ' + open : '') +
+      '</span></button>'
+    );
+  }).join('');
+}
+function ooDetailHTML(o) {
+  if (isAdmin() && P.ooL !== o.id) {
+    stopDetail();
+    P.ooL = o.id;
+    P.ooMemo = '';
+    DU.push(
+      dref('oo/' + o.id + '/px/m').onSnapshot(function (d) {
+        P.ooMemo = (d.data() || {}).memo || '';
+        soon();
+      }, noop),
+    );
+  }
+  var h =
+    '<div class="row"><button class="btn sm ghost" data-act="ppooback">' +
+    ic('back') +
+    ' 목록</button><span class="sp"></span>' +
+    (isAdmin()
+      ? '<button class="btn sm ghost danger" data-act="ppoodel" data-v="' +
+        esc(o.id) +
+        '">' +
+        (P.del === o.id ? '정말 지우기' : '지우기') +
+        '</button>'
+      : '') +
+    '</div><h3 style="margin:0">' +
+    md(o.date) +
+    ' · ' +
+    esc(sname(o.email)) +
+    '</h3>';
+  h += '<section><p class="lbl">의제 <span class="muted">(둘 다 적어요)</span></p>';
+  (o.agenda || []).forEach(function (a, i) {
+    h +=
+      '<div class="ppli"><span>' +
+      esc(a.t) +
+      ' <small class="muted">' +
+      esc(a.by ? sname(a.by) : '') +
+      '</small></span><button class="btn sm ghost" data-act="ppagdel" data-v="' +
+      i +
+      '" aria-label="의제 지우기">' +
+      ic('x') +
+      '</button></div>';
+  });
+  h +=
+    '<div class="row"><input class="inp" id="oo-ag" maxlength="200" placeholder="이야기하고 싶은 것"><button class="btn sm" data-act="ppagadd">더하기</button></div></section>';
+  h +=
+    '<section><p class="lbl">함께 보는 메모</p><textarea class="inp" id="oo-note" rows="5" maxlength="3000">' +
+    esc(o.note || '') +
+    '</textarea><div class="row"><span class="sp"></span><button class="btn sm" data-act="ppoonote">메모 저장</button></div></section>';
+  h += '<section><p class="lbl">다음 할 일</p>';
+  (o.todo || []).forEach(function (t, i) {
+    h +=
+      '<div class="ppli"><label class="row"><input type="checkbox" data-act="pptdck" data-v="' +
+      i +
+      '"' +
+      (t.done ? ' checked' : '') +
+      '> <span' +
+      (t.done ? ' class="muted" style="text-decoration:line-through"' : '') +
+      '>' +
+      esc(t.t) +
+      '</span></label><button class="btn sm ghost" data-act="pptddel" data-v="' +
+      i +
+      '" aria-label="할 일 지우기">' +
+      ic('x') +
+      '</button></div>';
+  });
+  h +=
+    '<div class="row"><input class="inp" id="oo-td" maxlength="200" placeholder="할 일"><button class="btn sm" data-act="pptdadd">더하기</button></div></section>';
+  if (isAdmin())
+    h +=
+      '<section><p class="lbl">🔒 관리자만 보는 메모</p><textarea class="inp" id="oo-px" rows="3" maxlength="3000">' +
+      esc(P.ooMemo || '') +
+      '</textarea><div class="row"><span class="sp"></span><button class="btn sm" data-act="ppoopx">저장</button></div></section>';
+  return h;
+}
+function ooUp(d) {
+  return dref('oo/' + P.ooOpen)
+    .update(d)
+    .catch(fail);
+}
+
+/* ── 칭찬 ── */
+function kudoHTML() {
+  var f = P.kf || 'all',
+    L = (P.kudo || []).filter(function (k) {
+      return f === 'all' || (f === 'in' ? k.to === S.email : k.from === S.u.uid);
+    });
+  var h =
+    '<div class="card ppkudo"><div class="row"><select class="inp" id="kd-to" aria-label="받는 사람">' +
+    staffList()
+      .filter((e) => e !== S.email)
+      .map((e) => '<option value="' + esc(e) + '">' + esc(sname(e)) + '</option>')
+      .join('') +
+    '</select></div><textarea class="inp" id="kd-text" maxlength="300" rows="2" placeholder="고마운 점, 멋졌던 순간을 적어요"></textarea><div class="row"><span class="sp"></span><button class="btn" data-act="ppkudo">👏 칭찬 보내기</button></div></div>' +
+    '<div class="chips">' +
+    [
+      ['all', '전체'],
+      ['in', '받은 칭찬'],
+      ['out', '보낸 칭찬'],
+    ]
+      .map(
+        (c) =>
+          '<button class="chip" data-act="ppkf" data-v="' +
+          c[0] +
+          '" aria-pressed="' +
+          (f === c[0]) +
+          '">' +
+          c[1] +
+          '</button>',
+      )
+      .join('') +
+    '</div>';
+  if (!L.length) return h + '<p class="muted stempty">아직 칭찬이 없어요.</p>';
+  return (
+    h +
+    L.map(function (k) {
+      var at = msOf(k.at);
+      return (
+        '<div class="ocard ppkd"><div class="ohd"><b>' +
+        esc(nameOf(k.from)) +
+        '</b><span class="small muted">→</span><b>' +
+        esc(sname(k.to)) +
+        '</b><span class="sp"></span><span class="small muted">' +
+        (at ? md(dk(new Date(at))) : '') +
+        '</span>' +
+        (k.from === S.u.uid || isAdmin()
+          ? '<button class="btn sm ghost" data-act="ppkddel" data-v="' +
+            esc(k.id) +
+            '" aria-label="지우기">' +
+            ic('x') +
+            '</button>'
+          : '') +
+        '</div><p>' +
+        esc(k.text) +
+        '</p></div>'
+      );
+    }).join('')
+  );
+}
+
+/* ── 근태: 출퇴근 버튼 · 이번 달 기록 · 지각(기준보다 늦게)·연장(기준보다 30분 넘게) ── */
+function attOf(email, ym) {
+  return (P.att || [])
+    .filter((a) => a.email === email && (!ym || a.date.slice(0, 7) === ym))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+function minsOf(a) {
+  var i = msOf(a.in),
+    o = msOf(a.out);
+  return i && o && o > i ? (o - i) / 60000 : 0;
+}
+function tmin(hm) {
+  var p = String(hm || '0:0').split(':');
+  return +p[0] * 60 + +p[1];
+}
+function lateOf(a) {
+  var i = msOf(a.in);
+  if (!i) return false;
+  var d = new Date(i);
+  return d.getHours() * 60 + d.getMinutes() > tmin(cfg().inT);
+}
+function overOf(a) {
+  var o = msOf(a.out);
+  if (!o) return false;
+  var d = new Date(o);
+  return d.getHours() * 60 + d.getMinutes() > tmin(cfg().outT) + 30;
+}
+function ymNow() {
+  return P.ym || today().slice(0, 7);
+}
+function ymBar() {
+  var ym = ymNow();
+  return (
+    '<div class="ppcyc"><button class="btn sm ghost" data-act="ppym" data-v="-1" aria-label="이전 달">‹</button><b>' +
+    +ym.slice(0, 4) +
+    '년 ' +
+    +ym.slice(5) +
+    '월</b><button class="btn sm ghost" data-act="ppym" data-v="1" aria-label="다음 달">›</button></div>'
+  );
+}
+function attRows(L, edit) {
+  if (!L.length) return '<p class="small muted">기록이 없어요.</p>';
+  return L.map(function (a) {
+    var m = minsOf(a);
+    return (
+      '<div class="ppatt"><b>' +
+      md(a.date) +
+      '</b>' +
+      (edit
+        ? '<input class="inp" type="time" data-att="' +
+          esc(a.id) +
+          '" data-k="in" value="' +
+          hmOf(msOf(a.in)) +
+          '" aria-label="출근"><span>~</span><input class="inp" type="time" data-att="' +
+          esc(a.id) +
+          '" data-k="out" value="' +
+          hmOf(msOf(a.out)) +
+          '" aria-label="퇴근">'
+        : '<span>' + (hmOf(msOf(a.in)) || '-') + ' ~ ' + (hmOf(msOf(a.out)) || '-') + '</span>') +
+      '<span class="small muted">' +
+      (m ? hrsTxt(m) : '') +
+      '</span>' +
+      (lateOf(a) ? '<b class="pill warn">지각</b>' : '') +
+      (overOf(a) ? '<b class="pill info">연장</b>' : '') +
+      (a.fix ? '<small class="muted">고침</small>' : '') +
+      '</div>'
+    );
+  }).join('');
+}
+function attHTML() {
+  var ym = ymNow();
+  if (isAdmin()) {
+    var h =
+      ymBar() +
+      '<div class="row"><span class="small muted">출근 기준 ' +
+      cfg().inT +
+      ' · 퇴근 기준 ' +
+      cfg().outT +
+      '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppcsv">' +
+      ic('download') +
+      ' 엑셀(CSV)</button></div>';
+    if (P.attWho)
+      return (
+        h +
+        '<div class="row"><button class="btn sm ghost" data-act="ppattwho" data-v="">' +
+        ic('back') +
+        ' 모두</button><b>' +
+        esc(sname(P.attWho)) +
+        '</b></div><p class="small muted">시각을 고치면 바로 저장돼요.</p>' +
+        attRows(attOf(P.attWho, ym), true)
+      );
+    h += '<div class="pplist">';
+    staffList().forEach(function (e) {
+      var L = attOf(e, ym),
+        m = L.reduce((t, a) => t + minsOf(a), 0),
+        late = L.filter(lateOf).length;
+      h +=
+        '<button class="pprow2" data-act="ppattwho" data-v="' +
+        esc(e) +
+        '"><b>' +
+        esc(sname(e)) +
+        '</b><span class="sp"></span><span class="small">' +
+        L.length +
+        '일 · ' +
+        hrsTxt(m) +
+        '</span>' +
+        (late ? '<b class="pill warn">지각 ' + late + '</b>' : '') +
+        '</button>';
+    });
+    return h + '</div>';
+  }
+  var t = today(),
+    me = (P.att || []).filter((a) => a.email === S.email && a.date === t)[0],
+    L = attOf(S.email, ym),
+    tot = L.reduce((s, a) => s + minsOf(a), 0);
+  var h2 =
+    '<div class="card ppclock"><b>' +
+    md(t) +
+    '</b><span class="small muted">' +
+    (me ? '출근 ' + hmOf(msOf(me.in)) + (me.out ? ' · 퇴근 ' + hmOf(msOf(me.out)) : '') : '아직 출근 전') +
+    '</span>' +
+    (!me
+      ? '<button class="btn big" data-act="ppin">출근</button>'
+      : !me.out
+        ? '<button class="btn big" data-act="ppout">퇴근</button>'
+        : '<span class="pill ok">오늘 근무 끝 · ' + hrsTxt(minsOf(me)) + '</span>') +
+    '</div>' +
+    ymBar() +
+    '<p class="small muted">' +
+    L.length +
+    '일 · ' +
+    hrsTxt(tot) +
+    ' · 잘못 찍었으면 관리자에게 말해 주세요</p>' +
+    attRows(L, false);
+  return h2;
+}
+function attCsv() {
+  var ym = ymNow(),
+    rows = [['이름', '날짜', '출근', '퇴근', '근무(분)', '지각', '연장']];
+  staffList().forEach(function (e) {
+    attOf(e, ym)
+      .slice()
+      .reverse()
+      .forEach(function (a) {
+        rows.push([
+          sname(e),
+          a.date,
+          hmOf(msOf(a.in)),
+          hmOf(msOf(a.out)),
+          Math.round(minsOf(a)),
+          lateOf(a) ? 'O' : '',
+          overOf(a) ? 'O' : '',
+        ]);
+      });
+  });
+  var csv = '﻿' + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = '근무시간_' + ym + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* ── 연차: 입사일로 법정 연차(1년 미만 = 다 채운 달마다 1일, 최대 11 · 1년 이상 = 15일 + 2년마다 1일, 최대 25)
+   쓴 날 = 이번 연차 기간(입사 기념일부터)의 승인된 휴무(종일 1 · 반차 0.5) · 관리자 조정 al 더함 ── */
+function leaveOf(email) {
+  var c = (P.hr || {})[email] || {};
+  if (!c.hire) return null;
+  var t = today(),
+    h = pk(c.hire),
+    now = pk(t),
+    months =
+      (now.getFullYear() - h.getFullYear()) * 12 +
+      now.getMonth() -
+      h.getMonth() -
+      (now.getDate() < h.getDate() ? 1 : 0),
+    yrs = Math.floor(months / 12),
+    from,
+    give;
+  if (months < 0) return null;
+  if (yrs < 1) {
+    from = c.hire;
+    give = Math.min(11, months);
+  } else {
+    var a = new Date(h);
+    a.setFullYear(h.getFullYear() + yrs);
+    from = dk(a);
+    give = Math.min(25, 15 + Math.floor((yrs - 1) / 2));
+  }
+  /* 이번 기간(다음 기념일 전날까지)에 승인된 휴무 · 앞으로 쉴 날도 미리 빼요 */
+  var nx = pk(from);
+  nx.setFullYear(nx.getFullYear() + 1);
+  var until = dk(nx);
+  var used = (P.offs || [])
+    .filter((o) => o.email === email && o.date >= from && o.date < until)
+    .reduce((s, o) => s + (o.kind === 'am' || o.kind === 'pm' ? 0.5 : 1), 0);
+  var adj = +c.al || 0;
+  return { from: from, give: give, adj: adj, used: used, left: give + adj - used, yrs: yrs, months: months };
+}
+function leaveHTML(email, adm) {
+  var L = leaveOf(email);
+  if (!L) return '<p class="small muted">입사일을 넣으면 연차가 계산돼요.</p>';
+  return (
+    '<div class="ppleave"><div><b>' +
+    L.left +
+    '일</b><span class="small muted">남음</span></div><div><b>' +
+    L.give +
+    '</b><span class="small muted">' +
+    (L.yrs < 1 ? '생긴 날 (' + L.months + '개월)' : '올해 생긴 날') +
+    '</span></div><div><b>' +
+    L.used +
+    '</b><span class="small muted">쓴 날</span></div>' +
+    (L.adj ? '<div><b>' + (L.adj > 0 ? '+' : '') + L.adj + '</b><span class="small muted">조정</span></div>' : '') +
+    '</div><p class="small muted" style="margin:0">' +
+    md(L.from) +
+    '부터 · 승인된 휴무(앞으로 쉴 날 포함, 반차 0.5일)를 빼요' +
+    (adm ? ' · 조정은 아래 칸에서' : '') +
+    '</p>'
+  );
+}
+
+/* ── 직원 카드 (관리자) · 내 정보 (직원) ── */
+function cardListHTML() {
+  var t = today(),
+    h = '<div class="pplist">';
+  staffList().forEach(function (e) {
+    var c = (P.hr || {})[e] || {},
+      warn = [];
+    if (c.cto && c.cto >= t && ddiff(c.cto) <= 30) warn.push('계약 D-' + ddiff(c.cto));
+    if (c.cto && c.cto < t) warn.push('계약 끝남');
+    if (c.hcExp && ddiff(c.hcExp) <= 30) warn.push(c.hcExp < t ? '보건증 만료' : '보건증 D-' + ddiff(c.hcExp));
+    var L = leaveOf(e),
+      cl = (P.cl || {})[e],
+      clOpen = cl && (cl.on || []).filter((x) => !x.done).length;
+    h +=
+      '<button class="pprow2" data-act="ppwho" data-v="' +
+      esc(e) +
+      '"><b>' +
+      esc(sname(e)) +
+      '</b><span class="small muted">' +
+      esc(roleOfEmail(e)) +
+      (c.ctype ? ' · ' + CTYPE[c.ctype] : '') +
+      (c.hire ? ' · ' + c.hire.slice(2).replace(/-/g, '.') + ' 입사' : '') +
+      '</span><span class="sp"></span>' +
+      warn.map((w) => '<b class="pill warn">' + w + '</b>').join('') +
+      (clOpen && on('cl') ? '<b class="pill info">입사 할 일 ' + clOpen + '</b>' : '') +
+      (L && on('card') ? '<span class="small">연차 ' + L.left + '</span>' : '') +
+      '</button>';
+  });
+  return h + '</div>';
+}
+function personListen(email) {
+  if (P.pL === email) return;
+  stopDetail();
+  P.pL = email;
+  P.pdocs = null;
+  P.pmemo = '';
+  DU.push(
+    dcol('hr/' + email + '/docs').onSnapshot(function (s) {
+      P.pdocs = snap(s).sort((a, b) => msOf(b.at) - msOf(a.at));
+      soon();
+    }, noop),
+  );
+  if (isAdmin())
+    DU.push(
+      dref('hrx/' + email).onSnapshot(function (d) {
+        P.pmemo = (d.data() || {}).memo || '';
+        soon();
+      }, noop),
+    );
+}
+function personHTML(email) {
+  personListen(email);
+  var adm = isAdmin(),
+    c = (P.hr || {})[email] || {},
+    em = c.emerg || {},
+    dis = adm ? '' : ' disabled',
+    h = '';
+  if (adm)
+    h +=
+      '<div class="row"><button class="btn sm ghost" data-act="ppwho" data-v="">' +
+      ic('back') +
+      ' 모두</button><b>' +
+      esc(sname(email)) +
+      '</b><span class="small muted">' +
+      esc(roleOfEmail(email)) +
+      '</span></div>';
+  if (on('card')) {
+    h +=
+      '<div class="card"><h3>직원 카드</h3><div class="ppform ppgrid">' +
+      '<label>입사일 <input class="inp" type="date" id="hr-hire" value="' +
+      esc(c.hire || '') +
+      '"' +
+      dis +
+      '></label><label>계약 형태 <select class="inp" id="hr-ctype"' +
+      dis +
+      '><option value="">-</option>' +
+      Object.keys(CTYPE)
+        .map((k) => '<option value="' + k + '"' + (c.ctype === k ? ' selected' : '') + '>' + CTYPE[k] + '</option>')
+        .join('') +
+      '</select></label><label>계약 시작 <input class="inp" type="date" id="hr-cfrom" value="' +
+      esc(c.cfrom || '') +
+      '"' +
+      dis +
+      '></label><label>계약 끝 <input class="inp" type="date" id="hr-cto" value="' +
+      esc(c.cto || '') +
+      '"' +
+      dis +
+      '></label><label>근무 요일·시간 <input class="inp" id="hr-days" maxlength="60" value="' +
+      esc(c.days || '') +
+      '" placeholder="예) 화~토 11~20시"' +
+      dis +
+      '></label><label>보건증 만료 <input class="inp" type="date" id="hr-hc" value="' +
+      esc(c.hcExp || '') +
+      '"' +
+      dis +
+      '></label><label>생일 <input class="inp" type="date" id="hr-birth" value="' +
+      esc(c.birth || '') +
+      '"></label><label>비상 연락 (이름·관계) <input class="inp" id="hr-en" maxlength="30" value="' +
+      esc([em.n, em.rel].filter(Boolean).join(' · ')) +
+      '" placeholder="예) 김OO · 어머니"></label><label>비상 연락처 <input class="inp" id="hr-ep" maxlength="20" inputmode="tel" value="' +
+      esc(em.p || '') +
+      '"></label>' +
+      (adm
+        ? '<label>연차 조정 (일) <input class="inp" type="number" step="0.5" id="hr-al" value="' +
+          esc(c.al || '') +
+          '"></label>'
+        : '') +
+      '</div><div class="row"><span class="small muted">' +
+      (adm ? '' : '생일·비상 연락만 직접 고쳐요. 나머지는 관리자가 적어요.') +
+      '</span><span class="sp"></span><button class="btn" data-act="pphrsave" data-v="' +
+      esc(email) +
+      '">저장</button></div></div>';
+    h += '<div class="card"><h3>연차</h3>' + leaveHTML(email, adm) + '</div>';
+    if (adm)
+      h +=
+        '<div class="card"><h3>🔒 관리자 메모 <small class="muted">(본인에게 안 보여요)</small></h3><textarea class="inp" id="hr-memo" rows="3" maxlength="2000">' +
+        esc(P.pmemo || '') +
+        '</textarea><div class="row"><span class="sp"></span><button class="btn sm" data-act="ppmemo" data-v="' +
+        esc(email) +
+        '">저장</button></div></div>';
+    /* 서류함 */
+    h += '<div class="card"><h3>서류함</h3>';
+    var D = P.pdocs || [];
+    if (!D.length) h += '<p class="small muted" style="margin:0">올린 서류가 없어요.</p>';
+    D.forEach(function (d) {
+      var ex = d.exp ? ddiff(d.exp) : null;
+      h +=
+        '<div class="ppdoc"><a href="' +
+        esc(d.u) +
+        '" target="_blank" rel="noopener">' +
+        ic('file') +
+        ' <b>' +
+        esc(d.k) +
+        '</b> <span class="small muted">' +
+        esc(d.n) +
+        '</span></a>' +
+        (d.exp
+          ? '<b class="pill' +
+            (ex < 0 ? ' bad' : ex <= 30 ? ' warn' : '') +
+            '">' +
+            (ex < 0 ? '만료' : '~' + md(d.exp)) +
+            '</b>'
+          : '') +
+        '<span class="sp"></span>' +
+        (adm || d.by === S.u.uid
+          ? '<button class="btn sm ghost" data-act="ppdocdel" data-v="' +
+            esc(d.id) +
+            '" aria-label="지우기">' +
+            ic('trash') +
+            '</button>'
+          : '') +
+        '</div>';
+    });
+    h +=
+      '<div class="row ppdocadd"><select class="inp" id="dc-k" aria-label="서류 종류">' +
+      DOCK.map((k) => '<option>' + k + '</option>').join('') +
+      '</select><input class="inp" type="date" id="dc-exp" aria-label="만료일 (선택)" title="만료일 (선택)"><label class="btn sm">' +
+      ic('clip') +
+      ' 파일 올리기<input type="file" id="dc-file" data-email="' +
+      esc(email) +
+      '" accept="image/*,application/pdf" hidden></label></div><p class="small muted" style="margin:0">본인과 관리자만 봐요 · 10MB 아래 · 만료일을 넣으면 30일 전부터 표시</p></div>';
+  }
+  if (on('cl')) h += clHTML(email);
+  return h;
+}
+/* 입사·퇴사 체크리스트: 관리자가 양식으로 시작 · 직원은 입사 체크리스트만 체크 */
+function clHTML(email) {
+  var adm = isAdmin(),
+    c = (P.cl || {})[email] || {},
+    h = '<div class="card"><h3>입사·퇴사 체크리스트</h3>';
+  [
+    ['on', '입사'],
+    ['off', '퇴사'],
+  ].forEach(function (x) {
+    var L = c[x[0]] || [];
+    if (!L.length) {
+      if (adm)
+        h +=
+          '<button class="btn sm ghost" data-act="ppclstart" data-v="' +
+          esc(email + '|' + x[0]) +
+          '">' +
+          ic('plus') +
+          ' ' +
+          x[1] +
+          ' 체크리스트 시작</button> ';
+      return;
+    }
+    if (x[0] === 'off' && !adm) return;
+    var done = L.filter((t) => t.done).length;
+    h += '<p class="lbl">' + x[1] + ' ' + done + '/' + L.length + '</p>';
+    L.forEach(function (t, i) {
+      var can = adm || x[0] === 'on';
+      h +=
+        '<label class="ppli row"><input type="checkbox" data-act="ppclck" data-v="' +
+        esc(email + '|' + x[0] + '|' + i) +
+        '"' +
+        (t.done ? ' checked' : '') +
+        (can ? '' : ' disabled') +
+        '> <span' +
+        (t.done ? ' class="muted" style="text-decoration:line-through"' : '') +
+        '>' +
+        esc(t.t) +
+        '</span></label>';
+    });
+  });
+  if (!adm && !(c.on || []).length) h += '<p class="small muted" style="margin:0">아직 없어요.</p>';
+  return h + '</div>';
+}
+
+/* ── 관리자 탭 → PEOPLE 설정 ── */
+function peopleCfgHTML() {
+  startPeople();
+  var c = cfg();
+  return (
+    '<div class="page"><div class="card"><h3>👥 PEOPLE 기능 켜고 끄기</h3><p class="small muted" style="margin:0">끈 기능은 메뉴에서 사라져요. 적어 둔 기록은 그대로 남고, 다시 켜면 보여요.</p>' +
+    FEAT.map(
+      (f) =>
+        '<label class="row ppsw"><input type="checkbox" data-act="ppfeat" data-v="' +
+        f[0] +
+        '"' +
+        (on(f[0]) ? ' checked' : '') +
+        '> ' +
+        f[1] +
+        '</label>',
+    ).join('') +
+    '</div><div class="card"><h3>OKR</h3><label class="row small">주기 <select class="inp" id="pc-unit">' +
+    [
+      ['q', '분기'],
+      ['m', '월'],
+      ['h', '반기'],
+    ]
+      .map((x) => '<option value="' + x[0] + '"' + (c.unit === x[0] ? ' selected' : '') + '>' + x[1] + '</option>')
+      .join('') +
+    '</select></label><label class="row small">체크인 알림 <select class="inp" id="pc-ckday">' +
+    WD.map((d, i) => '<option value="' + i + '"' + (c.ckDay === i ? ' selected' : '') + '>' + d + '요일</option>').join(
+      '',
+    ) +
+    '</select><input class="inp" type="time" id="pc-cktime" value="' +
+    esc(c.ckTime) +
+    '"></label><p class="small muted" style="margin:0">그 시각에 이번 주 체크인을 안 한 OKR 담당자에게 알림이 가요.</p></div>' +
+    '<div class="card"><h3>근태</h3><label class="row small">출근 기준 <input class="inp" type="time" id="pc-in" value="' +
+    esc(c.inT) +
+    '"></label><label class="row small">퇴근 기준 <input class="inp" type="time" id="pc-out" value="' +
+    esc(c.outT) +
+    '"></label><p class="small muted" style="margin:0">기준보다 늦게 출근하면 지각, 퇴근 기준보다 30분 넘게 있으면 연장으로 표시해요.</p></div>' +
+    '<div class="card"><h3>체크리스트 양식</h3><label>입사 (한 줄에 하나) <textarea class="inp" id="pc-on" rows="5">' +
+    esc(c.onT.join('\n')) +
+    '</textarea></label><label>퇴사 (한 줄에 하나) <textarea class="inp" id="pc-off" rows="4">' +
+    esc(c.offT.join('\n')) +
+    '</textarea></label><div class="row"><span class="sp"></span><button class="btn" data-act="ppcfgsave">저장</button></div></div></div>'
+  );
+}
+function cfgSet(d) {
+  return dref('people/cfg')
+    .set(Object.assign(d, { by: S.u.uid, at: FV.serverTimestamp() }), { merge: true })
+    .catch(fail);
+}
+
+/* ── 버튼 동작 ── */
+function goView(v) {
+  P.v = v;
+  P.f = P.ckf = P.open = P.evOpen = P.evf = P.evWho = P.ooOpen = P.ooNew = P.who = P.attWho = P.del = null;
+  P.dId = P.evL = P.ooL = P.pL = null;
+  stopDetail();
+  S.tpane = 'conv';
+  render();
+  var pg = document.querySelector('.stmain');
+  if (pg) pg.scrollTop = 0;
+}
+function two(id) {
+  if (P.del === id) return true;
+  P.del = id;
+  render();
+  setTimeout(function () {
+    if (P.del === id) {
+      P.del = null;
+      render();
+    }
+  }, 3000);
+  return false;
+}
+function peopleActs(a, b, id, v) {
+  if (String(a).indexOf('pp') !== 0) return false;
+  var g = (x) => document.getElementById(x);
+  switch (a) {
+    case 'ppv':
+      goView(v);
+      return true;
+    case 'ppcyc': {
+      var c = +v === 0 ? cycOf(today(), cfg().unit) : cycShift(curCyc(), +v);
+      P.cyc = c.id;
+      render();
+      return true;
+    }
+    case 'ppokrnew':
+      P.v = P.v === 'tree' && v !== 'me' ? 'tree' : v === 'me' ? 'okr' : 'tree';
+      P.f = {
+        lv: isAdmin() ? v : 'me',
+        owner: S.email,
+        team: v === 'team' ? myTeams()[0] || '' : '',
+        cyc: curCyc().id,
+        title: '',
+        parent: '',
+        krs: [newKr(), newKr()],
+      };
+      P.open = null;
+      render();
+      return true;
+    case 'ppokred': {
+      var o = okr(v);
+      if (!o) return true;
+      P.f = JSON.parse(JSON.stringify(o));
+      P.f.krs = P.f.krs || [];
+      render();
+      return true;
+    }
+    case 'ppkradd':
+      readForm();
+      P.f.krs.push(newKr());
+      render();
+      return true;
+    case 'ppkrdel':
+      readForm();
+      P.f.krs.splice(+v, 1);
+      render();
+      return true;
+    case 'ppokrsave':
+      okrSave();
+      return true;
+    case 'ppfcancel':
+      P.f = P.ckf = P.evf = P.ooNew = null;
+      render();
+      return true;
+    case 'ppopen':
+      P.open = v;
+      render();
+      return true;
+    case 'ppclose':
+      P.open = null;
+      P.dId = null;
+      stopDetail();
+      render();
+      return true;
+    case 'ppproj':
+      import('./conv.js').then(function (m) {
+        S.tab = 'home';
+        m.openConv({ k: 'c', id: v, tab: 'task' });
+      });
+      return true;
+    case 'ppck':
+      P.ckf = v;
+      render();
+      return true;
+    case 'ppconf':
+      b.parentNode.querySelectorAll('.ppconf').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      return true;
+    case 'ppcksave':
+      ckSave(v);
+      return true;
+    case 'ppdone': {
+      var sc = g('pp-score') && g('pp-score').value;
+      var o2 = okr(v);
+      dref('okr/' + v)
+        .update({
+          st: 'closed',
+          score: sc === '' || sc == null ? Math.round(okrProg(o2) * 10) / 10 : Math.max(0, Math.min(1, +sc)),
+          retro: {
+            good: (g('pp-rg').value || '').trim().slice(0, 500),
+            bad: (g('pp-rb').value || '').trim().slice(0, 500),
+            next: (g('pp-rn').value || '').trim().slice(0, 500),
+          },
+        })
+        .then(() => toast('마감했어요'), fail);
+      return true;
+    }
+    case 'ppreopen':
+      dref('okr/' + v)
+        .update({ st: 'on' })
+        .catch(fail);
+      return true;
+    case 'ppokrdel':
+      if (!two(v)) return true;
+      dref('okr/' + v)
+        .delete()
+        .then(function () {
+          P.open = null;
+          P.del = null;
+          toast('지웠어요');
+          render();
+        }, fail);
+      return true;
+    case 'ppcheer': {
+      var ref = dref('okr/' + v + '/cm/cheer_' + S.u.uid),
+        mine = (P.dcm || []).some((x) => x.emo && x.uid === S.u.uid);
+      (mine ? ref.delete() : ref.set({ uid: S.u.uid, emo: '👏', text: '', at: FV.serverTimestamp() })).catch(fail);
+      return true;
+    }
+    case 'ppcm': {
+      var t = (g('pp-cm').value || '').trim();
+      if (!t) return true;
+      dcol('okr/' + v + '/cm')
+        .doc()
+        .set({ uid: S.u.uid, text: t.slice(0, 300), emo: '', at: FV.serverTimestamp() })
+        .catch(fail);
+      g('pp-cm').value = '';
+      return true;
+    }
+    case 'ppcmdel': {
+      var p2 = v.split('|');
+      dref('okr/' + p2[0] + '/cm/' + p2[1])
+        .delete()
+        .catch(fail);
+      return true;
+    }
+    /* 평가 */
+    case 'ppevnew':
+      P.evf = { name: '', from: today(), to: addD(today(), 14), items: EVDEF };
+      render();
+      return true;
+    case 'ppeved':
+      P.evf = JSON.parse(JSON.stringify((P.evc || []).filter((x) => x.id === v)[0] || {}));
+      render();
+      return true;
+    case 'ppevsave':
+      evSave();
+      return true;
+    case 'ppevopen':
+      P.evOpen = v;
+      P.evWho = null;
+      render();
+      return true;
+    case 'ppevback':
+      P.evOpen = P.evWho = P.evL = null;
+      stopDetail();
+      render();
+      return true;
+    case 'ppevst':
+      dref('evc/' + P.evOpen)
+        .update({ st: v })
+        .catch(fail);
+      return true;
+    case 'ppevwho':
+      P.evWho = v || null;
+      render();
+      return true;
+    case 'ppscore':
+      b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      return true;
+    case 'ppevssave': {
+      var a1 = {};
+      document.querySelectorAll('.ppevi').forEach(function (el) {
+        var x = el.querySelector('button[aria-pressed="true"]');
+        if (x) a1[el.getAttribute('data-l')] = +x.getAttribute('data-v');
+      });
+      dref('evc/' + v + '/self/' + S.email)
+        .set({ a: a1, note: (g('ev-snote').value || '').trim().slice(0, 1000), at: FV.serverTimestamp() })
+        .then(() => toast('저장했어요'), fail);
+      return true;
+    }
+    case 'ppevmsave':
+      dref('evc/' + P.evOpen + '/mgr/' + v)
+        .set({
+          a: scoresOf('ev-mgr'),
+          note: (g('ev-mnote').value || '').trim().slice(0, 1000),
+          meet: g('ev-meet').value || '',
+          shared: !!g('ev-shared').checked,
+          at: FV.serverTimestamp(),
+        })
+        .then(() => toast('저장했어요'), fail);
+      return true;
+    /* 1:1 */
+    case 'ppoonew':
+      P.ooNew = true;
+      render();
+      return true;
+    case 'ppoosave': {
+      var who = g('oo-who').value,
+        dt = g('oo-date').value;
+      if (!who || !dt) return true;
+      var r = dcol('oo').doc();
+      r.set({ email: who, date: dt, agenda: [], note: '', todo: [], by: S.u.uid, at: FV.serverTimestamp() }).then(
+        function () {
+          P.ooNew = null;
+          P.ooOpen = r.id;
+          render();
+        },
+        fail,
+      );
+      return true;
+    }
+    case 'ppooopen':
+      P.ooOpen = v;
+      render();
+      return true;
+    case 'ppooback':
+      P.ooOpen = P.ooL = null;
+      stopDetail();
+      render();
+      return true;
+    case 'ppoodel':
+      if (!two(v)) return true;
+      dref('oo/' + v)
+        .delete()
+        .then(function () {
+          P.ooOpen = P.del = null;
+          render();
+        }, fail);
+      return true;
+    case 'ppagadd': {
+      var t2 = (g('oo-ag').value || '').trim();
+      if (t2) ooUp({ agenda: FV.arrayUnion({ t: t2.slice(0, 200), by: S.email }) });
+      return true;
+    }
+    case 'ppagdel':
+    case 'pptddel':
+    case 'pptdck': {
+      var o3 = (P.oo || []).filter((x) => x.id === P.ooOpen)[0];
+      if (!o3) return true;
+      var key = a === 'ppagdel' ? 'agenda' : 'todo',
+        L = (o3[key] || []).slice();
+      if (a === 'pptdck') L[+v] = Object.assign({}, L[+v], { done: !!b.checked });
+      else L.splice(+v, 1);
+      ooUp({ [key]: L });
+      return true;
+    }
+    case 'pptdadd': {
+      var t3 = (g('oo-td').value || '').trim();
+      if (t3) ooUp({ todo: FV.arrayUnion({ t: t3.slice(0, 200), done: false }) });
+      return true;
+    }
+    case 'ppoonote':
+      ooUp({ note: (g('oo-note').value || '').slice(0, 3000) }).then(() => toast('저장했어요'));
+      return true;
+    case 'ppoopx':
+      dref('oo/' + P.ooOpen + '/px/m')
+        .set({ memo: (g('oo-px').value || '').slice(0, 3000) })
+        .then(() => toast('저장했어요'), fail);
+      return true;
+    /* 칭찬 */
+    case 'ppkf':
+      P.kf = v;
+      render();
+      return true;
+    case 'ppkudo': {
+      var to = g('kd-to').value,
+        tx = (g('kd-text').value || '').trim();
+      if (!to || !tx) return (toast('받는 사람과 내용을 적어 주세요'), true);
+      dcol('kudo')
+        .doc()
+        .set({ from: S.u.uid, to: to, text: tx.slice(0, 300), at: FV.serverTimestamp() })
+        .then(function () {
+          toast('👏 칭찬을 보냈어요');
+          g('kd-text').value = '';
+        }, fail);
+      return true;
+    }
+    case 'ppkddel':
+      dref('kudo/' + v)
+        .delete()
+        .catch(fail);
+      return true;
+    /* 근태 */
+    case 'ppin':
+      dref('att/' + S.email + '_' + today())
+        .set({ email: S.email, date: today(), in: FV.serverTimestamp(), by: S.u.uid })
+        .then(() => toast('출근했어요 · 오늘도 화이팅'), fail);
+      return true;
+    case 'ppout':
+      dref('att/' + S.email + '_' + today())
+        .update({ out: FV.serverTimestamp() })
+        .then(() => toast('퇴근했어요 · 수고했어요'), fail);
+      return true;
+    case 'ppym': {
+      var p3 = ymNow().split('-'),
+        d = new Date(+p3[0], +p3[1] - 1 + +v, 1);
+      P.ym = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+      render();
+      return true;
+    }
+    case 'ppattwho':
+      P.attWho = v || null;
+      render();
+      return true;
+    case 'ppcsv':
+      attCsv();
+      return true;
+    /* 직원 카드 */
+    case 'ppwho':
+      P.who = v || null;
+      P.pL = null;
+      stopDetail();
+      render();
+      return true;
+    case 'pphrsave':
+      hrSave(v);
+      return true;
+    case 'ppmemo':
+      dref('hrx/' + v)
+        .set({ memo: (g('hr-memo').value || '').slice(0, 2000) })
+        .then(() => toast('저장했어요'), fail);
+      return true;
+    case 'ppdocdel': {
+      var dd = (P.pdocs || []).filter((x) => x.id === v)[0];
+      if (!dd) return true;
+      if (!two(v)) return true;
+      dref('hr/' + P.pL + '/docs/' + v)
+        .delete()
+        .then(function () {
+          P.del = null;
+          if (dd.p) stor.ref(dd.p).delete().catch(noop);
+        }, fail);
+      return true;
+    }
+    case 'ppclstart': {
+      var q = v.split('|'),
+        tpl = q[1] === 'on' ? cfg().onT : cfg().offT;
+      dref('cl/' + q[0])
+        .set({ [q[1]]: tpl.map((t) => ({ t: t, done: false })) }, { merge: true })
+        .catch(fail);
+      return true;
+    }
+    case 'ppclck': {
+      var w = v.split('|'),
+        cur = ((P.cl || {})[w[0]] || {})[w[1]] || [],
+        nx = cur.slice();
+      nx[+w[2]] = Object.assign({}, nx[+w[2]], { done: !!b.checked });
+      dref('cl/' + w[0])
+        .update({ [w[1]]: nx })
+        .catch(fail);
+      return true;
+    }
+    /* 관리자 설정 */
+    case 'ppfeat': {
+      var off = Object.assign({}, cfg().off);
+      if (b.checked) delete off[v];
+      else off[v] = true;
+      cfgSet({ off: off });
+      return true;
+    }
+    case 'ppcfgsave': {
+      var lines = (x) =>
+        (g(x).value || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 30)
+          .map((s) => s.slice(0, 60));
+      cfgSet({
+        unit: g('pc-unit').value,
+        ckDay: +g('pc-ckday').value,
+        ckTime: g('pc-cktime').value || '17:00',
+        inT: g('pc-in').value || '11:00',
+        outT: g('pc-out').value || '20:00',
+        onT: lines('pc-on'),
+        offT: lines('pc-off'),
+      }).then(() => toast('저장했어요'));
+      return true;
+    }
+  }
+  return false;
+}
+function hrSave(email) {
+  var g = (x) => (document.getElementById(x) || {}).value || '';
+  var en = g('hr-en').split('·'),
+    emerg = {
+      n: (en[0] || '').trim().slice(0, 20),
+      rel: (en[1] || '').trim().slice(0, 10),
+      p: g('hr-ep').trim().slice(0, 20),
+    };
+  var d = { birth: g('hr-birth'), emerg: emerg };
+  if (isAdmin())
+    Object.assign(d, {
+      hire: g('hr-hire'),
+      ctype: g('hr-ctype'),
+      cfrom: g('hr-cfrom'),
+      cto: g('hr-cto'),
+      days: g('hr-days').trim().slice(0, 60),
+      hcExp: g('hr-hc'),
+      al: g('hr-al') === '' ? 0 : +g('hr-al'),
+    });
+  dref('hr/' + email)
+    .set(d, { merge: true })
+    .then(() => toast('저장했어요'), fail);
+}
+/* 서류 올리기 (hr/{email}/{파일}) · 본인과 관리자만 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t || t.id !== 'dc-file' || !t.files || !t.files[0]) return;
+  var file = t.files[0],
+    email = t.getAttribute('data-email');
+  if (file.size > 10 * 1024 * 1024) return toast('10MB 아래 파일만 올려요');
+  var k = (document.getElementById('dc-k') || {}).value || '기타',
+    exp = (document.getElementById('dc-exp') || {}).value || '',
+    p = 'hr/' + email + '/' + Date.now().toString(36) + '_' + file.name.replace(/[^\w.가-힣-]/g, '_').slice(-60),
+    ref = stor.ref(p);
+  toast('올리는 중…');
+  ref
+    .put(file, { contentType: file.type || 'application/octet-stream' })
+    .then(() => ref.getDownloadURL())
+    .then(function (u) {
+      var d = { k: k, n: file.name.slice(0, 100), p: p, u: u, exp: exp, by: S.u.uid, at: FV.serverTimestamp() };
+      var bt = db.batch();
+      bt.set(dcol('hr/' + email + '/docs').doc(), d);
+      if (k === '보건증' && exp && isAdmin()) bt.set(dref('hr/' + email), { hcExp: exp }, { merge: true });
+      return bt.commit();
+    })
+    .then(() => toast('올렸어요'), fail);
+  t.value = '';
+});
+/* 관리자 근태 시각 고치기: 입력칸을 바꾸면 바로 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t || !t.getAttribute || !t.getAttribute('data-att') || !isAdmin()) return;
+  var id = t.getAttribute('data-att'),
+    a = (P.att || []).filter((x) => x.id === id)[0];
+  if (!a) return;
+  var p = a.date.split('-'),
+    hm = (t.value || '').split(':'),
+    v = t.value ? new Date(+p[0], +p[1] - 1, +p[2], +hm[0], +hm[1]).getTime() : null;
+  dref('att/' + id)
+    .update({ [t.getAttribute('data-k')]: v ? firebase.firestore.Timestamp.fromMillis(v) : FV.delete(), fix: S.u.uid })
+    .then(() => toast('고쳤어요'), fail);
+});
+export { peopleHTML, peopleSide, peopleActs, peopleCfgHTML, startPeople, ckDue };

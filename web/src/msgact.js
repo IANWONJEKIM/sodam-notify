@@ -176,6 +176,7 @@ function readHash() {
     t = /^#t\/([^/]+)\/([^/]+)$/.exec(h); /* 업무 댓글 알림: #t/프로젝트/업무 */
   var st = /^#stock(?:\/(order|rcv))?$/.exec(h); /* STOCK 알림: #stock/order · #stock/rcv */
   if (st) return { k: 'tool', tab: 'stock', sub: st[1] || '' };
+  if (h === '#people') return { k: 'tool', tab: 'people' }; /* OKR 체크인 알림 */
   if (t) return { k: 'c', id: t[1], task: t[2] };
   var p = /^#p\/([^/]+)$/.exec(h); /* 프로젝트 초대 알림: #p/프로젝트 → 업무 */
   if (p) return { k: 'c', id: p[1], proj: true };
@@ -187,7 +188,10 @@ function jump(t) {
   if (t.k === 'tool') {
     S.pendJump = null;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    stockGo(t.sub);
+    if (t.tab === 'people') {
+      S.tab = 'people';
+      S.tpane = 'conv';
+    } else stockGo(t.sub);
     render();
     return;
   }

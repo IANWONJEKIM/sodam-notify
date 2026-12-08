@@ -6,6 +6,7 @@ import { disablePush } from './push.js';
 import { pinEnsure } from './pin.js';
 import { stockActs, stockOpened } from './stock.js';
 import { vmdActs } from './vmd.js';
+import { peopleActs as ppActs } from './peopletab.js';
 import { boardActs } from './board.js';
 import { wfActs } from './wf.js';
 import { hookActs } from './hooks.js';
@@ -575,6 +576,7 @@ document.addEventListener('click', function (ev) {
   if (calActs(a, b, id, v)) return;
   if (stockActs(a, b, id, v)) return;
   if (vmdActs(a, b, id, v)) return;
+  if (ppActs(a, b, id, v)) return;
   if (boardActs(a, b, id, v)) return;
   if (wfActs(a, b, id, v)) return;
   if (hookActs(a, b, id, v)) return;
@@ -685,7 +687,7 @@ function msgActs(a, b, id, rid, v) {
     if (S.tab === 'act' && v !== 'act') S.actPrev = null;
     S.tab = v;
     /* 휴대폰도 매장 도구는 메뉴 목록 대신 바로 내용 (위쪽 칩으로 칸 이동) */
-    S.tpane = narrow() && ['stock', 'vmd', 'board', 'admin'].indexOf(v) >= 0 ? 'conv' : 'list';
+    S.tpane = narrow() && ['stock', 'vmd', 'board', 'people', 'admin'].indexOf(v) >= 0 ? 'conv' : 'list';
     if (v === 'stock') stockOpened();
     if (v === 'act') {
       S.actPrev = actSeenAt(); /* 이번에 본 것 전까지만 '새 활동'으로 보여요 */

@@ -31,6 +31,7 @@ import { adminSide } from '../admintab.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
+import { peopleSide } from '../peopletab.js';
 import { wfEditHTML, wfBtnHTML } from '../wf.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
@@ -569,9 +570,17 @@ function cinfoHTML(c) {
 }
 
 /* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
-var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD', admin: '관리자' };
+var TOOLN = { stock: 'STOCK', vmd: 'VMD', board: 'BOARD', people: 'PEOPLE', admin: '관리자' };
 function toolList(t) {
-  return t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : t === 'admin' ? adminSide() : boardSide();
+  return t === 'stock'
+    ? stockSide()
+    : t === 'vmd'
+      ? vmdSide()
+      : t === 'admin'
+        ? adminSide()
+        : t === 'people'
+          ? peopleSide()
+          : boardSide();
 }
 /* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
 function toolChipsHTML(t) {

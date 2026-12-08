@@ -7568,3 +7568,280 @@ html.rzing iframe {
   width: auto;
   min-height: 44px;
 }
+
+/* 👥 PEOPLE (원제님 2026-12-08) — 줄은 얇게, 보조 정보는 옆에 */
+.pp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pp .card {
+  margin: 0;
+}
+.pill.bad {
+  background: #fde8e8;
+  color: #b42318;
+}
+.pill.info {
+  background: var(--soft);
+  color: var(--accent-text);
+}
+.ppcyc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ppcyc .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.ppbar {
+  flex: 1 1 80px;
+  min-width: 60px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--soft);
+  overflow: hidden;
+  display: inline-block;
+}
+.ppbar.sm {
+  height: 6px;
+  max-width: 120px;
+}
+.ppbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.pppct {
+  font-size: 12px;
+  min-width: 36px;
+  text-align: right;
+  color: var(--accent-text);
+}
+.ppprog,
+.ppkr,
+.pptrow,
+.pprow2,
+.ppatt,
+.ppdoc,
+.ppli {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ppokr {
+  cursor: pointer;
+}
+.ppsub {
+  margin: 0;
+}
+.ppkr {
+  font-size: 13.5px;
+}
+.ppkt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ppkv {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ppckrow {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.pptree {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.pptrow,
+.pprow2 {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  padding: 8px 12px 8px calc(12px + var(--lv, 0) * 18px);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.pptrow:last-child,
+.pprow2:last-child {
+  border-bottom: 0;
+}
+button.pptrow:hover,
+.pprow2:hover {
+  background: var(--soft);
+}
+.pptt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pplist {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.pprow2 {
+  flex-wrap: wrap;
+}
+.pprow {
+  cursor: pointer;
+}
+.ppform {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ppform label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.ppform label.row {
+  flex-direction: row;
+  align-items: center;
+}
+.ppgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.ppkrf {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ppkrf .ks,
+.ppkrf .kg,
+.ppckf .cv {
+  width: 96px;
+}
+.ppckf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.ppconf,
+.ppscore .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.ppconf[aria-pressed='true'],
+.ppscore .btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.ppscore {
+  display: flex;
+  gap: 4px;
+}
+.ppevi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.ppevi .ppscore {
+  margin-left: auto;
+}
+.ppckh {
+  border-left: 3px solid var(--accent);
+  padding: 4px 10px;
+  margin: 6px 0;
+}
+.ppckh p {
+  margin: 2px 0;
+}
+.ppcm {
+  padding: 4px 0;
+  font-size: 14px;
+}
+.ppclosebox summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.ppclock {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ppclock .btn.big {
+  margin-left: auto;
+  min-height: 52px;
+  min-width: 120px;
+  font-size: 17px;
+}
+.ppatt {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.ppatt input[type='time'] {
+  width: 110px;
+}
+.ppleave {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.ppleave div {
+  display: flex;
+  flex-direction: column;
+}
+.ppleave b {
+  font-size: 22px;
+}
+.ppdoc {
+  padding: 4px 0;
+}
+.ppdoc a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  min-height: 44px;
+  min-width: 0;
+}
+.ppdocadd {
+  flex-wrap: wrap;
+}
+.ppdocadd .inp {
+  width: auto;
+}
+.ppli {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.ppsw {
+  min-height: 44px;
+}
+.ppkd p {
+  margin: 0;
+}

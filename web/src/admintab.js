@@ -6,6 +6,7 @@ import { render } from './ui/render.js';
 import { adminHTML } from './admin.js';
 import { ic } from './ui/icons.js';
 import { mainHTML } from './ui/layout.js';
+import { peopleCfgHTML } from './peopletab.js';
 
 var PIN_H = '2eb184eee1f370f8fee1534fb1e9a83d26f4e8ff13110c1e9ce2da8e9b695a59'; /* sha256('sodam-admin:' + PIN) */
 var KEY = 'sodam_admin_ok';
@@ -15,6 +16,7 @@ var SECS = [
   ['auto', '자동화', ic('clock')],
   ['data', '데이터 연동', ic('link')],
   ['settle', '정산', ic('doc')],
+  ['people', 'PEOPLE', ic('users')],
 ];
 function unlocked() {
   try {
@@ -55,6 +57,7 @@ function adminTabHTML() {
   if (!unlocked()) return pinHTML();
   /* 채널 설정·워크플로 만들기 화면은 관리자 탭 안에서 그대로 */
   if (S.view && (S.view.k === 'cset' || S.view.k === 'wfed')) return mainHTML();
+  if ((S.admt || 'staff') === 'people') return '<div class="top"><h2>관리자</h2></div>' + peopleCfgHTML();
   return '<div class="top"><h2>관리자</h2></div>' + adminHTML();
 }
 function hex(buf) {

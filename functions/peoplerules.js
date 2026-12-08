@@ -1,0 +1,40 @@
+/* 👥 PEOPLE 서버 규칙 (2026-12-08) — 주간 체크인 알림 시각 · OKR 주기 · 그 주 월요일
+   앱 people.js 와 같은 계산 · 다른 모듈을 불러오지 않아요 (CI 는 functions 패키지를 안 깔아요) */
+function pad(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+/* ms → 서울 {k 'YYYY-MM-DD', dow 0~6, hm 분} */
+export function seoulOf(ms) {
+  const d = new Date(ms + 9 * 3600000);
+  return {
+    k: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()),
+    dow: d.getUTCDay(),
+    hm: d.getUTCHours() * 60 + d.getUTCMinutes(),
+  };
+}
+export function wkOf(k) {
+  const p = k.split('-').map(Number),
+    d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+}
+export function cycId(k, unit) {
+  const y = +k.slice(0, 4),
+    m = +k.slice(5, 7);
+  if (unit === 'm') return y + '-' + pad(m);
+  if (unit === 'h') return y + '-H' + (m <= 6 ? 1 : 2);
+  return y + '-Q' + Math.ceil(m / 3);
+}
+/* 지금 체크인 알림을 보낼 때인지: 정한 요일·시각부터 10분 안 · 그날 한 번(lastCk) · 체크인 기능이 꺼져 있으면 안 보냄 */
+export function ckDueKey(cfg, ms) {
+  cfg = cfg || {};
+  const off = cfg.off || {};
+  if (off.okr || off.ck) return '';
+  const s = seoulOf(ms),
+    day = cfg.ckDay == null ? 5 : +cfg.ckDay,
+    t = String(cfg.ckTime || '17:00').split(':'),
+    at = +t[0] * 60 + +t[1];
+  if (s.dow !== day || s.hm < at || s.hm > at + 10) return '';
+  if (cfg.lastCk === s.k) return '';
+  return s.k;
+}

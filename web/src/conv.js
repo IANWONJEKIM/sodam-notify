@@ -94,7 +94,7 @@ function listen() {
 }
 /* 지금 이 대화가 화면에 보이나요? (휴대폰 목록·매장 도구 탭·다른 창이면 '읽음'으로 치지 않아요) */
 function seeing() {
-  if (document.hidden || ['stock', 'vmd', 'board', 'admin'].indexOf(S.tab) >= 0) return false;
+  if (document.hidden || ['stock', 'vmd', 'board', 'people', 'admin'].indexOf(S.tab) >= 0) return false;
   return !narrow() || S.pane === 'conv';
 }
 function markRead() {

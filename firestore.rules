@@ -136,6 +136,102 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
+    // 👥 PEOPLE (원제님 2026-12-08) — 직원은 내 것 + 회사·팀 OKR · 관리자는 전부 (people.js 맨 위 설명)
+    match /people/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    function okrSee(d) { return isAdmin() || (isStaff() && (d.get('vis', 'me') == 'all' || d.get('owner', '') == em())); }
+    function okrDoc(id) { return get(/databases/$(database)/documents/okr/$(id)).data; }
+    match /okr/{id} {
+      allow read: if okrSee(resource.data);
+      // 직원은 개인 OKR 만 만들어요 (담당 = 나, 나만 보기)
+      allow create: if isAdmin() || (isStaff() && request.resource.data.lv == 'me' && request.resource.data.vis == 'me'
+        && request.resource.data.owner == em() && request.resource.data.by == request.auth.uid);
+      // 담당자는 값·체크인·마감을 고쳐요 (담당·단계·보기 범위는 못 바꿔요)
+      allow update: if isAdmin() || (isStaff() && resource.data.owner == em() && request.resource.data.owner == em()
+        && request.resource.data.lv == resource.data.lv && request.resource.data.vis == resource.data.vis);
+      allow delete: if isAdmin() || (isStaff() && resource.data.owner == em() && resource.data.lv == 'me');
+      // 댓글·응원: 그 OKR 을 볼 수 있는 사람만 · 내 이름으로만
+      match /cm/{x} {
+        allow read: if okrSee(okrDoc(id));
+        allow create: if okrSee(okrDoc(id)) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
+        allow delete: if isAdmin() || (isStaff() && resource.data.uid == request.auth.uid);
+      }
+    }
+    function ckNewOk(d) {
+      let o = okrDoc(d.okr);
+      return isStaff() && d.by == request.auth.uid && (isAdmin() || o.owner == em()) && d.owner == o.owner && d.vis == o.vis;
+    }
+    match /okrck/{id} {
+      allow read: if isAdmin() || (isStaff() && (resource.data.vis == 'all' || resource.data.owner == em()));
+      allow create: if ckNewOk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    // 직원 카드: 본인·관리자만 보기 · 본인은 생일·비상 연락만 고쳐요
+    match /hr/{email} {
+      allow read: if isAdmin() || (isStaff() && em() == email);
+      allow write: if isAdmin();
+      allow create: if isStaff() && em() == email && request.resource.data.keys().hasOnly(['birth', 'emerg']);
+      allow update: if isStaff() && em() == email && onlyKeys(['birth', 'emerg']);
+      match /docs/{did} {
+        allow read: if isAdmin() || (isStaff() && em() == email);
+        allow create: if (isAdmin() || (isStaff() && em() == email)) && request.resource.data.by == request.auth.uid;
+        allow delete: if isAdmin() || (isStaff() && em() == email && resource.data.by == request.auth.uid);
+      }
+    }
+    match /hrx/{email} {
+      allow read, write: if isAdmin();
+    }
+    // 출퇴근: 본인은 오늘 출근(서버 시각) 한 번 · 퇴근 한 번 · 고치기는 관리자
+    match /att/{aid} {
+      allow read: if isAdmin() || (isStaff() && resource.data.email == em());
+      allow create: if isAdmin() || (isStaff() && request.resource.data.email == em()
+        && aid == em() + '_' + request.resource.data.date && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.in == request.time && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['email', 'date', 'in', 'by']));
+      allow update: if isAdmin() || (isStaff() && resource.data.email == em() && !('out' in resource.data)
+        && onlyKeys(['out']) && request.resource.data.out == request.time);
+      allow delete: if isAdmin();
+    }
+    // 평가: 주기·항목은 직원 읽기 · 자기 평가는 본인(자기 평가 단계에서만) · 평가자 평가는 관리자, 공유하면 본인도 봐요
+    match /evc/{eid} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+      match /self/{email} {
+        allow read: if isAdmin() || (isStaff() && em() == email);
+        allow write: if isAdmin() || (isStaff() && em() == email
+          && get(/databases/$(database)/documents/evc/$(eid)).data.get('st', 'self') == 'self');
+      }
+      match /mgr/{email} {
+        allow read: if isAdmin() || (isStaff() && em() == email && (resource == null || resource.data.get('shared', false) == true));
+        allow write: if isAdmin();
+      }
+    }
+    // 1:1 면담: 본인·관리자 · 본인은 의제·메모·할 일만 · px = 관리자만 보는 메모
+    match /oo/{oid} {
+      allow read: if isAdmin() || (isStaff() && resource.data.email == em());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isStaff() && resource.data.email == em() && onlyKeys(['agenda', 'note', 'todo']));
+      match /px/{x} {
+        allow read, write: if isAdmin();
+      }
+    }
+    // 칭찬: 직원 모두 보기 · 내 이름으로만 보내기
+    match /kudo/{kid} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.keys().hasOnly(['from', 'to', 'text', 'at']);
+      allow delete: if isAdmin() || (isStaff() && resource.data.from == request.auth.uid);
+    }
+    // 입사·퇴사 체크리스트: 관리자가 만들고 · 본인은 입사 목록 체크만
+    match /cl/{email} {
+      allow read: if isAdmin() || (isStaff() && em() == email);
+      allow write: if isAdmin();
+      allow update: if isStaff() && em() == email && onlyKeys(['on']) && request.resource.data.on.size() == resource.data.on.size();
+    }
     // ⚡ 워크플로: 직원 읽기(채널 바로가기), 관리자만 만들기·고치기 · 실행은 서버
     match /wf/{id} {
       allow read: if isStaff();

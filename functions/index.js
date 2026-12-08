@@ -56,6 +56,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';
 import { tossDue, backfill, onOrderEvent, tossInfo, recompute } from './toss.js';
 import { dayoutDue, dayoutAct } from './dayout.js';
+import { ckDueKey, cycId, wkOf as pWkOf } from './peoplerules.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -443,6 +444,7 @@ async function runDue(now, tk) {
   n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
   n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
   n += await tossDue(now, tk).catch((e) => (logger.error('토스 맞춰 보기 실패', { e: String(e) }), 0));
+  n += await peopleDue(now).catch((e) => (logger.error('PEOPLE 체크인 알림 실패', { e: String(e) }), 0));
   n += await dayoutDue(now).catch((e) => (logger.error('일별 매출 시트 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
@@ -451,6 +453,41 @@ export const tick = onSchedule(
   { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: TOSS_API },
   () => runDue(Date.now(), tossKeys()),
 );
+/* 👥 PEOPLE 주간 체크인 알림 (원제님 2026-12-08): 정한 요일·시각에 이번 주 체크인을 안 한 OKR 담당자에게 한 번 */
+async function peopleDue(now) {
+  const ref = db.doc(dataPath('people/cfg'));
+  const cfg = (await ref.get()).data() || {};
+  const key = ckDueKey(cfg, now);
+  if (!key) return 0;
+  const ok = await db.runTransaction(async (tx) => {
+    const c = (await tx.get(ref)).data() || {};
+    if (c.lastCk === key) return false;
+    tx.set(ref, { lastCk: key }, { merge: true });
+    return true;
+  });
+  if (!ok) return 0;
+  const cyc = cycId(key, cfg.unit || 'q'),
+    wk = pWkOf(key);
+  const okrs = (await db.collection(dataPath('okr')).where('cyc', '==', cyc).get()).docs
+    .map((d) => Object.assign({ id: d.id }, d.data()))
+    .filter((o) => o.st !== 'closed');
+  if (!okrs.length) return 0;
+  const done = new Set(
+    (await db.collection(dataPath('okrck')).where('wk', '==', wk).get()).docs.map((d) => d.data().okr),
+  );
+  const owners = [...new Set(okrs.filter((o) => !done.has(o.id)).map((o) => o.owner))];
+  if (!owners.length) return 0;
+  const to = Object.keys(await activeStaff(await usersByEmail(owners)));
+  const n = await sendTo(
+    to,
+    '👥 이번 주 OKR 체크인',
+    '지금 값과 자신감을 적어 주세요 · 1분이면 돼요',
+    APP + '#people',
+    'okrck_' + wk,
+  );
+  logger.info('OKR 체크인 알림', { n, owners: owners.length });
+  return n;
+}
 /* 에뮬레이터 전용: 1분을 기다리지 않고 바로 처리 (배포되지 않아요) */
 export const runDueNow = EMU
   ? onRequest(async (req, res) => res.json({ n: await runDue(Date.now(), tossKeys()) }))
