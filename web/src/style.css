@@ -7846,3 +7846,14 @@ button.pptrow:hover,
 .ppkd p {
   margin: 0;
 }
+/* STOCK 유통기한 필터: 상태 칸에 가장 가까운 유통기한 (원제님 2026-12-08) */
+.stl.stexp {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stl.stexp.bad {
+  color: var(--bad);
+}
+.stl.stexp.warn {
+  color: var(--warn);
+}

@@ -23,7 +23,7 @@ var FILTERS = [
   ['all', '전체'],
   ['out', '품절'],
   ['min', '최소 재고 미만'],
-  ['exp', '유통기한 임박'],
+  ['exp', '유통기한'] /* 유통기한 적힌 상품 전부 · 임박한 순 (원제님 2026-12-08) */,
   ['stop', '판매 중단'],
 ];
 /* 정렬(원제님 2026-12-01): 재고 적은·많은 순, 판매량(최근 7일, 같으면 30일) 적은·많은 순 */
@@ -208,7 +208,7 @@ function pass(it, c, f) {
   if (f === 'all') return true;
   if (f === 'out') return !c.stop && it.m && it.q <= 0;
   if (f === 'min') return !c.stop && c.min > 0 && it.q < c.min;
-  if (f === 'exp') return c.expD !== null && c.expD <= EXP_SOON;
+  if (f === 'exp') return c.expD !== null;
   if (f === 'stop') return c.stop;
   return true;
 }
@@ -240,6 +240,7 @@ function listOf() {
   var out = base.filter((x) => pass(x.it, x.c, K.f));
   out.sort(function (a, b) {
     var nmc = a.it.n.localeCompare(b.it.n, 'ko');
+    if (K.f === 'exp') return a.c.expD - b.c.expD || nmc; /* 유통기한: 가까운 날(지난 것) 먼저 */
     if (K.sort === 'sd') return b.c.s7 - a.c.s7 || b.c.s30 - a.c.s30 || nmc;
     if (K.sort === 'sa') return a.c.s7 - b.c.s7 || a.c.s30 - b.c.s30 || nmc;
     if (K.sort === 'qd') return b.it.q - a.it.q || nmc;
@@ -256,6 +257,20 @@ function updLabel() {
   return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
 }
 /* 상태: 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
+/* 유통기한 필터에서 상태 칸 = 가장 가까운 유통기한 */
+function expTag(c) {
+  var d = c.expD,
+    m = c.exp.slice(5).replace('-', '/');
+  return (
+    '<span class="stl ' +
+    (d < 0 ? 'stexp bad' : d <= EXP_SOON ? 'stexp warn' : 'muted') +
+    '">' +
+    m +
+    ' · ' +
+    (d < 0 ? '지남' : d === 0 ? '오늘' : 'D-' + d) +
+    '</span>'
+  );
+}
 function badge(it, c) {
   if (c.stop) return '<span class="stl stop">판매 중단</span>';
   if (!it.m) return '<span class="stl muted">관리 안 함</span>';
@@ -402,7 +417,7 @@ function resHTML() {
             '">' +
             it.q +
             '</span><span class="stst">' +
-            badge(it, c) +
+            (K.f === 'exp' ? expTag(c) : badge(it, c)) +
             '</span></button>'
           );
         }).join('')
