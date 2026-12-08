@@ -134,18 +134,51 @@ function popTitle() {
 }
 /* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
 var SCK = '';
+/* 가로로 미는 칩 줄 (휴대폰 매장 도구 메뉴 · 필터 · 기간 등) */
+var HX = '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick';
+/* 지금 보고 있는 칸 이름 (도구 탭은 메뉴를 바꿔도 vkey 가 같아서 · 머리 제목 + 고른 메뉴·칩) */
+function curLabel() {
+  return Array.prototype.map
+    .call(
+      document.querySelectorAll(
+        '#app .main .top h2, #app .side .si.on, #app .tchipbar .on, #app .ppchips [aria-pressed="true"]',
+      ),
+      (e) => e.textContent,
+    )
+    .join('|');
+}
 function keepScroll() {
   var key = vkey(),
-    pos = {};
+    lbl = curLabel(),
+    pos = {},
+    hx = {};
   if (key === SCK)
     document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       if (p.scrollTop) pos[p.className + '#' + i] = p.scrollTop;
     });
+  /* 칩 줄은 화면이 바뀌어도 밀어 둔 자리 그대로 (원제님 2026-12-08: 메뉴를 고르면 칩 줄이 맨 앞으로 돌아가 처음 화면처럼 보이던 것) */
+  document.querySelectorAll(HX).forEach(function (p, i) {
+    if (p.scrollLeft) hx[p.className + '#' + i] = p.scrollLeft;
+  });
   SCK = key;
   return function () {
+    /* 같은 탭 안에서 다른 메뉴로 왔으면 위에서부터 */
+    var same = curLabel() === lbl;
     document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       var t = pos[p.className + '#' + i];
-      if (t) p.scrollTop = t;
+      if (t && (same || p.classList.contains('side'))) p.scrollTop = t;
+    });
+    document.querySelectorAll(HX).forEach(function (p, i) {
+      var l = hx[p.className + '#' + i];
+      if (l) p.scrollLeft = l;
+      /* 고른 칩이 칸 밖이면 보이게 */
+      var on = p.querySelector('.on, [aria-pressed="true"]');
+      if (on && p.scrollWidth > p.clientWidth) {
+        var pr = p.getBoundingClientRect(),
+          r = on.getBoundingClientRect();
+        if (r.left < pr.left) p.scrollLeft -= pr.left - r.left + 8;
+        else if (r.right > pr.right) p.scrollLeft += r.right - pr.right + 8;
+      }
     });
   };
 }

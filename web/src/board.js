@@ -641,37 +641,40 @@ function grossOf(p) {
   return p.gross || (p.sales || 0) + (p.disc || 0);
 }
 function period() {
+  return periodOf(B.pre, B.cf, B.ct);
+}
+function periodOf(pre, cf, ct) {
   var td = TODAY(),
     f,
     t,
     lbl;
-  if (B.pre === 'today') {
+  if (pre === 'today') {
     f = t = td;
     lbl = '오늘';
-  } else if (B.pre === 'yday') {
+  } else if (pre === 'yday') {
     f = t = addD(td, -1);
     lbl = '어제';
-  } else if (B.pre === 'cus') {
-    f = B.cf || td.slice(0, 8) + '01';
-    t = B.ct || td;
+  } else if (pre === 'cus') {
+    f = cf || td.slice(0, 8) + '01';
+    t = ct || td;
     if (t > td) t = td;
     if (f > t) f = t;
     lbl = md(f) + ' ~ ' + md(t);
-  } else if (B.pre === 'last') {
+  } else if (pre === 'last') {
     var d = pk(td.slice(0, 8) + '01');
     d.setDate(0);
     t = key(d);
     f = t.slice(0, 8) + '01';
     lbl = '지난 달';
-  } else if (B.pre === '7') {
+  } else if (pre === '7') {
     t = td;
     f = addD(t, -6);
     lbl = '최근 7일';
-  } else if (B.pre === '28') {
+  } else if (pre === '28') {
     t = td;
     f = addD(t, -27);
     lbl = '최근 4주';
-  } else if (B.pre === 'all') {
+  } else if (pre === 'all') {
     f = firstDay() || td;
     t = td;
     lbl = '전체';
@@ -2590,20 +2593,40 @@ function kpiSetHTML() {
   }
   return h;
 }
-/* KPI 실적: 그 달 1일 ~ 오늘(지난달이면 말일). 하루 지표는 그날 종류(평일·주말)의 하루 평균, 오늘은 마감 전이라 빼요 */
-function kpiActual(def, mon) {
+/* KPI 기간 (원제님 2026-12-08: 기간별로 · 직접 설정) — 다른 메뉴의 기간과 따로 기억 · 처음은 이번 달 */
+function kPeriod() {
+  return periodOf(B.kpre || 'month', B.kcf, B.kct);
+}
+/* 그 기간의 KPI 목표·실적
+   · 매출 = 기간 하루 목표의 합 vs 기간 매출 · 하루 지표 = 그 종류 날(평일·주말)의 하루 목표 평균 vs 끝난 날 하루 평균
+   · 할인율·취소율 = 날마다 그 달 목표의 평균 vs 기간 비율 */
+function kpiRange(def, P) {
   var td = TODAY(),
-    end = mEnd(mon) < td ? mEnd(mon) : td,
-    T = agg(mon + '-01', end);
-  if (def.month) return T.sales;
-  if (def.k === 'disc') return div(T.disc, T.gross);
-  if (def.k === 'cancel') return div(T.cancelN, T.orders + T.cancelN);
-  var cl = closedSet(),
-    vs = datesIn(mon + '-01', end)
-      .filter((d) => (d < td || end < td) && POS[d] && POS[d].sales > 0 && !cl[pk(d).getDay()] && dtype(d) === def.ty)
-      .map((d) => def.val(POS[d], SH[d]))
-      .filter((v) => v != null && isFinite(v));
-  return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
+    cl = closedSet(),
+    ds = datesIn(P.f, P.t),
+    T = agg(P.f, P.t);
+  if (def.month) {
+    var sum = 0,
+      n = 0;
+    ds.forEach(function (d) {
+      var x = dayT(d).s;
+      if (x != null) {
+        sum += x;
+        n++;
+      }
+    });
+    return { tg: n ? sum : null, av: T.sales };
+  }
+  var open = ds.filter((d) => !cl[pk(d).getDay()] && (!def.ty || dtype(d) === def.ty)),
+    tgs = open.map((d) => kpiT(d.slice(0, 7)).v[def.k]).filter((v) => v != null && isFinite(v)),
+    tg = tgs.length ? tgs.reduce((a, b) => a + b, 0) / tgs.length : null;
+  if (def.k === 'disc') return { tg: tg, av: div(T.disc, T.gross) };
+  if (def.k === 'cancel') return { tg: tg, av: div(T.cancelN, T.orders + T.cancelN) };
+  var vs = open
+    .filter((d) => d < td && POS[d] && POS[d].sales > 0)
+    .map((d) => def.val(POS[d], SH[d]))
+    .filter((v) => v != null && isFinite(v));
+  return { tg: tg, av: vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null };
 }
 /* 표 칸이 두 줄로 꺾이지 않게 금액은 짧게 (173만) */
 function kshort(def, v) {
@@ -2611,53 +2634,53 @@ function kshort(def, v) {
 }
 /* KPI 보기 (원제님 2026-12-08): 영역별 목표·실적·달성률 → 오늘 → 월 매출 페이스 → 일별 달성 → 달성 기록 */
 function kpiViewHTML() {
-  var mon = kmon(),
-    KT = kpiT(mon),
-    mons = [],
-    d = pk(TODAY().slice(0, 8) + '01');
-  d.setMonth(d.getMonth() - 2);
-  for (var i = 0; i < 3; i++) {
-    mons.push(key(d).slice(0, 7));
-    d.setMonth(d.getMonth() + 1);
-  }
-  if (mons.indexOf(mon) < 0) mon = mons[2];
+  var P = kPeriod(),
+    td = TODAY(),
+    live = P.t >= td,
+    one = P.f.slice(0, 7) === P.t.slice(0, 7),
+    KT = kpiT(P.t.slice(0, 7));
   var h =
     '<div class="bpbar">' +
-    seg(
-      'bkmon',
-      mon,
-      mons.map((m) => [m, +m.slice(5) + '월']),
-    ) +
+    seg('bkpre', B.kpre || 'month', PRE) +
+    ((B.kpre || 'month') === 'cus'
+      ? '<div class="row xrange"><input class="inp" type="date" id="bk-f" max="' +
+        td +
+        '" value="' +
+        esc(P.f) +
+        '" aria-label="시작일"><span>~</span><input class="inp" type="date" id="bk-t" max="' +
+        td +
+        '" value="' +
+        esc(P.t) +
+        '" aria-label="끝나는 날"></div>'
+      : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
     '</div>';
-  var cur = mon === TODAY().slice(0, 7);
   h += card(
-    +mon.slice(5) + '월 영역별 KPI',
-    KT.lvl[1] + ' ×' + KT.lvl[2] + (cur ? ' · 오늘까지' : ''),
+    '영역별 KPI',
+    (one ? KT.lvl[1] + ' ×' + KT.lvl[2] : '') + (live ? (one ? ' · ' : '') + '오늘까지' : ''),
     '<div class="bkpi"><div class="bkr hd"><span>영역</span><span>목표</span><span>실적</span><span>달성률</span></div>' +
       KDEF.map(function (def) {
-        var tg = KT.v[def.k],
-          av = kpiActual(def, mon),
+        var X = kpiRange(def, P),
+          tg = X.tg,
+          av = X.av,
           r = tg != null && av != null && tg > 0 ? (def.dir < 0 ? (av > 0 ? tg / av : 1) : av / tg) : null;
         return (
           '<div class="bkr"><span class="nm">' +
-          def.nm +
+          (def.month ? '매출 (기간 합)' : def.nm) +
           '</span><span class="muted">' +
           (tg != null ? kshort(def, tg) : '—') +
           '</span><b>' +
           (av != null ? kshort(def, av) : '—') +
           '</b><span class="dl">' +
           (r != null
-            ? def.month && cur
-              ? '<b>' + pct(r, 0) + '</b>'
-              : '<b class="' + (r >= 1 ? 'up' : 'down') + '">' + pct(Math.min(r, 9.99), 0) + '</b> ' + achPill(r, cur)
+            ? '<b class="' + (r >= 1 ? 'up' : 'down') + '">' + pct(Math.min(r, 9.99), 0) + '</b> ' + achPill(r, live)
             : '') +
           '</span></div>'
         );
       }).join('') +
-      '</div><p class="small muted">하루 지표(평일·주말 매출·건수·구매율)는 그 종류 날의 하루 평균이에요. 할인율·취소율은 상한이라 목표보다 낮으면 달성이에요.</p>',
+      '</div><p class="small muted">매출 목표 = 기간 안 하루 목표의 합. 하루 지표(평일·주말 매출·건수·구매율)는 그 종류 날의 하루 평균(오늘은 마감 전이라 빼요). 할인율·취소율은 상한이라 목표보다 낮으면 달성이에요.</p>',
   );
-  if (cur) h += todayHTML(true) + kpiProgHTML();
-  h += kpiDailyHTML(mon) + achHTML();
+  if (live) h += todayHTML(true) + kpiProgHTML();
+  h += kpiDailyHTML(P) + achHTML();
   return h;
 }
 function achPill(r, live) {
@@ -2671,14 +2694,15 @@ function achPill(r, live) {
     '</span>'
   );
 }
-function kpiDailyHTML(mon) {
+/* 일별 달성: 고른 기간의 날마다 (최근 92일까지) */
+function kpiDailyHTML(P) {
   var td = TODAY(),
-    ds = datesIn(mon + '-01', mEnd(mon))
-      .filter((d) => d <= td)
-      .reverse(),
-    cl = closedSet();
+    all = datesIn(P.f, P.t).filter((d) => d <= td),
+    ds = all.slice(-92).reverse(),
+    cl = closedSet(),
+    mon = P.t.slice(0, 7);
   if (!ds.length) return '';
-  var Sm = achSum(datesIn(mon + '-01', td));
+  var Sm = achSum(all);
   return card(
     '일별 달성',
     '하루 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
@@ -3420,6 +3444,7 @@ function boardActs(a, b, id, v) {
   if (a === 'bachv') return ((B.achv = v), render(), true);
   if (a === 'bkmon') return ((B.kmon = v), render(), true);
   if (a === 'bkset') return ((B.kset = !B.kset), render(), true);
+  if (a === 'bkpre') return ((B.kpre = v), render(), true);
   if (a === 'bdaysel') return ((B.sel = B.sel === v ? null : v), render(), true);
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
@@ -3496,6 +3521,18 @@ document.addEventListener('change', function (ev) {
   /* 엑셀 기간 직접 정하기 */
   if (t.id === 'bx-f' || t.id === 'bx-t') {
     B[t.id === 'bx-f' ? 'xf' : 'xt'] = t.value;
+    render();
+    return;
+  }
+  /* KPI 기간 직접 */
+  if (t.id === 'bk-f' || t.id === 'bk-t') {
+    if (!t.value) return;
+    B[t.id === 'bk-f' ? 'kcf' : 'kct'] = t.value;
+    if (B.kcf && B.kct && B.kcf > B.kct) {
+      var sk = B.kcf;
+      B.kcf = B.kct;
+      B.kct = sk;
+    }
     render();
     return;
   }

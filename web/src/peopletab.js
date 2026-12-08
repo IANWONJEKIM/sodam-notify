@@ -434,7 +434,7 @@ function menu() {
     L = [];
   if (P.mode === 'board') {
     if (on('okr')) {
-      L.push(['okr', 'check', '내 OKR']);
+      L.push(['okr', 'check', '나의 OKR']);
       L.push(['tree', 'chart', '회사·팀']);
       if (adm && on('ck')) L.push(['ck', 'clock', '체크인 현황']);
     }
@@ -538,14 +538,14 @@ function peopleHomeHTML() {
   );
 }
 function topBtn(v) {
-  if (v === 'okr') return '<button class="btn sm" data-act="ppokrnew" data-v="me">' + ic('plus') + ' 내 OKR</button>';
-  if (v === 'tree' && isAdmin())
+  /* OKR 추가는 버튼 하나 · 나의·팀·회사는 만들기 화면의 '단계'에서 골라요 (원제님 2026-12-08) */
+  if (v === 'okr' || (v === 'tree' && isAdmin()))
     return (
-      '<button class="btn sm ghost" data-act="ppokrnew" data-v="team">' +
+      '<button class="btn sm" data-act="ppokrnew" data-v="' +
+      (v === 'tree' ? 'co' : 'me') +
+      '">' +
       ic('plus') +
-      ' 팀</button><button class="btn sm" data-act="ppokrnew" data-v="co">' +
-      ic('plus') +
-      ' 회사</button>'
+      ' OKR 추가</button>'
     );
   if (v === 'oo' && hrAdm() && !P.ooOpen)
     return '<button class="btn sm" data-act="ppoonew">' + ic('plus') + ' 면담</button>';
@@ -580,10 +580,10 @@ function myOkrHTML() {
       h +
       '<div class="card ppempty"><h3>이번 ' +
       (cfg().unit === 'm' ? '달' : cfg().unit === 'h' ? '반기' : '분기') +
-      ' 내 OKR이 없어요</h3><p class="small muted" style="margin:0">목표(O) 하나에 결과로 잴 수 있는 핵심 결과(KR) 2~4개를 적어요. 예) O 단골이 늘어나는 매장 · KR 재방문 고객 30% → 40%</p>' +
+      ' 나의 OKR이 없어요</h3><p class="small muted" style="margin:0">목표(O) 하나에 결과로 잴 수 있는 핵심 결과(KR) 2~4개를 적어요. 예) O 단골이 늘어나는 매장 · KR 재방문 고객 30% → 40%</p>' +
       '<div class="row"><button class="btn" data-act="ppokrnew" data-v="me">' +
       ic('plus') +
-      ' 내 OKR 만들기</button></div></div>'
+      ' OKR 만들기</button></div></div>'
     );
   return h + L.map(okrCardHTML).join('');
 }
@@ -869,7 +869,10 @@ function okrFormHTML() {
     h +=
       '<label>단계 <select class="inp" id="pf-lv">' +
       ['co', 'team', 'me']
-        .map((k) => '<option value="' + k + '"' + (f.lv === k ? ' selected' : '') + '>' + LV[k] + '</option>')
+        .map(
+          (k) =>
+            '<option value="' + k + '"' + (f.lv === k ? ' selected' : '') + '>' + (k === 'me' ? '나의' : LV[k]) + ' OKR</option>',
+        )
         .join('') +
       '</select></label>';
   if (f.lv === 'team')
@@ -2662,3 +2665,11 @@ document.addEventListener('change', function (ev) {
     .then(() => toast('고쳤어요'), fail);
 });
 export { ppPage, peopleHomeHTML, peopleActs, peopleCfgHTML, startPeople, ckDue };
+/* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
+document.addEventListener('change', function (ev) {
+  if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;
+  readForm();
+  if (P.f.lv === 'me') P.f.owner = S.email;
+  if (P.f.lv === 'team' && !P.f.team) P.f.team = myTeams()[0] || '';
+  render();
+});
