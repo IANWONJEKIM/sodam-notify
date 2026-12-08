@@ -736,10 +736,10 @@ async function adminUids() {
 }
 /* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
 function halfOff(o) {
-  return o && (o.kind === 'am' || o.kind === 'pm');
+  return o && (o.kind === 'am' || o.kind === 'pm' || o.kind === 'early'); /* 근무에서 안 빠짐 */
 }
 function offKind(o) {
-  return o.kind === 'am' ? ' · 오전 반차' : o.kind === 'pm' ? ' · 오후 반차' : '';
+  return o.kind === 'am' ? ' · 오전 반차' : o.kind === 'pm' ? ' · 오후 반차' : o.kind === 'early' ? ' · Off Early' : '';
 }
 function offDay(k) {
   const p = String(k || '').split('-');

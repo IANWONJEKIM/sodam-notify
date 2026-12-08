@@ -7562,6 +7562,7 @@ html.rzing iframe {
   font-weight: 600;
   color: var(--accent-text);
   margin-left: 2px;
+  white-space: nowrap;
 }
 .offbar .offkind {
   flex: 0 0 auto;

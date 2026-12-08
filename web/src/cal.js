@@ -389,15 +389,15 @@ function brkOf(k) {
   });
   return { m: m, manual: manual, w: sortW(w) };
 }
-/* 반차: 'am' 오전 · 'pm' 오후 · '' 종일 */
+/* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Off Early(2시간 일찍 퇴근) · '' 종일 */
+var PART = { am: '오전 반차', pm: '오후 반차', early: 'Off Early' };
 function halfOf(o) {
-  return o && (o.kind === 'am' || o.kind === 'pm') ? o.kind : '';
+  return o && PART[o.kind] ? o.kind : '';
 }
 function halfLbl(o) {
-  var h = halfOf(o);
-  return h === 'am' ? '오전 반차' : h === 'pm' ? '오후 반차' : '';
+  return PART[halfOf(o)] || '';
 }
-/* 그날 승인된 반차 {crewId: 'am'|'pm'} */
+/* 그날 승인된 반차·Off Early {crewId: 'am'|'pm'|'early'} */
 function halfMap(k) {
   var m = {};
   (C.off || []).forEach(function (o) {
@@ -711,6 +711,7 @@ function offPickHTML() {
       ['', '종일'],
       ['am', '오전 반차'],
       ['pm', '오후 반차'],
+      ['early', 'Off Early'],
     ]
       .map(function (x) {
         return (
@@ -794,7 +795,7 @@ function crewDaysIn(id, ym) {
         return x.id === id;
       })
     )
-      n += halfMap(k)[id] ? 0.5 : 1; /* 반차는 0.5일 */
+      n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1; /* 반차는 0.5일 · Off Early 는 1일 */
   return n;
 }
 function shiftAdmHTML() {
@@ -839,7 +840,7 @@ function shiftAdmHTML() {
               (o.st === 'wait' ? ' wait' : '') +
               '">' +
               esc(o.name) +
-              (halfOf(o) ? (halfOf(o) === 'am' ? ' 오전' : ' 오후') : ' 휴무') +
+              (halfOf(o) ? { am: ' 오전', pm: ' 오후', early: ' Early' }[halfOf(o)] : ' 휴무') +
               (o.st === 'wait' ? '?' : '') +
               '</span>'
             );
@@ -1160,7 +1161,7 @@ function calDayHTML() {
         (me && x.id === me.id ? ' cme' : '') +
         '">' +
         esc((x.c && x.c.name) || '?') +
-        (hm[x.id] ? ' <small class="half">' + (hm[x.id] === 'am' ? '오전 반차' : '오후 반차') + '</small>' : '') +
+        (hm[x.id] ? ' <small class="half">' + PART[hm[x.id]] + '</small>' : '') +
         '</span>'
       );
     };
@@ -1909,7 +1910,7 @@ function offSend() {
     days = Object.keys(C.offPick || {}).sort(),
     memo = ((document.getElementById('off-memo') || {}).value || '').trim().slice(0, 60),
     kind = (document.getElementById('off-kind') || {}).value || '';
-  if (kind !== 'am' && kind !== 'pm') kind = '';
+  if (!PART[kind]) kind = '';
   if (!me || !days.length) return;
   var bt = db.batch();
   days.forEach(function (k) {
@@ -1930,8 +1931,8 @@ function offSend() {
     toast(
       days.length +
         '일 ' +
-        (kind === 'am' ? '오전 반차' : kind === 'pm' ? '오후 반차' : '휴무') +
-        '를 신청했어요 · 관리자 승인 대기',
+        (PART[kind] || '휴무') +
+        ' 신청했어요 · 관리자 승인 대기',
     );
     C.offPick = {};
     C.offKind = '';

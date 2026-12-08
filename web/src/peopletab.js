@@ -1884,6 +1884,7 @@ function leaveOf(email) {
   var until = dk(nx);
   var used = (P.offs || [])
     .filter((o) => o.email === email && o.date >= from && o.date < until)
+    .filter((o) => o.kind !== 'early') /* Off Early 는 연차에서 안 뺌 */
     .reduce((s, o) => s + (o.kind === 'am' || o.kind === 'pm' ? 0.5 : 1), 0);
   var adj = +c.al || 0;
   return { from: from, give: give, adj: adj, used: used, left: give + adj - used, yrs: yrs, months: months };

@@ -308,7 +308,7 @@ service cloud.firestore {
       allow create: if (isStaff() && request.resource.data.email == em() && request.resource.data.st == 'wait'
           && request.resource.data.by == request.auth.uid
           && request.resource.data.keys().hasOnly(['email', 'crew', 'name', 'date', 'kind', 'memo', 'st', 'at', 'by'])
-          && request.resource.data.get('kind', '') in ['', 'am', 'pm']
+          && request.resource.data.get('kind', '') in ['', 'am', 'pm', 'early']
           && request.resource.data.date is string && request.resource.data.date.size() == 10
           && request.resource.data.get('memo', '').size() <= 60)
         || isAdmin();
