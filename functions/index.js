@@ -55,7 +55,7 @@ export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail, set
 import { oreqTitle, oreqChange, poChange } from './bizrules.js';
 import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';
-import { tossDue, backfill, onOrderEvent, tossInfo, recompute } from './toss.js';
+import { tossDue, backfill, onOrderEvent, tossInfo, recompute, pvDue } from './toss.js';
 import { dayoutDue, dayoutAct } from './dayout.js';
 import { ckDueKey, cycId, wkOf as pWkOf } from './peoplerules.js';
 
@@ -445,6 +445,7 @@ async function runDue(now, tk) {
   n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
   n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
   n += await tossDue(now, tk).catch((e) => (logger.error('토스 맞춰 보기 실패', { e: String(e) }), 0));
+  n += await pvDue().catch((e) => (logger.error('하루 요약 다시 계산 실패', { e: String(e) }), 0));
   n += await peopleDue(now).catch((e) => (logger.error('PEOPLE 체크인 알림 실패', { e: String(e) }), 0));
   n += await dayoutDue(now).catch((e) => (logger.error('일별 매출 시트 실패', { e: String(e) }), 0));
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });

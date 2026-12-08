@@ -47,6 +47,16 @@ describe('시트 연동', () => {
     expect(d.size).toEqual([0, 1, 0, 0, 0]);
     expect(d.aovb).toEqual([0, 1, 0, 0, 0, 0]);
     expect(d.maxOrder).toBe(10000);
+    /* 판매가(정가 합계)도 남겨요 */
+    expect(d.prods['사과잼'][3]).toBe(8000);
+    expect(d.prods['컵'][3]).toBe(4000);
+  });
+  it('전액 할인(0원) 주문도 상품 수량·판매가는 남아요 (원제님 2026-12-08)', () => {
+    const O = [['f1', '', '', '0원', '', '', '', 9000, 9000, 0, 1, 0, '', '', '2026-12-01 13:00', '2026-12-01']];
+    const Ls = [['f1', '', '', '', '포어 패드', '', 'BEAUTY', 1, 9000, 9000]];
+    const d = parseSales(O, Ls)['2026-12-01'];
+    expect(d.sales).toBe(0);
+    expect(d.prods['포어 패드']).toEqual([0, 1, 'BEAUTY', 9000]);
   });
 });
 

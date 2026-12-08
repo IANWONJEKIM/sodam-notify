@@ -84,6 +84,29 @@ export async function saveOrders(store, orders) {
   return Object.keys(changed).sort();
 }
 
+/* 하루 요약 모양 판(pv): 2 = 상품에 판매가(정가 합계)가 붙은 판 (2026-12-08) */
+export const PV = 2;
+/* 예전 판으로 계산된 날을 1분마다 조금씩 다시 계산 (다 되면 pos/{store}.pv = PV 로 멈춤) */
+export async function pvDue() {
+  let n = 0;
+  for (const store of Object.keys(STORE_ID)) {
+    const ref = dref('pos/' + store);
+    const m = (await ref.get()).data() || {};
+    if (!m.bf || m.pv === PV) continue;
+    const s = await db()
+      .collection(dataPath('pos/' + store + '/days'))
+      .select('pv')
+      .get();
+    const todo = s.docs.filter((d) => d.data().pv !== PV).map((d) => d.id);
+    if (!todo.length) {
+      await ref.set({ pv: PV }, { merge: true });
+      continue;
+    }
+    n += await recompute(store, todo.slice(0, 6));
+  }
+  return n;
+}
+
 /* 그날 다시 계산 → pos/{store}/days/{날짜} (+ 상회이고 API 로 바꿨으면 sales/{날짜} 도) */
 export async function recompute(store, days) {
   if (!days.length) return 0;
@@ -108,13 +131,13 @@ export async function recompute(store, days) {
     });
     const day = parseSales(O, L)[d];
     const ref = dref('pos/' + store + '/days/' + d);
-    if (day) await ref.set(Object.assign({}, day, { src: 'api', up: FieldValue.serverTimestamp() }));
+    if (day) await ref.set(Object.assign({}, day, { src: 'api', pv: PV, up: FieldValue.serverTimestamp() }));
     else await ref.delete();
     if (mirror) {
       const sref = dref('sales/' + d);
       const old = (await sref.get()).data();
       if (old && old.old) continue; /* 예전 대시보드에서 옮긴 날(9/30~11/3)은 그대로 */
-      if (day) await sref.set(Object.assign({}, day, { src: 'api', up: FieldValue.serverTimestamp() }));
+      if (day) await sref.set(Object.assign({}, day, { src: 'api', pv: PV, up: FieldValue.serverTimestamp() }));
       else if (old) await sref.delete();
       if (d > last) last = d;
     }

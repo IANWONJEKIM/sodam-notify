@@ -82,7 +82,7 @@ function cellHour(v) {
 }
 /* 주문 탭: A 주문ID · D 구분(판매/취소/내부출고/0원) · H 할인 전 · I 할인 · J 매출 · K 수량 · L 취소 금액 · O 주문 시각 · P 영업일
    주문상품 탭: A 주문ID · E 상품명 · G 카테고리 · H 수량 · I 정가 금액 · J 상품 할인
-   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리]}, internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
+   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리,판매가(정가 합계)]}, internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
 export function parseSales(orderRows, lineRows) {
   const L = {},
     days = {};
@@ -95,6 +95,7 @@ export function parseSales(orderRows, lineRows) {
       cat: CAT_ALIAS[cat] || cat || '미분류',
       q: n0(r[7]),
       net: n0(r[8]) - n0(r[9]),
+      list: n0(r[8]),
     });
   });
   const day = (d) =>
@@ -147,11 +148,12 @@ export function parseSales(orderRows, lineRows) {
     ls.forEach((l) => {
       const v = Math.max(0, l.net) * f,
         cc = D.cats[l.cat] || (D.cats[l.cat] = [0, 0]),
-        pp = D.prods[l.n] || (D.prods[l.n] = [0, 0, l.cat]);
+        pp = D.prods[l.n] || (D.prods[l.n] = [0, 0, l.cat, 0]);
       cc[0] += v;
       cc[1] += l.q;
       pp[0] += v;
       pp[1] += l.q;
+      pp[3] += l.list; /* 판매가(정가 × 수량, 할인 전) · 전액 할인이어도 남아요 (원제님 2026-12-08) */
       if (v > 0) cats[l.cat] = 1;
     });
     if (k !== '판매' || s <= 0) return;

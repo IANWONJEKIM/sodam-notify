@@ -25,8 +25,8 @@ var B = {
   cmpv: 'm',
   achv: 'm',
   psq: '',
-  brs: 'sd',
-  prs: 'sd',
+  brs: 'qd',
+  prs: 'qd',
   brc: '',
 };
 var ON = false,
@@ -494,7 +494,8 @@ function mergeDay(a, b) {
   );
   o.gross = grossOf(a) + grossOf(b);
   [a, b].forEach(function (p) {
-    ['hours', 'cats', 'prods', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
+    ['hours', 'cats', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
+    addMap(o.prods, normProds(p.prods || {}));
     ['n', 'q', 'v'].forEach((k) => (o.internal[k] += (p.internal || {})[k] || 0));
   });
   o.size = [0, 1, 2, 3, 4].map((i) => ((a.size || [])[i] || 0) + ((b.size || [])[i] || 0));
@@ -576,7 +577,7 @@ function agg(f, t, only) {
         T.gross += grossOf(p);
         addMap(T.hours, p.hours || {});
         addMap(T.cats, p.cats || {});
-        addMap(T.prods, fixProds(p.prods || {})); /* 옛 이름 매출은 지금 이름으로 (stock.js nameMap) */
+        addMap(T.prods, normProds(fixProds(p.prods || {}))); /* 옛 이름 매출은 지금 이름으로 (stock.js nameMap) */
         addMap(T.discT, p.discT || {});
         ['n', 'q', 'v'].forEach((k) => (T.internal[k] += (p.internal || {})[k] || 0));
         (p.size || []).forEach((v, i) => (T.size[i] += v));
@@ -1979,10 +1980,46 @@ function brandMap() {
     return M;
   });
 }
+/* 상품·카테고리·브랜드는 '몇 개 팔렸나'가 기준 (원제님 2026-12-08: 전액 할인도 판매)
+   금액은 결제 금액 대신 판매가 = 정가 × 수량 (정산처럼) · 서버가 남긴 prods[n][3],
+   그 값이 없는 예전 기록(9/30~11/3 등)은 지금 재고 판매가 × 수량 */
+function priceMap() {
+  return cache('PM', function () {
+    var M = {};
+    (invItems() || []).forEach((it) => +it.p > 0 && (M[it.nn || nn(it.n)] = +it.p));
+    return M;
+  });
+}
+function normProds(p) {
+  var M = priceMap(),
+    o = {};
+  for (var n in p) {
+    var a = p[n],
+      q = +a[1] || 0;
+    o[n] = [+a[0] || 0, q, a[2] || '', a[3] != null ? +a[3] || 0 : (M[nn(n)] || 0) * q];
+  }
+  return o;
+}
+/* 상품 줄: q 수량 · s 판매가 · pay 결제 금액(참고) */
 function prodRows(T) {
   return Object.keys(T.prods)
-    .map((n) => ({ n: n, s: T.prods[n][0], q: T.prods[n][1], c: T.prods[n][2] || '' }))
-    .filter((p) => p.s > 0 || p.q > 0);
+    .map((n) => ({ n: n, s: T.prods[n][3], q: T.prods[n][1], pay: T.prods[n][0], c: T.prods[n][2] || '' }))
+    .filter((p) => p.q > 0 || p.s > 0);
+}
+/* 카테고리 줄 (상품에서 모아요 · 수량·판매가) */
+function catRows(T) {
+  var C = {};
+  Object.keys(T.prods).forEach(function (n) {
+    var p = T.prods[n],
+      k = p[2] || '미분류',
+      o = C[k] || (C[k] = { c: k, q: 0, s: 0 });
+    o.q += p[1];
+    o.s += p[3];
+  });
+  return C;
+}
+function totQ(T) {
+  return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][1] || 0), 0);
 }
 /* 안 팔린 상품을 0으로 채울 목록 = 소담상회 재고 목록 (이츠만 볼 땐 빼요 · 이츠 상품 목록이 따로 없어서) */
 function invZero() {
@@ -2011,7 +2048,7 @@ function searchRes() {
     seen[k] = 1;
     L.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
   });
-  L.sort((a, b) => b.s - a.s || b.q - a.q || a.n.localeCompare(b.n, 'ko'));
+  L.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   if (!L.length) return '<p class="small muted">찾는 브랜드·상품이 없어요. 이름 일부만 넣어 보세요.</p>';
   var sold = L.filter((p) => !p.zero).length;
   return (
@@ -2021,7 +2058,7 @@ function searchRes() {
     sold +
     '개 판매 · ' +
     num(L.reduce((a, x) => a + x.q, 0)) +
-    '개 · ' +
+    '개 · 판매가 ' +
     won(L.reduce((a, x) => a + x.s, 0)) +
     '원</p><div class="brows">' +
     L.slice(0, 60)
@@ -2034,10 +2071,10 @@ function searchRes() {
           '</span><span class="muted small w">' +
           esc(BM[nn(p.n)] || p.c) +
           '</span><b>' +
-          won(p.s) +
-          '</b><span class="dl">' +
           num(p.q) +
-          '개</span></div>',
+          '개</b><span class="dl">' +
+          wonS(p.s) +
+          '원</span></div>',
       )
       .join('') +
     '</div>' +
@@ -2059,18 +2096,16 @@ function prodHTML(P) {
     );
   /* 카테고리·상품: 안 팔린 것(상품 DB)도 0으로 넣어서 낮은 순으로 볼 수 있게 */
   var inv = invZero(),
-    cats = {};
-  Object.keys(T.cats).forEach(
-    (c) => (cats[c] = { c: c, s: T.cats[c][0], q: T.cats[c][1], ps: U.cats[c] ? U.cats[c][0] : null }),
-  );
-  inv.forEach(
-    (it) =>
-      it.c && !cats[it.c] && (cats[it.c] = { c: it.c, s: 0, q: 0, ps: U.cats[it.c] ? U.cats[it.c][0] : null, zero: 1 }),
-  );
+    cats = catRows(T),
+    C0 = catRows(U),
+    tq = totQ(T) || 1;
+  Object.values(cats).forEach((x) => (x.pq = C0[x.c] ? C0[x.c].q : null));
+  inv.forEach((it) => it.c && !cats[it.c] && (cats[it.c] = { c: it.c, s: 0, q: 0, pq: C0[it.c] ? C0[it.c].q : null }));
+  Object.values(cats).forEach((x) => (x.zero = !(x.q > 0)));
   var CL = sortRows(Object.values(cats), B.prs, (x) => x.c);
   h += card(
     '카테고리',
-    '증감은 ' + Q.lbl + ' 대비',
+    '판매 수량 · 증감은 ' + Q.lbl + ' 대비',
     '<div class="brows">' +
       CL.map(
         (x) =>
@@ -2079,13 +2114,13 @@ function prodHTML(P) {
           '"><span class="nm">' +
           esc(x.c) +
           '</span><span class="muted small w">' +
-          pct(div(x.s, T.sales), 1) +
-          ' · ' +
+          pct(div(x.q, tq), 1) +
+          ' · 판매가 ' +
+          wonS(x.s) +
+          '원</span><b>' +
           num(x.q) +
-          '개</span><b>' +
-          won(x.s) +
-          '</b><span class="dl">' +
-          delta(x.s, x.ps, 1) +
+          '개</b><span class="dl">' +
+          delta(x.q, x.pq, 1) +
           '</span></div>',
       ).join('') +
       '</div>',
@@ -2105,7 +2140,7 @@ function prodHTML(P) {
   var lim = B.prAll ? PL.length : 30;
   h += card(
     '상품',
-    PL.length + '개' + (inv.length ? ' · 안 팔린 상품 포함' : ''),
+    PL.length + '개 · 판매 수량 · 오른쪽은 판매가(정가 × 수량)' + (inv.length ? ' · 안 팔린 상품 포함' : ''),
     '<div class="brows">' +
       PL.slice(0, lim)
         .map(
@@ -2119,10 +2154,10 @@ function prodHTML(P) {
             '</span><span class="muted small w">' +
             esc(BM[nn(p.n)] || p.c) +
             '</span><b>' +
-            won(p.s) +
-            '</b><span class="dl">' +
             num(p.q) +
-            '개</span></div>',
+            '개</b><span class="dl">' +
+            wonS(p.s) +
+            '원</span></div>',
         )
         .join('') +
       '</div>' +
@@ -2138,10 +2173,10 @@ function prodHTML(P) {
 
 /* 정렬(원제님 2026-12-01): 매출 높은·낮은 순, 판매량(수량) 높은·낮은 순 — 브랜드·카테고리·상품 공통 */
 var BSORT = [
-  ['sd', '매출 높은 순'],
-  ['sa', '매출 낮은 순'],
   ['qd', '판매량 높은 순'],
   ['qa', '판매량 낮은 순'],
+  ['sd', '판매가 높은 순'],
+  ['sa', '판매가 낮은 순'],
 ];
 function sortRows(L, k, name) {
   return L.sort(function (a, b) {
@@ -2168,31 +2203,30 @@ function sortSel(id, cur) {
   );
 }
 
-/* 브랜드 */
+/* 브랜드 — 판매 수량 기준 (원제님 2026-12-08: 전액 할인도 판매 · 금액은 판매가 = 정가 × 수량 · 하루 평균은 뺌) */
+var UNK = '· 상품 DB에 없음';
 function brAgg(T) {
   var BM = brandMap(),
-    Bx = {},
-    nd = T.days.filter((d) => POS[d] && POS[d].sales > 0).length || 1;
+    Bx = {};
   Object.keys(T.prods).forEach(function (n) {
     var p = T.prods[n],
-      k = BM[nn(n)] || '· 상품 DB에 없음',
+      k = BM[nn(n)] || UNK,
       o = Bx[k] || (Bx[k] = { k: k, s: 0, q: 0, np: 0, cats: {}, ps: [] });
-    o.s += p[0];
+    o.s += p[3];
     o.q += p[1];
-    if (p[0] > 0 || p[1] > 0) o.np++;
-    o.cats[p[2]] = (o.cats[p[2]] || 0) + p[0];
-    o.ps.push({ n: n, s: p[0], q: p[1] });
+    if (p[1] > 0) o.np++;
+    o.cats[p[2]] = (o.cats[p[2]] || 0) + p[1];
+    o.ps.push({ n: n, s: p[3], q: p[1] });
   });
   Object.keys(Bx).forEach(function (k) {
     var o = Bx[k];
     o.cat = Object.keys(o.cats).sort((a, b) => o.cats[b] - o.cats[a])[0] || '';
-    o.ps.sort((a, b) => b.s - a.s);
-    o.d = o.s / nd;
+    o.ps.sort((a, b) => b.q - a.q || b.s - a.s);
   });
   return Bx;
 }
-function brandHTML(P) {
-  if (!(invItems() || []).length) return '<p class="muted stempty">상품 DB에서 브랜드 정보를 불러오는 중…</p>';
+/* 브랜드 화면·엑셀이 같이 쓰는 계산: L 팔린 브랜드(+안 팔린 브랜드 0개), 위 숫자, 오른·떨어진 브랜드 */
+function brandData(P) {
   var T = agg(P.f, P.t),
     Q = prevOf(P),
     U = agg(Q.f, Q.t),
@@ -2200,86 +2234,105 @@ function brandHTML(P) {
     cmpOk = Q.f >= first,
     Bx = brAgg(T),
     PB = cmpOk ? brAgg(U) : {},
-    unk = '· 상품 DB에 없음';
-  var L = Object.keys(Bx)
-      .map((k) => Object.assign(Bx[k], { ps0: PB[k] ? PB[k].s : null }))
-      .filter((o) => o.s > 0),
-    tot = T.sales || 1,
-    named = L.filter((o) => o.k !== unk),
-    byS = named.slice().sort((a, b) => b.s - a.s),
-    top10 = byS.slice(0, 10).reduce((a, o) => a + o.s, 0),
-    nw = named.filter((o) => !o.ps0).length;
-  var h =
-    '<div class="btiles">' +
-    tile(
-      '판매된 브랜드',
-      num(named.length),
-      '곳',
-      '<span class="bd flat">' +
-        (cmpOk ? Q.lbl + ' ' + Object.keys(PB).filter((k) => PB[k].s > 0 && k !== unk).length + '곳' : '비교 없음') +
-        '</span>',
-      'main',
-    ) +
-    tile(
-      '매출 1위',
-      byS[0] ? esc(byS[0].k) : '—',
-      '',
-      '<span class="bd flat">' + (byS[0] ? pct(div(byS[0].s, tot), 1) : '') + '</span>',
-      'sm',
-    ) +
-    tile('상위 10곳 비중', pct(div(top10, tot), 0), '', '<span class="bd flat">높을수록 몇 곳에 몰림</span>') +
-    tile(
-      '새로 팔린 브랜드',
-      cmpOk ? num(nw) : '—',
-      cmpOk ? '곳' : '',
-      '<span class="bd flat">' + (cmpOk ? Q.lbl + '엔 없음' : '비교 없음') + '</span>',
-    ) +
-    '</div>';
-  var ch = named.filter((o) => o.ps0).map((o) => ({ o: o, v: o.s - o.ps0 })),
-    up = ch
-      .filter((x) => x.v > 0)
-      .sort((a, b) => b.v - a.v)
-      .slice(0, 5),
-    dn = ch
-      .filter((x) => x.v < 0)
-      .sort((a, b) => a.v - b.v)
-      .slice(0, 5),
-    mv = (arr, c) =>
-      arr.length
-        ? hbars(
-            arr.map((x) => ({
-              n: x.o.k,
-              v: Math.abs(x.v),
-              c: c,
-              lab: (x.v > 0 ? '+' : '−') + wonS(Math.abs(x.v)),
-              sub: delta(x.o.s, x.o.ps0, 1),
-            })),
-          )
-        : '<p class="muted small">해당하는 브랜드가 없어요.</p>';
-  if (cmpOk)
-    h +=
-      card('많이 오른 브랜드', Q.lbl + ' 대비 · 금액', mv(up, '')) +
-      card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 금액', mv(dn, 'neg'));
-  var MP = brProds(),
+    MP = brProds(),
     IC = {};
   (invItems() || []).forEach((it) => it.br && !IC[it.br] && it.c && (IC[it.br] = it.c));
-  var TL = L.concat(
-    Object.keys(MP)
-      .filter((m) => !Bx[m] || !(Bx[m].s > 0))
+  var sold = Object.keys(Bx)
+      .map((k) => Object.assign({}, Bx[k], { q0: PB[k] && PB[k].q > 0 ? PB[k].q : null }))
+      .filter((o) => o.q > 0),
+    named = sold.filter((o) => o.k !== UNK),
+    byQ = named.slice().sort((a, b) => b.q - a.q || b.s - a.s),
+    tq = sold.reduce((a, o) => a + o.q, 0) || 1,
+    zero = Object.keys(MP)
+      .filter((m) => !Bx[m] || !(Bx[m].q > 0))
       .map((m) => ({
         k: m,
         s: 0,
         q: 0,
         np: 0,
-        d: 0,
         cat: (Bx[m] && Bx[m].cat) || IC[m] || '',
         ps: [],
-        ps0: PB[m] ? PB[m].s : null,
+        q0: PB[m] && PB[m].q > 0 ? PB[m].q : null,
         zero: 1,
       })),
-  );
-  var cats = {},
-    nz = TL.length - L.length;
+    ch = named.filter((o) => o.q0).map((o) => ({ o: o, v: o.q - o.q0 }));
+  return {
+    T: T,
+    Q: Q,
+    cmpOk: cmpOk,
+    MP: MP,
+    sold: sold,
+    all: sold.concat(zero),
+    nz: zero.length,
+    byQ: byQ,
+    tq: tq,
+    top10: byQ.slice(0, 10).reduce((a, o) => a + o.q, 0),
+    prevN: Object.keys(PB).filter((k) => PB[k].q > 0 && k !== UNK).length,
+    nw: named.filter((o) => !o.q0).length,
+    up: ch
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 5),
+    dn: ch
+      .filter((x) => x.v < 0)
+      .sort((a, b) => a.v - b.v)
+      .slice(0, 5),
+  };
+}
+function brandHTML(P) {
+  if (!(invItems() || []).length) return '<p class="muted stempty">상품 DB에서 브랜드 정보를 불러오는 중…</p>';
+  var D = brandData(P),
+    Q = D.Q,
+    cmpOk = D.cmpOk,
+    byQ = D.byQ;
+  var h =
+    '<div class="btiles">' +
+    tile(
+      '판매된 브랜드',
+      num(byQ.length),
+      '곳',
+      '<span class="bd flat">' + (cmpOk ? Q.lbl + ' ' + D.prevN + '곳' : '비교 없음') + '</span>',
+      'main',
+    ) +
+    tile(
+      '판매량 1위',
+      byQ[0] ? esc(byQ[0].k) : '—',
+      '',
+      '<span class="bd flat">' + (byQ[0] ? num(byQ[0].q) + '개 · ' + pct(div(byQ[0].q, D.tq), 1) : '') + '</span>',
+      'sm',
+    ) +
+    tile(
+      '상위 10곳 비중',
+      pct(div(D.top10, D.tq), 0),
+      '',
+      '<span class="bd flat">판매 수량 · 높을수록 몇 곳에 몰림</span>',
+    ) +
+    tile(
+      '새로 팔린 브랜드',
+      cmpOk ? num(D.nw) : '—',
+      cmpOk ? '곳' : '',
+      '<span class="bd flat">' + (cmpOk ? Q.lbl + '엔 없음' : '비교 없음') + '</span>',
+    ) +
+    '</div>';
+  var mv = (arr, c) =>
+    arr.length
+      ? hbars(
+          arr.map((x) => ({
+            n: x.o.k,
+            v: Math.abs(x.v),
+            c: c,
+            lab: (x.v > 0 ? '+' : '−') + num(Math.abs(x.v)) + '개',
+            sub: delta(x.o.q, x.o.q0, 1),
+          })),
+        )
+      : '<p class="muted small">해당하는 브랜드가 없어요.</p>';
+  if (cmpOk)
+    h +=
+      card('많이 오른 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
+      card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
+  var MP = D.MP,
+    TL = D.all,
+    cats = {};
   TL.forEach((o) => o.cat && (cats[o.cat] = 1));
   var F = sortRows(
       TL.filter((o) => !B.brc || o.cat === B.brc),
@@ -2289,7 +2342,7 @@ function brandHTML(P) {
     lim = B.brAll ? F.length : 30;
   h += card(
     '브랜드 성과표',
-    md(P.f) + ' ~ ' + md(P.t),
+    md(P.f) + ' ~ ' + md(P.t) + ' · 판매 수량',
     '<div class="bsel2"><select class="inp" id="b-brc" aria-label="카테고리"><option value="">전체 카테고리</option>' +
       Object.keys(cats)
         .sort()
@@ -2302,7 +2355,7 @@ function brandHTML(P) {
       F.slice(0, lim)
         .map(function (o, i) {
           var op = B.bro === o.k,
-            all = op ? o.ps.filter((p) => p.s > 0 || p.q > 0) : [],
+            all = op ? o.ps.filter((p) => p.q > 0 || p.s > 0) : [],
             got = {};
           all.forEach((p) => (got[nn(p.n)] = 1));
           if (op) (MP[o.k] || []).forEach((n) => !got[nn(n)] && all.push({ n: n, s: 0, q: 0, zero: 1 }));
@@ -2320,13 +2373,13 @@ function brandHTML(P) {
             '</span><span class="muted small w">' +
             esc(o.cat) +
             ' · ' +
-            pct(div(o.s, tot), 1) +
-            ' · ' +
+            pct(div(o.q, D.tq), 1) +
+            ' · 판매가 ' +
+            wonS(o.s) +
+            '원</span><b>' +
             num(o.q) +
-            '개</span><b>' +
-            won(o.s) +
-            '</b><span class="dl">' +
-            (o.ps0 ? delta(o.s, o.ps0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
+            '개</b><span class="dl">' +
+            (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
             '</span></button>' +
             (op
               ? '<div class="bsub">' +
@@ -2335,11 +2388,10 @@ function brandHTML(P) {
                   .map((p) =>
                     p.zero
                       ? '<span class="muted">' + esc(p.n) + ' · 판매 없음</span>'
-                      : '<span>' + esc(p.n) + ' <b>' + wonS(p.s) + '</b> · ' + num(p.q) + '개</span>',
+                      : '<span>' + esc(p.n) + ' <b>' + num(p.q) + '개</b> · ' + wonS(p.s) + '원</span>',
                   )
                   .join('') +
                 (all.length > 30 ? '<span class="muted">외 ' + (all.length - 30) + '개</span>' : '') +
-                (o.zero ? '' : '<span class="muted">하루 평균 ' + won(o.d) + '원</span>') +
                 '</div>'
               : '')
           );
@@ -2351,9 +2403,9 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 줄을 누르면 상품별 매출(안 팔린 상품 포함)이 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
-      nz +
-      '곳도 0원으로 넣었어요. ‘매출 낮은 순’·‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 수량(안 팔린 상품 포함)이 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      D.nz +
+      '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );
   return h;
 }
@@ -3126,172 +3178,141 @@ function xlsBook(EX, P, opt) {
     ws.__r = Math.max(ws.__r, e2 + 2);
   }
   var BM = brandMap();
-  /* 상품·카테고리 */
+  /* 상품·카테고리 — 판매 수량 기준 · 금액은 판매가(정가 × 수량, 정산처럼) (원제님 2026-12-08) */
   if (opt.prod) {
-    var wp = mk('상품·카테고리', [6, 34, 14, 18, 14, 9, 10, 12, 12]);
+    var wp = mk('상품·카테고리', [6, 34, 14, 18, 12, 10, 14, 10]);
     band(wp, '상품·카테고리');
-    var cats = Object.keys(T.cats)
-      .map((c) => ({ c: c, s: T.cats[c][0], q: T.cats[c][1], ps: U.cats[c] ? U.cats[c][0] : null }))
-      .sort((a, b) => b.s - a.s);
+    var tq = totQ(T),
+      uq = totQ(U),
+      C1 = catRows(T),
+      C0 = catRows(U),
+      cats = Object.values(C1)
+        .filter((x) => x.q > 0 || x.s > 0)
+        .sort((a, b) => b.q - a.q || b.s - a.s),
+      PR = prodRows(T),
+      seen = {};
+    PR.forEach((p) => (seen[nn(p.n)] = 1));
+    invZero().forEach(function (it) {
+      var k = it.nn || nn(it.n);
+      if (seen[k]) return;
+      seen[k] = 1;
+      PR.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
+    });
+    PR.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
+    var sumS = PR.reduce((a, p) => a + p.s, 0),
+      sumS0 = prodRows(U).reduce((a, p) => a + p.s, 0);
     tiles(wp, [
-      { k: '총 매출', v: T.sales, d: dl(T.sales, U.sales) },
-      { k: '판매 수량', v: T.qty, fmt: XN.cnt, d: dl(T.qty, U.qty) },
+      { k: '판매 수량', v: tq, fmt: '#,##0"개"', d: dl(tq, uq) },
       {
         k: '판매된 상품',
-        v: Object.keys(T.prods).filter((n) => T.prods[n][1] > 0).length,
+        v: PR.filter((p) => p.q > 0).length,
         fmt: '#,##0"개"',
-        s: '수량 1개 이상',
+        s: '1개 이상 (전액 할인 포함)',
       },
       {
-        k: '매출 1위 카테고리',
+        k: '판매량 1위 카테고리',
         v: cats[0] ? cats[0].c : '—',
-        s: cats[0] ? ((cats[0].s / (T.sales || 1)) * 100).toFixed(1) + '% · ' + won(cats[0].s) + '원' : '',
+        s: cats[0] ? num(cats[0].q) + '개 · ' + ((cats[0].q / (tq || 1)) * 100).toFixed(1) + '%' : '',
       },
+      { k: '판매가 합계', v: Math.round(sumS), d: dl(sumS, sumS0), s: '정가 × 수량' },
     ]);
-    sec(wp, '카테고리', '매출 순 · 증감은 ' + Q.lbl + ' 대비');
+    sec(wp, '카테고리', '판매 수량 순 · 증감은 ' + Q.lbl + ' 대비 · 판매가 = 정가 × 수량');
     table(
       wp,
-      [
-        ['#'],
-        ['카테고리'],
-        ['매출', XN.won, 1],
-        ['비중', XN.pct],
-        ['수량', XN.cnt],
-        ['평균 단가', XN.won],
-        ['증감', XN.dlt],
-      ],
-      cats.map((x, i) => [
-        i + 1,
-        x.c,
-        Math.round(x.s),
-        T.sales ? x.s / T.sales : 0,
-        x.q,
-        x.q ? Math.round(x.s / x.q) : 0,
-        dl(x.s, x.ps),
-      ]),
+      [['#'], ['카테고리'], ['판매 수량', XN.cnt, 1], ['수량 비중', XN.pct], ['증감', XN.dlt], ['판매가', XN.won]],
+      cats.map((x, i) => [i + 1, x.c, x.q, tq ? x.q / tq : 0, dl(x.q, C0[x.c] ? C0[x.c].q : null), Math.round(x.s)]),
       { boldCol: 1 },
     );
-    var prods = prodRows(T).sort((a, b) => b.s - a.s);
-    sec(wp, '상품별 매출', '전체 ' + prods.length + '개 · 매출 순 · 머리글의 ▼로 정렬·필터할 수 있어요');
+    sec(
+      wp,
+      '상품별 판매',
+      '전체 ' + PR.length + '개 · 판매 수량 순 · 안 팔린 상품(0개) 포함 · 머리글의 ▼로 정렬·필터할 수 있어요',
+    );
     table(
       wp,
-      [['#'], ['상품'], ['카테고리'], ['브랜드'], ['매출', XN.won, 1], ['수량', XN.cnt], ['매출 비중', XN.pct]],
-      prods.map((x, i) => [i + 1, x.n, x.c, BM[nn(x.n)] || '', Math.round(x.s), x.q, T.sales ? x.s / T.sales : 0]),
+      [['#'], ['상품'], ['카테고리'], ['브랜드'], ['판매 수량', XN.cnt, 1], ['수량 비중', XN.pct], ['판매가', XN.won]],
+      PR.map((x, i) => [i + 1, x.n, x.c, BM[nn(x.n)] || '', x.q, tq ? x.q / tq : 0, Math.round(x.s)]),
       { filter: 1, mutCol: 2 },
     );
   }
-  /* 브랜드 */
+  /* 브랜드 — 판매 수량 기준 (하루 평균은 뺌) */
   if (opt.brand && (invItems() || []).length) {
-    var wbd = mk('브랜드', [6, 26, 13, 14, 9, 11, 9, 10, 13]);
+    var wbd = mk('브랜드', [6, 28, 14, 12, 10, 10, 11, 14]);
     band(wbd, '브랜드');
-    var first = firstDay() || P.f,
-      cmpOk = Q.f >= first,
-      Bx = brAgg(T),
-      PB = cmpOk ? brAgg(U) : {},
-      MP = brProds(),
-      unk = '· 상품 DB에 없음';
-    var L = Object.keys(Bx)
-      .map((k) => Object.assign({}, Bx[k], { ps0: PB[k] ? PB[k].s : null }))
-      .filter((o) => o.s > 0);
-    Object.keys(MP).forEach(function (m) {
-      if (!Bx[m] || !(Bx[m].s > 0))
-        L.push({
-          k: m,
-          s: 0,
-          q: 0,
-          np: 0,
-          d: 0,
-          cat: (Bx[m] && Bx[m].cat) || '',
-          ps: [],
-          ps0: PB[m] ? PB[m].s : null,
-          zero: 1,
-        });
-    });
-    var byS = L.filter((o) => o.s > 0 && o.k !== unk).sort((a, b) => b.s - a.s),
-      tot = T.sales || 1,
-      top10 = byS.slice(0, 10).reduce((a, o) => a + o.s, 0);
+    var D = brandData(P),
+      byQ = D.byQ;
     tiles(wbd, [
       {
         k: '판매된 브랜드',
-        v: byS.length,
+        v: byQ.length,
         fmt: '#,##0"곳"',
-        s: cmpOk
-          ? Q.lbl + ' ' + Object.keys(PB).filter((k) => PB[k].s > 0 && k !== unk).length + '곳'
-          : '비교할 이전 데이터 없음',
+        s: D.cmpOk ? Q.lbl + ' ' + D.prevN + '곳' : '비교할 이전 데이터 없음',
       },
       {
-        k: '매출 1위',
-        v: byS[0] ? byS[0].k : '—',
-        s: byS[0] ? ((byS[0].s / tot) * 100).toFixed(1) + '% · ' + won(byS[0].s) + '원' : '',
+        k: '판매량 1위',
+        v: byQ[0] ? byQ[0].k : '—',
+        s: byQ[0] ? num(byQ[0].q) + '개 · ' + ((byQ[0].q / D.tq) * 100).toFixed(1) + '%' : '',
       },
-      { k: '상위 10개 브랜드 비중', v: top10 / tot, fmt: '0%', s: '매출 쏠림 정도' },
+      { k: '상위 10개 브랜드 비중', v: D.top10 / D.tq, fmt: '0%', s: '판매 수량 쏠림 정도' },
       {
         k: '새로 팔린 브랜드',
-        v: cmpOk ? byS.filter((o) => !o.ps0).length : '—',
+        v: D.cmpOk ? D.nw : '—',
         fmt: '#,##0"곳"',
-        s: cmpOk ? Q.lbl + '엔 판매 없음' : '비교할 이전 데이터 없음',
+        s: D.cmpOk ? Q.lbl + '엔 판매 없음' : '비교할 이전 데이터 없음',
       },
     ]);
-    if (cmpOk) {
-      var ch = byS.filter((o) => o.ps0).map((o) => ({ o: o, v: o.s - o.ps0 })),
-        up = ch
-          .filter((x) => x.v > 0)
-          .sort((a, b) => b.v - a.v)
-          .slice(0, 5),
-        dn = ch
-          .filter((x) => x.v < 0)
-          .sort((a, b) => a.v - b.v)
-          .slice(0, 5),
-        r2 = wbd.__r;
-      sec(wbd, '많이 오른 브랜드', Q.lbl + ' 대비', 1, 4);
+    if (D.cmpOk) {
+      var r2 = wbd.__r;
+      sec(wbd, '많이 오른 브랜드', Q.lbl + ' 대비 · 수량', 1, 4);
       var e3 = table(
         wbd,
-        [['#'], ['브랜드'], ['늘어난 매출', XN.won, 1], ['증감', XN.dlt]],
-        up.map((x, i) => [i + 1, x.o.k, Math.round(x.v), dl(x.o.s, x.o.ps0)]),
+        [['#'], ['브랜드'], ['늘어난 수량', XN.cnt, 1], ['증감', XN.dlt]],
+        D.up.map((x, i) => [i + 1, x.o.k, x.v, dl(x.o.q, x.o.q0)]),
         { keep: 1 },
       );
       wbd.__r = r2;
-      sec(wbd, '많이 떨어진 브랜드', Q.lbl + ' 대비', 6, 4);
+      sec(wbd, '많이 떨어진 브랜드', Q.lbl + ' 대비 · 수량', 5, 4);
       var e4 = table(
         wbd,
-        [['#'], ['브랜드'], ['줄어든 매출', XN.won, 1], ['증감', XN.dlt]],
-        dn.map((x, i) => [i + 1, x.o.k, Math.round(-x.v), dl(x.o.s, x.o.ps0)]),
-        { c0: 6, keep: 1 },
+        [['#'], ['브랜드'], ['줄어든 수량', XN.cnt, 1], ['증감', XN.dlt]],
+        D.dn.map((x, i) => [i + 1, x.o.k, -x.v, dl(x.o.q, x.o.q0)]),
+        { c0: 5, keep: 1 },
       );
       wbd.__r = Math.max(e3, e4) + 2;
     }
-    L.sort((a, b) => b.s - a.s || a.k.localeCompare(b.k, 'ko'));
-    sec(wbd, '브랜드 성과표', '전체 ' + L.length + '곳 · 판매 없는 브랜드 포함 · 하루 평균은 영업한 날 기준');
+    var L = D.all.slice().sort((a, b) => b.q - a.q || b.s - a.s || a.k.localeCompare(b.k, 'ko'));
+    sec(wbd, '브랜드 성과표', '전체 ' + L.length + '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 판매가 = 정가 × 수량');
     table(
       wbd,
       [
         ['#'],
         ['브랜드 (상품 DB 제조사)'],
         ['카테고리'],
-        ['매출', XN.won, 1],
-        ['비중', XN.pct],
+        ['판매 수량', XN.cnt, 1],
+        ['수량 비중', XN.pct],
         ['증감', XN.dlt],
-        ['수량', XN.cnt],
         ['판매 상품', XN.cnt],
-        ['하루 평균', XN.won],
+        ['판매가', XN.won],
       ],
       L.map((o, i) => [
         i + 1,
         o.k + (o.zero ? ' · 판매 없음' : ''),
         o.cat || '',
-        Math.round(o.s),
-        o.s / tot,
-        o.ps0 ? dl(o.s, o.ps0) : null,
         o.q,
+        o.q / D.tq,
+        o.q0 ? dl(o.q, o.q0) : null,
         o.np,
-        Math.round(o.d || 0),
+        Math.round(o.s),
       ]),
       { filter: 1, boldCol: 1 },
     );
     var rows = [];
-    byS.forEach((o) => o.ps.forEach((p) => (p.s > 0 || p.q > 0) && rows.push([o.k, p.n, Math.round(p.s), p.q])));
-    sec(wbd, '브랜드별 상품 매출', '브랜드 매출 순 · 그 안에서 상품 매출 순', 1, 4);
-    table(wbd, [['브랜드'], ['상품'], ['매출', XN.won, 1], ['수량', XN.cnt]], rows);
+    D.sold
+      .slice()
+      .sort((a, b) => b.q - a.q || b.s - a.s)
+      .forEach((o) => o.ps.forEach((p) => (p.q > 0 || p.s > 0) && rows.push([o.k, p.n, p.q, Math.round(p.s)])));
+    sec(wbd, '브랜드별 상품', '브랜드 판매 수량 순 · 그 안에서 상품 수량 순', 1, 4);
+    table(wbd, [['브랜드'], ['상품'], ['판매 수량', XN.cnt, 1], ['판매가', XN.won]], rows);
   }
   return wb;
 }
