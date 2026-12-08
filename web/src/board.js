@@ -2018,28 +2018,6 @@ function catRows(T) {
   });
   return C;
 }
-/* 상품 DB(재고 목록)에 없는 이름은 상품·카테고리·브랜드 순위에서 빼요 (원제님 2026-12-08)
-   x = 빠진 것 {n 상품 수, q 수량} · 이츠·통합은 이츠 상품 DB가 없어서 그대로, 재고 목록을 아직 못 불러왔을 때도 그대로 */
-function dbT(T) {
-  if (T.__db) return T.__db;
-  var L = invItems() || [];
-  if (STO !== 'sang' || !L.length) return { prods: T.prods, x: null };
-  var S = {},
-    P = {},
-    x = { n: 0, q: 0 };
-  L.forEach((it) => (S[it.nn || nn(it.n)] = 1));
-  for (var n in T.prods) {
-    if (S[nn(n)]) P[n] = T.prods[n];
-    else if (T.prods[n][1] > 0) {
-      x.n++;
-      x.q += T.prods[n][1];
-    }
-  }
-  return (T.__db = { prods: P, x: x });
-}
-function dbNote(D) {
-  return D.x && D.x.n ? '상품 DB에 없는 ' + num(D.x.n) + '개 상품(' + num(D.x.q) + '개 판매)은 순위에서 뺐어요' : '';
-}
 function totQ(T) {
   return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][1] || 0), 0);
 }
@@ -2118,10 +2096,9 @@ function prodHTML(P) {
     );
   /* 카테고리·상품: 안 팔린 것(상품 DB)도 0으로 넣어서 낮은 순으로 볼 수 있게 */
   var inv = invZero(),
-    DB = dbT(T),
-    cats = catRows(DB),
-    C0 = catRows(dbT(U)),
-    tq = totQ(DB) || 1;
+    cats = catRows(T),
+    C0 = catRows(U),
+    tq = totQ(T) || 1;
   Object.values(cats).forEach((x) => (x.pq = C0[x.c] ? C0[x.c].q : null));
   inv.forEach((it) => it.c && !cats[it.c] && (cats[it.c] = { c: it.c, s: 0, q: 0, pq: C0[it.c] ? C0[it.c].q : null }));
   Object.values(cats).forEach((x) => (x.zero = !(x.q > 0)));
@@ -2151,7 +2128,7 @@ function prodHTML(P) {
   );
   var BM = brandMap(),
     seen = {},
-    PL = prodRows(DB);
+    PL = prodRows(T);
   PL.forEach((p) => (seen[nn(p.n)] = 1));
   inv.forEach(function (it) {
     var k = it.nn || nn(it.n);
@@ -2188,8 +2165,7 @@ function prodHTML(P) {
         ? '<button class="btn sm ghost bmore" data-act="bprall">' +
           (B.prAll ? '30개만 보기' : '전체 ' + PL.length + '개 보기') +
           '</button>'
-        : '') +
-      (dbNote(DB) ? '<p class="small muted">' + dbNote(DB) + '.</p>' : ''),
+        : ''),
     sortSel('b-prs2', B.prs),
   );
   return h;
@@ -2261,11 +2237,9 @@ function brandData(P) {
     MP = brProds(),
     IC = {};
   (invItems() || []).forEach((it) => it.br && !IC[it.br] && it.c && (IC[it.br] = it.c));
-  /* 상품 DB에 없는 이름(브랜드 모름)은 순위에서 뺌 (원제님 2026-12-08) */
-  var unk = Bx[UNK] && Bx[UNK].q > 0 ? { n: Bx[UNK].np, q: Bx[UNK].q } : null,
-    sold = Object.keys(Bx)
+  var sold = Object.keys(Bx)
       .map((k) => Object.assign({}, Bx[k], { q0: PB[k] && PB[k].q > 0 ? PB[k].q : null }))
-      .filter((o) => o.q > 0 && o.k !== UNK),
+      .filter((o) => o.q > 0),
     named = sold.filter((o) => o.k !== UNK),
     byQ = named.slice().sort((a, b) => b.q - a.q || b.s - a.s),
     tq = sold.reduce((a, o) => a + o.q, 0) || 1,
@@ -2289,7 +2263,6 @@ function brandData(P) {
     MP: MP,
     sold: sold,
     all: sold.concat(zero),
-    unk: unk,
     nz: zero.length,
     byQ: byQ,
     tq: tq,
@@ -2432,11 +2405,7 @@ function brandHTML(P) {
         : '') +
       '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 수량(안 팔린 상품 포함)이 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
       D.nz +
-      '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.' +
-      (D.unk
-        ? ' 브랜드를 모르는(상품 DB에 없는) ' + num(D.unk.n) + '개 상품(' + num(D.unk.q) + '개 판매)은 순위에서 뺐어요.'
-        : '') +
-      '</p>',
+      '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );
   return h;
 }
@@ -3213,16 +3182,14 @@ function xlsBook(EX, P, opt) {
   if (opt.prod) {
     var wp = mk('상품·카테고리', [6, 34, 14, 18, 12, 10, 14, 10]);
     band(wp, '상품·카테고리');
-    var DB = dbT(T),
-      DU = dbT(U),
-      tq = totQ(DB),
-      uq = totQ(DU),
-      C1 = catRows(DB),
-      C0 = catRows(DU),
+    var tq = totQ(T),
+      uq = totQ(U),
+      C1 = catRows(T),
+      C0 = catRows(U),
       cats = Object.values(C1)
         .filter((x) => x.q > 0 || x.s > 0)
         .sort((a, b) => b.q - a.q || b.s - a.s),
-      PR = prodRows(DB),
+      PR = prodRows(T),
       seen = {};
     PR.forEach((p) => (seen[nn(p.n)] = 1));
     invZero().forEach(function (it) {
@@ -3233,7 +3200,7 @@ function xlsBook(EX, P, opt) {
     });
     PR.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
     var sumS = PR.reduce((a, p) => a + p.s, 0),
-      sumS0 = prodRows(DU).reduce((a, p) => a + p.s, 0);
+      sumS0 = prodRows(U).reduce((a, p) => a + p.s, 0);
     tiles(wp, [
       { k: '판매 수량', v: tq, fmt: '#,##0"개"', d: dl(tq, uq) },
       {
@@ -3259,11 +3226,7 @@ function xlsBook(EX, P, opt) {
     sec(
       wp,
       '상품별 판매',
-      '전체 ' +
-        PR.length +
-        '개 · 판매 수량 순 · 안 팔린 상품(0개) 포함' +
-        (dbNote(DB) ? ' · ' + dbNote(DB) : '') +
-        ' · 머리글의 ▼로 정렬·필터할 수 있어요',
+      '전체 ' + PR.length + '개 · 판매 수량 순 · 안 팔린 상품(0개) 포함 · 머리글의 ▼로 정렬·필터할 수 있어요',
     );
     table(
       wp,
@@ -3318,14 +3281,7 @@ function xlsBook(EX, P, opt) {
       wbd.__r = Math.max(e3, e4) + 2;
     }
     var L = D.all.slice().sort((a, b) => b.q - a.q || b.s - a.s || a.k.localeCompare(b.k, 'ko'));
-    sec(
-      wbd,
-      '브랜드 성과표',
-      '전체 ' +
-        L.length +
-        '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 판매가 = 정가 × 수량' +
-        (D.unk ? ' · 상품 DB에 없는 ' + num(D.unk.n) + '개 상품(' + num(D.unk.q) + '개)은 뺌' : ''),
-    );
+    sec(wbd, '브랜드 성과표', '전체 ' + L.length + '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 판매가 = 정가 × 수량');
     table(
       wbd,
       [
