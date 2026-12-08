@@ -212,22 +212,38 @@ function actTabHTML() {
       what =
         a.t === 'wf'
           ? ' 알림'
-          : a.t === 'men'
-            ? '님이 나를 불렀어요'
-            : a.t === 'rp'
-              ? '님이 내 글에 답글을 달았어요'
-              : a.t === 'rem'
-                ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
-                : '님이 ' + emoOf(a.emo) + ' 반응했어요';
+          : a.t === 'proj'
+            ? a.from
+              ? '님이 ▦ 프로젝트에 초대했어요'
+              : '▦ 프로젝트에 초대됐어요'
+            : a.t === 'tk'
+              ? a.from
+                ? '님이 업무 담당으로 지정했어요'
+                : '업무 담당이 됐어요'
+              : a.t === 'men'
+                ? '님이 나를 불렀어요'
+                : a.t === 'rp'
+                  ? '님이 내 글에 답글을 달았어요'
+                  : a.t === 'rem'
+                    ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
+                    : '님이 ' + emoOf(a.emo) + ' 반응했어요';
     h +=
       '<button class="trow ac' +
       (nw ? ' un' : '') +
       '"' +
-      (a.cid ? ' data-act="gomsg" data-v="' + esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) + '"' : '') +
+      (a.t === 'proj' || a.t === 'tk'
+        ? ' data-act="goproj" data-v="' + esc(['c', a.cid, a.tid || ''].join('/')) + '"'
+        : a.cid
+          ? ' data-act="gomsg" data-v="' + esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) + '"'
+          : '') +
       '>' +
-      (bot ? '<span class="av bot" aria-hidden="true">⚡</span>' : av(a.from)) +
+      (bot
+        ? '<span class="av bot" aria-hidden="true">⚡</span>'
+        : !a.from
+          ? '<span class="av bot" aria-hidden="true">▦</span>'
+          : av(a.from)) +
       '<span class="tb"><span class="t1"><span><b>' +
-      esc(bot ? '⚡ ' + (a.wn || '워크플로') : nameOf(a.from)) +
+      esc(bot ? '⚡ ' + (a.wn || '워크플로') : a.from ? nameOf(a.from) : '') +
       '</b>' +
       what +
       '</span><time>' +

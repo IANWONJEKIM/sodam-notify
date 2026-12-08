@@ -1147,10 +1147,26 @@ function calDayHTML() {
     }
   }
   h += '</section>';
-  /* 휴무: 내 것만 */
+  /* 휴무: 달력 칸엔 내 것만, 날짜 상세엔 그날 휴무 인원 전부 + 메모 (원제님 2026-12-08) */
   var myo = me && offs.filter((o) => o.crew === me.id)[0];
-  if (myo) {
-    h += '<section><p class="lbl">휴무</p>';
+  var oth = offs
+    .filter((o) => !(me && o.crew === me.id))
+    .sort(
+      (p, q) =>
+        (p.st === q.st ? 0 : p.st === 'ok' ? -1 : 1) || String(p.name || '').localeCompare(String(q.name || ''), 'ko'),
+    );
+  if (myo || oth.length) {
+    h += '<section><p class="lbl">휴무 ' + (oth.length + (myo ? 1 : 0)) + '명</p>';
+    oth.forEach(function (o) {
+      var c = crewById(o.crew);
+      h +=
+        '<div class="offr"><b>' +
+        esc((c && c.name) || o.name || '?') +
+        '</b>' +
+        (o.st === 'ok' ? '' : '<span class="st st-fb">승인 대기</span>') +
+        (o.memo ? '<span class="small muted">' + esc(o.memo) + '</span>' : '') +
+        '</div>';
+    });
     if (myo)
       h +=
         '<div class="offr"><b>내 휴무</b><span class="st st-' +

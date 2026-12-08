@@ -576,6 +576,7 @@ function csetSave() {
     );
     return;
   }
+  if (d.mem) d.ub = S.u.uid; /* 멤버를 바꾼 사람 (프로젝트 초대 알림에 이름) */
   db.collection('channels')
     .doc(f.id)
     .update(d)

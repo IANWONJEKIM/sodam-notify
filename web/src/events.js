@@ -509,6 +509,7 @@ document.addEventListener('click', function (ev) {
     var has = (tw.who || []).indexOf(v) >= 0,
       up = {};
     up.who = has ? FV.arrayRemove(v) : FV.arrayUnion(v);
+    up.ub = S.u.uid; /* 담당을 바꾼 사람 = 나 (서버가 나에게는 담당 알림을 안 보내요) */
     tkUp(id, up);
     return;
   }
@@ -723,6 +724,13 @@ function msgActs(a, b, id, rid, v) {
     var p = String(v || '').split('/');
     S.sheet = S.fwd = null;
     jump({ k: p[0], id: p[1], mid: p[2], rid: p[3] || '' });
+    return true;
+  }
+  if (a === 'goproj') {
+    /* 활동: 프로젝트 초대(c/프로젝트) · 업무 담당(c/프로젝트/업무) */
+    var q = String(v || '').split('/');
+    S.sheet = S.fwd = null;
+    jump(q[2] ? { k: 'c', id: q[1], task: q[2] } : { k: 'c', id: q[1], proj: true });
     return true;
   }
   if (a === 'menu') {
