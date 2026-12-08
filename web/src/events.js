@@ -1,6 +1,6 @@
 /* 입력 · 클릭 */
 import { calActs } from './cal.js';
-import { popOut, phoneUI } from './pop.js';
+import { popOut, phoneUI, POP } from './pop.js';
 import { go, addAccount, afterLogout } from './accounts.js';
 import { disablePush } from './push.js';
 import { pinEnsure } from './pin.js';
@@ -422,6 +422,10 @@ document.addEventListener('click', function (ev) {
     return;
   }
   if (a === 'cset') {
+    if (id && sidePanelOk('c', id) && S.tab !== 'admin') {
+      if (S.sp === 'cset') return sidePanel('cset');
+      return openCset(id, '', true);
+    }
     if (id) return openCset(id);
     if (isAdmin() || v === 'pub') return openCset('', v);
     return;
@@ -441,6 +445,8 @@ document.addEventListener('click', function (ev) {
     return;
   }
   if (a === 'cinfo') {
+    /* PC: 보던 대화 옆 오른쪽 칸 (원제님 2026-12-08) · 다시 누르면 닫기 */
+    if (sidePanelOk('c', id)) return sidePanel('cinfo');
     stopConv();
     S.cleave = null;
     S.view = { k: 'cinfo', id: id };
@@ -681,6 +687,19 @@ window.addEventListener('resize', function () {
   }, 150);
 });
 
+/* PC 오른쪽 칸 (원제님 2026-12-08): 고정·멤버·설정·⋯ 메뉴를 페이지 이동 대신 대화 옆에 · 휴대폰·새 창은 예전 그대로 */
+function sidePanelOk(k, id) {
+  var v = S.view;
+  if (narrow() || POP || !v || (v.k !== 'c' && v.k !== 'd')) return false;
+  return !k || (v.k === k && v.id === id);
+}
+function sidePanel(x) {
+  if (S.sp === x) return closeThread();
+  closeThread(true);
+  S.sp = x;
+  render();
+  return true;
+}
 /* 메시지 메뉴 · 탭 · 고정 · 저장 · 전달 */
 function msgActs(a, b, id, rid, v) {
   if (a === 'tabgo') {
@@ -871,6 +890,7 @@ function msgActs(a, b, id, rid, v) {
   }
   if (a === 'pins') {
     if (!S.view || (S.view.k !== 'c' && S.view.k !== 'd')) return true;
+    if (sidePanelOk()) return (sidePanel('pins'), true);
     closeThread(true);
     S.view = { k: 'pins', ck: S.view.k, id: S.view.id };
     render();
@@ -1128,6 +1148,12 @@ function sideActs(a, b, v) {
     return true;
   }
   if (a === 'convmenu') {
+    if (sidePanelOk() && S.view && v === S.view.k + '_' + S.view.id) {
+      S.spk = v;
+      S.spPick = false;
+      sidePanel('menu');
+      return true;
+    }
     S.sim = { k: v, g: v.indexOf('d_') === 0 ? 'dm' : 'ch' };
     renderOverlay();
     return true;
@@ -1159,12 +1185,17 @@ function sideActs(a, b, v) {
   if (a === 'simfav') return (toggleFav(v), done());
   if (a === 'simmute') return (toggleMute(v), done());
   if (a === 'simpick' || a === 'simback') {
+    if (!S.sim) {
+      S.spPick = a === 'simpick';
+      return done();
+    }
     S.sim.pick = a === 'simpick';
     return done();
   }
   if (a === 'simto') {
     moveTo(v, b.getAttribute('data-s') || null);
     S.sim = null;
+    S.spPick = false;
     return done();
   }
   if (a === 'secnew') {

@@ -8,7 +8,7 @@ import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
 import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, roleOfEmail, S } from './state.js';
-import { stopConv, openConv, GMAX } from './conv.js';
+import { stopConv, openConv, closeThread, GMAX } from './conv.js';
 import { av, pav } from './ui/common.js';
 import { render } from './ui/render.js';
 
@@ -355,8 +355,8 @@ function adminAct(a, b) {
   }
 }
 /* 채널 · 비공개 채널 · 프로젝트 만들기와 설정 */
-function openCset(id, kind) {
-  stopConv();
+function openCset(id, kind, panel) {
+  if (!panel) stopConv();
   var c = id ? chan(id) : null;
   S.cdel = null;
   S.cf = c
@@ -383,6 +383,12 @@ function openCset(id, kind) {
         done: false,
       };
   S.cf._t = Math.random();
+  if (panel) {
+    /* PC: 보던 채널 옆 오른쪽 칸 */
+    closeThread(true);
+    S.sp = 'cset';
+    return render();
+  }
   S.view = { k: 'cset' };
   S.pane = 'conv';
   render();
@@ -584,6 +590,7 @@ function csetSave() {
       function () {
         toast('저장했어요');
         S.cf = null;
+        if (S.sp === 'cset' && !(d.mem && d.mem.indexOf(S.email) < 0)) return closeThread();
         if (d.mem && d.mem.indexOf(S.email) < 0) {
           S.view = { k: 'admin' };
           render();
@@ -595,6 +602,11 @@ function csetSave() {
     );
 }
 function csBack() {
+  if (S.sp === 'cset') {
+    S.cf = null;
+    S.cdel = null;
+    return closeThread();
+  }
   /* 관리자 탭에서 연 채널 설정이면 관리자 탭으로 돌아가요 */
   if (S.tab === 'admin') {
     S.cf = null;

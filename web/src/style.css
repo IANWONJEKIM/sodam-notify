@@ -7918,3 +7918,12 @@ button.pptrow:hover,
 .ppchips .chip[aria-pressed='true'] b {
   color: inherit;
 }
+/* PC 오른쪽 칸 ⋯ 메뉴 (원제님 2026-12-08) */
+.spmenu button {
+  min-height: 40px;
+  font-size: 14px;
+  width: 100%;
+}
+.spmenu button:hover {
+  background: var(--soft);
+}

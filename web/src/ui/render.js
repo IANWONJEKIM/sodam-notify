@@ -5,7 +5,7 @@ import { vis, joined, narrow, typingIn, redoLater, chan, dm, dmName, S } from '.
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
-import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML } from '../ui/layout.js';
+import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML, spHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
 import { renderOverlay } from '../ui/overlay.js';
@@ -38,7 +38,7 @@ function render() {
   applyPrefs();
   /* 관리 화면: 다시 그리기 전에 적던 값(직원 등록·채널 설정)을 먼저 담아 둬요 */
   if (S.view && S.view.k === 'admin') keepSf();
-  if (S.view && S.view.k === 'cset') keepCf();
+  if ((S.view && S.view.k === 'cset') || S.sp === 'cset') keepCf();
   var app = document.getElementById('app'),
     keep = snapComposer();
   if (!narrow() && S.pane === 'list' && S.view) S.pane = 'conv';
@@ -83,7 +83,9 @@ function render() {
             ? canvasHTML()
             : S.fv
               ? filesPanelHTML()
-              : S.calDay && S.view && S.view.k === 'cal'
+              : S.sp && !narrow()
+                ? spHTML()
+                : S.calDay && S.view && S.view.k === 'cal'
                 ? calDayHTML()
                 : '';
   holdScroll(); /* 채팅·스레드 스크롤 자리 (다시 그려도 그대로) */

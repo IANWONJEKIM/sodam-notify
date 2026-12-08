@@ -26,23 +26,42 @@ function it(act, icon, label, extra, cls) {
     '</button>'
   );
 }
-/* 채널·DM 메뉴 */
+/* 채널·DM 메뉴 (휴대폰·사이드바 = 아래 메뉴 · PC 대화 머리 ⋯ = 오른쪽 칸 menuPanelHTML) */
 function itemMenuHTML() {
-  var k = S.sim.k,
-    sd = side(),
+  return (
+    '<div class="ovbg" data-act="ovclose"></div><div class="sheet" role="dialog" aria-label="메뉴"><div class="grab"></div><div class="sheet-q"><b>' +
+    esc(keyName(S.sim.k)) +
+    '</b></div><div class="sheet-list">' +
+    menuItems(S.sim.k, S.sim.g, S.sim.pick, false) +
+    '</div><button class="btn ghost sheet-x" data-act="' +
+    (S.sim.pick ? 'simback">뒤로' : 'ovclose">닫기') +
+    '</button></div>'
+  );
+}
+/* PC: 대화 머리 ⋯ → 오른쪽 칸 (원제님 2026-12-08, 캔버스·스레드처럼) */
+function menuPanelHTML() {
+  var k = S.spk || '';
+  return (
+    '<div class="top"><h2>' +
+    esc(keyName(k)) +
+    '</h2><span class="sp"></span>' +
+    (S.spPick ? '<button class="btn sm ghost" data-act="simback">뒤로</button>' : '') +
+    '<button class="btn sm ghost" data-act="tclose">닫기</button></div><div class="page"><div class="sheet-list spmenu">' +
+    menuItems(k, k.indexOf('d_') === 0 ? 'dm' : 'ch', S.spPick, true) +
+    '</div></div>'
+  );
+}
+function menuItems(k, g, pick, panel) {
+  var sd = side(),
     fav = sd.fav.indexOf(k) >= 0,
     mu = sd.mute.indexOf(k) >= 0,
     cur = secOf(k, sd),
     c = k.indexOf('c_') === 0 ? chan(k.slice(2)) : null,
     dd = k.indexOf('d_') === 0 ? dm(k.slice(2)) : null,
     gdm = dd && dd.g ? dd : null,
-    g = S.sim.g,
     V = ' data-v="' + esc(k) + '"';
-  var h =
-    '<div class="ovbg" data-act="ovclose"></div><div class="sheet" role="dialog" aria-label="메뉴"><div class="grab"></div><div class="sheet-q"><b>' +
-    esc(keyName(k)) +
-    '</b></div><div class="sheet-list">';
-  if (S.sim.pick) {
+  var h = '';
+  if (pick) {
     /* 섹션 고르기 */
     h +=
       sd.secs
@@ -57,12 +76,11 @@ function itemMenuHTML() {
         })
         .join('') +
       it('secnew', '＋', '새 섹션 만들기…', V) +
-      (cur || fav ? it('simto', '↩', '원래 자리로 (섹션에서 빼기)', V + ' data-s=""') : '') +
-      '</div><button class="btn ghost sheet-x" data-act="simback">뒤로</button></div>';
+      (cur || fav ? it('simto', '↩', '원래 자리로 (섹션에서 빼기)', V + ' data-s=""') : '');
     return h;
   }
-  /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) */
-  var here = k === convKey() && narrow();
+  /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) · PC 오른쪽 칸에도 */
+  var here = k === convKey() && (narrow() || panel);
   h +=
     (here ? it('cvopen', '📝', '캔버스 · 같이 쓰는 문서', '') : '') +
     (here && S.pins.length ? it('pins', '📌', '고정된 메시지 ' + S.pins.length, '') : '') +
@@ -81,8 +99,7 @@ function itemMenuHTML() {
       : '') +
     /* DM: 내 목록에서 닫기 · 그룹 DM은 나가기도 */
     (k.indexOf('d_') === 0 ? it('dmclose', '🙈', '대화 닫기 (내 목록에서만)', V) : '') +
-    (gdm ? it('dmleave', '🚪', '그룹 DM 나가기', ' data-id="' + esc(gdm.id) + '"', 'bad') : '') +
-    '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>';
+    (gdm ? it('dmleave', '🚪', '그룹 DM 나가기', ' data-id="' + esc(gdm.id) + '"', 'bad') : '');
   return h;
 }
 function sectionName(id) {
@@ -127,4 +144,4 @@ function secNewHTML() {
   );
 }
 
-export { itemMenuHTML, secMenuHTML, secNewHTML };
+export { itemMenuHTML, menuPanelHTML, secMenuHTML, secNewHTML };

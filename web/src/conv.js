@@ -212,6 +212,8 @@ function closeThread(silent) {
   S.prof = null;
   S.tcm = [];
   S.fv = false;
+  S.sp = null; /* PC 오른쪽 칸: 고정·멤버·설정·⋯ 메뉴 */
+  S.spPick = false;
   stopCanvas();
   if (S.pane === 'thread') S.pane = S.view ? 'conv' : 'list';
   if (!silent) render();

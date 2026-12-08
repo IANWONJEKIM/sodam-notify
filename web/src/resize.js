@@ -31,7 +31,7 @@ function save() {
 /* 프로젝트: 가운데 칸이 넉넉하면 업무 | 대화 반반 (좁으면 예전처럼 탭) */
 function pjSplit() {
   if (narrow() || POP) return false;
-  var mw = window.innerWidth - 64 - (W.sw || 260) - (S.thread || S.task || S.prof || S.cv || S.fv ? W.tw || 380 : 0);
+  var mw = window.innerWidth - 64 - (W.sw || 260) - (S.thread || S.task || S.prof || S.cv || S.fv || S.sp ? W.tw || 380 : 0);
   return mw >= 860;
 }
 

@@ -1,5 +1,6 @@
 /* 사이드바 · 가운데 화면 */
 import { calHTML, todoHTML } from '../cal.js';
+import { menuPanelHTML } from './sidemenu.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
 import { db } from '../firebase.js';
@@ -339,7 +340,9 @@ function mainHTML() {
           ? dmName(d0) + '에게 메시지'
           : nameOf(d0 ? dmOther(d0) : '') + '님에게 메시지';
   var pinb =
-    '<button class="btn sm ghost" data-act="pins" title="고정된 메시지"' +
+    '<button class="btn sm ghost' +
+    (S.sp === 'pins' ? ' on' : '') +
+    '" data-act="pins" title="고정된 메시지"' +
     (S.pins.length ? '' : ' hidden') +
     '>' +
     ic('pin') +
@@ -364,18 +367,28 @@ function mainHTML() {
     wfBtnHTML(c) +
     (mob ? '' : cvb + pinb) +
     (c && !mob
-      ? '<button class="btn sm ghost" data-act="cinfo" data-id="' +
+      ? '<button class="btn sm ghost' +
+        (S.sp === 'cinfo' ? ' on' : '') +
+        '" data-act="cinfo" data-id="' +
         esc(c.id) +
         '" title="멤버 · 채널 정보">' +
         ic('users') +
         ' ' +
         (c.mem || []).length +
         '</button>' +
-        (isAdmin() ? '<button class="btn sm ghost" data-act="cset" data-id="' + esc(c.id) + '">설정</button>' : '')
+        (isAdmin()
+          ? '<button class="btn sm ghost' +
+            (S.sp === 'cset' ? ' on' : '') +
+            '" data-act="cset" data-id="' +
+            esc(c.id) +
+            '">설정</button>'
+          : '')
       : '') +
     /* ⋯ 대화 메뉴 (즐겨찾기·섹션·음소거·나가기·DM 닫기) */
     (v.k === 'c' || v.k === 'd'
-      ? '<button class="btn sm ghost" data-act="convmenu" data-v="' +
+      ? '<button class="btn sm ghost' +
+        (S.sp === 'menu' ? ' on' : '') +
+        '" data-act="convmenu" data-v="' +
         esc(v.k + '_' + v.id) +
         '" aria-label="대화 메뉴" title="대화 메뉴">' +
         ic('more') +
@@ -481,8 +494,23 @@ function browseList() {
       : '<p class="muted" style="margin:0">' + (q ? '찾는 채널이 없어요.' : '아직 채널이 없어요.') + '</p>')
   );
 }
+/* PC 오른쪽 칸 (원제님 2026-12-08): 고정 · 멤버·채널 정보 · 채널 설정 · ⋯ 메뉴 — 대화는 그대로 두고 옆에 */
+function spHTML() {
+  var v = S.view || {};
+  if (S.sp === 'pins') return pinsHTML({ ck: v.k, id: v.id }, true);
+  if (S.sp === 'cinfo') return cinfoHTML(chan(v.id), true);
+  if (S.sp === 'cset' && S.cf) return csetHTML();
+  if (S.sp === 'menu') return menuPanelHTML();
+  return '';
+}
 /* 고정된 메시지 목록 */
-function pinsHTML(v) {
+function pinsHTML(v, panel) {
+  if (panel)
+    return (
+      '<div class="top"><h2>📌 고정된 메시지</h2><span class="sp"></span><button class="btn sm ghost" data-act="tclose">닫기</button></div><div class="page">' +
+      pinsBody(v) +
+      '</div>'
+    );
   var back =
     '<button class="back" data-act="open" data-k="' +
     v.ck +
@@ -500,7 +528,11 @@ function pinsHTML(v) {
     v.ck +
     '" data-id="' +
     esc(v.id) +
-    '">대화로</button></div><div class="page"><div class="card">';
+    '">대화로</button></div><div class="page">';
+  return h + pinsBody(v) + '</div>';
+}
+function pinsBody(v) {
+  var h = '<div class="card">';
   if (!S.pins.length)
     h += '<p class="muted" style="margin:0">고정된 메시지가 없어요. 메시지 메뉴에서 📌 채널에 고정을 눌러요.</p>';
   S.pins.forEach(function (x) {
@@ -517,10 +549,10 @@ function pinsHTML(v) {
       esc(nameOf(x.pinBy)) +
       '님이 고정</span></button></div>';
   });
-  return h + '</div></div>';
+  return h + '</div>';
 }
 /* 채널 정보 · 멤버 목록 · 나가기 */
-function cinfoHTML(c) {
+function cinfoHTML(c, panel) {
   if (!c) return '<div class="top"><h2>채널</h2></div><div class="empty">채널을 찾을 수 없어요.</div>';
   var j = joined(c),
     proj = c.kind === 'proj',
@@ -528,15 +560,21 @@ function cinfoHTML(c) {
       return String(sname(a)).localeCompare(String(sname(b)), 'ko');
     });
   var h =
-    '<div class="top"><button class="back" data-act="open" data-k="c" data-id="' +
-    esc(c.id) +
-    '" aria-label="채널로">' +
-    ic('back') +
-    '</button><h2>' +
+    '<div class="top">' +
+    (panel
+      ? ''
+      : '<button class="back" data-act="open" data-k="c" data-id="' +
+        esc(c.id) +
+        '" aria-label="채널로">' +
+        ic('back') +
+        '</button>') +
+    '<h2>' +
     (proj ? '▦' : c.priv ? '🔒' : '#') +
     ' ' +
     esc(c.name) +
-    '</h2></div><div class="page"><div class="card"><h3>' +
+    '</h2>' +
+    (panel ? '<span class="sp"></span><button class="btn sm ghost" data-act="tclose">닫기</button>' : '') +
+    '</div><div class="page"><div class="card"><h3>' +
     (proj ? '프로젝트' : c.priv ? '비공개 채널' : '공개 채널') +
     '</h3>' +
     (c.topic ? '<p style="margin:0">' + esc(c.topic) + '</p>' : '') +
@@ -612,4 +650,4 @@ function toolSideHTML(t) {
     list = toolList(t);
   return ws + '<div class="slist">' + list + '</div>' + foot;
 }
-export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML, toolChipsHTML };
+export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML, toolChipsHTML, spHTML };
