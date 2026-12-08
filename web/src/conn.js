@@ -8,6 +8,7 @@ import { render } from './ui/render.js';
 import { tossHTML, tossActs } from './toss.js';
 import { plugHTML, plugActs } from './stockplug.js';
 import { dayoutHTML, dayoutActs } from './dayout.js';
+import { pnameHTML, pnameActs } from './pname.js';
 
 var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit'];
 /* API 로 바꿀 수 있는 데이터 (셀러관리 보드는 매장이 직접 쓰는 시트라 API 없음) · 원제님 2026-12-03 */
@@ -213,7 +214,8 @@ function connHTML() {
     ) +
     fold('toss', tossHTML()) +
     fold('plug', plugHTML()) +
-    fold('dayout', dayoutHTML())
+    fold('dayout', dayoutHTML()) +
+    fold('pname', pnameHTML())
   );
 }
 /* 카드 접기·펼치기 (원제님 2026-12-05: 데이터 연동 내용이 많아져서) — 카드 제목 줄을 누르면 접혀요.
@@ -261,6 +263,7 @@ function connActs(a, b, id, v) {
   if (tossActs(a, b, id, v)) return true;
   if (plugActs(a, b)) return true;
   if (dayoutActs(a)) return true;
+  if (pnameActs(a, b)) return true;
   /* 가져오는 방법 고르기 (화면만 바꿔요 · API 키를 저장해야 API 로 바뀌어요) */
   if (a === 'connmode') {
     S.connMode = S.connMode || {};

@@ -28,6 +28,7 @@ import {
   readTable,
   readPlugin,
   PLUG_STALE,
+  nameLink,
 } from './sheets.js';
 import { normStock, hashOf } from './sheetparse.js';
 import {
@@ -593,6 +594,12 @@ async function adminOnly(req) {
 export const dayout = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
   await adminOnly(req);
   return dayoutAct(req.data || {}, req.auth.uid, Date.now(), await serverEmail());
+});
+/* 🔗 상품 이름 연결 (옛 이름 매출을 지금 상품에 잇기 · inv/names.al) · 관리자만 */
+export const pname = onCall(async (req) => {
+  await adminOnly(req);
+  const d = req.data || {};
+  return nameLink(d.old, d.id);
 });
 export const connInfo = onCall(async (req) => {
   await adminOnly(req);

@@ -5,12 +5,13 @@
    - conn/{key}        {sheetId, title, tab, at, n, err, by}  · 관리자만
    - tables/{key}      {cols, n, chunks, at, hash, title, tab} · 직원 읽기
      tables/{key}/rows/{i} {j: JSON(1,000줄)}
+   - inv/names {last{상품ID:이름}, al{옛 이름:상품ID}, h, v}: 이름 바뀜 기록 (sheetparse.nameLog · 화면이 옛 이름 매출을 지금 이름으로 합쳐요)
    - inv/meta {cols, n, chunks, hash, upd(시트 갱신 시각), src, at, pull} + inv/meta/rows/{i} {j}: 재고를 정해진 모양으로 (STOCK 화면은 이것만 읽어요)
    - sales/{YYYY-MM-DD} 하루 매출 요약 (sheetparse.parseSales) · tables/sales {at, last, days, h{날짜:지문}} */
 import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { sheetIdOf, tableOf, parseSales, hashOf, normStock, INV_COLS } from './sheetparse.js';
+import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, INV_COLS } from './sheetparse.js';
 import { pluginTable } from './stockrules.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
@@ -238,6 +239,13 @@ export async function buildInv() {
   const meta = dref('inv/meta');
   const old = (await meta.get()).data() || {};
   const b = getFirestore().batch();
+  /* 상품 ID별 이름 바뀜 (sheetparse.nameLog) · 바뀐 때만 씀 */
+  const nref = dref('inv/names'),
+    nOld = (await nref.get()).data() || {},
+    nNew = nameLog(nOld, rows),
+    nh = hashOf(nNew);
+  if (nOld.h !== nh)
+    b.set(nref, { last: nNew.last, al: nNew.al, h: nh, v: hashOf(nNew.al), at: FieldValue.serverTimestamp() });
   if (old.hash !== h) {
     chunks.forEach((c, i) => b.set(dref('inv/meta/rows/' + i), { j: JSON.stringify(c) }));
     for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(dref('inv/meta/rows/' + i));
@@ -282,4 +290,20 @@ export async function syncDue(now) {
   const out = {};
   for (const k of keys) out[k] = await syncOne(k);
   return out;
+}
+/* 관리자가 손으로 잇기·끊기 (관리 → 데이터 연동 → 상품 이름 연결 · 원제님 2026-12-08)
+   이름 바뀜 기록이 생기기 전에 바뀐 이름(예: 모공 포어 패트 → 패드)을 이어요 · id 가 비면 끊기 */
+export async function nameLink(old, id) {
+  old = String(old || '').trim();
+  id = String(id || '').trim();
+  if (!old || old.length > 200 || id.length > 40) return { err: '이름이 맞지 않아요' };
+  const ref = dref('inv/names');
+  return getFirestore().runTransaction(async (t) => {
+    const x = (await t.get(ref)).data() || {},
+      al = Object.assign({}, x.al || {});
+    if (id) al[old] = id;
+    else delete al[old];
+    t.set(ref, { last: x.last || {}, al, h: x.h || '', v: hashOf(al), at: FieldValue.serverTimestamp() });
+    return { ok: true, n: Object.keys(al).length };
+  });
 }

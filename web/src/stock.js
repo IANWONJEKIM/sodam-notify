@@ -91,6 +91,13 @@ function startStock() {
   K.f = K.f || 'all';
   K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
   CU.push(
+    dref('inv/names').onSnapshot(function (d) {
+      var x = d.data() || {};
+      K.names = { al: x.al || {}, v: x.v || '' };
+      soon();
+    }, noop),
+  );
+  CU.push(
     dref('inv/meta').onSnapshot(function (d) {
       var m = d.data() || {};
       K.meta = m;
@@ -112,7 +119,8 @@ function startStock() {
   startRcv(UN);
 }
 function soon() {
-  if (S.tab === 'stock') render();
+  /* BOARD·VMD 도 재고·이름 바뀜을 써요 */
+  if (S.tab === 'stock' || S.tab === 'board' || S.tab === 'vmd') render();
 }
 function loadRows(m) {
   var jobs = [];
@@ -178,8 +186,19 @@ function pull() {
 }
 
 /* ── 계산 ── */
+/* 상품 하나의 날짜별 판매 수량 (옛 이름으로 팔린 것까지 · nameMap) */
+function salesOf(k) {
+  var olds = (nameMap(), NM.rev[k] || []);
+  if (!olds.length) return K.sales[k] || {};
+  var o = Object.assign({}, K.sales[k] || {});
+  olds.forEach(function (x) {
+    var b = K.sales[x] || {};
+    Object.keys(b).forEach((d) => (o[d] = (o[d] || 0) + b[d]));
+  });
+  return o;
+}
 function calc(it) {
-  var by = K.sales[it.nn] || {},
+  var by = salesOf(it.nn),
     t = today(),
     s7 = 0,
     s30 = 0,
@@ -285,19 +304,10 @@ function stockHTML() {
     K.opened = true;
     pull();
   }
-  var back = narrow()
-    ? '<button class="back" data-act="tback" aria-label="OPS 메뉴">' + ic('back') + '</button>'
-    : '';
+  var back = narrow() ? '<button class="back" data-act="tback" aria-label="OPS 메뉴">' + ic('back') + '</button>' : '';
   /* 💰 정산 (원제님 2026-12-08: BOARD → OPS) · PIN → 예전 정산 앱 그대로 (settle.js) */
   if (K.sub === 'settle')
-    return (
-      '<div class="top">' +
-      back +
-      '<h2>정산</h2><span class="sp"></span>' +
-      lockBtn() +
-      '</div>' +
-      settleHTML()
-    );
+    return '<div class="top">' + back + '<h2>정산</h2><span class="sp"></span>' + lockBtn() + '</div>' + settleHTML();
   if (K.sub === 'rcv')
     return (
       '<div class="top">' +
@@ -790,8 +800,78 @@ function stockGo(sub) {
   if (K.sub === 'order') orderGo('req');
   if (K.sub === 'rcv') rcvGo('chk');
 }
-/* 재고가 바뀌었는지 알아보는 표시 (VMD 계산 캐시용) */
+/* 재고가 바뀌었는지 알아보는 표시 (VMD·BOARD 계산 캐시용 · 이름 바뀜 기록도 같이) */
 function invVer() {
-  return (K.meta && (K.meta.hash || K.meta.at || K.meta.upd)) || '';
+  return (
+    ((K.meta && (K.meta.hash || K.meta.at || K.meta.upd)) || '') +
+    '|' +
+    ((K.items || []).length + (K.names ? '.' + K.names.v : ''))
+  );
 }
-export { stockHTML, stockActs, stockOpened, startStock, invItems, invVer, findItem, stockGo, stockSide };
+/* 상품 이름 바뀜 (서버 inv/names.al {옛 이름: 상품 ID}, 원제님 2026-12-08)
+   매출은 이름으로만 남아서, 포스에서 이름을 고치면 예전 매출이 따로 놀아요 → 옛 이름을 지금 이름으로 바꿔 합쳐요
+   nameMap() = {nn(옛 이름): 지금 이름} · 지금 재고에 있는 이름이면 그대로 둬요 */
+var NM = { v: null, m: {}, rev: {} };
+function nameMap() {
+  var v = invVer();
+  if (NM.v === v) return NM.m;
+  var cur = {},
+    byId = {},
+    m = {},
+    rev = {},
+    al = (K.names && K.names.al) || {};
+  (K.items || []).forEach(function (it) {
+    cur[it.nn] = 1;
+    if (it.id) byId[it.id] = it.n;
+  });
+  Object.keys(al).forEach(function (o) {
+    var k = nn(o),
+      n = byId[al[o]];
+    if (n && !cur[k] && nn(n) !== k) {
+      m[k] = n;
+      (rev[nn(n)] || (rev[nn(n)] = [])).push(k);
+    }
+  });
+  NM = { v: v, m: m, rev: rev };
+  return m;
+}
+/* 이름 바뀜 기록 그대로 {옛 이름: 상품 ID} (관리 화면 상품 이름 연결) */
+function namesAl() {
+  return K.names ? K.names.al : null;
+}
+/* 이름 하나 → 지금 이름 */
+function curName(n) {
+  return nameMap()[nn(n)] || n;
+}
+/* sales 의 prods{이름: [매출, 수량, 카테고리]} → 옛 이름을 지금 이름으로 합친 새 목록 (바꿀 게 없으면 그대로) */
+function fixProds(p) {
+  var m = nameMap();
+  if (!p) return p;
+  var ks = Object.keys(p);
+  if (!ks.some((n) => m[nn(n)])) return p;
+  var o = {};
+  ks.forEach(function (n) {
+    var k = m[nn(n)] || n,
+      v = p[n];
+    if (!o[k]) o[k] = v.slice();
+    else
+      v.forEach(function (x, i) {
+        if (typeof x === 'number') o[k][i] = (+o[k][i] || 0) + x;
+      });
+  });
+  return o;
+}
+export {
+  stockHTML,
+  stockActs,
+  stockOpened,
+  startStock,
+  invItems,
+  invVer,
+  findItem,
+  stockGo,
+  stockSide,
+  curName,
+  fixProds,
+  namesAl,
+};

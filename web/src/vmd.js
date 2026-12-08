@@ -14,7 +14,7 @@ import { db, firebase } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
-import { invItems, invVer, startStock } from './stock.js';
+import { invItems, invVer, curName, startStock } from './stock.js';
 import { upStockPhotos, upProg } from './files.js';
 
 var V = { v: 'todo', pf: 'all' };
@@ -285,7 +285,7 @@ function calc() {
   days.forEach(function (d) {
     var o = (BD[d] = {});
     Object.keys(SD[d].p).forEach(function (n) {
-      var b = n2b[n];
+      var b = n2b[n] || n2b[nn(curName(n))]; /* 옛 이름으로 팔린 것도 (stock.js nameMap) */
       if (!b) return;
       var v = SD[d].p[n],
         x = o[b] || (o[b] = [0, 0]);

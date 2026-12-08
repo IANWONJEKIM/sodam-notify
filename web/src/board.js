@@ -13,7 +13,7 @@ import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { invItems, startStock } from './stock.js';
+import { invItems, invVer, fixProds, startStock } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
 
 var B = {
@@ -191,7 +191,7 @@ function cache(k, f) {
     RC = {};
     RCV = VER;
   }
-  k = STO + '|' + k; /* 매장마다 따로 */
+  k = STO + '|' + invVer() + '|' + k; /* 매장마다 따로 · 재고·이름 바뀜이 오면 다시 */
   if (!(k in RC)) RC[k] = f();
   return RC[k];
 }
@@ -576,7 +576,7 @@ function agg(f, t, only) {
         T.gross += grossOf(p);
         addMap(T.hours, p.hours || {});
         addMap(T.cats, p.cats || {});
-        addMap(T.prods, p.prods || {});
+        addMap(T.prods, fixProds(p.prods || {})); /* 옛 이름 매출은 지금 이름으로 (stock.js nameMap) */
         addMap(T.discT, p.discT || {});
         ['n', 'q', 'v'].forEach((k) => (T.internal[k] += (p.internal || {})[k] || 0));
         (p.size || []).forEach((v, i) => (T.size[i] += v));

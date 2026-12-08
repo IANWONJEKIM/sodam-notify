@@ -7966,3 +7966,42 @@ button.pptrow:hover,
 .ov.popm .sheet .row {
   padding: 0 4px;
 }
+
+/* 🔗 상품 이름 연결 (관리 → 데이터 연동 · pname.js) — 한 줄: 옛 이름 · 수량 → 지금 이름 [잇기] */
+.pnlist {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.pnrow {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.pnrow .pnold {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pnrow .pnto {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pnrow .pnto select {
+  max-width: 100%;
+}
+.pnrow .btn {
+  margin-left: auto;
+  min-height: 36px;
+}
+@media (max-width: 640px) {
+  .pnrow .btn {
+    min-height: 44px;
+    min-width: 56px;
+  }
+}

@@ -198,6 +198,30 @@ const normName = (s) =>
   String(s || '')
     .replace(/\s+/g, '')
     .toLowerCase();
+/* 상품 이름 바뀜 기록 (원제님 2026-12-08): 매출은 상품 '이름'으로만 남아서(토스 주문엔 상품 ID가 없음)
+   포스에서 이름을 고치면 예전 매출이 다른 상품으로 갈라져요 → 재고를 만들 때마다 상품 ID별 이름을 지난번과 비교해
+   바뀐 옛 이름을 al{옛 이름: 상품 ID} 에 남겨요 (화면이 옛 이름 매출을 지금 이름으로 합쳐요)
+   rows = normStock 줄([id, 이름, …]) · prev = 지난 inv/names {last{id:이름}, al} · 띄어쓰기·대소문자만 다르면 안 남겨요
+   지금 어떤 상품 이름과 같은 옛 이름은 지워요 (그 이름은 지금 그 상품 것) */
+export function nameLog(prev, rows) {
+  const last = Object.assign({}, (prev && prev.last) || {}),
+    al = Object.assign({}, (prev && prev.al) || {}),
+    cur = {};
+  (rows || []).forEach((r) => {
+    const id = String((r && r[0]) || '').trim(),
+      n = String((r && r[1]) || '').trim();
+    if (!n) return;
+    cur[normName(n)] = 1;
+    if (!id) return;
+    const o = last[id];
+    if (o && normName(o) !== normName(n)) al[o] = id;
+    last[id] = n;
+  });
+  Object.keys(al).forEach((o) => {
+    if (cur[normName(o)]) delete al[o];
+  });
+  return { last, al };
+}
 export function normStock(stock, pdb, seller) {
   const sc = stock.cols,
     S = {
