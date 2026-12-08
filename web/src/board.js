@@ -13,7 +13,7 @@ import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { invItems, invVer, fixProds, startStock } from './stock.js';
+import { invItems, invVer, fixProds, nameBrand, startStock } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
 
 var B = {
@@ -1975,7 +1975,8 @@ function salesHTML(P) {
 /* 상품·카테고리 */
 function brandMap() {
   return cache('BM|' + (invItems() || []).length, function () {
-    var M = {};
+    /* 재고 목록에 없는 이름(삭제·판매 종료 상품)은 상품 DB 시트를 이름으로 한 번 더 (원제님 2026-12-08) */
+    var M = Object.assign({}, nameBrand());
     (invItems() || []).forEach((it) => it.br && (M[it.nn || nn(it.n)] = it.br));
     return M;
   });

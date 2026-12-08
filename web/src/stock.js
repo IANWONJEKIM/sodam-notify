@@ -91,6 +91,13 @@ function startStock() {
   K.f = K.f || 'all';
   K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
   CU.push(
+    dref('inv/brands').onSnapshot(function (d) {
+      var x = d.data() || {};
+      K.brands = { m: x.m || {}, h: x.h || '' };
+      soon();
+    }, noop),
+  );
+  CU.push(
     dref('inv/names').onSnapshot(function (d) {
       var x = d.data() || {};
       K.names = { al: x.al || {}, v: x.v || '' };
@@ -805,7 +812,7 @@ function invVer() {
   return (
     ((K.meta && (K.meta.hash || K.meta.at || K.meta.upd)) || '') +
     '|' +
-    ((K.items || []).length + (K.names ? '.' + K.names.v : ''))
+    ((K.items || []).length + (K.names ? '.' + K.names.v : '') + (K.brands ? '.' + K.brands.h : ''))
   );
 }
 /* 상품 이름 바뀜 (서버 inv/names.al {옛 이름: 상품 ID}, 원제님 2026-12-08)
@@ -834,6 +841,10 @@ function nameMap() {
   });
   NM = { v: v, m: m, rev: rev };
   return m;
+}
+/* 상품 이름(nn) → 브랜드: 재고 목록에 없는 매출 이름용 (서버 inv/brands = 상품 DB 제조사 · 셀러관리 브랜드명) */
+function nameBrand() {
+  return (K.brands && K.brands.m) || {};
 }
 /* 이름 바뀜 기록 그대로 {옛 이름: 상품 ID} (관리 화면 상품 이름 연결) */
 function namesAl() {
@@ -874,4 +885,5 @@ export {
   curName,
   fixProds,
   namesAl,
+  nameBrand,
 };

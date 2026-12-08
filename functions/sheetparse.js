@@ -224,6 +224,30 @@ export function nameLog(prev, rows) {
   });
   return { last, al };
 }
+/* 상품 이름 → 브랜드 (원제님 2026-12-08): 재고 목록(포스)에서 빠진 상품(삭제·판매 종료)도 BOARD 가 브랜드를 붙이게
+   상품 DB 시트 '상품이름 → 제조사' + 없으면 셀러관리 '상품명 → 브랜드명' · 열쇠 = normName(이름) (화면 nn 과 같음) */
+export function nameBrands(pdb, seller) {
+  const m = {};
+  if (seller) {
+    const vb = colIdx(seller.cols, ['브랜드명']),
+      vp = colIdx(seller.cols, ['상품명']);
+    if (vb >= 0 && vp >= 0)
+      seller.rows.forEach((r) => {
+        const b = String(r[vb] || '').trim();
+        if (r[vp] && b) m[normName(r[vp])] = b;
+      });
+  }
+  if (pdb) {
+    const pm = colIdx(pdb.cols, ['제조사']),
+      pn = colIdx(pdb.cols, ['상품이름']);
+    if (pm >= 0 && pn >= 0)
+      pdb.rows.forEach((r) => {
+        const b = String(r[pm] || '').trim();
+        if (r[pn] && b) m[normName(r[pn])] = b; /* 상품 DB 제조사가 먼저 (재고 목록 브랜드와 같은 기준) */
+      });
+  }
+  return m;
+}
 export function normStock(stock, pdb, seller) {
   const sc = stock.cols,
     S = {

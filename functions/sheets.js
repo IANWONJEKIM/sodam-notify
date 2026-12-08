@@ -6,12 +6,13 @@
    - tables/{key}      {cols, n, chunks, at, hash, title, tab} · 직원 읽기
      tables/{key}/rows/{i} {j: JSON(1,000줄)}
    - inv/names {last{상품ID:이름}, al{옛 이름:상품ID}, h, v}: 이름 바뀜 기록 (sheetparse.nameLog · 화면이 옛 이름 매출을 지금 이름으로 합쳐요)
+   - inv/brands {m{normName(이름): 브랜드}, h}: 상품 DB 제조사(+셀러관리 브랜드명)를 이름으로 · 재고 목록에서 빠진 상품도 BOARD 브랜드 붙이기
    - inv/meta {cols, n, chunks, hash, upd(시트 갱신 시각), src, at, pull} + inv/meta/rows/{i} {j}: 재고를 정해진 모양으로 (STOCK 화면은 이것만 읽어요)
    - sales/{YYYY-MM-DD} 하루 매출 요약 (sheetparse.parseSales) · tables/sales {at, last, days, h{날짜:지문}} */
 import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, INV_COLS } from './sheetparse.js';
+import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, nameBrands, INV_COLS } from './sheetparse.js';
 import { pluginTable } from './stockrules.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
@@ -246,6 +247,11 @@ export async function buildInv() {
     nh = hashOf(nNew);
   if (nOld.h !== nh)
     b.set(nref, { last: nNew.last, al: nNew.al, h: nh, v: hashOf(nNew.al), at: FieldValue.serverTimestamp() });
+  /* 상품 이름 → 브랜드 (재고 목록에 없는 매출 이름용 · sheetparse.nameBrands) · 바뀐 때만 */
+  const bref = dref('inv/brands'),
+    bm = nameBrands(pdb, sel),
+    bh = hashOf(bm);
+  if (((await bref.get()).data() || {}).h !== bh) b.set(bref, { m: bm, h: bh, at: FieldValue.serverTimestamp() });
   if (old.hash !== h) {
     chunks.forEach((c, i) => b.set(dref('inv/meta/rows/' + i), { j: JSON.stringify(c) }));
     for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(dref('inv/meta/rows/' + i));
