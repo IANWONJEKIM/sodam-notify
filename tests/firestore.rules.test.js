@@ -798,6 +798,11 @@ describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
     await assertFails(deleteDoc(doc(as(P.b), 'offreq', 'o1')));
     await assertSucceeds(deleteDoc(doc(as(P.a), 'offreq', 'o1')));
   });
+  it('반차 신청: 종류는 am·pm 만', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h1'), off(P.a, { kind: 'am' })));
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h2'), off(P.a, { kind: 'pm' })));
+    await assertFails(setDoc(doc(as(P.a), 'offreq', 'h3'), off(P.a, { kind: 'night' })));
+  });
   it('내 일정·할 일은 본인만 (관리자도 못 봐요)', async () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'cal', 'e1'), { title: '병원' }));
     await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'todo', 't1'), { title: '발주 확인' }));

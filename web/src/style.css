@@ -7555,3 +7555,16 @@ html.rzing iframe {
 .pjt .bdpage > .robar {
   display: none;
 }
+
+/* 반차 (원제님 2026-12-08): 날짜 상세 근무 이름 옆 작은 표시 · 휴무 신청 종류 고르기 */
+.pn .half {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text);
+  margin-left: 2px;
+}
+.offbar .offkind {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+}

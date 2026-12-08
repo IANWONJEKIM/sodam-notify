@@ -697,6 +697,13 @@ async function adminUids() {
   if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
   return Object.keys(await usersByEmail(emails));
 }
+/* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
+function halfOff(o) {
+  return o && (o.kind === 'am' || o.kind === 'pm');
+}
+function offKind(o) {
+  return o.kind === 'am' ? ' · 오전 반차' : o.kind === 'pm' ? ' · 오후 반차' : '';
+}
 function offDay(k) {
   const p = String(k || '').split('-');
   const d = new Date(+p[0], +p[1] - 1, +p[2]);
@@ -728,7 +735,7 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
   const n = await sendTo(
     to,
     '🗓 휴무 신청',
-    (o.name || '') + ' · ' + offDay(o.date) + (o.memo ? ' · ' + o.memo : ''),
+    (o.name || '') + ' · ' + offDay(o.date) + offKind(o) + (o.memo ? ' · ' + o.memo : ''),
     APP,
     'off_' + ev.params.id,
   );
@@ -755,7 +762,7 @@ export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
   const n = await sendTo(
     [b.by],
     b.st === 'ok' ? '✅ 휴무가 승인됐어요' : '휴무 신청이 반려됐어요',
-    offDay(b.date) + (b.decMemo ? ' · ' + b.decMemo : ''),
+    offDay(b.date) + offKind(b) + (b.decMemo ? ' · ' + b.decMemo : ''),
     APP,
     'offd_' + ev.params.id,
   );
@@ -1066,7 +1073,7 @@ export const roster = onRequest({ maxInstances: 3, timeoutSeconds: 30 }, async (
   for (let i = -2; i <= 3; i++) sh[ym(i)] = (await db.doc(dataPath('shifts/' + ym(i))).get()).data() || {};
   const offs = (await db.collection(dataPath('offreq')).where('st', '==', 'ok').get()).docs
     .map((d) => d.data())
-    .filter((o) => o.date >= from && o.date <= to)
+    .filter((o) => o.date >= from && o.date <= to && !halfOff(o))
     .map((o) => ({ crew: o.crew, date: o.date }));
   const bc = (await db.doc(dataPath('board/cfg')).get()).data() || {};
   const body = rosterHtml({
@@ -1118,7 +1125,7 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
   }
   const offs = (await db.collection(dataPath('offreq')).where('email', '==', email).get()).docs
     .map((d) => d.data())
-    .filter((o) => o.st === 'ok' && o.date >= from && o.date <= to)
+    .filter((o) => o.st === 'ok' && o.date >= from && o.date <= to && !halfOff(o))
     .map((o) => o.date);
   const mine = (await db.collection('users/' + f.uid + '/cal').get()).docs
     .map((d) => Object.assign({ id: d.id }, d.data()))
