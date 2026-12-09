@@ -1,6 +1,8 @@
 /* 🗗 채널·DM 새 창으로 열기 (원제님 2026-12-03, PC 전용) — 카카오톡 대화창처럼 대화만 있는 작은 창.
    주소 /app/?pop=c_{채널id} · ?pop=d_{dm id}. 같은 대화는 같은 창을 다시 써요(창 이름).
    로그인·PIN 은 연 창의 것을 그대로 (같은 기기 저장소 · sessionStorage 는 새 창에 복사돼요) */
+import { APP_NAME } from './firebase.js';
+
 var POP = (function () {
   try {
     var m = /^(c|d)_(.+)$/.exec(new URLSearchParams(location.search).get('pop') || '');
@@ -14,12 +16,13 @@ if (POP) document.documentElement.classList.add('popwin');
 function popOut(key) {
   var m = /^(c|d)_(.+)$/.exec(key || '');
   if (!m) return;
-  var url = location.origin + location.pathname + '?pop=' + encodeURIComponent(key),
+  var url =
+      location.origin + location.pathname + '?pop=' + encodeURIComponent(key) + '&app=' + encodeURIComponent(APP_NAME),
     w = Math.min(520, screen.availWidth - 40),
     h = Math.min(820, screen.availHeight - 40),
     x = window.open(
       url,
-      'sodam_' + key.replace(/[^\w]/g, '_'),
+      'sodam_' + (APP_NAME + '_' + key).replace(/[^\w]/g, '_'),
       'popup=yes,width=' + w + ',height=' + h + ',left=' + (screen.availWidth - w - 30) + ',top=40',
     );
   if (x) x.focus();

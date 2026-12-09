@@ -11,7 +11,9 @@ var CFG = EMU ? { ...SODAM_CFG.firebase, projectId: 'demo-sodam' } : SODAM_CFG.f
 /* 계정 바꾸기(accounts.js): 계정마다 앱 이름(칸)을 따로 써서 로그인이 따로 저장돼요 · 지금 쓰는 칸 = localStorage sodam_app */
 export var APP_NAME = '[DEFAULT]';
 try {
-  APP_NAME = localStorage.getItem('sodam_app') || '[DEFAULT]';
+  /* 새 창(?pop=…&app=칸)은 연 창의 계정 칸 그대로 (원제님 2026-12-09: 탭마다 다른 계정일 때 마지막에 바꾼 계정으로 열려서 직원 대화가 안 열렸음) */
+  var sp = new URLSearchParams(location.search);
+  APP_NAME = (sp.get('pop') && sp.get('app')) || localStorage.getItem('sodam_app') || '[DEFAULT]';
 } catch {}
 export var app = APP_NAME === '[DEFAULT]' ? firebase.initializeApp(CFG) : firebase.initializeApp(CFG, APP_NAME);
 export var auth = app.auth(),

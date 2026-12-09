@@ -98,7 +98,7 @@ function rows() {
     .filter(function (x) {
       var d = x.date || '';
       if (d < r[0] || d > r[1]) return false;
-      var t = ((x.br || '') + ' ' + (x.n || '')).toLowerCase();
+      var t = ((x.br || '') + ' ' + (x.n || '') + ' ' + (x.to || '')).toLowerCase();
       return ws.every((w) => t.indexOf(w) >= 0);
     })
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
@@ -155,19 +155,10 @@ function listHTML() {
       '" aria-label="시작 날짜"><span class="muted">~</span><input class="inp" type="date" id="mv-ct" value="' +
       esc(M.ct) +
       '" aria-label="끝 날짜"></div>';
-  h += '<input class="inp mvq" id="mv-q" type="search" placeholder="브랜드·상품명 검색" value="' + esc(M.q) + '">';
+  h +=
+    '<input class="inp mvq" id="mv-q" type="search" placeholder="브랜드·상품명·목적지 검색" value="' + esc(M.q) + '">';
   if (!M.list) return h + '<p class="muted stempty">불러오는 중…</p>';
   var L = rows();
-  h +=
-    '<div class="stkpi rsum"><div><span>건수</span><b>' +
-    L.length +
-    '건</b></div><div><span>이동 수량</span><b>' +
-    L.reduce((a, r) => a + n0(r.q), 0).toLocaleString() +
-    '개</b></div><div><span>샘플</span><b>' +
-    L.filter((r) => r.smp)
-      .reduce((a, r) => a + n0(r.q), 0)
-      .toLocaleString() +
-    '개</b></div></div>';
   if (!L.length)
     return (
       h +
