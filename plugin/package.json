@@ -1,7 +1,7 @@
 {
   "name": "sodam-app-store-stock",
   "private": true,
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "소담상회 포스 → 소담 앱 재고 보내기 (토스 POS 웹 워커 플러그인)",
   "main": "src/index.ts",
   "scripts": {

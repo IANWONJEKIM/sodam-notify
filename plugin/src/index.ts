@@ -5,10 +5,10 @@
    - 연결 열쇠: 손으로 넣지 않아요(원제님 2026-12-05). 기기마다 처음 켜질 때 스스로 만들어 포스 안(secureStore)에 둠
      → 서버엔 '연결 요청'(202) → 소담 앱 관리자 → 데이터 연동 → 포스 플러그인 재고에서 승인 · 코드엔 열쇠 없음 */
 import { posPluginSdk, PosPluginSdkRateLimitError } from '@tossplace/pos-plugin-sdk';
-import { toItems, sig } from './items';
+import { toItems, sig, shapeOf } from './items';
 
 const URL_ = 'https://asia-northeast3-sodam-notify.cloudfunctions.net/stockPush';
-const VER = '1.0.7';
+const VER = '1.0.8';
 const RETRY = 60 * 1000; /* 승인 기다리는 동안 1분마다 다시 */
 const GAP = 45 * 1000; /* 보내기 사이 최소 간격 */
 const WAIT = 30 * 1000; /* 이벤트 모으는 시간 */
@@ -69,6 +69,23 @@ async function diag(ev: string, e?: unknown) {
     pop('error', 'net', '서버에 닿지 못했어요: ' + errText(x).slice(0, 80));
   }
 }
+/* 상품 칸 살펴보기를 켜질 때 한 번 서버에 (포스 소식 'shape' · 화면 알림 없음 · 재고는 안 보냄) */
+let shapeSent = false;
+async function sendShape(list: unknown[]) {
+  try {
+    await posPluginSdk.http.post(
+      URL_,
+      { mid, v: VER, at: Date.now(), diag: { ev: 'shape', err: shapeOf(list) } },
+      [
+        ['content-type', 'application/json'],
+        ['x-sodam-key', key],
+      ],
+      { timeoutMs: 15000 },
+    );
+  } catch (x) {
+    log('상품 칸 소식을 보내지 못했어요', x);
+  }
+}
 function newKey() {
   const a = new Uint8Array(32);
   crypto.getRandomValues(a);
@@ -112,6 +129,10 @@ async function push(force: boolean) {
       log('상품 목록을 읽지 못했어요', e);
       diag('catalog', e);
       return;
+    }
+    if (!shapeSent) {
+      shapeSent = true;
+      sendShape(list);
     }
     const items = toItems(list);
     const s = sig(items);
