@@ -58,16 +58,6 @@ function diagHTML(g) {
       esc(g.mid) +
       (g.mid === '645347' ? ' · 소담이츠' : '') +
       ') — 소담상회 포스에 플러그인을 깔아 주세요</div>';
-  /* 1.0.8: 상품 칸 살펴보기(오류 아님, 원제님 2026-12-09) */
-  if (g.errEv === 'shape')
-    return (
-      h +
-      '<div class="small muted" style="word-break:break-all">🔍 ' +
-      esc(when(g.errAt)) +
-      ' 포스 상품 칸: ' +
-      esc(g.err) +
-      '</div>'
-    );
   if (g.err && (!g.startAt || g.errAt >= g.startAt))
     h +=
       '<div class="small bad">⚠ ' +

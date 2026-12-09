@@ -170,44 +170,11 @@ describe('포스 연결 요청', () => {
 describe('포스 소식', () => {
   it('소담상회만 · 모양 확인', async () => {
     const { diagOf } = await import('../functions/stockrules.js');
-    expect(diagOf({ mid: '668938', v: '1.0.2', diag: { ev: 'start' } })).toEqual({
-      ev: 'start',
-      err: '',
-      v: '1.0.2',
-      mid: '668938',
-    });
+    expect(diagOf({ mid: '668938', v: '1.0.2', diag: { ev: 'start' } })).toEqual({ ev: 'start', err: '', v: '1.0.2', mid: '668938' });
     expect(diagOf({ mid: '668938', diag: { ev: 'catalog', err: 'x'.repeat(900) } }).err).toHaveLength(500);
     expect(diagOf({ mid: '645347', diag: { ev: 'start' } }).mid).toBe('645347');
     expect(diagOf({ mid: 'x', diag: { ev: 'start' } })).toBeNull();
     expect(diagOf({ mid: '668938', diag: { ev: 'bad ev!' } })).toBeNull();
     expect(diagOf({ mid: '668938' })).toBeNull();
-  });
-});
-
-describe('플러그인 1.0.8 상품 칸 살펴보기', () => {
-  it('아는 칸은 빼고, 모르는 칸은 채워진 수와 값 예시를 500자 안으로', async () => {
-    const { shapeOf } = await import('../plugin/src/items.ts');
-    const s = shapeOf([
-      {
-        id: 1,
-        title: '머그',
-        state: 'ON_SALE',
-        code: 'A1',
-        category: { id: 3, title: '컵' },
-        labels: [],
-        provenance: { displayProvenance: '국산' },
-        maker: '소담',
-        price: { priceValue: 1000 },
-      },
-      { id: 2, title: '컵', state: 'ON_SALE', code: '', category: { title: '컵' }, maker: '', price: {} },
-    ]);
-    expect(s.startsWith('n2 | ')).toBe(true);
-    expect(s).toContain('code:1=A1');
-    expect(s).toContain('maker:1=소담');
-    expect(s).toContain('provenance.displayProvenance:1=국산');
-    expect(s).toContain('labels:0');
-    expect(s).not.toContain('title:');
-    const big = shapeOf(Array.from({ length: 50 }, (_, i) => ({ ['k' + i + 'xxxxxxxxxx']: 'v' })));
-    expect(big.length).toBeLessThanOrEqual(490);
   });
 });
