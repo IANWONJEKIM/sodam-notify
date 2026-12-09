@@ -50,8 +50,12 @@ function start() {
       soon();
     }),
   );
-  var CH = {};
+  /* 기기 저장본 → 서버 확인 순서로 두 번 와요 (서버 것이 같아도 알 수 있게) */
+  var MD = { includeMetadataChanges: true };
+  var CH = {},
+    SRV = {}; /* 서버에서 확인된 목록이 왔는지 (기기 저장본만 먼저 온 건 '다 왔음'이 아니에요) */
   function chMerge(part, s) {
+    if (!s.metadata.fromCache) SRV[part] = true;
     CH[part] = {};
     s.forEach(function (d) {
       var o = d.data();
@@ -67,7 +71,9 @@ function start() {
       .sort(function (a, b) {
         return (a.ord || 0) - (b.ord || 0) || String(a.name).localeCompare(String(b.name), 'ko');
       });
-    S.loaded.ch = true;
+    /* 직원은 공개(p)·들어간(m) 두 목록이 따로 와요 → 둘 다 서버에서 와야 '다 왔음' (원제님 2026-12-09: 공개 목록이나
+       기기 저장본이 먼저 오면 새 창·알림 링크의 비공개 채널을 '볼 수 없어요'로 잘못 판단했어요) */
+    S.loaded.ch = isAdmin() ? !!SRV.a : !!(SRV.p && SRV.m);
     if (isAdmin()) {
       var fix = S.channels.filter(function (c) {
         return c.priv === undefined;
@@ -108,7 +114,7 @@ function start() {
     }
     autoJoin();
     if (S.pendJump) jump(S.pendJump);
-    if (!S.view && !narrow()) {
+    if (!S.view && !narrow() && !S.pendJump) {
       var f0 = S.channels.filter(function (c) {
         return joined(c) && c.kind !== 'proj';
       })[0];
@@ -119,6 +125,7 @@ function start() {
   if (isAdmin())
     UN.push(
       db.collection('channels').onSnapshot(
+        MD,
         function (s) {
           chMerge('a', s);
         },
@@ -133,6 +140,7 @@ function start() {
         .collection('channels')
         .where('priv', '==', false)
         .onSnapshot(
+          MD,
           function (s) {
             chMerge('p', s);
           },
@@ -146,6 +154,7 @@ function start() {
         .collection('channels')
         .where('mem', 'array-contains', S.email)
         .onSnapshot(
+          MD,
           function (s) {
             chMerge('m', s);
           },
@@ -160,6 +169,7 @@ function start() {
       .collection('dms')
       .where('m', 'array-contains', S.u.uid)
       .onSnapshot(
+        MD,
         function (s) {
           S.dms = s.docs
             .map(function (d) {
@@ -170,7 +180,7 @@ function start() {
             .sort(function (a, b) {
               return ms(b.lastAt) - ms(a.lastAt);
             });
-          S.loaded.dm = true;
+          if (!s.metadata.fromCache) S.loaded.dm = true;
           if (S.pendJump) jump(S.pendJump);
           soon();
         },
