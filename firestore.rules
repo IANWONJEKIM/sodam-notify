@@ -116,6 +116,15 @@ service cloud.firestore {
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;
       allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
     }
+    // 재고 이동(원제님 2026-12-09, OPS 이동/로스): 직원 누구나 기록·고치기(기록한 사람 칸은 그대로), 지우기는 기록한 사람·발주 담당
+    match /mv/{id} {
+      allow read: if isStaff();
+      allow update: if isStaff() && request.resource.data.get('by', null) == resource.data.get('by', null);
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid
+        && request.resource.data.q is int && request.resource.data.q > 0
+        && request.resource.data.n is string && request.resource.data.n.size() <= 120;
+      allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
+    }
     // VMD: DP 기록(직원 누구나 기록·고치기, 지우기는 기록한 사람·관리자) · 설정(구역 목록·VMD 제외·규칙 숫자, 관리자만)
     match /dplog/{id} {
       allow read: if isStaff();

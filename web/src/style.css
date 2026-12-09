@@ -8005,3 +8005,97 @@ button.pptrow:hover,
     min-width: 56px;
   }
 }
+
+/* 🔀 OPS 이동/로스 · 재고 이동 (move.js) */
+.mvpre {
+  margin-top: 4px;
+}
+.mvcus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+.mvcus .inp {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mvq {
+  width: 100%;
+  margin: 6px 0;
+}
+.mvlist {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mvrow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mvrow:first-child {
+  border-top: 0;
+}
+.mvrow:hover {
+  background: var(--soft);
+}
+.mvt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mvt > b:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mvt small {
+  white-space: nowrap;
+}
+.mvqn {
+  white-space: nowrap;
+}
+.mvln {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 72px auto auto;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.mvsmp {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ink);
+  min-height: 44px;
+}
+@media (max-width: 899px) {
+  .mvln {
+    grid-template-columns: minmax(0, 1fr) 64px auto auto;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .mvln > [data-k='br'] {
+    grid-column: 1 / -1;
+  }
+  .mvrm,
+  .mvln .inp {
+    min-height: 44px;
+  }
+}

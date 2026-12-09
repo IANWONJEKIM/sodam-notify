@@ -668,6 +668,31 @@ describe('STOCK 입고', () => {
     await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd2'), { poId: 'p1', st: 'done' }));
     await assertFails(deleteDoc(doc(as(P.b), 'dpreq', 'd2')));
   });
+  it('재고 이동은 직원 누구나 기록·고치기, 기록한 사람은 못 바꾸고, 지우기는 기록한 사람·담당', async () => {
+    const mv = (p, x = {}) => ({
+      date: '2026-12-09',
+      n: '머그컵',
+      br: '소담',
+      q: 3,
+      smp: false,
+      from: '창고',
+      to: '소담상회',
+      by: p.uid,
+      at: 1,
+      ...x,
+    });
+    await assertSucceeds(setDoc(doc(as(P.a), 'mv', 'm1'), mv(P.a)));
+    await assertFails(setDoc(doc(as(P.a), 'mv', 'm2'), mv(P.b)));
+    await assertFails(setDoc(doc(as(P.a), 'mv', 'm3'), mv(P.a, { q: 0 })));
+    await assertFails(setDoc(doc(as(P.stranger), 'mv', 'm4'), mv(P.stranger)));
+    await assertSucceeds(getDoc(doc(as(P.b), 'mv', 'm1')));
+    await assertSucceeds(updateDoc(doc(as(P.b), 'mv', 'm1'), { q: 5, ub: P.b.uid }));
+    await assertFails(updateDoc(doc(as(P.b), 'mv', 'm1'), { by: P.b.uid }));
+    await assertFails(deleteDoc(doc(as(P.b), 'mv', 'm1')));
+    await assertSucceeds(deleteDoc(doc(as(P.boss), 'mv', 'm1')));
+    await assertSucceeds(setDoc(doc(as(P.b), 'mv', 'm5'), mv(P.b)));
+    await assertSucceeds(deleteDoc(doc(as(P.b), 'mv', 'm5')));
+  });
 });
 
 describe('VMD', () => {

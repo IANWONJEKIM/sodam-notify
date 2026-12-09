@@ -175,7 +175,7 @@ function copyText(id, rid) {
 function readHash() {
   var h = location.hash || '',
     t = /^#t\/([^/]+)\/([^/]+)$/.exec(h); /* 업무 댓글 알림: #t/프로젝트/업무 */
-  var st = /^#stock(?:\/(order|rcv))?$/.exec(h); /* STOCK 알림: #stock/order · #stock/rcv */
+  var st = /^#stock(?:\/(order|rcv|mv))?$/.exec(h); /* STOCK 알림: #stock/order · #stock/rcv · #stock/mv */
   if (st) return { k: 'tool', tab: 'stock', sub: st[1] || '' };
   if (h === '#people') return { k: 'tool', tab: 'people' }; /* OKR 체크인 알림 → BOARD → OKR */
   if (t) return { k: 'c', id: t[1], task: t[2] };

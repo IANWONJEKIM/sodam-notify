@@ -12,6 +12,7 @@ import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
+import { moveHTML, moveActs, startMove, moveGo } from './move.js';
 import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
@@ -124,6 +125,7 @@ function startStock() {
   loadSales();
   startOrder(UN, soon);
   startRcv(UN);
+  startMove(UN);
 }
 function soon() {
   /* BOARD·VMD 도 재고·이름 바뀜을 써요 */
@@ -321,6 +323,14 @@ function stockHTML() {
       back +
       '<h2>입고·검수</h2></div><div class="stwrap"><div class="stmain ord">' +
       rcvHTML() +
+      '</div></div>'
+    );
+  if (K.sub === 'mv')
+    return (
+      '<div class="top">' +
+      back +
+      '<h2>이동/로스</h2></div><div class="stwrap"><div class="stmain ord">' +
+      moveHTML() +
       '</div></div>'
     );
   if (K.sub === 'order')
@@ -627,6 +637,7 @@ function saveX(key, patch) {
 function stockActs(a, b, id, v) {
   if (orderActs(a, b, id, v)) return true;
   if (rcvActs(a, b, id, v)) return true;
+  if (moveActs(a, b, id, v)) return true;
   if (a === 'rcvgo') {
     K.sub = 'rcv';
     S.tpane = 'conv';
@@ -639,6 +650,7 @@ function stockActs(a, b, id, v) {
     S.tpane = 'conv';
     if (v === 'order') orderGo('req');
     if (v === 'rcv') rcvGo('chk');
+    if (v === 'mv') moveGo('mv');
     render();
     return true;
   }
@@ -754,10 +766,10 @@ document.addEventListener('change', function (ev) {
 function stockOpened() {
   if (ON) pull();
 }
-/* 왼쪽 메뉴: 상품 · 발주 · 입고/검수 (홈 목록과 같은 모양) */
+/* 왼쪽 메뉴: 상품 · 발주 · 입고/검수 · 이동/로스 · 정산 (홈 목록과 같은 모양) */
 function stockSide() {
   startStock();
-  var cur = K.sub === 'order' || K.sub === 'rcv' || K.sub === 'settle' ? K.sub : 'list',
+  var cur = SUBS.indexOf(K.sub) >= 0 ? K.sub : 'list',
     on = S.tpane !== 'list' || !narrow(),
     it = function (v, icon, name, n) {
       return (
@@ -778,6 +790,7 @@ function stockSide() {
     it('list', 'box', '상품', 0) +
     it('order', 'doc', '발주', orderBadge()) +
     it('rcv', 'check', '입고/검수', rcvBadge()) +
+    it('mv', 'fwd', '이동/로스', 0) +
     it('settle', 'doc', '정산', 0)
   );
 }
@@ -802,11 +815,13 @@ function findItem(b, n) {
 /* 링크(#stock/order)로 들어올 때 */
 function stockGo(sub) {
   S.tab = 'stock';
-  K.sub = sub === 'order' || sub === 'rcv' || sub === 'settle' ? sub : 'list';
+  K.sub = SUBS.indexOf(sub) >= 0 ? sub : 'list';
   S.tpane = 'conv';
   if (K.sub === 'order') orderGo('req');
   if (K.sub === 'rcv') rcvGo('chk');
+  if (K.sub === 'mv') moveGo('mv');
 }
+var SUBS = ['order', 'rcv', 'mv', 'settle'];
 /* 재고가 바뀌었는지 알아보는 표시 (VMD·BOARD 계산 캐시용 · 이름 바뀜 기록도 같이) */
 function invVer() {
   return (

@@ -181,7 +181,6 @@ function rcvHTML() {
       ['chk', '검수'],
       ['work', '작업'],
       ['iss', '이슈'],
-      ['loss', '로스'],
       ['done', '입고 완료'],
     ]
       .map(
@@ -200,7 +199,6 @@ function rcvHTML() {
   if (!poAll()) return h + '<p class="muted stempty">불러오는 중…</p>';
   if (R.v === 'work') return h + workHTML();
   if (R.v === 'iss') return h + issHTML();
-  if (R.v === 'loss') return h + lossHTML();
   if (R.v === 'done') return h + doneHTML();
   return h + chkHTML();
 }
@@ -1637,4 +1635,8 @@ function rcvGo(v, sel) {
   R.sel = sel || null;
   R.f = null;
 }
-export { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo };
+/* 이동/로스 메뉴의 로스 칸 (move.js · 원제님 2026-12-09: 입고/검수에서 옮김) */
+function lossView() {
+  return R.f && R.f.k === 'ls' ? formHTML() : lossHTML();
+}
+export { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo, lossView };
