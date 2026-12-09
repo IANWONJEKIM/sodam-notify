@@ -596,7 +596,8 @@ service cloud.firestore {
       allow list: if isStaff() && request.auth.uid in resource.data.m;
       allow create: if isStaff() && request.auth.uid in request.resource.data.m && (
         (request.resource.data.m.size() == 2
-          && request.resource.data.m[0] < request.resource.data.m[1]
+          // 나에게 메모 = [나, 나] (원제님 2026-12-09: 예전엔 < 라서 만들 수 없었어요)
+          && request.resource.data.m[0] <= request.resource.data.m[1]
           && did == request.resource.data.m[0] + '_' + request.resource.data.m[1])
         || (request.resource.data.get('g', false) == true
           && request.resource.data.keys().hasOnly(['m', 'g', 'at'])

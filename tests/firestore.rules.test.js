@@ -288,6 +288,14 @@ describe('DM', () => {
     await assertSucceeds(getDocs(query(collection(as(P.a), 'dms'), where('m', 'array-contains', P.a.uid))));
     await assertFails(getDocs(collection(as(P.a), 'dms')));
   });
+  it('나에게 메모(나와의 DM)를 만들고 쓰고, 남은 못 봐요', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'dms', 'uA_uA'), { m: ['uA', 'uA'] }));
+    await assertSucceeds(setDoc(doc(as(P.a), 'dms', 'uA_uA', 'msgs', 'x1'), { uid: P.a.uid, text: '메모', at: 1 }));
+    await assertSucceeds(getDocs(collection(as(P.a), 'dms', 'uA_uA', 'msgs')));
+    await assertFails(getDocs(collection(as(P.b), 'dms', 'uA_uA', 'msgs')));
+    await assertFails(setDoc(doc(as(P.b), 'dms', 'uB_uB2'), { m: ['uB', 'uB'] }));
+    await assertFails(setDoc(doc(as(P.b), 'dms', 'uA_uA2'), { m: ['uA', 'uA'] }));
+  });
   it('DM 방은 id 규칙(작은 uid_큰 uid)을 지켜야 만들어져요', async () => {
     await assertSucceeds(setDoc(doc(as(P.b), 'dms', 'uB_uC'), { m: ['uB', 'uC'] }));
     await assertFails(setDoc(doc(as(P.b), 'dms', 'uC_uB'), { m: ['uC', 'uB'] }));
