@@ -112,7 +112,8 @@ export async function pvDue() {
 export async function oldListDue() {
   const ref = dref('pos/sang');
   const m = (await ref.get()).data() || {};
-  if (!m.bf || m.oldLp === PV) return 0;
+  /* API 하루 요약을 새 판(PV)으로 다 다시 계산한 뒤에(pvDue) — 그래야 xl(0원 주문 정가)을 같이 가져와요 */
+  if (!m.bf || m.oldLp === PV || m.pv !== PV) return 0;
   const s = await db().collection(dataPath('sales')).where('old', '==', true).get();
   const todo = s.docs.filter((d) => d.data().pv !== PV);
   if (!todo.length) {
@@ -132,7 +133,9 @@ export async function oldListDue() {
   for (const doc of todo) {
     const api = (await dref('pos/sang/days/' + doc.id).get()).data() || {};
     const r = fillList(doc.data().prods || {}, api.prods || {}, price);
-    await doc.ref.update({ prods: r.prods, pv: PV, lpSrc: r.n });
+    const up = { prods: r.prods, pv: PV, lpSrc: r.n };
+    if (api.xl != null) up.xl = api.xl; /* 0원·판매 아닌 주문의 정가 (그날 API 그대로) */
+    await doc.ref.update(up);
     Object.keys(tot).forEach((k) => (tot[k] += r.n[k]));
   }
   logger.info('예전 날 판매가 채움', { days: todo.length, ...tot });

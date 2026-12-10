@@ -2180,6 +2180,27 @@ function catRows(T) {
   });
   return C;
 }
+/* 상품 판매가 합계 = 할인 포함 매출 + 0원·전액 할인 주문의 정가 (검산 · 원제님 2026-12-10) */
+function totS(T) {
+  return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][3] || 0), 0);
+}
+function sumLine(T) {
+  var s = Math.round(totS(T)),
+    x = s - Math.round(T.gross);
+  return (
+    '<p class="small muted">판매가 합계 ' +
+    won(s) +
+    '원 = 할인 포함 매출 ' +
+    won(T.gross) +
+    '원' +
+    (x > 0
+      ? ' + 0원·전액 할인 주문 등의 정가 ' + won(x) + '원'
+      : x < 0
+        ? ' · 설명 안 되는 차이 −' + won(-x) + '원 (BOARD 검산에서 날짜별로 확인)'
+        : '') +
+    '</p>'
+  );
+}
 function totQ(T) {
   return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][1] || 0), 0);
 }
@@ -2285,7 +2306,8 @@ function prodHTML(P) {
           delta(x.q, x.pq, 1) +
           '</span></div>',
       ).join('') +
-      '</div>',
+      '</div>' +
+      (STO === 'sang' ? sumLine(T) : ''),
     sortSel('b-prs', B.prs),
   );
   var BM = brandMap(),
@@ -3230,6 +3252,14 @@ function xlsBook(EX, P, opt) {
       { k: '총 매출', v: T.sales, d: dl(T.sales, U.sales) },
       { k: '할인 포함 매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 전 금액 (매출 + 할인액)' },
       {
+        k: '상품 판매가 합계',
+        v: Math.round(totS(T)),
+        s:
+          totS(T) - T.gross >= 0
+            ? '할인 포함 + 0원 주문 정가 ' + won(Math.round(totS(T) - T.gross))
+            : '할인 포함보다 ' + won(Math.round(T.gross - totS(T))) + ' 적음 · 검산 확인',
+      },
+      {
         k: '총 수익 (매출의 ' + Math.round(REV_RATE * 100) + '%)',
         v: Math.floor(T.sales * REV_RATE),
         s: '소담상회 매출 기준',
@@ -3245,7 +3275,7 @@ function xlsBook(EX, P, opt) {
       },
     ]);
     var dd = T.days.filter((d) => POS[d]);
-    sec(ws, '일별 매출', '구매 건수 · 객단가');
+    sec(ws, '일별 매출', '구매 건수 · 객단가 · 판매 수량은 상품 시트와 같은 기준(전액 할인 포함)');
     table(
       ws,
       [
@@ -3268,7 +3298,8 @@ function xlsBook(EX, P, opt) {
           grossOf(p),
           p.orders,
           p.orders ? Math.round(p.sales / p.orders) : 0,
-          p.qty,
+          /* 상품 시트와 같은 수량 (0원·전액 할인 주문 포함 · 원제님 2026-12-10 검산) */
+          Object.values(p.prods || {}).reduce((a, x) => a + (+x[1] || 0), 0),
         ];
       }),
     );
