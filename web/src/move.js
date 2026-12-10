@@ -4,7 +4,7 @@
      한 양식에 상품 여러 줄 → 상품마다 한 건씩 저장. 재고 숫자는 바꾸지 않아요(기록만).
    - 로스: 예전 입고/검수 안 로스 그대로 (rcv.js lossView · 기록 loss/{id}) */
 import { S } from './state.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, today, md, dk } from './util.js';
 import { dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './ui/render.js';
@@ -16,7 +16,6 @@ import { lossView, rcvGo } from './rcv.js';
 var M = { v: 'mv', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
 var ON = false,
   CU = [];
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var PLACES = ['소담상회', '소담이츠', '창고'];
 var PRES = [
   ['m', '이번 달'],
@@ -26,20 +25,6 @@ var PRES = [
   ['cus', '기간 선택'],
 ];
 
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function ymd(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function today() {
-  return ymd(new Date());
-}
-function md(k) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(k || '')) return '';
-  var d = new Date(k + 'T00:00:00');
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
 function n0(v) {
   var x = Math.round(+v);
   return isFinite(x) ? x : 0;
@@ -82,9 +67,9 @@ function range() {
   var t = new Date(),
     y = t.getFullYear(),
     m = t.getMonth();
-  if (M.pre === 'm') return [ymd(new Date(y, m, 1)), today()];
-  if (M.pre === 'pm') return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
-  if (M.pre === '7') return [ymd(new Date(y, m, t.getDate() - 6)), today()];
+  if (M.pre === 'm') return [dk(new Date(y, m, 1)), today()];
+  if (M.pre === 'pm') return [dk(new Date(y, m - 1, 1)), dk(new Date(y, m, 0))];
+  if (M.pre === '7') return [dk(new Date(y, m, t.getDate() - 6)), today()];
   if (M.pre === 'cus') return [M.cf || '0000-00-00', M.ct || '9999-99-99'];
   return ['0000-00-00', '9999-99-99'];
 }

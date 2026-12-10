@@ -10,7 +10,7 @@
    - 알림: 내 일정·할 일은 리마인더(users/{uid}/rem/ev_·td_)로 · 휴무 신청·결과는 서버가 */
 import { db, firebase, FV, fns } from './firebase.js';
 import { renderOverlay } from './ui/overlay.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
 import { S, UN, isAdmin, narrow, chan, joined } from './state.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
@@ -20,7 +20,6 @@ import { jump, findMsg } from './msgact.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 import { fixedOn, onDayOf, dayIds, rkOf, byRank } from '../../functions/calrules.js';
 
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var HOL = {
   '2026-01-01': '신정',
   '2026-02-16': '설날',
@@ -85,28 +84,6 @@ var ALARMS = [
 ];
 
 /* ── 날짜 ── */
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function pk(k) {
-  var p = k.split('-');
-  return new Date(+p[0], +p[1] - 1, +p[2]);
-}
-function add(k, n) {
-  var d = pk(k);
-  d.setDate(d.getDate() + n);
-  return dk(d);
-}
-function today() {
-  return dk(new Date());
-}
-function md(k) {
-  var d = pk(k);
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
 function longDay(k) {
   var d = pk(k);
   return d.getMonth() + 1 + '월 ' + d.getDate() + '일 (' + WD[d.getDay()] + ')';
@@ -442,7 +419,7 @@ function myDaysIn(ym) {
   var me = myCrew();
   if (!me) return 0;
   var n = 0;
-  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = add(k, 1))
+  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = addD(k, 1))
     if (
       workers(k).some(function (x) {
         return x.id === me.id;
@@ -625,14 +602,14 @@ function cellBits(k, V) {
 /* 달력 칸 공통: fn(k) → {cls, act, v, body, dis} */
 function gridHTML(fn) {
   var first = pk(C.ym + '-01'),
-    start = add(C.ym + '-01', -first.getDay()),
+    start = addD(C.ym + '-01', -first.getDay()),
     t = today(),
     h = '<div class="mgrid">';
   WD.forEach(function (w, i) {
     h += '<div class="mwd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + w + '</div>';
   });
   for (var i = 0; i < 42; i++) {
-    var k = add(start, i),
+    var k = addD(start, i),
       d = pk(k),
       out = k.slice(0, 7) !== C.ym;
     if (i >= 35 && out && d.getDay() === 0) break;
@@ -789,7 +766,7 @@ function adminHTML() {
 /* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고) — 근무 배치에서 사람을 고르면 보여요 (원제님 2026-12-04) */
 function crewDaysIn(id, ym) {
   var n = 0;
-  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = add(k, 1))
+  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = addD(k, 1))
     if (
       workers(k).some(function (x) {
         return x.id === id;
@@ -1551,7 +1528,7 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'bday') {
-    C.bDay = add(C.bDay || today(), +v);
+    C.bDay = addD(C.bDay || today(), +v);
     C.ym = C.bDay.slice(0, 7);
     render();
     return true;

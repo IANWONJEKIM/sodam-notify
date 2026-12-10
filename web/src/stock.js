@@ -6,7 +6,7 @@
    데이터 위치는 store.js dataPath() 한 곳에서 */
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
 import { S, UN, narrow } from './state.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesVer } from './salesdb.js';
@@ -19,7 +19,6 @@ import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, order
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
 var ON = false,
   CU = [];
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var EXP_SOON = 30; /* 유통기한 임박: 30일 안 */
 var PAGE = 150;
 var FILTERS = [
@@ -38,36 +37,6 @@ var SORTS = [
 ];
 
 /* ── 날짜 ── */
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function pk(k) {
-  var p = k.split('-');
-  return new Date(+p[0], +p[1] - 1, +p[2]);
-}
-function addD(k, n) {
-  var d = pk(k);
-  d.setDate(d.getDate() + n);
-  return dk(d);
-}
-function today() {
-  return dk(new Date());
-}
-function md(k) {
-  var d = pk(k);
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
-function won(n) {
-  return Math.round(n || 0).toLocaleString('ko-KR');
-}
-function nn(s) {
-  return String(s || '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
 function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));

@@ -4,7 +4,7 @@ import { menuPanelHTML } from './sidemenu.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
 import { db } from '../firebase.js';
-import { esc, md, ms } from '../util.js';
+import { esc, mdS, ms } from '../util.js';
 import {
   isAdmin,
   nameOf,
@@ -50,7 +50,7 @@ function convTitle(v) {
       '</span> ' +
       esc(c ? c.name : '') +
       (c && c.kind === 'proj' && (c.start || c.end)
-        ? '<small>' + md(c.start) + ' ~ ' + md(c.end) + (c.done ? ' · 완료' : '') + '</small>'
+        ? '<small>' + mdS(c.start) + ' ~ ' + mdS(c.end) + (c.done ? ' · 완료' : '') + '</small>'
         : '') +
       (c && c.topic ? '<small>' + esc(c.topic) + '</small>' : '')
     );

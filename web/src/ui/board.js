@@ -1,7 +1,7 @@
 /* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 상세
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
-import { esc, num, ms, hm, dayLabel, today, md, ST5, PRI } from '../util.js';
+import { esc, num, ms, hm, dayLabel, today, mdS, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
 import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
@@ -48,7 +48,7 @@ function progBar(t) {
 function dueTag(t) {
   if (!t.due) return '<span class="due muted">-</span>';
   var l = late(t.due, stOf(t) === 'done');
-  return '<span class="due' + (l ? ' late' : '') + '">' + (l ? '지남 ' : '') + md(t.due) + '</span>';
+  return '<span class="due' + (l ? ' late' : '') + '">' + (l ? '지남 ' : '') + mdS(t.due) + '</span>';
 }
 function people(who) {
   return (
@@ -209,7 +209,7 @@ function subsHTML(t, inList) {
           '" maxlength="200" aria-label="세부업무 이름">') +
       (inList
         ? (x.who ? '<span class="sbw">' + pav(x.who) + esc(sname(x.who)) + '</span>' : '') +
-          (x.due ? '<span class="due' + (l ? ' late' : '') + '">' + md(x.due) + '</span>' : '')
+          (x.due ? '<span class="due' + (l ? ' late' : '') + '">' + mdS(x.due) + '</span>' : '')
         : '<select class="inp sbw" data-id="' +
           esc(t.id) +
           '" data-v="' +

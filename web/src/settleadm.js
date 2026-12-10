@@ -3,7 +3,7 @@
 import { S, UN, isAdmin } from './state.js';
 import { db, fns } from './firebase.js';
 import { dataPath } from './store.js';
-import { esc, toast } from './util.js';
+import { esc, toast, won } from './util.js';
 import { render } from './ui/render.js';
 
 var ON = false,
@@ -31,9 +31,6 @@ function loadSrc(say) {
       SRCL = false;
       if (S.tab === 'admin') render();
     });
-}
-function won(n) {
-  return Math.round(n || 0).toLocaleString('ko-KR');
 }
 function md(d) {
   return +d.slice(5, 7) + '/' + +d.slice(8);

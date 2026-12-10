@@ -9,7 +9,7 @@
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
 import { S } from './state.js';
-import { esc, safeUrl, toast, errMsg } from './util.js';
+import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
@@ -21,7 +21,6 @@ import { upStockPhotos, upProg } from './files.js';
 var R = { v: 'chk', isf: 'open' };
 var ON = false,
   CU = [];
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var TASKS = [
   ['reg', '상품 등록'],
   ['pos', 'POS 재고 입력'],
@@ -32,32 +31,13 @@ var ISTYPES = ['수량', '불량/파손', '오배송', '옵션·색상 다름', 
 var LTYPES = ['업체 반송', '불량/파손', '폐기', '내부 사용', '점포 이동', '분실·도난'];
 var MAXPH = 3;
 
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function today() {
-  return dk(new Date());
-}
 function day(t) {
   return !t ? '' : typeof t === 'number' ? dk(new Date(t)) : String(t).slice(0, 10);
-}
-function md(t) {
-  var k = day(t);
-  if (!k) return '';
-  var d = new Date(k + 'T00:00:00');
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
 }
 function ago(t) {
   var k = day(t);
   if (!k) return 0;
   return Math.max(0, Math.round((new Date(today() + 'T00:00:00') - new Date(k + 'T00:00:00')) / 86400000));
-}
-function n0(x) {
-  x = +x;
-  return isFinite(x) ? x : 0;
 }
 function noop() {}
 function fail(e) {

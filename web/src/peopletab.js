@@ -11,7 +11,7 @@
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf } from './state.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, pad, dk, pk, today, addD, md, WD } from './util.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
@@ -23,7 +23,6 @@ var P = { v: '', cyc: '' };
 var ON = false,
   CU = [],
   DU = []; /* 상세 화면에서만 듣는 구독 */
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var FEAT = [
   ['okr', 'OKR (목표·핵심 결과)'],
   ['ck', '주간 체크인 · 알림'],
@@ -41,29 +40,6 @@ var CONF = { g: '🟢', y: '🟡', r: '🔴' };
 var DOCK = ['근로계약서', '보건증', '통장 사본', '신분증 사본', '기타'];
 
 /* ── 날짜 ── */
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function pk(k) {
-  var p = String(k).split('-');
-  return new Date(+p[0], +p[1] - 1, +p[2]);
-}
-function today() {
-  return dk(new Date());
-}
-function addD(k, n) {
-  var d = pk(k);
-  d.setDate(d.getDate() + n);
-  return dk(d);
-}
-function md(k) {
-  if (!k) return '';
-  var d = pk(String(k).slice(0, 10));
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
 function ddiff(k) {
   return Math.round((pk(k) - pk(today())) / 86400000);
 }

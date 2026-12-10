@@ -8,7 +8,7 @@
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
 import { S, UN, isAdmin, narrow } from './state.js';
-import { esc, safeUrl, toast, errMsg } from './util.js';
+import { esc, safeUrl, toast, errMsg, dk, pk, addD, today, md, nn } from './util.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './ui/render.js';
@@ -25,7 +25,6 @@ import { upStockPhotos, upProg } from './files.js';
 var V = { v: 'todo', pf: 'all' };
 var ON = false,
   CU = [];
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var ZDEF = {
   '1F': [
     'FANCY',
@@ -73,36 +72,8 @@ var DPRS = [
 var MAXPH = 3;
 
 /* ── 날짜 ── */
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function pk(k) {
-  var p = k.split('-');
-  return new Date(+p[0], +p[1] - 1, +p[2]);
-}
-function addD(k, n) {
-  var d = pk(k);
-  d.setDate(d.getDate() + n);
-  return dk(d);
-}
-function today() {
-  return dk(new Date());
-}
-function md(k) {
-  if (!k) return '';
-  var d = pk(String(k).slice(0, 10));
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
 function ddiff(k) {
   return Math.round((pk(k) - pk(today())) / 86400000);
-}
-function nn(s) {
-  return String(s || '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
 }
 function wonK(v) {
   v = Math.round(v || 0);

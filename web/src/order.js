@@ -7,7 +7,7 @@
    - 발주 담당 = 관리자 + MD 팀 (규칙이 같은 기준) · 담기(장바구니)는 이 기기에만(localStorage)
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
 import { S, isAdmin, nameOf } from './state.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, pad, dk, today, md, nn, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV } from './firebase.js';
 import { render } from './ui/render.js';
@@ -19,32 +19,8 @@ var ON = false,
   CU = [];
 var CH = ['소담상회', '소담이츠', '로컬팝업', '기타 행사'];
 var CART_KEY = 'sodam_cart';
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function dk(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function today() {
-  return dk(new Date());
-}
-function md(t) {
-  if (!t) return '';
-  var d = typeof t === 'number' ? new Date(t) : new Date(String(t).slice(0, 10) + 'T00:00:00');
-  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
-}
-function n0(x) {
-  x = +x;
-  return isFinite(x) ? x : 0;
-}
-function nn(s) {
-  return String(s || '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
 function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));

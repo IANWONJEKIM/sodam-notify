@@ -4,22 +4,12 @@
    - 그 전에 바뀐 이름: 여기서 '지금 상품에 없는 매출 이름'과 비슷한 지금 상품을 골라 잇기 (서버 pname)
    이어진 옛 이름 매출은 BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요 (stock.js nameMap · 매출 기록은 그대로) */
 import { fns } from './firebase.js';
-import { esc, toast, today, md } from './util.js';
+import { esc, toast, today, md, nn, addD } from './util.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { render } from './ui/render.js';
 import { invItems, namesAl, startStock } from './stock.js';
 
 var P = { sales: null, loading: false, busy: '', more: false };
-function nn(s) {
-  return String(s || '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
-function addD(k, n) {
-  var p = k.split('-').map(Number),
-    d = new Date(p[0], p[1] - 1, p[2] + n);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
 /* 최근 150일 매출 이름 → {n 이름, q 수량, s 매출, c 카테고리, last 마지막 날}
    앱 공용 매출(salesdb) · 여기선 옛 이름을 찾아야 해서 합치지 않은 이름 그대로 */
 function loadSales() {

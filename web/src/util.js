@@ -97,9 +97,53 @@ function colorOf(s) {
 function today() {
   return dayKey(Date.now());
 }
-function md(d) {
+/* 짧은 날짜 '12/4' (요일 없이) */
+function mdS(d) {
   var p = String(d || '').split('-');
   return p.length === 3 ? +p[1] + '/' + +p[2] : '';
+}
+/* ── 날짜·이름·금액 공용 도우미 (2026-12-10 정리: 10개 파일에 따로 복사돼 있던 것을 여기 한 곳으로) ── */
+/* Date → 'YYYY-MM-DD' (기기 시각) */
+function dk(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+/* 'YYYY-MM-DD' → Date (그날 0시) */
+function pk(k) {
+  var p = String(k).split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]);
+}
+function addD(k, n) {
+  var d = pk(k);
+  d.setDate(d.getDate() + n);
+  return dk(d);
+}
+/* '12/4 (목)' — 날짜 글('YYYY-MM-DD…')·시각 숫자·Firestore 시각 모두 */
+function md(t) {
+  if (t == null || t === '') return '';
+  var d =
+    typeof t === 'number' || (t && t.toMillis)
+      ? new Date(ms(t))
+      : /^\d{4}-\d\d-\d\d/.test(String(t))
+        ? pk(String(t).slice(0, 10))
+        : null;
+  if (!d || isNaN(d)) return '';
+  return d.getMonth() + 1 + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
+}
+/* 상품 이름 맞추기: 띄어쓰기·대소문자 무시 (서버 sheetparse normName 과 같음) */
+function nn(s) {
+  return String(s || '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+/* 금액 '12,300' (빈 값은 0) */
+function won(n) {
+  return Math.round(+n || 0).toLocaleString('ko-KR');
+}
+/* 숫자로 (쉼표·원·% 가 섞인 글도) · 안 되면 0 */
+function n0(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var x = parseFloat(String(v == null ? '' : v).replace(/[,\s원%]/g, ''));
+  return isFinite(x) ? x : 0;
 }
 
 /* 프로젝트 업무 상태·우선순위 (다른 파일을 부르지 않는 여기에 둬야 시작 순서 문제가 없어요) */
@@ -130,10 +174,17 @@ export {
   colorOf,
   today,
   md,
+  mdS,
+  dk,
+  pk,
+  addD,
+  nn,
+  won,
+  n0,
+  WD,
   OWNER,
   EMO,
   EMOM,
-  WD,
   ST5,
   PRI,
 };

@@ -10,7 +10,7 @@
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
-import { esc, toast, errMsg } from './util.js';
+import { esc, toast, errMsg, pad, pk, addD, nn, md, n0, WD, dk } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
@@ -45,7 +45,6 @@ var SANG = {},
 var VER = 0,
   RC = {},
   RCV = -1;
-var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var KR_HOLI = {};
 [
   /* 2025 (매출 기록이 2025-09-30부터 있어서 KPI 표본·요일 비중에 필요) */
@@ -115,30 +114,11 @@ var KR_HOLI = {};
 ].forEach((d) => (KR_HOLI[d] = 1));
 
 /* ── 작은 도구 ── */
-function pad(n) {
-  return (n < 10 ? '0' : '') + n;
-}
-function key(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function pk(k) {
-  var p = k.split('-');
-  return new Date(+p[0], +p[1] - 1, +p[2]);
-}
-function addD(k, n) {
-  var d = pk(k);
-  d.setDate(d.getDate() + n);
-  return key(d);
-}
 function dDiff(a, b) {
   return Math.round((pk(b) - pk(a)) / 864e5);
 }
 function TODAY() {
-  return key(new Date());
-}
-function md(k) {
-  var d = pk(k);
-  return d.getMonth() + 1 + '/' + d.getDate() + '(' + WD[d.getDay()] + ')';
+  return dk(new Date());
 }
 function won(n) {
   return n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('ko-KR');
@@ -177,11 +157,6 @@ function dmax(a) {
   a.forEach((v) => v > m && (m = v));
   return m;
 }
-function nn(s) {
-  return String(s || '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
 function noop() {}
 function soon() {
   VER++;
@@ -212,11 +187,6 @@ function loadTable(k) {
         return { cols: x.cols || [], rows: rows };
       });
     });
-}
-function n0(v) {
-  if (typeof v === 'number') return v;
-  var x = parseFloat(String(v == null ? '' : v).replace(/[,\s원%]/g, ''));
-  return isFinite(x) ? x : 0;
 }
 function nOrNull(v) {
   if (v === '' || v == null) return null;
@@ -374,7 +344,7 @@ function datesIn(f, t) {
   return out;
 }
 function mEnd(mon) {
-  return key(new Date(+mon.slice(0, 4), +mon.slice(5), 0));
+  return dk(new Date(+mon.slice(0, 4), +mon.slice(5), 0));
 }
 function openDays(mon) {
   var cl = closedSet();
@@ -666,7 +636,7 @@ function periodOf(pre, cf, ct) {
   } else if (pre === 'last') {
     var d = pk(td.slice(0, 8) + '01');
     d.setDate(0);
-    t = key(d);
+    t = dk(d);
     f = t.slice(0, 8) + '01';
     lbl = '지난 달';
   } else if (pre === '7') {
@@ -692,7 +662,7 @@ function prevOf(P) {
   if (B.pre === 'month') {
     var d = pk(P.f);
     d.setMonth(d.getMonth() - 1);
-    var f = key(d),
+    var f = dk(d),
       t = addD(f, dDiff(P.f, P.t)),
       lp = addD(P.f, -1);
     return { f: f, t: t > lp ? lp : t, lbl: '지난 달 같은 기간' };
@@ -700,7 +670,7 @@ function prevOf(P) {
   if (B.pre === 'last') {
     var d2 = pk(P.f);
     d2.setMonth(d2.getMonth() - 1);
-    return { f: key(d2), t: addD(P.f, -1), lbl: '그 전 달' };
+    return { f: dk(d2), t: addD(P.f, -1), lbl: '그 전 달' };
   }
   var n = dDiff(P.f, P.t) + 1;
   return { f: addD(P.f, -n), t: addD(P.f, -1), lbl: n === 1 ? '전날' : '직전 ' + n + '일' };
@@ -765,7 +735,7 @@ function kfmt(def, v) {
 function kSample(mon) {
   var a = pk(mon + '-01');
   a.setMonth(a.getMonth() - 3);
-  var from = key(a),
+  var from = dk(a),
     to = addD(mon + '-01', -1),
     ly = +mon.slice(0, 4) - 1 + mon.slice(4),
     lyTo = mEnd(ly);
@@ -1883,7 +1853,7 @@ function wkStart(d) {
   var x = pk(d),
     w = (x.getDay() + 6) % 7;
   x.setDate(x.getDate() - w);
-  return key(x);
+  return dk(x);
 }
 function groups(lv) {
   var td = TODAY(),
@@ -2720,7 +2690,7 @@ function kpiSetHTML() {
     d = pk(TODAY().slice(0, 8) + '01');
   d.setMonth(d.getMonth() - 2);
   for (var i = 0; i < 4; i++) {
-    mons.push(key(d).slice(0, 7));
+    mons.push(dk(d).slice(0, 7));
     d.setMonth(d.getMonth() + 1);
   }
   var h =
@@ -3087,7 +3057,7 @@ function xlsBook(EX, P, opt) {
     Q = prevOf(P),
     U = agg(Q.f, Q.t),
     now = new Date(),
-    stamp = key(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
+    stamp = dk(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
     per = md(P.f) + ' ~ ' + md(P.t) + ' (' + P.lbl + ')',
     cmp = '비교: ' + Q.lbl + ' (' + md(Q.f) + ' ~ ' + md(Q.t) + ')';
   function mk(name, cols) {
