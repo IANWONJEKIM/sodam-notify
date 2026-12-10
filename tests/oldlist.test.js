@@ -37,7 +37,7 @@ describe('예전 날 판매가', () => {
     const sum = Object.values(r.prods).reduce((s, p) => s + p[3], 0);
     expect(sum).toBe(1200 + 4500);
   });
-  it('검산: 판매가 합계 = 할인 포함 매출 + xl(0원·판매 아닌 주문의 정가)', () => {
+  it('검산: 판매가 합계 = 할인 포함 매출 (0원·전액 할인 주문도 할인 포함·할인에) · 매출 = 할인 포함 − 할인', () => {
     const o = (id, k, gross, disc, s, q) => [
       id,
       '',
@@ -58,12 +58,27 @@ describe('예전 날 판매가', () => {
     ];
     const l = (id, n, q, list, dc) => [id, '', '', '', n, '', 'C', q, list, dc];
     const D = parseSales(
-      [o('a', '판매', 10000, 1000, 9000, 1), o('b', '판매', 5000, 5000, 0, 1), o('c', '내부출고', 3000, 0, 0, 1)],
-      [l('a', '머그', 1, 10000, 1000), l('b', '머그', 1, 5000, 5000), l('c', '컵', 1, 3000, 0)],
+      [
+        o('a', '판매', 10000, 1000, 9000, 1),
+        o('b', '판매', 5000, 5000, 0, 1),
+        o('d', '0원', 2000, 0, 0, 1),
+        o('c', '내부출고', 3000, 0, 0, 1),
+        o('e', '취소', 4000, 0, 0, 1),
+      ],
+      [
+        l('a', '머그', 1, 10000, 1000),
+        l('b', '머그', 1, 5000, 5000),
+        l('d', '컵', 1, 2000, 0),
+        l('c', '컵', 1, 3000, 0),
+        l('e', '컵', 1, 4000, 0),
+      ],
     )['2026-12-10'];
     const sum = Object.values(D.prods).reduce((s, p) => s + p[3], 0);
-    expect(D.gross).toBe(10000);
-    expect(D.xl).toBe(5000);
-    expect(sum).toBe(D.gross + D.xl);
+    expect(D.gross).toBe(17000);
+    expect(D.disc).toBe(8000);
+    expect(D.gross - D.disc).toBe(D.sales);
+    expect(D.xl).toBe(0);
+    expect(sum).toBe(D.gross);
+    expect(D.orders).toBe(1); /* 구매 건수는 결제된 주문만 */
   });
 });

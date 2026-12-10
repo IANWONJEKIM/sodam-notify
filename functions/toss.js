@@ -85,7 +85,7 @@ export async function saveOrders(store, orders) {
 }
 
 /* 하루 요약 모양 판(pv): 2 = 상품에 판매가(정가 합계)가 붙은 판 (2026-12-08) · 3 = xl(할인 포함 매출 밖 판매가) 추가 (2026-12-10 검산) */
-export const PV = 3;
+export const PV = 4; /* 4 = 할인 포함 매출·할인에 0원 주문도 (2026-12-10) */
 /* 예전 판으로 계산된 날을 1분마다 조금씩 다시 계산 (다 되면 pos/{store}.pv = PV 로 멈춤) */
 export async function pvDue() {
   let n = 0;
@@ -134,7 +134,12 @@ export async function oldListDue() {
     const api = (await dref('pos/sang/days/' + doc.id).get()).data() || {};
     const r = fillList(doc.data().prods || {}, api.prods || {}, price);
     const up = { prods: r.prods, pv: PV, lpSrc: r.n };
-    if (api.xl != null) up.xl = api.xl; /* 0원·판매 아닌 주문의 정가 (그날 API 그대로) */
+    /* 할인 포함 매출·xl 은 그날 API 하루 요약 그대로 (같은 정의 · 원제님 2026-12-10) · 건수·시간대 등은 예전 기록 */
+    if (api.gross != null) {
+      up.gross = api.gross;
+      up.disc = api.gross - (+doc.data().sales || 0); /* 매출은 예전 기록 그대로 → 매출 = 할인 포함 − 할인 */
+      up.xl = api.xl || 0;
+    }
     await doc.ref.update(up);
     Object.keys(tot).forEach((k) => (tot[k] += r.n[k]));
   }

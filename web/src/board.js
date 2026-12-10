@@ -1431,8 +1431,8 @@ function boardBody(sto) {
   return body;
 }
 
-/* 🧮 검산 (원제님 2026-12-10 · 관리자): 소담상회 하루 기록마다 '판매가 합계 = 할인 포함 매출 + xl' 인지 스스로 맞춰 봐요
-   xl = 0원(전액 할인)·판매 아닌 주문의 정가 — 판매가엔 들어가고 할인 포함 매출엔 안 들어가는 정상 차이 (서버 parseSales)
+/* 🧮 검산 (원제님 2026-12-10 · 관리자): 소담상회 하루 기록마다 '판매가 합계 = 할인 포함 매출' 인지 스스로 맞춰 봐요
+   할인 포함 매출엔 0원(전액 할인) 주문 정가도 들어가요(하루 요약 pv 4) · xl = 그래도 남는 정상 차이(보통 0, 서버 parseSales)
    + 기록이 아예 없는 영업일(정기 휴무·임시 휴무 빼고) */
 function chkHTML() {
   var td = TODAY(),
@@ -1465,7 +1465,7 @@ function chkHTML() {
           (ls.none ? ' · 가격 모름 ' + ls.none + '개' : '')
         : est
           ? '판매가 없는 상품 ' + est + '개 (다시 계산 기다리는 중일 수 있어요)'
-          : p.xl == null
+          : (+p.pv || 0) < 4
             ? '아직 새 방식으로 다시 계산 전 (서버가 몇 분 안에 해요)'
             : '확인이 필요해요';
     bad.push({ d: d, g: g, s: s, x: x, df: df, why: why });
@@ -1499,9 +1499,13 @@ function chkHTML() {
       '소담상회 · ' + (ds.length ? md(ds[0]) + ' ~ ' + md(ds[ds.length - 1]) : ''),
       '<div class="brows">' +
         [
-          ['할인 포함 매출', tot.g],
-          ['+ 0원·전액 할인 주문의 정가', tot.x],
-          ['= 맞아야 할 판매가 합계', tot.g + tot.x],
+          ['할인 포함 매출 (전액 할인 주문 포함)', tot.g],
+          ...(Math.round(tot.x)
+            ? [
+                ['+ 판매·0원 아닌 주문의 정가', tot.x],
+                ['= 맞아야 할 판매가 합계', tot.g + tot.x],
+              ]
+            : []),
           ['상품 판매가 합계 (엑셀 상품 시트)', tot.s],
           ['남은 차이', left],
         ]
@@ -1516,7 +1520,7 @@ function chkHTML() {
               '원</b></div>',
           )
           .join('') +
-        '</div><p class="small muted">0원·전액 할인 주문은 판매가엔 들어가고 할인 포함 매출엔 안 들어가요(정상). 남은 차이가 0원이면 두 숫자가 맞아요.</p>',
+        '</div><p class="small muted">0원(전액 할인) 주문도 정가는 할인 포함 매출에, 같은 금액은 할인에 들어가요(포스 리포트처럼). 남은 차이가 0원이면 두 숫자가 맞아요.</p>',
     ) +
     card(
       '차이 있는 날',
@@ -2180,7 +2184,7 @@ function catRows(T) {
   });
   return C;
 }
-/* 상품 판매가 합계 = 할인 포함 매출 + 0원·전액 할인 주문의 정가 (검산 · 원제님 2026-12-10) */
+/* 상품 판매가 합계 = 할인 포함 매출 (0원 주문 포함, 하루 요약 pv 4 · 검산 · 원제님 2026-12-10) */
 function totS(T) {
   return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][3] || 0), 0);
 }
@@ -2190,14 +2194,10 @@ function sumLine(T) {
   return (
     '<p class="small muted">판매가 합계 ' +
     won(s) +
-    '원 = 할인 포함 매출 ' +
-    won(T.gross) +
     '원' +
-    (x > 0
-      ? ' + 0원·전액 할인 주문 등의 정가 ' + won(x) + '원'
-      : x < 0
-        ? ' · 설명 안 되는 차이 −' + won(-x) + '원 (BOARD 검산에서 날짜별로 확인)'
-        : '') +
+    (Math.abs(x) <= 2
+      ? ' = 할인 포함 매출 (전액 할인 주문 포함)'
+      : ' · 할인 포함 매출 ' + won(T.gross) + '원과 ' + won(Math.abs(x)) + '원 차이 (BOARD 검산에서 날짜별로 확인)') +
     '</p>'
   );
 }
@@ -3255,9 +3255,9 @@ function xlsBook(EX, P, opt) {
         k: '상품 판매가 합계',
         v: Math.round(totS(T)),
         s:
-          totS(T) - T.gross >= 0
-            ? '할인 포함 + 0원 주문 정가 ' + won(Math.round(totS(T) - T.gross))
-            : '할인 포함보다 ' + won(Math.round(T.gross - totS(T))) + ' 적음 · 검산 확인',
+          Math.abs(totS(T) - T.gross) <= 2
+            ? '= 할인 포함 매출 (상품 시트와 같음)'
+            : '할인 포함과 ' + won(Math.round(Math.abs(totS(T) - T.gross))) + ' 차이 · 검산 확인',
       },
       {
         k: '총 수익 (매출의 ' + Math.round(REV_RATE * 100) + '%)',

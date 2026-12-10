@@ -105,7 +105,7 @@ export function parseSales(orderRows, lineRows) {
       sales: 0,
       gross: 0,
       disc: 0,
-      xl: 0 /* 판매가 중 할인 포함 매출에 안 들어간 것(0원·판매 아닌 주문의 정가) · BOARD 검산용 */,
+      xl: 0 /* 판매가 중 할인 포함 매출에 안 들어간 것(판매·0원 아닌 주문의 정가, 보통 0) · BOARD 검산용 */,
       orders: 0,
       qty: 0,
       cancelN: 0,
@@ -157,14 +157,18 @@ export function parseSales(orderRows, lineRows) {
       pp[3] += l.list; /* 판매가(정가 × 수량, 할인 전) · 전액 할인이어도 남아요 (원제님 2026-12-08) */
       if (v > 0) cats[l.cat] = 1;
     });
-    if (k !== '판매' || s <= 0) {
-      D.xl += ls.reduce((a, l) => a + l.list, 0);
-      return;
-    }
+    /* 할인 포함 매출·할인: 0원(전액 할인) 주문도 넣어요 (원제님 2026-12-10 · 포스 리포트처럼 정가는 할인 포함에, 같은 금액은 할인에)
+       → 상품 판매가 합계 = 할인 포함 매출이 늘 맞아요. 구매 건수·객단가·시간대는 결제된 주문만 */
+    if (k === '판매') {
+      D.gross += n0(r[7]);
+      D.disc += n0(r[8]);
+    } else if (k === '0원') {
+      D.gross += n0(r[7]);
+      D.disc += n0(r[7]) - s; /* 매출 = 할인 포함 − 할인 이 늘 맞게 */
+    } else D.xl += ls.reduce((a, l) => a + l.list, 0);
+    if (k !== '판매' || s <= 0) return;
     D.orders++;
     D.qty += q;
-    D.gross += n0(r[7]);
-    D.disc += n0(r[8]);
     let h = cellHour(r[14]);
     h = h == null ? '?' : h;
     const hh = D.hours[h] || (D.hours[h] = [0, 0]);
