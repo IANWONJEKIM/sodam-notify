@@ -17,7 +17,10 @@ function av(uid, sm) {
     '" style="background:' +
     colorOf(u.email || uid) +
     '">' +
-    (u.photo ? '<img src="' + esc(u.photo) + '" alt="" referrerpolicy="no-referrer">' : esc(String(n).slice(0, 1))) +
+    /* 올린 사진(pic) 먼저, 없으면 구글 계정 사진 */
+    ((u.pic && u.pic.u) || u.photo
+      ? '<img src="' + esc((u.pic && u.pic.u) || u.photo) + '" alt="" referrerpolicy="no-referrer">'
+      : esc(String(n).slice(0, 1))) +
     '</span>'
   );
 }

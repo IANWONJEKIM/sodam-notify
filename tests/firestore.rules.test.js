@@ -97,6 +97,19 @@ describe('프로필 · 읽음 기록', () => {
     await assertFails(setDoc(doc(as(P.b), 'users', P.b.uid), { email: P.a.email, name: 'B' }));
     await assertFails(setDoc(doc(as(P.b), 'users', P.a.uid), { email: P.b.email, name: '가짜' }));
   });
+  it('올린 프로필 사진(pic)은 내 칸 경로로만', async () => {
+    const me = { email: P.b.email, name: 'B' };
+    await assertSucceeds(
+      setDoc(doc(as(P.b), 'users', P.b.uid), { ...me, pic: { u: 'https://x/y.jpg', p: 'prof/uB/123.jpg' } }),
+    );
+    await assertFails(
+      setDoc(doc(as(P.b), 'users', P.b.uid), { ...me, pic: { u: 'https://x/y.jpg', p: 'prof/uA/123.jpg' } }),
+    );
+    await assertFails(
+      setDoc(doc(as(P.b), 'users', P.b.uid), { ...me, pic: { u: 'https://x', p: 'prof/uB/1.jpg', z: 1 } }),
+    );
+    await assertFails(setDoc(doc(as(P.b), 'users', P.b.uid), { ...me, pic: 'https://x/y.jpg' }));
+  });
   it('프로필·상태·설정은 본인만, 정해진 칸만 고쳐요', async () => {
     const me = doc(as(P.a), 'users', P.a.uid);
     await assertSucceeds(

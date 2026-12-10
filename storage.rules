@@ -32,6 +32,13 @@ service firebase.storage {
         && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // 🖼 프로필 사진: prof/{uid}/{시각}.jpg · 직원 모두 보고, 본인 칸에만 올리기 (2MB 아래 사진) (2026-12-10)
+    match /prof/{uid}/{fid} {
+      allow read: if isStaff();
+      allow create: if request.auth.uid == uid && isStaff()
+        && request.resource.size < 2 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     // 👥 PEOPLE 서류함: hr/{직원 Gmail}/{파일} · 본인과 관리자만 (2026-12-08)
     function isAdminS() { return owner() || (isStaff() && firestore.get(staffDoc()).data.get('admin', false) == true); }
     match /hr/{email}/{fid} {

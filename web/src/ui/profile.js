@@ -88,7 +88,11 @@ function meEditHTML() {
     '</button><h2>내 프로필</h2></div><div class="page"><div class="card">' +
     '<div class="row">' +
     av(S.u.uid) +
-    '<span class="small muted">사진은 구글 계정 사진을 써요. (사진 올리기는 2단계에서)</span></div>' +
+    '<button class="btn sm" data-act="picup">사진 바꾸기</button>' +
+    (u.pic && u.pic.u ? '<button class="btn sm ghost" data-act="picdel">구글 사진으로</button>' : '') +
+    '</div><p class="small muted" style="margin:-4px 0 0">' +
+    (u.pic && u.pic.u ? '내가 올린 사진이에요.' : '지금은 구글 계정 사진이에요.') +
+    ' 가운데를 정사각형으로 잘라 써요.</p>' +
     '<div><p class="lbl">표시 이름</p><input class="inp" id="pf-dname" maxlength="20" placeholder="' +
     esc(st.name || u.name || '') +
     '" value="' +

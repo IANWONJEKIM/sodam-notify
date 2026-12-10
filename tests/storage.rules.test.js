@@ -80,6 +80,16 @@ describe('사진·파일 (Storage)', () => {
     await assertFails(uploadBytes(ref(st(P.a), 'stock/loss/uA/p4.txt'), bytes(), { contentType: 'text/plain' }));
     await assertFails(getBytes(ref(st(P.stranger), 'stock/iss/uA/p1.jpg')));
   });
+  it('프로필 사진: 직원이 보고 본인 칸에만, 2MB 아래 사진만', async () => {
+    await assertSucceeds(uploadBytes(ref(st(P.a), 'prof/uA/1.jpg'), bytes(), img));
+    await assertSucceeds(getBytes(ref(st(P.b), 'prof/uA/1.jpg')));
+    await assertFails(getBytes(ref(st(P.stranger), 'prof/uA/1.jpg')));
+    await assertFails(uploadBytes(ref(st(P.b), 'prof/uA/2.jpg'), bytes(), img));
+    await assertFails(uploadBytes(ref(st(P.a), 'prof/uA/3.txt'), bytes(), { contentType: 'text/plain' }));
+    await assertFails(uploadBytes(ref(st(P.a), 'prof/uA/4.jpg'), bytes(2 * 1024 * 1024 + 1), img));
+    await assertFails(deleteObject(ref(st(P.b), 'prof/uA/1.jpg')));
+    await assertSucceeds(deleteObject(ref(st(P.a), 'prof/uA/1.jpg')));
+  });
   it('PEOPLE 서류함: 본인과 관리자만', async () => {
     await assertSucceeds(uploadBytes(ref(st(P.a), 'hr/' + P.a.email + '/d1.pdf'), bytes(), img));
     await assertFails(getBytes(ref(st(P.b), 'hr/' + P.a.email + '/d1.pdf')));

@@ -1,5 +1,6 @@
 /* 입력 · 클릭 */
 import { calActs } from './cal.js';
+import { pickPic, removePic } from './pic.js';
 import { popOut, phoneUI, POP } from './pop.js';
 import { go, addAccount, afterLogout } from './accounts.js';
 import { disablePush } from './push.js';
@@ -991,6 +992,8 @@ function peopleActs(a, b, id, v) {
     render();
     return true;
   }
+  if (a === 'picup') return (pickPic(), true);
+  if (a === 'picdel') return (removePic(), true);
   if (a === 'mesave') {
     var f = {};
     ['dname', 'phone'].forEach(function (k) {

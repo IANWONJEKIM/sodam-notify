@@ -1670,8 +1670,10 @@ function homeHTML(P, pbar) {
 /* 상품 구성 (원제님 2026-12-10): 지금 재고 목록 기준 카테고리별 브랜드 수·상품 수 · 판매 중단 제외
    한 브랜드가 여러 카테고리에 있으면 카테고리마다 한 번씩 세요 (그래서 카테고리 합 ≥ 전체) */
 function compHTML() {
-  var L = (invItems() || []).filter((it) => !isStop(it));
-  if (!L.length) return '';
+  var A0 = invItems() || [],
+    L = B.cmpAll ? A0 : A0.filter((it) => !isStop(it)),
+    nStop = A0.length - A0.filter((it) => !isStop(it)).length;
+  if (!A0.length) return '';
   var C = {},
     allB = {};
   L.forEach(function (it) {
@@ -1698,11 +1700,15 @@ function compHTML() {
     '</span></div>';
   return card(
     '상품 구성',
-    '지금 재고 목록 · 판매 중단 제외',
+    '지금 재고 목록' + (B.cmpAll ? ' · 판매 중단 ' + num(nStop) + '개 포함' : ' · 판매 중단 ' + num(nStop) + '개 제외'),
     row('', '브랜드', '상품', 'hd') +
       row('<b>전체</b>', '<b>' + num(Object.keys(allB).length) + '</b>곳', '<b>' + num(L.length) + '</b>개', 'tot') +
       rows.map((r) => row(esc(r.c), num(r.b) + '곳', num(r.n) + '개')).join('') +
       '<p class="small muted">한 브랜드가 여러 카테고리에 있으면 카테고리마다 세요.</p>',
+    seg('bcmpall', B.cmpAll ? '1' : '', [
+      ['', '판매 중'],
+      ['1', '중단 포함'],
+    ]),
   );
 }
 function splitHTML(P) {
@@ -3501,6 +3507,7 @@ function boardActs(a, b, id, v) {
   if (a === 'bstore') return ((B.store = v), (B.sel = null), (B.hsel = null), render(), true);
   if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
   if (a === 'bdtf') return ((B.dtf = v), render(), true);
+  if (a === 'bcmpall') return ((B.cmpAll = v === '1'), render(), true);
   if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
   if (a === 'bachv') return ((B.achv = v), render(), true);
   if (a === 'bkmon') return ((B.kmon = v), render(), true);

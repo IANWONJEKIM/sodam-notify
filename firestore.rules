@@ -422,11 +422,14 @@ service cloud.firestore {
         && (!('doneBy' in d) || d.doneBy == request.auth.uid || d.doneBy == old.get('doneBy', null));
     }
     function profileOk(d) {
-      return d.keys().hasOnly(['email', 'name', 'photo', 'seen', 'chInit', 'chSeen', 'dname', 'title', 'phone', 'st', 'on', 'prefs', 'side'])
+      return d.keys().hasOnly(['email', 'name', 'photo', 'pic', 'seen', 'chInit', 'chSeen', 'dname', 'title', 'phone', 'st', 'on', 'prefs', 'side'])
         && (!('chSeen' in d) || (d.chSeen is list && d.chSeen.size() <= 1000))
         && strMax(d, 'dname', 20) && strMax(d, 'title', 20) && strMax(d, 'phone', 20)
         && (!('st' in d) || d.st == null || (d.st is map && d.st.keys().hasOnly(['e', 't', 'until'])
           && strMax(d.st, 't', 40) && strMax(d.st, 'e', 16)))
+        // 올린 프로필 사진 {u 주소, p 경로} — 경로는 내 칸(prof/{uid}/)만 (2026-12-10)
+        && (!('pic' in d) || (d.pic is map && d.pic.keys().hasOnly(['u', 'p']) && strMax(d.pic, 'u', 1000)
+          && d.pic.p is string && d.pic.p.matches('prof/' + request.auth.uid + '/[0-9]+[.]jpg')))
         && (!('prefs' in d) || d.prefs is map)
         && (!('side' in d) || d.side is map);
     }
