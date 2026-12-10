@@ -5,7 +5,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
-import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, dailyText, addDay } from './bizrules.js';
+import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, stoppedBrands, dailyText, addDay } from './bizrules.js';
 
 const db = () => getFirestore();
 
@@ -78,16 +78,20 @@ export async function runBizDaily(ms) {
   });
   if (!go || !want.length) return 0;
   const d = { out: [], low: [], exp: {}, perf: [], closed: false };
-  if (want.some((k) => k === 'out' || k === 'low' || k === 'exp')) {
-    const xs = {};
+  let xs = null,
+    items = null;
+  if (want.some((k) => k === 'out' || k === 'low' || k === 'exp' || k === 'vmdp')) {
+    xs = {};
     (await db().collection(dataPath('stockx')).get()).docs.forEach((x) => (xs[x.id] = x.data()));
-    Object.assign(d, stockAlerts(await invItems(), xs, now.date));
+    items = await invItems();
   }
+  if (want.some((k) => k === 'out' || k === 'low' || k === 'exp')) Object.assign(d, stockAlerts(items, xs, now.date));
   if (want.indexOf('vmdp') >= 0) {
+    const stopB = stoppedBrands(items, xs); /* 판매 중단 브랜드는 VMD 가 안 챙겨요 */
     const s = await db().collection(dataPath('dplog')).where('date', '==', addDay(now.date, -PERF_DAYS)).get();
     s.docs.forEach((x) => {
       const b = x.data().brand;
-      if (b && d.perf.indexOf(b) < 0) d.perf.push(b);
+      if (b && d.perf.indexOf(b) < 0 && stopB.indexOf(b) < 0) d.perf.push(b);
     });
   }
   if (want.indexOf('vmdt') >= 0) {

@@ -45,6 +45,18 @@ export function names(L, n = 8) {
 export function xid(key) {
   return String(key).replace(/\//g, '_');
 }
+/* 상품이 전부 판매 중단인 브랜드 (VMD 성과 알림에서 빼요 · 원제님 2026-12-10) · 재고 목록에 없는 브랜드는 모름 → 안 뺌 */
+export function stoppedBrands(items, xs) {
+  const live = {},
+    seen = {};
+  for (const it of items || []) {
+    if (!it || !it.br) continue;
+    seen[it.br] = 1;
+    const x = (xs || {})[xid(it.id || 'n_' + it.n)] || {};
+    if (!x.stop) live[it.br] = 1;
+  }
+  return Object.keys(seen).filter((b) => !live[b]);
+}
 export function stockAlerts(items, xs, today) {
   const out = [],
     low = [],

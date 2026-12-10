@@ -2206,7 +2206,8 @@ function totQ(T) {
 }
 /* 안 팔린 상품을 0으로 채울 목록 = 소담상회 재고 목록 (이츠만 볼 땐 빼요 · 이츠 상품 목록이 따로 없어서) */
 function invZero() {
-  return STO === 'eats' ? [] : invItems() || [];
+  /* 안 팔린 상품 0개 채우기 — 판매 중단은 일부러 안 파는 거라 빼요 (원제님 2026-12-10, 팔린 게 있으면 그대로 보여요) */
+  return STO === 'eats' ? [] : (invItems() || []).filter((it) => !isStop(it));
 }
 function searchRes() {
   var P = period(),
@@ -3070,7 +3071,7 @@ var XC = {
 function brProds() {
   var o = {};
   (invItems() || []).forEach(function (it) {
-    if (!it.br) return;
+    if (!it.br || isStop(it)) return; /* 안 팔린 브랜드 0개 채우기에서도 판매 중단은 빼요 */
     var a = o[it.br] || (o[it.br] = []);
     if (a.indexOf(it.n) < 0) a.push(it.n);
   });

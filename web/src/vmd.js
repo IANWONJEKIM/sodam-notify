@@ -14,7 +14,11 @@ import { db, firebase } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
-import { invItems, invVer, curName, startStock } from './stock.js';
+import { invItems, invVer, curName, startStock, isStop } from './stock.js';
+/* VMD 가 다루는 상품 = 판매 중단(OPS)은 빼고 (원제님 2026-12-10: 판매 중단인데 VMD 가 계속 챙길 필요 없음) */
+function vItems() {
+  return (invItems() || []).filter((it) => !isStop(it));
+}
 import { upStockPhotos, upProg } from './files.js';
 
 var V = { v: 'todo', pf: 'all' };
@@ -254,7 +258,7 @@ function locOf(l) {
 }
 function calc() {
   var c = cfg(),
-    items = invItems() || [],
+    items = vItems(),
     key = [V.ver, items.length, invVer(), today(), JSON.stringify(c)].join('|'); /* 재고 수량만 바뀌어도 다시 계산 */
   if (CALC && CVER === key) return CALC;
   CVER = key;
@@ -1156,7 +1160,7 @@ function setHTML() {
 }
 function exOpts(k) {
   var o = {};
-  (invItems() || []).forEach(function (it) {
+  vItems().forEach(function (it) {
     var v = k === 'c' ? it.c : it.br;
     if (v) o[v] = 1;
   });
@@ -1169,7 +1173,7 @@ function exOpts(k) {
 /* ── DP 기록 양식 ── */
 function brandsAll() {
   var o = {};
-  (invItems() || []).forEach((it) => it.br && (o[it.br] = (o[it.br] || 0) + 1));
+  vItems().forEach((it) => it.br && (o[it.br] = (o[it.br] || 0) + 1));
   return o;
 }
 function locPick(k, o) {
@@ -1258,7 +1262,7 @@ function formHTML() {
       brandRes(f.bq) +
       '</div>';
   else {
-    var its = (invItems() || []).filter((x) => x.br === f.brand),
+    var its = vItems().filter((x) => x.br === f.brand),
       sel = {};
     (f.items || []).forEach((x) => (sel[x.n] = 1));
     h +=
@@ -1367,7 +1371,7 @@ function brandRes(q) {
 }
 function setBrand(f, b) {
   f.brand = b;
-  f.items = (invItems() || [])
+  f.items = vItems()
     .filter((x) => x.br === b)
     .map((x) => ({ n: x.n, b: String(x.b || '').split(/[,\s]+/)[0] || '', id: x.id || '' }));
   /* 원래 자리·사진: 그 브랜드 마지막 기록에서 */
@@ -1600,7 +1604,7 @@ function vmdActs(a, b, id, v) {
   }
   if (a === 'vit' || a === 'vitall') {
     keepF();
-    var its = (invItems() || []).filter((q) => q.br === V.f.brand),
+    var its = vItems().filter((q) => q.br === V.f.brand),
       cur = V.f.items || [];
     if (a === 'vitall')
       V.f.items =

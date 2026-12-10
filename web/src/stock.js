@@ -119,6 +119,7 @@ function startStock() {
       s.forEach(function (d) {
         K.x[d.id] = d.data();
       });
+      K.xv = (K.xv || 0) + 1; /* 판매 중단 등이 바뀌면 VMD 계산도 다시 (invVer) */
       soon();
     }, noop),
   );
@@ -580,13 +581,19 @@ function detailHTML() {
   });
   h +=
     '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">더하기</button></div></section>';
-  /* 발주 요청에 담기 */
-  h +=
-    '<section class="stsec"><p class="lbl">발주 요청</p><div class="row"><input class="inp stmin" type="number" inputmode="numeric" min="1" id="st-oq" value="' +
-    Math.max(1, (x.min || 0) - it.q > 0 ? (x.min || 0) - it.q : 1) +
-    '" aria-label="담을 수량"><button class="btn sm" data-act="stcart">발주 요청에 담기</button>' +
-    (cartCount() ? '<button class="btn sm ghost" data-act="stgoorder">담은 ' + cartCount() + '개 보기</button>' : '') +
-    '</div></section>';
+  /* 발주 요청에 담기 — 판매 중단 상품은 발주하지 않아요 (원제님 2026-12-10, 다시 팔려면 맨 아래 '판매 재개') */
+  if (x.stop)
+    h +=
+      '<section class="stsec"><p class="lbl">발주 요청</p><p class="small muted" style="margin:0">판매 중단 상품이라 발주 요청에 담을 수 없어요.</p></section>';
+  else
+    h +=
+      '<section class="stsec"><p class="lbl">발주 요청</p><div class="row"><input class="inp stmin" type="number" inputmode="numeric" min="1" id="st-oq" value="' +
+      Math.max(1, (x.min || 0) - it.q > 0 ? (x.min || 0) - it.q : 1) +
+      '" aria-label="담을 수량"><button class="btn sm" data-act="stcart">발주 요청에 담기</button>' +
+      (cartCount()
+        ? '<button class="btn sm ghost" data-act="stgoorder">담은 ' + cartCount() + '개 보기</button>'
+        : '') +
+      '</div></section>';
   /* 메모 */
   h +=
     '<section class="stsec"><p class="lbl">메모</p><textarea class="inp" id="st-memo" rows="2" maxlength="300" placeholder="예: 창고 위 선반, 다음 입고 12/10">' +
@@ -831,7 +838,9 @@ function invVer() {
   return (
     ((K.meta && (K.meta.hash || K.meta.at || K.meta.upd)) || '') +
     '|' +
-    ((K.items || []).length + (K.names ? '.' + K.names.v : '') + (K.brands ? '.' + K.brands.h : ''))
+    ((K.items || []).length + (K.names ? '.' + K.names.v : '') + (K.brands ? '.' + K.brands.h : '')) +
+    '|x' +
+    (K.xv || 0)
   );
 }
 /* 상품 이름 바뀜 (서버 inv/names.al {옛 이름: 상품 ID}, 원제님 2026-12-08)

@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { stockAlerts, dailyText, poChange, oreqChange, names, addDay, BIZ } from '../functions/bizrules.js';
+import {
+  stockAlerts,
+  stoppedBrands,
+  dailyText,
+  poChange,
+  oreqChange,
+  names,
+  addDay,
+  BIZ,
+} from '../functions/bizrules.js';
 
 describe('업무 알림 규칙', () => {
   it('품절·재고 부족(미만)·유통기한 D-30/14/7/3/당일', () => {
@@ -58,5 +67,18 @@ describe('업무 알림 규칙', () => {
     expect(names(['a', 'b', 'c'], 2)).toBe('a, b 외 1개');
     expect(addDay('2026-12-03', -14)).toBe('2026-11-19');
     expect(BIZ.length).toBe(16);
+  });
+});
+
+describe('판매 중단 브랜드 (VMD 성과 알림에서 빼기)', () => {
+  it('상품이 전부 판매 중단인 브랜드만', () => {
+    const items = [
+      { id: 'a', n: 'A1', br: '가' },
+      { id: 'b', n: 'B1', br: '나' },
+      { id: 'c', n: 'B2', br: '나' },
+      { n: 'C1', br: '다' },
+    ];
+    const xs = { a: { stop: true }, b: { stop: true }, n_C1: { stop: true } };
+    expect(stoppedBrands(items, xs).sort()).toEqual(['가', '다']);
   });
 });
