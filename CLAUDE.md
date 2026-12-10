@@ -156,7 +156,7 @@
 - 데이터 출처(구글 시트): 상품 DB 1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y · 셀러관리 보드 1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU(둘 다 읽기만) · 실시간 재고 1d2Pgcqbzd1VPB_pBpbkBTIWItr2C4dzDnbQ7NdD7hsA · 실시간 매출(토스 포스 플러그인) 1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY · 날씨 1_uB-b1sq9GH4ZwRynQjVpE669R4WDTSqtidI1f8jSG8 · 방문자 DB 1fcspHHwyzJNYxdhMu-ZlwG-hebZ9FfipBRR8IlOpjoY. 지금 아티팩트는 원제님 화면이 열려 있을 때만 시트를 읽음 → 새 앱은 서버가 늘 가져오게.
 - 결정: 캘린더에서 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30). 직급은 다시 넣음(2026-12-03, 아래 근무자 이름표).
 - 회사(워크스페이스) 단위 구조 전환은 상품화 때 하기로(원제님 2026-11-30, 지금은 안 함). 대신 매장 도구 데이터 위치는 `web/src/store.js`의 dataPath()·`functions/sheets.js`의 dataPath() 한 곳에서만 정해요(나중에 여기만 바꿈).
-- ✅ 데이터 연동(2026-11-30, 시트 공유 방식 · 원제님 결정): 관리 화면 '데이터 연동' 칸. 카드마다 제목 줄을 누르면 접고 펼침(처음엔 모두 접힘, 펼친 것은 기기에 기억 sodam_cfold · 2026-12-05). 시트를 서버 계정 이메일에 보기 권한으로 공유 → 링크 붙여 넣기 → 연결. 서버 `syncSheets`(5분마다: 매출 매번, 나머지 30분) · 호출 `connInfo`·`connSave`·`connSync`(관리자만).
+- ✅ 데이터 연동(2026-11-30, 시트 공유 방식 · 원제님 결정): 관리 화면 '데이터 연동' 칸. 카드마다 제목 줄을 누르면 접고 펼침(처음엔 모두 접힘, 펼친 것은 기기에 기억 sodam_cfold · 2026-12-05). 시트를 서버 계정 이메일에 보기 권한으로 공유 → 링크 붙여 넣기 → 연결. 서버 `syncSheets`(5분마다: 매출 매번, 나머지 30분 · 상회 매출이 API 면 시트 매출은 비교용이라 30분, 2026-12-10) · 호출 `connInfo`·`connSave`·`connSync`(관리자만).
   - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit
   - `tables/{key}` {cols, n, chunks, hash, at} + `tables/{key}/rows/{i}` {j: JSON 1,000줄} (직원 읽기) · `sales/{YYYY-MM-DD}` 하루 매출 요약(주문 탭 기준, 예전 대시보드와 같은 계산) + `tables/sales` {last, days, h}
   - 구글 클라우드에서 Google Sheets API를 켜야 해요.
@@ -228,6 +228,8 @@
 - 메시지: 마우스 올리면 도구 막대(반응·답글·전달·저장·더 보기 ⋯). 휴대폰은 길게 누르면 아래에서 메뉴.
 - 입력창: 서식 막대, + (파일·캔버스·워크플로), 😀, @, / 명령어.
 - 휴대폰: 아래 탭(홈·DM·활동·나), 한 화면씩.
+
+- 코드 정리(원제님 2026-12-10 '군더더기 전부'): 날짜·이름·금액 도우미 = `util.js` 한 곳(dk·pk·addD·today·md '12/4 (목)'·mdS '12/4'·nn·won·n0·WD) · 매출 불러오기 = `salesdb.js` 한 곳(needSales·salesDays) · 옛 이름 합치기 = stock.js fixProds 하나 · BOARD 엑셀 = `boardxls.js`(계산은 board.js 것을 가져다 씀) · CSS 같은 선택자 두 번 정의 없앰 · 서버 코드도 lint.
 
 ## 지켜야 할 것
 - **휴대폰 화면이 PC만큼 중요해요**(직원 절반이 휴대폰 사용, 원제님 2026-11-28). 덩어리마다 계획에 휴대폰 화면을 같이 넣고, 커밋 전에 에뮬레이터에서 휴대폰 크기(375×812)로 직접 확인해요. 마우스 올리기(hover)로만 되는 기능은 만들지 않고 휴대폰 동작(누르기·길게 누르기·아래 메뉴)을 같이 만들어요. 누르는 곳은 44px 이상.

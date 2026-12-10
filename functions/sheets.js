@@ -293,10 +293,13 @@ export async function syncOne(key) {
     return { ok: false, err };
   }
 }
-/* 5분마다: 매출은 매번, 나머지는 30분마다 */
+/* 5분마다: 매출은 매번, 나머지는 30분마다
+   상회 매출을 토스 API 로 쓰면(pos/cfg.src 'api') 시트 매출은 비교용(pos/sheet/days)이라 다른 시트처럼 30분마다만 (API 먼저 · 2026-12-10 정리) */
 export async function syncDue(now) {
   const min = new Date(now).getUTCMinutes();
-  const keys = Object.keys(SOURCES).filter((k) => k === 'sales' || min % 30 < 5);
+  const half = min % 30 < 5;
+  const api = ((await dref('pos/cfg').get()).data() || {}).src === 'api';
+  const keys = Object.keys(SOURCES).filter((k) => half || (k === 'sales' && !api));
   const out = {};
   for (const k of keys) out[k] = await syncOne(k);
   return out;
