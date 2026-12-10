@@ -93,6 +93,7 @@ document.addEventListener('input', function (ev) {
     grow(t);
     mpUpdate(t);
   }
+  if (t.id === 'eta') grow(t); /* 메시지 고치기 칸도 글이 길면 늘어나요 (원제님 2026-12-10) */
   if (t.id === 'sq') {
     (S.srch || (S.srch = {})).q = t.value;
     refreshResults();
@@ -627,6 +628,7 @@ document.addEventListener('click', function (ev) {
       if (e) {
         e.focus();
         e.setSelectionRange(e.value.length, e.value.length);
+        grow(e);
       }
     }, 20);
     return;
@@ -1101,6 +1103,7 @@ document.addEventListener('keydown', function (ev) {
           if (e) {
             e.focus();
             e.setSelectionRange(e.value.length, e.value.length);
+            grow(e);
           }
         }, 20);
         return;
@@ -1440,4 +1443,23 @@ document.addEventListener('drop', function (ev) {
   if (!w || !ev.dataTransfer || !ev.dataTransfer.files.length) return;
   ev.preventDefault();
   addFiles(w, ev.dataTransfer.files);
+});
+
+/* PC: 메시지를 두 번 누르면 스레드 열기 (원제님 2026-12-10 · 댓글 아이콘·'답글 n개' 를 찾지 않아도)
+   휴대폰은 두 번 톡 = 👍 그대로(gesture.js). 링크·사진·파일·버튼·코드·고치는 중인 글은 원래대로(글자 고르기·열기).
+   두 번 누르면 브라우저가 낱말을 골라 놓는 것은 지워요 (끌어서 고르기·복사는 그대로) */
+document.addEventListener('dblclick', function (ev) {
+  if (phoneUI()) return;
+  var t = ev.target;
+  if (
+    !t.closest ||
+    t.closest('a, button, input, textarea, select, img, video, pre, code, .att, .lp, .fwdq, [contenteditable]')
+  )
+    return;
+  var m = t.closest('.m[data-id]');
+  if (!m || m.hasAttribute('data-rid') || m.querySelector('textarea')) return;
+  if (!S.view || (S.view.k !== 'c' && S.view.k !== 'd')) return;
+  var sel = window.getSelection && window.getSelection();
+  if (sel) sel.removeAllRanges();
+  openThread(m.getAttribute('data-id'));
 });
