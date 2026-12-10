@@ -612,6 +612,10 @@ function xid(key) {
 function xOf(key) {
   return K.x[xid(key)];
 }
+/* 판매 중단 상품인지 (BOARD 상품 구성에서 빼요) */
+function isStop(it) {
+  return !!((K.x || {})[xid(it.key)] || {}).stop;
+}
 /* 바꾼 칸만 써요 (다른 사람이 같이 고친 칸을 내 기기의 옛 값으로 덮지 않게) */
 function saveX(key, patch) {
   var cur = Object.assign({}, xOf(key) || {});
@@ -901,4 +905,5 @@ export {
   fixProds,
   namesAl,
   nameBrand,
+  isStop,
 };

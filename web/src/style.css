@@ -8114,3 +8114,28 @@ button.pptrow:hover,
     min-height: 44px;
   }
 }
+
+/* BOARD 개요 · 상품 구성 (카테고리별 브랜드·상품 수) */
+.bcmp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 72px;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.bcmp > span:not(.nm) {
+  text-align: right;
+  white-space: nowrap;
+}
+.bcmp .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bcmp.hd {
+  border-top: 0;
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 0;
+}

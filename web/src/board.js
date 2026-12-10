@@ -13,7 +13,7 @@ import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { invItems, invVer, fixProds, nameBrand, startStock } from './stock.js';
+import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
 
 var B = {
@@ -1664,7 +1664,46 @@ function homeHTML(P, pbar) {
           .join('') +
         '</div>',
     );
+  h += compHTML();
   return h;
+}
+/* 상품 구성 (원제님 2026-12-10): 지금 재고 목록 기준 카테고리별 브랜드 수·상품 수 · 판매 중단 제외
+   한 브랜드가 여러 카테고리에 있으면 카테고리마다 한 번씩 세요 (그래서 카테고리 합 ≥ 전체) */
+function compHTML() {
+  var L = (invItems() || []).filter((it) => !isStop(it));
+  if (!L.length) return '';
+  var C = {},
+    allB = {};
+  L.forEach(function (it) {
+    var c = it.c || '카테고리 없음',
+      o = C[c] || (C[c] = { n: 0, b: {} });
+    o.n++;
+    if (it.br) {
+      o.b[it.br] = 1;
+      allB[it.br] = 1;
+    }
+  });
+  var rows = Object.keys(C)
+    .map((c) => ({ c: c, n: C[c].n, b: Object.keys(C[c].b).length }))
+    .sort((a, b) => b.n - a.n || a.c.localeCompare(b.c, 'ko'));
+  var row = (nm, br, n, cls) =>
+    '<div class="bcmp' +
+    (cls ? ' ' + cls : '') +
+    '"><span class="nm">' +
+    nm +
+    '</span><span>' +
+    br +
+    '</span><span>' +
+    n +
+    '</span></div>';
+  return card(
+    '상품 구성',
+    '지금 재고 목록 · 판매 중단 제외',
+    row('', '브랜드', '상품', 'hd') +
+      row('<b>전체</b>', '<b>' + num(Object.keys(allB).length) + '</b>곳', '<b>' + num(L.length) + '</b>개', 'tot') +
+      rows.map((r) => row(esc(r.c), num(r.b) + '곳', num(r.n) + '개')).join('') +
+      '<p class="small muted">한 브랜드가 여러 카테고리에 있으면 카테고리마다 세요.</p>',
+  );
 }
 function splitHTML(P) {
   var A = agg(P.f, P.t, 'wd'),
