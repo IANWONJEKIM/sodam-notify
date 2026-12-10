@@ -12,8 +12,8 @@
    키는 Secret Manager (firebase functions:secrets:set) 에만 · 여기서는 값을 받아 쓰기만 해요 */
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { dataPath } from './sheets.js';
-import { parseSales, hashOf } from './sheetparse.js';
+import { dataPath, readTable } from './sheets.js';
+import { parseSales, hashOf, fillList, priceBook } from './sheetparse.js';
 import { orderRows, STORE_ID, kstDayStart } from './tossrules.js';
 
 const BASE = 'https://open-api.tossplace.com/api-public/openapi/v1';
@@ -105,6 +105,38 @@ export async function pvDue() {
     n += await recompute(store, todo.slice(0, 6));
   }
   return n;
+}
+
+/* 예전 대시보드 날(sales/{날짜} old)의 상품 판매가를 한 번 채워요 (sheetparse.fillList · 원제님 2026-12-10)
+   다 되면 pos/sang.oldLp = PV 로 멈춤 (1분마다 문서 하나만 읽음) */
+export async function oldListDue() {
+  const ref = dref('pos/sang');
+  const m = (await ref.get()).data() || {};
+  if (!m.bf || m.oldLp === PV) return 0;
+  const s = await db().collection(dataPath('sales')).where('old', '==', true).get();
+  const todo = s.docs.filter((d) => d.data().pv !== PV);
+  if (!todo.length) {
+    await ref.set({ oldLp: PV }, { merge: true });
+    return 0;
+  }
+  /* 지금 가격표: 재고 목록(포스) + 상품 DB + 옛 이름 */
+  const im = (await dref('inv/meta').get()).data() || {};
+  let inv = [];
+  for (let i = 0; i < (im.chunks || 0); i++) {
+    const d = (await dref('inv/meta/rows/' + i).get()).data();
+    if (d) inv = inv.concat(JSON.parse(d.j));
+  }
+  const al = ((await dref('inv/names').get()).data() || {}).al || {};
+  const price = priceBook(inv, await readTable('pdb'), al);
+  const tot = { api: 0, est: 0, none: 0 };
+  for (const doc of todo) {
+    const api = (await dref('pos/sang/days/' + doc.id).get()).data() || {};
+    const r = fillList(doc.data().prods || {}, api.prods || {}, price);
+    await doc.ref.update({ prods: r.prods, pv: PV, lpSrc: r.n });
+    Object.keys(tot).forEach((k) => (tot[k] += r.n[k]));
+  }
+  logger.info('예전 날 판매가 채움', { days: todo.length, ...tot });
+  return todo.length;
 }
 
 /* 그날 다시 계산 → pos/{store}/days/{날짜} (+ 상회이고 API 로 바꿨으면 sales/{날짜} 도) */

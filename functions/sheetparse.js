@@ -316,3 +316,70 @@ export function normStock(stock, pdb, seller) {
     });
   return { rows: out, upd };
 }
+/* 예전 대시보드에서 옮긴 날(9/30~11/3)의 상품 판매가 채우기 (원제님 2026-12-10)
+   예전 기록엔 상품별 정가 합계(prods[n][3])가 없어서 BOARD 가 지금 판매가 × 수량으로 추정했어요 → 할인 포함 매출과 어긋남
+   1) 같은 날 토스 API 주문(pos/sang/days)에 그 상품이 있으면 그날 실제 정가(한 개 값 × 예전 수량)
+   2) 없으면 price(이름) = 지금 포스 판매가 → 상품 DB 기본가격 (추정) · 3) 그것도 없으면 0
+   매출·수량·카테고리 등 예전 기록은 그대로, 판매가 칸만 붙여요 */
+export function fillList(oldProds, apiProds, price) {
+  const A = {};
+  Object.keys(apiProds || {}).forEach((n) => (A[normName(n)] = apiProds[n]));
+  const out = {},
+    c = { api: 0, est: 0, none: 0 };
+  Object.keys(oldProds || {}).forEach((n) => {
+    const a = oldProds[n] || [],
+      q = Number(a[1]) || 0;
+    if (a.length > 3 && a[3] != null) {
+      out[n] = a;
+      return;
+    }
+    const x = A[normName(n)];
+    let v = 0;
+    if (x && Number(x[1]) > 0 && Number(x[3]) > 0) {
+      v = Math.round((Number(x[3]) / Number(x[1])) * q);
+      c.api++;
+    } else {
+      const u = Number(price(n)) || 0;
+      if (u > 0) {
+        v = Math.round(u * q);
+        c.est++;
+      } else if (q > 0) c.none++;
+    }
+    out[n] = [Number(a[0]) || 0, q, a[2] || '', v];
+  });
+  return { prods: out, n: c };
+}
+/* 이름 → 지금 가격: 포스(재고 목록 n·p, 옛 이름은 inv/names.al 로 상품 ID) 먼저, 없으면 상품 DB '기본가격 (원)' */
+export function priceBook(invRows, pdb, al) {
+  const byN = {},
+    byId = {};
+  (invRows || []).forEach((r) => {
+    const o = {};
+    INV_COLS.forEach((k, i) => (o[k] = r[i]));
+    const p = Number(o.p) || 0;
+    if (p > 0) {
+      byN[normName(o.n)] = byN[normName(o.n)] || p;
+      if (o.id) byId[String(o.id)] = p;
+    }
+  });
+  const db = {};
+  if (pdb) {
+    const pn = colIdx(pdb.cols, ['상품이름']),
+      pp = colIdx(pdb.cols, ['기본가격(원)', '기본가격', '가격']),
+      pi = colIdx(pdb.cols, ['상품 ID', '상품ID']);
+    if (pn >= 0 && pp >= 0)
+      pdb.rows.forEach((r) => {
+        const p = Number(String(r[pp] || '').replace(/[^\d.]/g, '')) || 0;
+        if (!p) return;
+        if (r[pn] && !db[normName(r[pn])]) db[normName(r[pn])] = p;
+        if (pi >= 0 && r[pi] && !byId[String(r[pi])]) byId[String(r[pi])] = p;
+      });
+  }
+  return (n) => {
+    const k = normName(n);
+    if (byN[k]) return byN[k];
+    const id = al && al[n];
+    if (id && byId[String(id)]) return byId[String(id)];
+    return db[k] || 0;
+  };
+}
