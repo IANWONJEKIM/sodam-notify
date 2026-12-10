@@ -3,9 +3,9 @@
    - 앞으로 바뀌는 이름: 서버가 재고를 만들 때 상품 ID별로 알아서 이어요 (sheetparse.nameLog → inv/names.al)
    - 그 전에 바뀐 이름: 여기서 '지금 상품에 없는 매출 이름'과 비슷한 지금 상품을 골라 잇기 (서버 pname)
    이어진 옛 이름 매출은 BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요 (stock.js nameMap · 매출 기록은 그대로) */
-import { fns, firebase } from './firebase.js';
+import { fns } from './firebase.js';
 import { esc, toast, today, md } from './util.js';
-import { dcol } from './store.js';
+import { needSales, salesDays, salesReady } from './salesdb.js';
 import { render } from './ui/render.js';
 import { invItems, namesAl, startStock } from './stock.js';
 
@@ -20,34 +20,30 @@ function addD(k, n) {
     d = new Date(p[0], p[1] - 1, p[2] + n);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-/* 최근 150일 매출 이름 → {n 이름, q 수량, s 매출, c 카테고리, last 마지막 날} */
+/* 최근 150일 매출 이름 → {n 이름, q 수량, s 매출, c 카테고리, last 마지막 날}
+   앱 공용 매출(salesdb) · 여기선 옛 이름을 찾아야 해서 합치지 않은 이름 그대로 */
 function loadSales() {
-  if (P.loading) return;
-  P.loading = true;
-  dcol('sales')
-    .where(firebase.firestore.FieldPath.documentId(), '>=', addD(today(), -150))
-    .get()
-    .then(
-      function (s) {
-        var M = {};
-        s.forEach(function (d) {
-          var p = d.data().prods || {};
-          Object.keys(p).forEach(function (n) {
-            var o = M[n] || (M[n] = { n: n, q: 0, s: 0, c: p[n][2] || '', last: '' });
-            o.q += +p[n][1] || 0;
-            o.s += +p[n][0] || 0;
-            if (d.id > o.last) o.last = d.id;
-          });
-        });
-        P.sales = M;
-        P.loading = false;
-        render();
-      },
-      function () {
-        P.loading = false;
-        toast('매출 기록을 불러오지 못했어요');
-      },
-    );
+  needSales(addD(today(), -150), onSales);
+  setTimeout(onSales); /* 이미 받아 둔 범위면 바로 (그리는 중에 다시 그리지 않게 다음 차례에) */
+}
+function onSales() {
+  var from = addD(today(), -150);
+  if (!salesReady(from)) return;
+  var D = salesDays(),
+    M = {};
+  Object.keys(D).forEach(function (d) {
+    if (d < from) return;
+    var p = D[d].prods || {};
+    Object.keys(p).forEach(function (n) {
+      var o = M[n] || (M[n] = { n: n, q: 0, s: 0, c: p[n][2] || '', last: '' });
+      o.q += +p[n][1] || 0;
+      o.s += +p[n][0] || 0;
+      if (d > o.last) o.last = d;
+    });
+  });
+  P.sales = M;
+  P.loading = false;
+  render();
 }
 /* 글자 두 개씩 겹치는 정도 (0~1) */
 function bigr(s) {
@@ -123,7 +119,7 @@ export function pnameHTML() {
   if (!opened()) return h + '</div>';
   startStock();
   var items = invItems();
-  if (!P.sales && !P.loading) loadSales();
+  if (!P.sales && !P.loading) ((P.loading = true), loadSales());
   if (!P.sales || !items || namesAl() === null)
     return h + '<p class="small muted" style="margin:0">불러오는 중…</p></div>';
   var byId = {};

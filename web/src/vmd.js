@@ -10,11 +10,12 @@
 import { S, UN, isAdmin, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
-import { db, firebase } from './firebase.js';
+import { db } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
-import { invItems, invVer, curName, startStock, isStop } from './stock.js';
+import { invItems, invVer, fixProds, startStock, isStop } from './stock.js';
+import { needSales, salesDays, salesReady, salesVer } from './salesdb.js';
 /* VMD 가 다루는 상품 = 판매 중단(OPS)은 빼고 (원제님 2026-12-10: 판매 중단인데 VMD 가 계속 챙길 필요 없음) */
 function vItems() {
   return (invItems() || []).filter((it) => !isStop(it));
@@ -133,9 +134,6 @@ function startVmd() {
     CU = [];
     ON = false;
     V.logs = V.req = V.cfg = null;
-    /* 매출도 처음부터 다시 (불러온 범위·날짜를 남겨 두면 다시 안 불러와서 '불러오는 중'에 멈춰요) */
-    V.sales = V.salesFrom = V.salesDay = null;
-    V.salesLoading = false;
   });
   CU.push(
     dcol('dplog')
@@ -181,45 +179,45 @@ function cfg() {
     rule: Object.assign({}, RDEF, c.rule || {}),
   };
 }
-/* 매출: 가장 이른 DP 기록 14일 전(또는 40일 전)부터 */
-function loadSales() {
-  if (V.salesLoading) return;
+/* 매출: 가장 이른 DP 기록 14일 전(또는 42일 전)부터 — 앱 공용 매출(salesdb) · 옛 이름은 fixProds 로 지금 이름에 (BOARD·OPS 와 같은 방법) */
+function salesFrom() {
   var from = addD(today(), -42);
   (V.logs || []).forEach(function (l) {
     if (l.date && addD(l.date, -15) < from) from = addD(l.date, -15);
   });
-  /* 이미 불러온 범위면 그대로 · 날짜가 바뀌면(앱을 며칠 켜 둔 경우) 다시 */
-  if (V.salesFrom && V.salesFrom <= from && V.salesDay === today()) return;
-  V.salesLoading = true;
-  dcol('sales')
-    .where(firebase.firestore.FieldPath.documentId(), '>=', from)
-    .get()
-    .then(
-      function (s) {
-        var D = {};
-        s.forEach(function (d) {
-          var x = d.data(),
-            p = {};
-          /* 띄어쓰기만 다른 이름은 더해요 (덮어쓰면 매출이 빠짐 · 2026-12-10 검수) */
-          Object.keys(x.prods || {}).forEach(function (n) {
-            var k = nn(n),
-              a = x.prods[n] || [],
-              o = p[k];
-            p[k] = o ? [(+o[0] || 0) + (+a[0] || 0), (+o[1] || 0) + (+a[1] || 0), o[2] || a[2]] : a;
-          });
-          D[d.id] = { t: +x.sales || 0, p: p };
-        });
-        V.sales = D;
-        V.salesFrom = from;
-        V.salesDay = today();
-        V.salesLoading = false;
-        V.ver = (V.ver || 0) + 1;
-        soon();
-      },
-      function () {
-        V.salesLoading = false;
-      },
-    );
+  return from;
+}
+function loadSales() {
+  needSales(salesFrom(), onSales);
+}
+function onSales() {
+  V.ver = (V.ver || 0) + 1;
+  soon();
+}
+/* {날짜: {t 매출, p{nn(이름): [매출, 수량, 카테고리]}}} · 띄어쓰기만 다른 이름은 더해요 */
+var VS = { v: '', d: null };
+function vSales() {
+  var from = salesFrom();
+  if (!salesReady(from)) return null;
+  var key = salesVer() + '|' + invVer() + '|' + from;
+  if (VS.v === key) return VS.d;
+  var S0 = salesDays(),
+    D = {};
+  Object.keys(S0).forEach(function (d) {
+    if (d < from) return;
+    var x = S0[d],
+      fp = fixProds(x.prods || {}),
+      p = {};
+    Object.keys(fp).forEach(function (n) {
+      var k = nn(n),
+        a = fp[n] || [],
+        o = p[k];
+      p[k] = o ? [(+o[0] || 0) + (+a[0] || 0), (+o[1] || 0) + (+a[1] || 0), o[2] || a[2]] : a;
+    });
+    D[d] = { t: +x.sales || 0, p: p };
+  });
+  VS = { v: key, d: D };
+  return D;
 }
 
 /* ── 계산 ── */
@@ -259,10 +257,13 @@ function locOf(l) {
 function calc() {
   var c = cfg(),
     items = vItems(),
-    key = [V.ver, items.length, invVer(), today(), JSON.stringify(c)].join('|'); /* 재고 수량만 바뀌어도 다시 계산 */
+    SD0 = vSales(),
+    key = [V.ver, salesVer(), items.length, invVer(), today(), JSON.stringify(c)].join(
+      '|',
+    ); /* 재고 수량만 바뀌어도 다시 계산 */
   if (CALC && CVER === key) return CALC;
   CVER = key;
-  var R = (CALC = { ok: !!(V.sales && V.logs && items.length), brands: {}, zones: {}, todo: [] });
+  var R = (CALC = { ok: !!(SD0 && V.logs && items.length), brands: {}, zones: {}, todo: [] });
   if (!R.ok) return R;
   var ex = c.ex,
     exC = {},
@@ -285,7 +286,7 @@ function calc() {
     }
   });
   /* 날짜별 브랜드 매출 */
-  var SD = V.sales,
+  var SD = SD0,
     days = Object.keys(SD)
       .filter((d) => SD[d].t > 0)
       .sort(),
@@ -293,7 +294,7 @@ function calc() {
   days.forEach(function (d) {
     var o = (BD[d] = {});
     Object.keys(SD[d].p).forEach(function (n) {
-      var b = n2b[n] || n2b[nn(curName(n))]; /* 옛 이름으로 팔린 것도 (stock.js nameMap) */
+      var b = n2b[n]; /* 옛 이름 매출은 vSales 가 이미 지금 이름으로 합쳐 둠 */
       if (!b) return;
       var v = SD[d].p[n],
         x = o[b] || (o[b] = [0, 0]);
@@ -733,8 +734,7 @@ function top(title, extra) {
 }
 function vmdHTML() {
   startVmd();
-  /* 날짜가 바뀌었으면 매출을 다시 (앱을 켜 둔 채 다음 날 열었을 때) */
-  if (V.logs && V.salesDay && V.salesDay !== today()) loadSales();
+  if (V.logs) loadSales(); /* 날짜가 바뀌면 필요한 범위도 바뀌어요 (이미 받은 범위면 아무것도 안 함) */
   var body;
   if (V.f)
     return (

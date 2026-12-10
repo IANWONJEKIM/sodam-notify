@@ -13,6 +13,7 @@
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf } from './state.js';
 import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
+import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
@@ -130,8 +131,10 @@ function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
 }
+/* PEOPLE 탭은 없어졌어요(2026-12-08) → OKR(BOARD)·홈 👥 PEOPLE·관리자 탭 OKR·HR 설정에서 보일 때 다시 그려요
+   (예전 S.tab === 'people' 조건이 남아 있어 바뀐 내용이 바로 안 보였음 · 2026-12-10 정리) */
 function soon() {
-  if (S.tab === 'people') render();
+  if (S.tab === 'board' || S.tab === 'admin' || (S.view && S.view.k === 'people')) render();
 }
 function snap(s) {
   return s.docs.map(function (d) {
@@ -193,7 +196,7 @@ function startPeople() {
     ON = false;
     P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.cl = null;
     P.sales = null;
-    P.salesKey = '';
+    P.salesC = null;
   });
   var adm = isAdmin(),
     me = S.email;
@@ -338,28 +341,27 @@ function stopDetail() {
   });
   DU = [];
 }
-/* BOARD 매출(sales/{날짜}) 을 주기 기간만큼 → KR 자동 값 */
+/* BOARD 매출(sales/{날짜}) 을 주기 기간만큼 → KR 자동 값 · 앱 공용 매출(salesdb) */
 function loadSales(c) {
-  var key = c.from + '_' + c.to;
-  if (P.salesKey === key) return;
-  P.salesKey = key;
-  P.sales = null;
-  var to = c.to < today() ? c.to : today();
-  dcol('sales')
-    .where(firebase.firestore.FieldPath.documentId(), '>=', c.from)
-    .where(firebase.firestore.FieldPath.documentId(), '<=', to)
-    .get()
-    .then(function (s) {
-      var t = { sales: 0, orders: 0 };
-      s.docs.forEach(function (d) {
-        var x = d.data();
-        t.sales += +x.sales || 0;
-        t.orders += +x.orders || 0;
-      });
-      t.aov = t.orders ? Math.round(t.sales / t.orders) : 0;
-      P.sales = t;
-      soon();
-    }, noop);
+  P.salesC = c;
+  needSales(c.from, onSales);
+  if (salesReady(c.from)) setTimeout(onSales); /* 그리는 중에 다시 그리지 않게 */
+}
+function onSales() {
+  var c = P.salesC;
+  if (!c || !salesReady(c.from)) return;
+  var to = c.to < today() ? c.to : today(),
+    D = salesDays(),
+    t = { sales: 0, orders: 0 };
+  Object.keys(D).forEach(function (d) {
+    if (d < c.from || d > to) return;
+    t.sales += +D[d].sales || 0;
+    t.orders += +D[d].orders || 0;
+  });
+  t.aov = t.orders ? Math.round(t.sales / t.orders) : 0;
+  var same = P.sales && P.sales.sales === t.sales && P.sales.orders === t.orders;
+  P.sales = t;
+  if (!same) soon();
 }
 
 /* ── OKR 계산 ── */

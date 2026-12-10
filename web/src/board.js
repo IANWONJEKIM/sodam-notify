@@ -9,6 +9,7 @@
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
 import { S, UN, isAdmin, narrow } from './state.js';
+import { needSales, salesDays, salesReady } from './salesdb.js';
 import { esc, toast, errMsg } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
@@ -266,6 +267,13 @@ function setWeather(t) {
     WX[d] = o;
   });
 }
+function onSales() {
+  SANG = salesDays(); /* 계정을 바꾸면 새 객체 */
+  if (STO === 'sang') POS = SANG;
+  LD.pos = true;
+  soon();
+  freezeKPI();
+}
 function startBoard() {
   if (ON) return;
   ON = true;
@@ -286,17 +294,11 @@ function startBoard() {
     LD = { pos: false, kpi: false, cfg: false, sh: false, eats: false };
     FROZE = {};
   });
-  CU.push(
-    dcol('sales').onSnapshot(function (s) {
-      s.docChanges().forEach(function (c) {
-        if (c.type === 'removed') delete SANG[c.doc.id];
-        else SANG[c.doc.id] = c.doc.data();
-      });
-      LD.pos = true;
-      soon();
-      freezeKPI();
-    }, noop),
-  );
+  /* 상회 하루 매출 = 앱 공용 매출(salesdb, 처음부터 전부) */
+  SANG = salesDays();
+  POS = SANG;
+  needSales('', onSales);
+  if (salesReady('')) setTimeout(onSales);
   /* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로) */
   CU.push(
     dcol('pos/eats/days').onSnapshot(function (s) {

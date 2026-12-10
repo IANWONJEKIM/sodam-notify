@@ -9,6 +9,7 @@ import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg } from './util.js';
 import { S, UN, narrow } from './state.js';
 import { dref, dcol } from './store.js';
+import { needSales, salesDays, salesVer } from './salesdb.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
@@ -88,7 +89,6 @@ function startStock() {
   });
   K.items = null;
   K.x = {};
-  K.sales = {};
   K.f = K.f || 'all';
   K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
   CU.push(
@@ -123,7 +123,7 @@ function startStock() {
       soon();
     }, noop),
   );
-  loadSales();
+  needSales(addD(today(), -30), soon);
   startOrder(UN, soon);
   startRcv(UN);
   startMove(UN);
@@ -154,25 +154,24 @@ function loadRows(m) {
     soon();
   }, noop);
 }
-/* 최근 30일 판매 (상품명 → 날짜별 수량) */
-function loadSales() {
-  var from = addD(today(), -30);
-  dcol('sales')
-    .where(firebase.firestore.FieldPath.documentId(), '>=', from)
-    .get()
-    .then(function (s) {
-      var by = {};
-      s.forEach(function (d) {
-        var p = d.data().prods || {};
-        Object.keys(p).forEach(function (n) {
-          var k = nn(n);
-          (by[k] || (by[k] = {}))[d.id] = (by[k][d.id] || 0) + (+p[n][1] || 0);
-        });
-      });
-      K.sales = by;
-      K.salesAt = Date.now();
-      soon();
-    }, noop);
+/* 최근 30일 판매 (상품명 → 날짜별 수량) — 앱 공용 매출(salesdb)에서, 옛 이름은 fixProds 로 지금 이름에 합쳐서 */
+var SB = { v: '', by: {} };
+function salesBy() {
+  var v = salesVer() + '|' + invVer() + '|' + today();
+  if (SB.v === v) return SB.by;
+  var from = addD(today(), -30),
+    D = salesDays(),
+    by = {};
+  Object.keys(D).forEach(function (d) {
+    if (d < from) return;
+    var p = fixProds(D[d].prods || {});
+    Object.keys(p).forEach(function (n) {
+      var k = nn(n);
+      (by[k] || (by[k] = {}))[d] = (by[k][d] || 0) + (+p[n][1] || 0);
+    });
+  });
+  SB = { v: v, by: by };
+  return by;
 }
 /* 열 때마다: 서버가 재고 시트를 다시 읽어요 */
 function pull() {
@@ -192,20 +191,12 @@ function pull() {
         soon();
       },
     );
-  if (!K.salesAt || Date.now() - K.salesAt > 60000) loadSales();
 }
 
 /* ── 계산 ── */
-/* 상품 하나의 날짜별 판매 수량 (옛 이름으로 팔린 것까지 · nameMap) */
+/* 상품 하나의 날짜별 판매 수량 (옛 이름으로 팔린 것까지 · salesBy 가 이미 합침) */
 function salesOf(k) {
-  var olds = (nameMap(), NM.rev[k] || []);
-  if (!olds.length) return K.sales[k] || {};
-  var o = Object.assign({}, K.sales[k] || {});
-  olds.forEach(function (x) {
-    var b = K.sales[x] || {};
-    Object.keys(b).forEach((d) => (o[d] = (o[d] || 0) + b[d]));
-  });
-  return o;
+  return salesBy()[k] || {};
 }
 function calc(it) {
   var by = salesOf(it.nn),
@@ -282,6 +273,8 @@ function listOf() {
 /* ── 그리기 ── */
 function updLabel() {
   var u = (K.meta && K.meta.upd) || '';
+  if (typeof u === 'number')
+    u = dk(new Date(u)) + ' ' + new Date(u).toTimeString().slice(0, 5); /* 시각 숫자로 와도 (포스 플러그인 등) */
   if (!u) return '';
   var m = u.match(/^\d{4}-(\d\d)-(\d\d)\s+(\d\d):(\d\d)/);
   return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
@@ -846,14 +839,13 @@ function invVer() {
 /* 상품 이름 바뀜 (서버 inv/names.al {옛 이름: 상품 ID}, 원제님 2026-12-08)
    매출은 이름으로만 남아서, 포스에서 이름을 고치면 예전 매출이 따로 놀아요 → 옛 이름을 지금 이름으로 바꿔 합쳐요
    nameMap() = {nn(옛 이름): 지금 이름} · 지금 재고에 있는 이름이면 그대로 둬요 */
-var NM = { v: null, m: {}, rev: {} };
+var NM = { v: null, m: {} };
 function nameMap() {
   var v = invVer();
   if (NM.v === v) return NM.m;
   var cur = {},
     byId = {},
     m = {},
-    rev = {},
     al = (K.names && K.names.al) || {};
   (K.items || []).forEach(function (it) {
     cur[it.nn] = 1;
@@ -862,12 +854,9 @@ function nameMap() {
   Object.keys(al).forEach(function (o) {
     var k = nn(o),
       n = byId[al[o]];
-    if (n && !cur[k] && nn(n) !== k) {
-      m[k] = n;
-      (rev[nn(n)] || (rev[nn(n)] = [])).push(k);
-    }
+    if (n && !cur[k] && nn(n) !== k) m[k] = n;
   });
-  NM = { v: v, m: m, rev: rev };
+  NM = { v: v, m: m };
   return m;
 }
 /* 상품 이름(nn) → 브랜드: 재고 목록에 없는 매출 이름용 (서버 inv/brands = 상품 DB 제조사 · 셀러관리 브랜드명) */
@@ -879,9 +868,6 @@ function namesAl() {
   return K.names ? K.names.al : null;
 }
 /* 이름 하나 → 지금 이름 */
-function curName(n) {
-  return nameMap()[nn(n)] || n;
-}
 /* sales 의 prods{이름: [매출, 수량, 카테고리]} → 옛 이름을 지금 이름으로 합친 새 목록 (바꿀 게 없으면 그대로) */
 function fixProds(p) {
   var m = nameMap();
@@ -910,7 +896,6 @@ export {
   findItem,
   stockGo,
   stockSide,
-  curName,
   fixProds,
   namesAl,
   nameBrand,
