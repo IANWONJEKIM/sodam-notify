@@ -60,7 +60,7 @@ function isAdmin() {
 function nameOf(uid) {
   var u = S.users[uid];
   /* 서버가 올린 글: 업무 알림·워크플로·웹훅 (검색·저장·고정 목록에서도 이름이 보이게) */
-  if (!u && uid === 'biz') return '🔔 업무 알림';
+  if (!u && uid === 'biz') return '🔔 소다미'; /* 업무 알림 보내는 이름 (원제님 2026-12-10) */
   if (!u && /^wf_/.test(uid || '')) return '⚡ 워크플로';
   if (!u && /^wh_/.test(uid || '')) return '🔗 웹훅';
   if (!u) return '알 수 없음';

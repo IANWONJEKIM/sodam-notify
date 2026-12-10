@@ -1,4 +1,4 @@
-/* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 '🔔 업무 알림' 이름으로 짧은 글을 올려요.
+/* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 '소다미' 이름으로(원제님 2026-12-10, 예전 '🔔 업무 알림') 짧은 글을 올려요.
    글이 올라가면 채널 알림(onChannelMsg)이 멤버 각자의 알림 설정대로 휴대폰 알림을 보내요.
    규칙(종류·글)은 bizrules.js · 설정 bizn/cfg {ch:{종류:채널id}} · 매일 11시 기록 bizn/day {last} */
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -27,7 +27,7 @@ export async function bizPost(k, text, ch) {
       .collection('channels/' + cid + '/msgs')
       .add({
         uid: 'biz',
-        bot: { n: '업무 알림', k: 'biz' },
+        bot: { n: '소다미', k: 'biz' } /* 보내는 이름 (원제님 2026-12-10) */,
         text: String(text).slice(0, 4000),
         men: [],
         at: FieldValue.serverTimestamp(),

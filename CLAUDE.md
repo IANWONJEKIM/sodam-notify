@@ -137,7 +137,7 @@
   - 같은 반응·입장은 한 번만(wf/{id}/once/{열쇠}). 반응 '모든 채널' = 공개 채널만. 검수 기록 docs/review-log.md.
 - ✅ 들어오는 웹훅(2026-12-01, 'web/src/hooks.js'·서버 hook·규칙 functions/hookrules.js): 관리 화면 '🔗 들어오는 웹훅'에서 이름·채널 고르고 주소 만들기 → POST https://asia-northeast3-sodam-notify.cloudfunctions.net/hook/{열쇠} {"text"} 또는 그냥 글 → 채널에 '🔗 이름 · 웹훅'.
   - hooks/{열쇠} {name, kind ch|wf, cid, wf, on, by, at, cnt, lastAt, win, n} 관리자만(열쇠 = 비밀). 1분 30번, 꺼 두면 404. 형식 표시 없이 보내도 원래 바이트로 다시 읽음.
-- ✅ 🔔 업무 알림(2026-12-03, 'functions/biz.js'·규칙 functions/bizrules.js·화면 web/src/bizn.js): 관리자 탭 → 자동화 맨 위. 16종류마다 글을 올릴 채널을 고름(안 고르면 안 보냄). 서버가 '🔔 업무 알림'(uid 'biz', bot{k:'biz'}) 이름으로 짧은 글 → 채널 알림이 각자 설정대로 휴대폰에.
+- ✅ 🔔 업무 알림(2026-12-03, 'functions/biz.js'·규칙 functions/bizrules.js·화면 web/src/bizn.js): 관리자 탭 → 자동화 맨 위. 16종류마다 글을 올릴 채널을 고름(안 고르면 안 보냄). 서버가 '소다미'(원제님 2026-12-10, 예전 '업무 알림' · uid 'biz', bot{k:'biz'}, 예전 글도 화면에선 소다미) 이름으로 짧은 글 → 채널 알림이 각자 설정대로 휴대폰에.
   - 바로: 발주 요청·요청 취소(발주 전에 지움)·수량 변경·발주 불가(oreq) · 발주서 등록(po 만듦) · 이슈 등록(iss) · 입고 완료 대기(po st wait) · 로스 등록(loss) · 작업(po st done, 검수 끝) · 입고 완료(po tasks.dp 생김) · DP 요청(dpreq).
   - 매일 오전 11시 한 번(tick, bizn/day {last}): 유통기한 D-30·14·7·3·당일 · 품절(재고 관리 + 0 이하) · 재고 부족(최소 재고 미만) · VMD 오늘 할 일(정기 휴무·공휴일엔 안 보냄) · VMD 성과(14일 전 DP 기록 브랜드). 보낼 게 없으면 안 올림.
   - bizn/cfg {ch:{종류:채널id}, by, at} 관리자만(규칙+테스트). 테스트 tests/biz.test.js.

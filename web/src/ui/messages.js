@@ -63,7 +63,7 @@ function msgHTML(x, prev, rid, root) {
       '<div class="hd">' +
       (x.bot
         ? '<b class="nmb">' +
-          esc(x.bot.n) +
+          esc(x.bot.k === 'biz' ? '소다미' : x.bot.n) /* 예전 업무 알림 글도 새 이름으로 */ +
           '</b><span class="pill">' +
           (x.bot.k === 'hook' ? '웹훅' : x.bot.k === 'biz' ? '자동' : '워크플로') +
           '</span>'

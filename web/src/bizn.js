@@ -1,5 +1,5 @@
 /* 🔔 업무 알림 설정 (원제님 2026-12-03) — 관리자 탭 → 자동화. 종류마다 글을 올릴 채널을 골라요.
-   bizn/cfg {ch:{종류:채널id}, by, at} 관리자만 · 글은 서버(functions/biz.js)가 '🔔 업무 알림' 이름으로 올려요.
+   bizn/cfg {ch:{종류:채널id}, by, at} 관리자만 · 글은 서버(functions/biz.js)가 '소다미' 이름으로 올려요.
    종류·글 규칙은 functions/bizrules.js (서버와 같은 것) */
 import { S, UN, isAdmin } from './state.js';
 import { db } from './firebase.js';
@@ -77,7 +77,7 @@ function bizAdminHTML() {
     n +
     '/' +
     BIZ.length +
-    '개 켜짐</span></h3><p class="small muted" style="margin:0">일이 생기면 고른 채널에 짧은 글이 올라가요. 그 채널 멤버에게 휴대폰 알림이 가요(각자 알림 설정대로). 매일 알림은 오전 11시에 한 번.</p>' +
+    '개 켜짐</span></h3><p class="small muted" style="margin:0">일이 생기면 고른 채널에 ‘소다미’ 이름으로 짧은 글이 올라가요. 그 채널 멤버에게 휴대폰 알림이 가요(각자 알림 설정대로). 매일 알림은 오전 11시에 한 번.</p>' +
     h +
     '</div>'
   );
