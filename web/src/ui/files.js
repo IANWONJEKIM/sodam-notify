@@ -45,7 +45,9 @@ function filesHTML(files, key) {
     h +=
       '<a class="af" href="' +
       safeUrl(f.u) +
-      '" target="_blank" rel="noopener"><span class="aft">' +
+      '" target="_blank" rel="noopener" data-dl="' +
+      esc(f.n) +
+      '"><span class="aft">' +
       esc(fileTag(f.n)) +
       '</span><span class="afn"><b>' +
       esc(f.n) +
@@ -107,6 +109,82 @@ function lpHTML(L, ids) {
   }).join('');
 }
 
+/* 바로 저장 (원제님 2026-12-10: 저장 버튼이 웹으로 열리고 거기서 다시 저장하던 것)
+   사진·파일을 앱이 직접 받아 와서 → 휴대폰 = 공유 창('이미지 저장'·'파일에 저장') · PC = 다운로드 폴더.
+   저장소 CORS(cors.json)가 앱 주소를 허락해야 받아 와져요 — 못 받으면 예전처럼 새 탭으로 열어요.
+   아이폰은 받아 오는 사이 '누른 직후' 가 지나 공유 창이 막힐 수 있어 → 받아 둔 채 '한 번 더 누르면 저장' */
+var DL = {},
+  dlBusy = false;
+function touchy() {
+  return window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+}
+function dlName(n, type) {
+  n =
+    String(n || '')
+      .replace(/[\\/:*?"<>|]+/g, '_')
+      .trim() || '파일';
+  if (!/\.[a-z0-9]{2,5}$/i.test(n) && /jpe?g/.test(type || '')) n += '.jpg';
+  return n;
+}
+function dlGive(file) {
+  if (touchy() && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }))
+    return navigator.share({ files: [file] }).catch(function (e) {
+      if (e && e.name === 'AbortError') return; /* 공유 창을 닫음 */
+      if (e && e.name === 'NotAllowedError') {
+        toast('준비됐어요 · 한 번 더 누르면 저장돼요');
+        return;
+      }
+      dlA(file);
+    });
+  dlA(file);
+}
+function dlA(file) {
+  var u = URL.createObjectURL(file),
+    a = document.createElement('a');
+  a.href = u;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () {
+    URL.revokeObjectURL(u);
+  }, 60000);
+}
+function saveFile(u, n) {
+  if (!u) return;
+  if (DL[u]) return dlGive(DL[u]);
+  if (dlBusy) return;
+  dlBusy = true;
+  toast('저장할 파일을 받는 중…');
+  fetch(localUrl(u))
+    .then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.blob();
+    })
+    .then(function (b) {
+      var file = new File([b], dlName(n, b.type), { type: b.type || 'application/octet-stream' });
+      DL = {}; /* 마지막 하나만 들고 있어요 (메모리) */
+      DL[u] = file;
+      return dlGive(file);
+    })
+    .catch(function () {
+      window.open(u, '_blank', 'noopener'); /* 받아 오지 못하면 예전처럼 */
+    })
+    .then(function () {
+      dlBusy = false;
+    });
+}
+document.addEventListener(
+  'click',
+  function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[data-dl]');
+    if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; /* 새 탭으로 열기는 그대로 */
+    ev.preventDefault();
+    saveFile(a.getAttribute('href'), a.getAttribute('data-dl'));
+  },
+  true,
+);
+
 /* 크게 보기 */
 function lbOpen(key, i) {
   var all = REG[key] || [],
@@ -141,7 +219,9 @@ function lbDraw() {
     esc(f.n) +
     '</span><a class="lbb" href="' +
     safeUrl(f.u) +
-    '" target="_blank" rel="noopener" aria-label="원본 열기 · 저장">' +
+    '" target="_blank" rel="noopener" data-dl="' +
+    esc(f.n) +
+    '" aria-label="저장">' +
     ic('download') +
     '</a><button class="lbb" data-act="lbx" aria-label="닫기">' +
     ic('x') +
@@ -355,7 +435,9 @@ function filesPanelHTML() {
         return (
           '<div class="fvf"><a class="af" href="' +
           safeUrl(x.f.u) +
-          '" target="_blank" rel="noopener"><span class="aft">' +
+          '" target="_blank" rel="noopener" data-dl="' +
+          esc(x.f.n) +
+          '"><span class="aft">' +
           esc(fileTag(x.f.n)) +
           '</span><span class="afn"><b>' +
           esc(x.f.n) +
