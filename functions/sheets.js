@@ -12,7 +12,7 @@
 import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, nameBrands, INV_COLS } from './sheetparse.js';
+import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, nameBrands, INV_COLS, PV } from './sheetparse.js';
 import { pluginTable } from './stockrules.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
@@ -163,14 +163,20 @@ async function syncSales(c) {
   const H = Object.assign({}, old.h || {});
   const ks = Object.keys(days).sort();
   let w = 0;
+  /* 예전 대시보드에서 옮긴 날(sales old)은 시트로 덮지 않아요 (API 때와 같게 · 2026-12-10 검수) */
+  const olds = new Set();
+  if (!api) {
+    const os = await getFirestore().collection(dataPath('sales')).where('old', '==', true).select().get();
+    os.forEach((x) => olds.add(x.id));
+  }
   for (let i = 0; i < ks.length; i += 400) {
     const b = getFirestore().batch();
     let any = false;
     ks.slice(i, i + 400).forEach((d) => {
-      const h = hashOf(days[d]);
-      if (H[d] === h) return;
+      const h = hashOf(days[d]) + ':' + PV;
+      if (H[d] === h || olds.has(d)) return;
       H[d] = h;
-      b.set(dref(col + d), Object.assign({}, days[d], { up: FieldValue.serverTimestamp() }));
+      b.set(dref(col + d), Object.assign({}, days[d], { src: 'sheet', pv: PV, up: FieldValue.serverTimestamp() }));
       any = true;
       w++;
     });

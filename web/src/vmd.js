@@ -196,8 +196,12 @@ function loadSales() {
         s.forEach(function (d) {
           var x = d.data(),
             p = {};
+          /* 띄어쓰기만 다른 이름은 더해요 (덮어쓰면 매출이 빠짐 · 2026-12-10 검수) */
           Object.keys(x.prods || {}).forEach(function (n) {
-            p[nn(n)] = x.prods[n];
+            var k = nn(n),
+              a = x.prods[n] || [],
+              o = p[k];
+            p[k] = o ? [(+o[0] || 0) + (+a[0] || 0), (+o[1] || 0) + (+a[1] || 0), o[2] || a[2]] : a;
           });
           D[d.id] = { t: +x.sales || 0, p: p };
         });

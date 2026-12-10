@@ -13,7 +13,7 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath, readTable } from './sheets.js';
-import { parseSales, hashOf, fillList, priceBook } from './sheetparse.js';
+import { parseSales, hashOf, fillList, priceBook, PV } from './sheetparse.js';
 import { orderRows, STORE_ID, kstDayStart } from './tossrules.js';
 
 const BASE = 'https://open-api.tossplace.com/api-public/openapi/v1';
@@ -85,7 +85,8 @@ export async function saveOrders(store, orders) {
 }
 
 /* 하루 요약 모양 판(pv): 2 = 상품에 판매가(정가 합계)가 붙은 판 (2026-12-08) · 3 = xl(할인 포함 매출 밖 판매가) 추가 (2026-12-10 검산) */
-export const PV = 4; /* 4 = 할인 포함 매출·할인에 0원 주문도 (2026-12-10) */
+/* 4 = 할인 포함 매출·할인에 0원 주문도 (2026-12-10) · 값은 sheetparse.js 한 곳 (시트로 가져올 때도 같은 판) */
+export { PV };
 /* 예전 판으로 계산된 날을 1분마다 조금씩 다시 계산 (다 되면 pos/{store}.pv = PV 로 멈춤) */
 export async function pvDue() {
   let n = 0;
@@ -108,16 +109,18 @@ export async function pvDue() {
 }
 
 /* 예전 대시보드 날(sales/{날짜} old)의 상품 판매가를 한 번 채워요 (sheetparse.fillList · 원제님 2026-12-10)
-   다 되면 pos/sang.oldLp = PV 로 멈춤 (1분마다 문서 하나만 읽음) */
+   다 되면 pos/sang.oldLv = OLD_LV 로 멈춤 (1분마다 문서 하나만 읽음)
+   OLD_LV: 채우는 방법을 바꾸면 올려요 → 예전 날을 처음(예전 기록 3칸)부터 다시 채움 (lpSrc 도 정확히) */
+const OLD_LV = 2;
 export async function oldListDue() {
   const ref = dref('pos/sang');
   const m = (await ref.get()).data() || {};
   /* API 하루 요약을 새 판(PV)으로 다 다시 계산한 뒤에(pvDue) — 그래야 xl(0원 주문 정가)을 같이 가져와요 */
-  if (!m.bf || m.oldLp === PV || m.pv !== PV) return 0;
+  if (!m.bf || m.oldLv === OLD_LV || m.pv !== PV) return 0;
   const s = await db().collection(dataPath('sales')).where('old', '==', true).get();
-  const todo = s.docs.filter((d) => d.data().pv !== PV);
+  const todo = s.docs.filter((d) => d.data().lv !== OLD_LV);
   if (!todo.length) {
-    await ref.set({ oldLp: PV }, { merge: true });
+    await ref.set({ oldLv: OLD_LV }, { merge: true });
     return 0;
   }
   /* 지금 가격표: 재고 목록(포스) + 상품 DB + 옛 이름 */
@@ -132,8 +135,11 @@ export async function oldListDue() {
   const tot = { api: 0, est: 0, none: 0 };
   for (const doc of todo) {
     const api = (await dref('pos/sang/days/' + doc.id).get()).data() || {};
-    const r = fillList(doc.data().prods || {}, api.prods || {}, price);
-    const up = { prods: r.prods, pv: PV, lpSrc: r.n };
+    /* 예전 기록 그대로의 3칸(매출·수량·카테고리)에서 다시 — 앞서 채운 판매가는 버리고 (두 번 돌아도 같은 값·같은 lpSrc) */
+    const base = {};
+    Object.entries(doc.data().prods || {}).forEach(([n, a]) => (base[n] = (a || []).slice(0, 3)));
+    const r = fillList(base, api.prods || {}, price);
+    const up = { prods: r.prods, pv: PV, lv: OLD_LV, lpSrc: r.n };
     /* 할인 포함 매출·xl 은 그날 API 하루 요약 그대로 (같은 정의 · 원제님 2026-12-10) · 건수·시간대 등은 예전 기록 */
     if (api.gross != null) {
       up.gross = api.gross;
