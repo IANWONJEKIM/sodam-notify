@@ -197,8 +197,9 @@ function msgHTML(x, prev, rid, root) {
       ' title="더 보기" aria-label="더 보기">' +
       ic('more') +
       '</button></div>';
-  if (S.menu === key && !phoneUI()) h += '<div class="mmenu" role="menu">' + menuItems(x, rid, ids) + '</div>';
-  if (S.emo === x.id)
+  if (S.menu === key && !phoneUI() && !!root === !!S.menuRoot)
+    h += '<div class="mmenu" role="menu">' + menuItems(x, rid, ids) + '</div>';
+  if (S.emo === x.id && !!root === !!S.emoRoot)
     h +=
       '<div class="emo">' +
       EMO.map(function (e) {

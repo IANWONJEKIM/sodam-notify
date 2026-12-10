@@ -597,7 +597,7 @@ function detailHTML() {
     '<section class="stsec ststop">' +
     (x.stop
       ? '<p class="small muted" style="margin:0">판매 중단한 상품이에요' +
-        (x.stopAt ? ' · ' + md(new Date(x.stopAt).toISOString().slice(0, 10)) + '부터' : '') +
+        (x.stopAt ? ' · ' + md(dk(new Date(x.stopAt))) + '부터' : '') +
         '</p><button class="btn" data-act="stresume">판매 재개</button>'
       : '<button class="btn ghost" data-act="ststop">판매 중단</button>') +
     '</section>';

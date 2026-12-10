@@ -709,6 +709,7 @@ describe('STOCK 입고', () => {
     await assertSucceeds(getDoc(doc(as(P.b), 'mv', 'm1')));
     await assertSucceeds(updateDoc(doc(as(P.b), 'mv', 'm1'), { q: 5, ub: P.b.uid }));
     await assertFails(updateDoc(doc(as(P.b), 'mv', 'm1'), { by: P.b.uid }));
+    await assertFails(updateDoc(doc(as(P.b), 'mv', 'm1'), { q: -2 }));
     await assertFails(deleteDoc(doc(as(P.b), 'mv', 'm1')));
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'mv', 'm1')));
     await assertSucceeds(setDoc(doc(as(P.b), 'mv', 'm5'), mv(P.b)));

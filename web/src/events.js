@@ -607,7 +607,9 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'emo') {
     ev.stopPropagation();
-    S.emo = S.emo === (rid || id) ? null : rid || id;
+    var eRoot = !!(b && b.closest && b.closest('.troot'));
+    S.emo = S.emo === (rid || id) && S.emoRoot === eRoot ? null : rid || id;
+    S.emoRoot = eRoot;
     renderMsgs();
     renderThread();
     return;
@@ -757,7 +759,10 @@ function msgActs(a, b, id, rid, v) {
   }
   if (a === 'menu') {
     var mk = rid || id;
-    S.menu = S.menu === mk ? null : mk;
+    /* 스레드를 연 채 같은 글의 ⋯ 를 누르면 목록·스레드 위 두 곳에 메뉴가 같이 열렸어요 → 누른 자리만 */
+    var inRoot = !!(b && b.closest && b.closest('.troot'));
+    S.menu = S.menu === mk && S.menuRoot === inRoot ? null : mk;
+    S.menuRoot = inRoot;
     S.menuKeep = true;
     renderMsgs();
     renderThread();
