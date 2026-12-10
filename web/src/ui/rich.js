@@ -57,8 +57,10 @@ function blocks(t, names, keep) {
           cur.tag +
           '>' +
           cur.items
-            .map(function (x) {
-              return '<li>' + x + '</li>';
+            .map(function (x, i) {
+              /* 번호 목록은 적은 번호 그대로 (원제님 2026-12-10: 빈 줄·설명 줄로 목록이 끊기면 전부 1. 로 보였음) */
+              var n = cur.ns && cur.ns[i];
+              return '<li' + (n != null ? ' value="' + n + '"' : '') + '>' + x + '</li>';
             })
             .join('') +
           '</' +
@@ -70,16 +72,18 @@ function blocks(t, names, keep) {
   lines.forEach(function (ln) {
     var m,
       tag = null,
+      num = null,
       body = ln;
     if ((m = /^\s*[-•]\s+(.*)$/.exec(ln))) ((tag = 'ul'), (body = m[1]));
-    else if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(ln))) ((tag = 'ol'), (body = m[1]));
+    else if ((m = /^\s*(\d{1,6})[.)]\s+(.*)$/.exec(ln))) ((tag = 'ol'), (num = +m[1]), (body = m[2]));
     else if ((m = /^\s*(?:>|&gt;)\s?(.*)$/.exec(ln))) ((tag = 'q'), (body = m[1]));
     if (tag) {
       if (!cur || cur.tag !== tag) {
         flush();
-        cur = { tag: tag, items: [] };
+        cur = { tag: tag, items: [], ns: [] };
       }
       cur.items.push(inline(body, names, keep));
+      cur.ns.push(num);
       return;
     }
     flush();
