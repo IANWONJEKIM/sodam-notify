@@ -20,9 +20,9 @@ service firebase.storage {
     }
     match /{kind}/{k}/{cid}/{uid}/{fid} {
       allow read: if kind in ['chat', 'keep'] && canSee(k, cid);
-      // 본인 칸에만 · 10MB 아래 (본인 칸이라 같은 이름으로 다시 올려도 남의 것은 못 건드려요)
+      // 본인 칸에만 · 50MB 아래 (원제님 2026-12-10, PDF 등 · 예전 10MB) (본인 칸이라 같은 이름으로 다시 올려도 남의 것은 못 건드려요)
       allow create: if kind in ['chat', 'keep'] && request.auth.uid == uid && canSee(k, cid)
-        && request.resource.size < 10 * 1024 * 1024;
+        && request.resource.size < 50 * 1024 * 1024;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
     // STOCK·VMD 사진(이슈·로스·DP 전후·발주서 상품 사진): stock/{iss|loss|dp|po|old}/{uid}/{파일} · 직원이 보고, 본인 칸에만 올리기

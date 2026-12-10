@@ -97,8 +97,9 @@ describe('사진·파일 (Storage)', () => {
     await assertFails(uploadBytes(ref(st(P.b), 'hr/' + P.a.email + '/d2.pdf'), bytes(), img));
     await assertSucceeds(uploadBytes(ref(st(P.boss), 'hr/' + P.a.email + '/d3.pdf'), bytes(), img));
   });
-  it('10MB 넘는 파일과 정해지지 않은 곳은 안 돼요', async () => {
-    await assertFails(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/big'), bytes(10 * 1024 * 1024 + 1), img));
+  it('50MB 넘는 파일과 정해지지 않은 곳은 안 돼요 (50MB 아래는 돼요)', async () => {
+    await assertSucceeds(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/mid'), bytes(11 * 1024 * 1024), img));
+    await assertFails(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/big'), bytes(50 * 1024 * 1024 + 1), img));
     await assertFails(uploadBytes(ref(st(P.a), 'other/c/pub/uA/f'), bytes(), img));
     await assertFails(uploadBytes(ref(st(P.a), 'f'), bytes(), img));
   });

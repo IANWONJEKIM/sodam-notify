@@ -10,7 +10,7 @@ import { toast, errMsg } from './util.js';
 import { S } from './state.js';
 
 var MAXF = 10, // 한 번에 10개
-  MAXB = 10 * 1024 * 1024; // 파일 하나 10MB
+  MAXB = 50 * 1024 * 1024; // 파일 하나 50MB (원제님 2026-12-10, 예전 10MB · storage.rules 와 같게)
 var seq = 0;
 
 function pend(w) {
@@ -142,7 +142,7 @@ function addFiles(w, list) {
   }
   arr.forEach(function (f) {
     var img = isImg(f);
-    if (!img && f.size > MAXB) return toast(f.name + ' · 10MB가 넘어서 올릴 수 없어요');
+    if (!img && f.size > MAXB) return toast(f.name + ' · 50MB가 넘어서 올릴 수 없어요');
     var x = {
       id: Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6),
       n: (f.name || (img ? '사진' : '파일')).slice(0, 120),
@@ -178,7 +178,7 @@ function start(w, x, f, v) {
         return dims(f).then(function (d) {
           x.w = d.w;
           x.h = d.h;
-          if (f.size > MAXB) throw new Error('10MB가 넘는 사진이에요');
+          if (f.size > MAXB) throw new Error('50MB가 넘는 사진이에요');
           return { blob: blob, type: type };
         });
       return { blob: blob, type: type };
