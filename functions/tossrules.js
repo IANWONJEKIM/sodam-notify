@@ -10,9 +10,8 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 
 /* 연결한 매장 (이 둘 말고는 웹훅·조회 모두 무시) */
-export const MERCHANTS = { 668938: 'sang', 645347: 'eats' };
+const MERCHANTS = { 668938: 'sang', 645347: 'eats' };
 export const STORE_ID = { sang: '668938', eats: '645347' };
-export const STORE_NAME = { sang: '소담상회', eats: '소담이츠' };
 export function storeOf(merchantId) {
   return MERCHANTS[String(merchantId == null ? '' : merchantId).trim()] || '';
 }

@@ -238,7 +238,7 @@ document.addEventListener('focusout', function (ev) {
   }, 0);
 });
 
-export { openCanvas, stopCanvas, canvasActs, CV_T };
+export { stopCanvas, canvasActs };
 document.addEventListener('input', function (ev) {
   if (ev.target && ev.target.id === 'cve') grow(ev.target);
 });

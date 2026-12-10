@@ -871,7 +871,13 @@ function okrFormHTML() {
       ['co', 'team', 'me']
         .map(
           (k) =>
-            '<option value="' + k + '"' + (f.lv === k ? ' selected' : '') + '>' + (k === 'me' ? '나의' : LV[k]) + ' OKR</option>',
+            '<option value="' +
+            k +
+            '"' +
+            (f.lv === k ? ' selected' : '') +
+            '>' +
+            (k === 'me' ? '나의' : LV[k]) +
+            ' OKR</option>',
         )
         .join('') +
       '</select></label>';

@@ -28,7 +28,7 @@ async function fetchIcs(url) {
   return text;
 }
 /* 한 사람 가져오기 → 결과 (실패해도 예전 목록은 남기고 err 만) */
-export async function pullOne(uid, url, ms) {
+async function pullOne(uid, url, ms) {
   const ref = db().doc('users/' + uid + '/priv/gcalev'),
     gref = db().doc('gcal/' + uid);
   /* 가져오는 사이에 '끊기'를 눌렀으면 아무것도 남기지 않아요 */

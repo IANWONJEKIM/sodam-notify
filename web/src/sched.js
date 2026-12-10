@@ -389,4 +389,4 @@ function schedBarHTML(w) {
   return n ? '<button class="schbar" data-act="schlist">⏰ 이 대화에 예약 메시지 ' + n + '개 · 보기</button>' : '';
 }
 
-export { listenSched, schedActs, tpHTML, schedListHTML, schedBarHTML, lpSendFired, label as schedLabel };
+export { listenSched, schedActs, tpHTML, schedListHTML, schedBarHTML, lpSendFired };

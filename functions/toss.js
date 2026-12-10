@@ -36,7 +36,7 @@ async function tget(keys, path, q) {
       await sleep(Math.min(5000, Math.max(300, reset ? reset - Date.now() : 1000)));
       continue;
     }
-    let j = null;
+    let j;
     try {
       j = await r.json();
     } catch {
@@ -52,12 +52,12 @@ async function tget(keys, path, q) {
 }
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-export async function fetchOrder(keys, store, id) {
+async function fetchOrder(keys, store, id) {
   return tget(keys, '/merchants/' + STORE_ID[store] + '/order/orders/' + encodeURIComponent(id));
 }
 
 /* 주문 저장 (바뀐 것만) → 바뀐 영업일 목록 */
-export async function saveOrders(store, orders) {
+async function saveOrders(store, orders) {
   const changed = {};
   const conv = orders
     .filter((o) => o && (o.orderState === 'COMPLETED' || o.orderState === 'CANCELLED'))

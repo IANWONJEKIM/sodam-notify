@@ -69,7 +69,7 @@ function niceErr(e) {
     return '서버 인증이 없어요(에뮬레이터에서는 시트를 읽을 수 없어요).';
   return '시트를 읽지 못했어요: ' + msg.slice(0, 160);
 }
-export async function sheetMeta(sheetId) {
+async function sheetMeta(sheetId) {
   const d = await api(
     'https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + '?fields=properties.title,sheets.properties.title',
   );
@@ -162,7 +162,6 @@ async function syncSales(c) {
   const old = (await metaRef.get()).data() || {};
   const H = Object.assign({}, old.h || {});
   const ks = Object.keys(days).sort();
-  let w = 0;
   /* 예전 대시보드에서 옮긴 날(sales old)은 시트로 덮지 않아요 (API 때와 같게 · 2026-12-10 검수) */
   const olds = new Set();
   if (!api) {
@@ -178,7 +177,6 @@ async function syncSales(c) {
       H[d] = h;
       b.set(dref(col + d), Object.assign({}, days[d], { src: 'sheet', pv: PV, up: FieldValue.serverTimestamp() }));
       any = true;
-      w++;
     });
     if (any) await b.commit();
   }

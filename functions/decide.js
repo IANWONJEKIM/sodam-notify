@@ -5,7 +5,7 @@
    - 시간 밖·휴무일에 온 알림은 보내지 않음(안 읽음으로만 쌓임). DM '그래도 알리기'(urg)는 받는 사람이 허용하면 보냄
    - 종류: all 모든 새 메시지 · men 멘션·DM·내 스레드 답글만 · off 끄기 · 음소거한 대화는 나를 직접 부를 때만 */
 
-export var NT_DEF = { mode: 'all', from: '11:00', to: '20:00', off: [], offOK: false, urgOK: true, pause: 0 };
+var NT_DEF = { mode: 'all', from: '11:00', to: '20:00', off: [], offOK: false, urgOK: true, pause: 0 };
 export var MIN_HOURS = 9;
 
 export function ntOf(prefs) {
@@ -22,7 +22,7 @@ export function ntOf(prefs) {
   };
 }
 /* 키워드 알림: 등록한 단어가 글에 들어 있으면 (대소문자 상관없이) */
-export function kwHit(prefs, text) {
+function kwHit(prefs, text) {
   var t = String(text || '').toLowerCase();
   if (!t) return false;
   return ntOf(prefs).kw.some(function (k) {

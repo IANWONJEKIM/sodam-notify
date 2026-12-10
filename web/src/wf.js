@@ -755,4 +755,4 @@ function wfActs(a, b, id, v) {
   return true;
 }
 
-export { startWf, wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML, wfActs };
+export { wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML, wfActs };

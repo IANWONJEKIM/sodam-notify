@@ -5,7 +5,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 
 export const STOCK_MID = '668938'; /* 소담상회만 */
-export const MAX_ITEMS = 20000;
+const MAX_ITEMS = 20000;
 /* 재고 시트 '재고' 탭과 같은 머리글 */
 export const SHEET_COLS = [
   '상품 ID',
@@ -24,7 +24,7 @@ function pad(n) {
   return (n < 10 ? '0' : '') + n;
 }
 /* ms → 한국 시각 'YYYY-MM-DD HH:MM:SS' (시트와 같은 모양) */
-export function kstStamp(ms) {
+function kstStamp(ms) {
   const d = new Date(ms + 9 * 3600e3);
   return (
     d.getUTCFullYear() +

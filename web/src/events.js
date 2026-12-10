@@ -1441,5 +1441,3 @@ document.addEventListener('drop', function (ev) {
   ev.preventDefault();
   addFiles(w, ev.dataTransfer.files);
 });
-
-export { isComp };

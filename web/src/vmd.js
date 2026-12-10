@@ -1736,4 +1736,4 @@ document.addEventListener('change', function (ev) {
     saveCfg({ rule: rule });
   }
 });
-export { vmdHTML, vmdSide, vmdActs, startVmd, vmdBadge };
+export { vmdHTML, vmdSide, vmdActs };

@@ -450,4 +450,4 @@ function fitMenu(el) {
   if (mn.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom - 4) mn.classList.add('up');
 }
 
-export { msgHTML, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };
+export { menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };

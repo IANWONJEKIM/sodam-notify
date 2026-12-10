@@ -11,7 +11,7 @@ export function sheetIdOf(s) {
   return /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : '';
 }
 /* 표의 머리글 줄: 처음 10줄 안에서 글자 칸이 가장 많은 줄 (must가 있으면 그 글자들이 다 들어 있는 줄) */
-export function headerRow(rows, must) {
+function headerRow(rows, must) {
   let best = -1,
     bestN = 0;
   for (let i = 0; i < Math.min(10, rows.length); i++) {

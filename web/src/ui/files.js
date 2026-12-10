@@ -417,4 +417,4 @@ function filesActs(a, b, id, v) {
   return false;
 }
 
-export { lpHTML, filesHTML, filesPanelHTML, filesActs, openFiles };
+export { lpHTML, filesHTML, filesPanelHTML, filesActs };

@@ -1893,10 +1893,6 @@ function calActs(a, b, id, v) {
     if (mx && S.view) todoFromMsg(mx, S.view.k, S.view.id, id, b.getAttribute('data-rid') || '');
     return true;
   }
-  if (a === 'todogo') {
-    S.calDay = false;
-    return calActs('todoopen', b, id, v);
-  }
   return false;
 }
 function focusId(x) {
@@ -1928,12 +1924,7 @@ function offSend() {
     bt.set(dcol('offreq').doc(), o);
   });
   bt.commit().then(function () {
-    toast(
-      days.length +
-        '일 ' +
-        (PART[kind] || '휴무') +
-        ' 신청했어요 · 관리자 승인 대기',
-    );
+    toast(days.length + '일 ' + (PART[kind] || '휴무') + ' 신청했어요 · 관리자 승인 대기');
     C.offPick = {};
     C.offKind = '';
     C.mode = 'month';
@@ -2235,4 +2226,4 @@ function calVisSheet() {
   );
 }
 
-export { calHTML, calDayHTML, todoHTML, calActs, calVisSheet, todoFromMsg, startCal, gcalHTML };
+export { calHTML, calDayHTML, todoHTML, calActs, calVisSheet, gcalHTML };

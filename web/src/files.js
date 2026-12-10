@@ -466,7 +466,6 @@ function upProg(d, n) {
 export {
   upStockPhotos,
   upProg,
-  shrink,
   busy,
   queueSend,
   localUrl,
@@ -476,7 +475,6 @@ export {
   takeFiles,
   clearPend,
   hasPend,
-  renderPend,
   renderAllPend,
   sizeLabel,
   fileTag,

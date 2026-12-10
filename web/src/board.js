@@ -3773,4 +3773,4 @@ document.addEventListener('change', function (ev) {
 });
 /* 링크(#board)로 들어올 때 */
 
-export { boardHTML, boardSide, boardActs, startBoard, boardGo };
+export { boardHTML, boardSide, boardActs, boardGo };

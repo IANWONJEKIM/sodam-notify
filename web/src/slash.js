@@ -80,4 +80,4 @@ function runSlash(text) {
   c[3](m[2] || '');
   return true;
 }
-export { CMDS, slashList, runSlash, find };
+export { slashList, runSlash, find };

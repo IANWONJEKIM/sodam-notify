@@ -274,4 +274,4 @@ document.addEventListener('change', function (ev) {
   if (t.id === 'hf-cid') (S.hf || (S.hf = {})).cid = t.value;
 });
 
-export { hooksAdminHTML, hookActs, startHooks, ensureWfHook, hookOfWf, hookUrl, howHTML };
+export { hooksAdminHTML, hookActs, startHooks, ensureWfHook, hookOfWf, howHTML };

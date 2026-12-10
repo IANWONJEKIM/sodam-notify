@@ -144,4 +144,4 @@ function threadNew() {
   }).length;
 }
 
-export { listenThreads, touchThread, seenThread, threadsFromActs, threadList, threadNew, tkey };
+export { listenThreads, touchThread, seenThread, threadsFromActs, threadList, threadNew };

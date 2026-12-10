@@ -1537,22 +1537,6 @@ function orderGo(sub) {
 function poAll() {
   return O.po;
 }
-function reqAll() {
-  return O.req;
-}
-export {
-  orderHTML,
-  orderActs,
-  startOrder,
-  orderBadge,
-  cartAdd,
-  cartCount,
-  orderGo,
-  poAll,
-  reqAll,
-  who,
-  isOrderer,
-  chPill,
-};
+export { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo, poAll, who, isOrderer, chPill };
 /* 에뮬레이터 시험용: 파일 고르기 창 없이 발주서 읽기 */
 if (typeof window !== 'undefined' && window.__db) window.__poRead = readFiles;

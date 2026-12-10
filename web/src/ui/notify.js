@@ -258,4 +258,4 @@ function urgBarHTML(d) {
   );
 }
 
-export { ntCardHTML, ntActs, zz, zzBadge, urgBarHTML };
+export { ntCardHTML, ntActs, zzBadge, urgBarHTML };

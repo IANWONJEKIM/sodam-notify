@@ -316,4 +316,4 @@ function qsHTML() {
   );
 }
 
-export { load, searchHTML, resultsHTML, refreshResults, qsHTML, qsListHTML, qsList, convs };
+export { load, searchHTML, refreshResults, qsHTML, qsListHTML, qsList };

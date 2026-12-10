@@ -86,8 +86,8 @@ function render() {
               : S.sp && !narrow()
                 ? spHTML()
                 : S.calDay && S.view && S.view.k === 'cal'
-                ? calDayHTML()
-                : '';
+                  ? calDayHTML()
+                  : '';
   holdScroll(); /* 채팅·스레드 스크롤 자리 (다시 그려도 그대로) */
   app.innerHTML =
     '<div class="shell' +
@@ -343,4 +343,4 @@ function restoreComposer(o) {
   });
 }
 
-export { render, vkey, snapComposer, restoreComposer };
+export { render };

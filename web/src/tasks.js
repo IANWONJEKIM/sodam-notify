@@ -244,7 +244,6 @@ export {
   tk,
   tkRef,
   listenTasks,
-  listenSubs,
   stopSubs,
   keepSubs,
   openTask,

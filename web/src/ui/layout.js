@@ -615,13 +615,7 @@ function cinfoHTML(c, panel) {
 /* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
 var TOOLN = { stock: 'OPS', vmd: 'VMD', board: 'BOARD', admin: '관리자' };
 function toolList(t) {
-  return t === 'stock'
-    ? stockSide()
-    : t === 'vmd'
-      ? vmdSide()
-      : t === 'admin'
-        ? adminSide()
-        : boardSide();
+  return t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : t === 'admin' ? adminSide() : boardSide();
 }
 /* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
 function toolChipsHTML(t) {

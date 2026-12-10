@@ -369,7 +369,6 @@ export {
   savedDel,
   copyLink,
   copyText,
-  msgLink,
   readHash,
   jump,
   fwdTargets,

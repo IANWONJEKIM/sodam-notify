@@ -22,11 +22,11 @@ export const BIZ = [
   ['low', '재고 부족 (매일 11시)', '재고'],
 ];
 export const DAILY_AT = 11 * 60; /* 오전 11시 (서울) */
-export const EXP_DAYS = [30, 14, 7, 3, 0];
+const EXP_DAYS = [30, 14, 7, 3, 0];
 export const PERF_DAYS = 14; /* DP 성과는 14일 지나면 판정 (vmd.js 와 같음) */
 
 /* 날짜 차이 (YYYY-MM-DD, b - a 일) */
-export function dayDiff(a, b) {
+function dayDiff(a, b) {
   const p = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   return Math.round((p(b) - p(a)) / 86400000);
 }

@@ -8,7 +8,7 @@
     "emu": "node -e \"require('fs').mkdirSync('.emu',{recursive:true})\" && firebase emulators:start --project demo-sodam --only auth,firestore,storage,functions --import=.emu --export-on-exit",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint web/src tests",
+    "lint": "eslint web/src functions/*.js tests",
     "format": "prettier --write web tests",
     "test:rules": "firebase emulators:exec --project demo-sodam --only firestore,storage \"vitest run\"",
     "seed": "node tests/seed-emu.mjs",

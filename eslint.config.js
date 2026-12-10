@@ -18,6 +18,18 @@ export default [
     },
   },
   {
+    // 서버(Cloud Functions)도 같이 검사 (2026-12-10 정리 · 그전엔 빠져 있어 군더더기가 숨어 있었음)
+    files: ['functions/*.js'],
+    languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } },
+    rules: {
+      'no-unused-expressions': 'off',
+      'no-empty': 'off',
+      'no-control-regex': 'off', // 시트·주소 글에서 보이지 않는 글자를 일부러 지움
+      'preserve-caught-error': 'off',
+      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+    },
+  },
+  {
     files: ['tests/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.node } },
   },
