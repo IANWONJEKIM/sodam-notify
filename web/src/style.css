@@ -487,6 +487,21 @@ button {
 .m .hd time {
   font-size: 12px;
   color: var(--muted);
+  flex-shrink: 0;
+}
+/* 이름 옆 팀 · 직급 (작고 연하게, 좁으면 … 으로) */
+.m .hd .mrole {
+  margin-left: -4px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.8;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m .hd .nmb {
+  flex-shrink: 0;
 }
 .m .tx {
   white-space: pre-wrap;

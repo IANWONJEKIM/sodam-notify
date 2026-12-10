@@ -4,7 +4,7 @@ import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
-import { isAdmin, nameOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, roProj, S } from '../state.js';
+import { isAdmin, nameOf, roleOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, roProj, S } from '../state.js';
 import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
@@ -72,7 +72,9 @@ function msgHTML(x, prev, rid, root) {
           '">' +
           esc(nameOf(x.uid)) +
           '</button>' +
-          stBadge(x.uid)) +
+          stBadge(x.uid) +
+          /* 팀 · 직급 (원제님 2026-12-10: 이름 오른쪽에 작고 연하게) */
+          (roleOf(x.uid) ? '<span class="mrole">' + esc(roleOf(x.uid)) + '</span>' : '')) +
       '<time>' +
       hm(x.at) +
       '</time></div>';
