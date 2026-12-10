@@ -1297,25 +1297,31 @@ var MENU = [
   ['traffic', 'users', '방문·전환'],
   ['kpi', 'check', 'KPI'],
   ['okr', 'doc', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
+  ['chk', 'check', '검산'] /* 관리자만 (원제님 2026-12-10) */,
 ];
+function menuL() {
+  return MENU.filter((m) => m[0] !== 'chk' || isAdmin());
+}
 function boardSide() {
   startBoard();
   startPeople();
   var on = S.tpane !== 'list' || !narrow();
-  return MENU.map(
-    (m) =>
-      '<button class="si' +
-      (on && B.v === m[0] ? ' on' : '') +
-      '" data-act="bsub" data-v="' +
-      m[0] +
-      '"><span class="hash">' +
-      ic(m[1]) +
-      '</span><span class="nm">' +
-      m[2] +
-      '</span>' +
-      (m[0] === 'okr' && ckDue() ? '<span class="cnt">' + ckDue() + '</span>' : '') +
-      '</button>',
-  ).join('');
+  return menuL()
+    .map(
+      (m) =>
+        '<button class="si' +
+        (on && B.v === m[0] ? ' on' : '') +
+        '" data-act="bsub" data-v="' +
+        m[0] +
+        '"><span class="hash">' +
+        ic(m[1]) +
+        '</span><span class="nm">' +
+        m[2] +
+        '</span>' +
+        (m[0] === 'okr' && ckDue() ? '<span class="cnt">' + ckDue() + '</span>' : '') +
+        '</button>',
+    )
+    .join('');
 }
 /* 알림(#people)에서: BOARD → OKR */
 function boardGo(v) {
@@ -1357,6 +1363,7 @@ function boardHTML() {
     var r = ppPage('board');
     return top(r.t, r.btn) + r.h;
   }
+  if (B.v === 'chk' && !isAdmin()) B.v = 'home';
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
     sto = storeOf(),
     body = withStore(sto, function () {
@@ -1364,7 +1371,7 @@ function boardHTML() {
     });
   /* 엑셀은 소담상회만 (내보내기 칸은 상회 기록으로 만들어요) */
   var xb =
-    LD.pos && B.v !== 'kpi' && B.v !== 'ach' && sto === 'sang'
+    LD.pos && B.v !== 'kpi' && B.v !== 'ach' && B.v !== 'chk' && sto === 'sang'
       ? '<button class="btn sm' +
         (B.xo ? '' : ' ghost') +
         '" data-act="bxls" aria-expanded="' +
@@ -1413,13 +1420,122 @@ function boardBody(sto) {
             ? pbar + brandHTML(P)
             : B.v === 'traffic'
               ? pbar + trafficHTML(P)
-              : B.v === 'kpi'
-                ? B.kset && isAdmin()
-                  ? kpiSetHTML()
-                  : kpiViewHTML()
-                : homeHTML(P, pbar);
+              : B.v === 'chk'
+                ? chkHTML()
+                : B.v === 'kpi'
+                  ? B.kset && isAdmin()
+                    ? kpiSetHTML()
+                    : kpiViewHTML()
+                  : homeHTML(P, pbar);
   }
   return body;
+}
+
+/* 🧮 검산 (원제님 2026-12-10 · 관리자): 소담상회 하루 기록마다 '판매가 합계 = 할인 포함 매출 + xl' 인지 스스로 맞춰 봐요
+   xl = 0원(전액 할인)·판매 아닌 주문의 정가 — 판매가엔 들어가고 할인 포함 매출엔 안 들어가는 정상 차이 (서버 parseSales)
+   + 기록이 아예 없는 영업일(정기 휴무·임시 휴무 빼고) */
+function chkHTML() {
+  var td = TODAY(),
+    ds = Object.keys(SANG)
+      .filter((d) => d <= td)
+      .sort(),
+    bad = [],
+    tot = { g: 0, s: 0, x: 0, ok: 0 };
+  ds.forEach(function (d) {
+    var p = SANG[d] || {},
+      pr = p.prods || {},
+      np = normProds(pr),
+      s = 0,
+      est = 0;
+    Object.keys(np).forEach(function (n) {
+      s += np[n][3];
+      if (!(pr[n] && pr[n].length > 3 && pr[n][3] != null)) est++;
+    });
+    var g = p.gross != null ? +p.gross || 0 : (+p.sales || 0) + (+p.disc || 0),
+      x = +p.xl || 0,
+      df = Math.round(s - g - x);
+    tot.g += g;
+    tot.s += s;
+    tot.x += x;
+    if (Math.abs(df) <= 2) return void tot.ok++;
+    var ls = p.lpSrc || {},
+      why = p.old
+        ? '예전 기록' +
+          (ls.est || est ? ' · 지금 가격으로 추정 ' + (ls.est || est) + '개' : '') +
+          (ls.none ? ' · 가격 모름 ' + ls.none + '개' : '')
+        : est
+          ? '판매가 없는 상품 ' + est + '개 (다시 계산 기다리는 중일 수 있어요)'
+          : p.xl == null
+            ? '아직 새 방식으로 다시 계산 전 (서버가 몇 분 안에 해요)'
+            : '확인이 필요해요';
+    bad.push({ d: d, g: g, s: s, x: x, df: df, why: why });
+  });
+  /* 기록 없는 영업일: 첫 기록 ~ 어제 */
+  var cl = closedSet(),
+    miss = ds.length
+      ? datesIn(ds[0], addD(td, -1)).filter((d) => !SANG[d] && !cl[pk(d).getDay()] && (SET.hol || []).indexOf(d) < 0)
+      : [];
+  var row = (a, b, c, d, cls) =>
+    '<div class="bchk' +
+    (cls ? ' ' + cls : '') +
+    '"><span class="nm">' +
+    a +
+    '</span><span>' +
+    b +
+    '</span><span>' +
+    c +
+    '</span><span class="why">' +
+    d +
+    '</span></div>';
+  var left = Math.round(tot.s - tot.g - tot.x);
+  return (
+    '<div class="btiles">' +
+    tile('맞는 날', num(tot.ok), '일', '', 'main') +
+    tile('차이 있는 날', num(bad.length), '일', '', bad.length ? 'warn' : '') +
+    tile('기록 없는 영업일', num(miss.length), '일', '', miss.length ? 'warn' : '') +
+    '</div>' +
+    card(
+      '전체 기간 합계',
+      '소담상회 · ' + (ds.length ? md(ds[0]) + ' ~ ' + md(ds[ds.length - 1]) : ''),
+      '<div class="brows">' +
+        [
+          ['할인 포함 매출', tot.g],
+          ['+ 0원·전액 할인 주문의 정가', tot.x],
+          ['= 맞아야 할 판매가 합계', tot.g + tot.x],
+          ['상품 판매가 합계 (엑셀 상품 시트)', tot.s],
+          ['남은 차이', left],
+        ]
+          .map(
+            (r) =>
+              '<div class="brow"><span class="nm">' +
+              r[0] +
+              '</span><b' +
+              (r[0] === '남은 차이' && Math.abs(r[1]) > 2 ? ' class="down"' : '') +
+              '>' +
+              won(r[1]) +
+              '원</b></div>',
+          )
+          .join('') +
+        '</div><p class="small muted">0원·전액 할인 주문은 판매가엔 들어가고 할인 포함 매출엔 안 들어가요(정상). 남은 차이가 0원이면 두 숫자가 맞아요.</p>',
+    ) +
+    card(
+      '차이 있는 날',
+      bad.length ? bad.length + '일 · 판매가 − 맞아야 할 값' : '',
+      bad.length
+        ? row('', '차이', '할인 포함', '이유', 'hd') +
+            bad.map((x) => row(md(x.d), (x.df > 0 ? '+' : '') + won(x.df), wonS(x.g), esc(x.why))).join('')
+        : '<p class="small muted">모든 날이 맞아요.</p>',
+    ) +
+    card(
+      '기록 없는 영업일',
+      '정기 휴무·임시 휴무 빼고',
+      miss.length
+        ? '<div class="chips">' +
+            miss.map((d) => '<span class="chip">' + md(d) + '</span>').join('') +
+            '</div><p class="small muted">그날 매출이 정말 없었는지, 가져오기가 빠졌는지 확인해 주세요. 휴무였다면 KPI 설정 → 임시 공휴일에 넣으면 여기서 빠져요.</p>'
+        : '<p class="small muted">빠진 날이 없어요.</p>',
+    )
+  );
 }
 
 /* 개요 */

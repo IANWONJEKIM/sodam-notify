@@ -82,7 +82,7 @@ function cellHour(v) {
 }
 /* 주문 탭: A 주문ID · D 구분(판매/취소/내부출고/0원) · H 할인 전 · I 할인 · J 매출 · K 수량 · L 취소 금액 · O 주문 시각 · P 영업일
    주문상품 탭: A 주문ID · E 상품명 · G 카테고리 · H 수량 · I 정가 금액 · J 상품 할인
-   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리,판매가(정가 합계)]}, internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
+   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리,판매가(정가 합계)]}, xl 판매가 중 할인 포함 매출 밖(0원 주문 등), internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
 export function parseSales(orderRows, lineRows) {
   const L = {},
     days = {};
@@ -105,6 +105,7 @@ export function parseSales(orderRows, lineRows) {
       sales: 0,
       gross: 0,
       disc: 0,
+      xl: 0 /* 판매가 중 할인 포함 매출에 안 들어간 것(0원·판매 아닌 주문의 정가) · BOARD 검산용 */,
       orders: 0,
       qty: 0,
       cancelN: 0,
@@ -156,7 +157,10 @@ export function parseSales(orderRows, lineRows) {
       pp[3] += l.list; /* 판매가(정가 × 수량, 할인 전) · 전액 할인이어도 남아요 (원제님 2026-12-08) */
       if (v > 0) cats[l.cat] = 1;
     });
-    if (k !== '판매' || s <= 0) return;
+    if (k !== '판매' || s <= 0) {
+      D.xl += ls.reduce((a, l) => a + l.list, 0);
+      return;
+    }
     D.orders++;
     D.qty += q;
     D.gross += n0(r[7]);
@@ -176,6 +180,7 @@ export function parseSales(orderRows, lineRows) {
     D.sales = Math.round(D.sales);
     D.gross = Math.round(D.gross);
     D.disc = Math.round(D.disc);
+    D.xl = Math.round(D.xl);
     [D.cats, D.prods, D.hours].forEach((M) =>
       Object.keys(M).forEach((x) => {
         M[x][0] = Math.round(M[x][0]);

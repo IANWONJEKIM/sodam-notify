@@ -84,8 +84,8 @@ export async function saveOrders(store, orders) {
   return Object.keys(changed).sort();
 }
 
-/* 하루 요약 모양 판(pv): 2 = 상품에 판매가(정가 합계)가 붙은 판 (2026-12-08) */
-export const PV = 2;
+/* 하루 요약 모양 판(pv): 2 = 상품에 판매가(정가 합계)가 붙은 판 (2026-12-08) · 3 = xl(할인 포함 매출 밖 판매가) 추가 (2026-12-10 검산) */
+export const PV = 3;
 /* 예전 판으로 계산된 날을 1분마다 조금씩 다시 계산 (다 되면 pos/{store}.pv = PV 로 멈춤) */
 export async function pvDue() {
   let n = 0;

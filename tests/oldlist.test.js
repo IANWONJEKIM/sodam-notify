@@ -1,6 +1,6 @@
 /* 예전 대시보드 날(9/30~11/3) 상품 판매가 채우기 · functions/sheetparse.js fillList·priceBook (원제님 2026-12-10) */
 import { describe, it, expect } from 'vitest';
-import { fillList, priceBook, INV_COLS } from '../functions/sheetparse.js';
+import { fillList, priceBook, parseSales, INV_COLS } from '../functions/sheetparse.js';
 
 const inv = (o) => INV_COLS.map((k) => (o[k] == null ? '' : o[k]));
 
@@ -36,5 +36,34 @@ describe('예전 날 판매가', () => {
     const r = fillList(old, apiDay, () => 0);
     const sum = Object.values(r.prods).reduce((s, p) => s + p[3], 0);
     expect(sum).toBe(1200 + 4500);
+  });
+  it('검산: 판매가 합계 = 할인 포함 매출 + xl(0원·판매 아닌 주문의 정가)', () => {
+    const o = (id, k, gross, disc, s, q) => [
+      id,
+      '',
+      '',
+      k,
+      '',
+      '',
+      '',
+      gross,
+      disc,
+      s,
+      q,
+      0,
+      '',
+      '',
+      '2026-12-10 13:00',
+      '2026-12-10',
+    ];
+    const l = (id, n, q, list, dc) => [id, '', '', '', n, '', 'C', q, list, dc];
+    const D = parseSales(
+      [o('a', '판매', 10000, 1000, 9000, 1), o('b', '판매', 5000, 5000, 0, 1), o('c', '내부출고', 3000, 0, 0, 1)],
+      [l('a', '머그', 1, 10000, 1000), l('b', '머그', 1, 5000, 5000), l('c', '컵', 1, 3000, 0)],
+    )['2026-12-10'];
+    const sum = Object.values(D.prods).reduce((s, p) => s + p[3], 0);
+    expect(D.gross).toBe(10000);
+    expect(D.xl).toBe(5000);
+    expect(sum).toBe(D.gross + D.xl);
   });
 });
