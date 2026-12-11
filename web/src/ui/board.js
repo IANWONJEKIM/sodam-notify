@@ -2,7 +2,7 @@
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
 import { esc, num, ms, hm, dayLabel, today, mdS, ST5, PRI } from '../util.js';
-import { isAdmin, nameOf, chan, memOf, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
+import { isAdmin, nameOf, chan, memOf, gone, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
 import { tk, stOf, progOf } from '../tasks.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
 import { filesHTML } from './files.js';
@@ -308,6 +308,11 @@ function taskHTML() {
   }).join('');
   h += '</dd><dt>담당자</dt><dd class="chips">';
   h += memOf(c)
+    .concat(
+      (t.who || []).filter(function (e) {
+        return gone(e);
+      }),
+    )
     .map(function (e) {
       return (
         '<button class="chip" data-act="tkwho" data-id="' +

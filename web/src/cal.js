@@ -214,7 +214,8 @@ function watchMonth(ym) {
 function loadProj() {
   (S.channels || [])
     .filter(function (c) {
-      return c.kind === 'proj' && joined(c);
+      /* 완료된 프로젝트(읽기 전용)의 업무는 빼요 — 고칠 수 없는데 마감 지남으로 남아서 (원제님 2026-12-11 검수 C3) */
+      return c.kind === 'proj' && joined(c) && c.done !== true;
     })
     .forEach(function (c) {
       db.collection('channels')
@@ -690,10 +691,11 @@ function offPickHTML() {
         );
       })
       .join('') +
-    '</select><input class="inp" id="off-memo" maxlength="60" placeholder="메모 (선택)"><button class="btn" data-act="offsend"' +
+    '</select><input class="inp" id="off-memo" maxlength="60" placeholder="메모" aria-label="메모 (선택)"><button class="btn" data-act="offsend"' +
     (n ? '' : ' disabled') +
     '>' +
-    (n ? n + '일 신청' : '날짜를 골라 주세요') +
+    /* 휴대폰에서 메모 칸이 잘리지 않게 짧게 (검수 C12) */
+    (n ? n + '일 신청' : '신청') +
     '</button></div>';
   return h;
 }
@@ -966,9 +968,13 @@ function offSideHTML() {
       (o.st === 'wait'
         ? '<button class="btn sm" data-act="offok" data-v="' +
           esc(o.id) +
-          '">승인</button><button class="btn sm ghost" data-act="offno" data-v="' +
+          '">승인</button><button class="btn sm ' +
+          (C.noAsk === o.id ? 'danger' : 'ghost') +
+          '" data-act="offno" data-v="' +
           esc(o.id) +
-          '">반려</button>'
+          '">' +
+          (C.noAsk === o.id ? '한 번 더 눌러 반려' : '반려') +
+          '</button>'
         : '<button class="btn sm ghost" data-act="offdel" data-v="' + esc(o.id) + '">지우기</button>') +
       '</div>'
     );
@@ -1269,7 +1275,9 @@ function todoHTML() {
           ((a.due || '9') + (a.dueT || '')).localeCompare((b.due || '9') + (b.dueT || '')) || (a.at || 0) - (b.at || 0),
       ),
     proj = [];
-  Object.keys(C.ptask || {}).forEach((cid) => (C.ptask[cid] || []).forEach((x) => proj.push(x)));
+  Object.keys(C.ptask || {})
+    .filter((cid) => !(chan(cid) || {}).done)
+    .forEach((cid) => (C.ptask[cid] || []).forEach((x) => proj.push(x)));
   var h =
     '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
     ic('back') +
@@ -1718,6 +1726,13 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'offok' || a === 'offno') {
+    /* 반려는 두 번 눌러요 — 바로 직원에게 알림이 가고 되돌릴 수 없어서 (원제님 2026-12-11 검수 C6) */
+    if (a === 'offno' && C.noAsk !== v) {
+      C.noAsk = v;
+      render();
+      return true;
+    }
+    C.noAsk = null;
     dcol('offreq')
       .doc(v)
       .update({ st: a === 'offok' ? 'ok' : 'no', dec: S.u.uid, decAt: Date.now() })
@@ -1894,13 +1909,22 @@ function offSend() {
     if (kind) o.kind = kind;
     bt.set(dcol('offreq').doc(), o);
   });
-  bt.commit().then(function () {
-    toast(days.length + '일 ' + (PART[kind] || '휴무') + ' 신청했어요 · 관리자 승인 대기');
-    C.offPick = {};
-    C.offKind = '';
-    C.mode = 'month';
-    render();
-  }, fail);
+  /* 두 번 눌러도 한 번만 (원제님 2026-12-11 검수 C4): 고른 날을 먼저 비우고, 실패하면 되돌려요 */
+  var kept = C.offPick;
+  C.offPick = {};
+  bt.commit().then(
+    function () {
+      toast(days.length + '일 ' + (PART[kind] || '휴무') + ' 신청했어요 · 관리자 승인 대기');
+      C.offKind = '';
+      C.mode = 'month';
+      render();
+    },
+    function (e) {
+      C.offPick = kept;
+      render();
+      fail(e);
+    },
+  );
 }
 function addTodo() {
   var t = document.getElementById('td-new'),

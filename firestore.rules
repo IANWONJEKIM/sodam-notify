@@ -93,7 +93,9 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create, delete: if isOrderer();
       // 검수·작업·업체 확인 결정은 직원 누구나 (추가 입고 발주서도 직원이 만들어요: 부모가 있는 것만)
-      allow update: if isStaff();
+      // 발주서 머리(업체·제목·파일·날짜·만든 사람 등)는 발주 담당만 바꿔요 (원제님 2026-12-11 검수 A7)
+      allow update: if isOrderer() || (isStaff() && !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['ch', 'title', 'vendor', 'phone', 'email', 'file', 'date', 'eta', 'by', 'at', 'parent', 'root', 'round']));
     }
     match /po/{id} {
       // 추가 입고분: 부모 발주서가 실제로 있어야 해요 (아무 parent 값으로 발주서를 만들지 못하게)
@@ -270,6 +272,11 @@ service cloud.firestore {
     match /{col}/{rest=**} {
       allow read, write: if col.matches('st_.+') && col != 'st_meta' && settleOpen();
     }
+    // 🩺 서버 작업 상태(sys/health, 검수 A3): 관리자만 읽기 · 쓰는 건 서버
+    match /sys/{doc} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     match /bizn/{doc} {
       allow read, write: if isAdmin();
     }
@@ -298,7 +305,8 @@ service cloud.firestore {
         && (!('min' in request.resource.data) || (request.resource.data.min is number && request.resource.data.min >= 0 && request.resource.data.min <= 99999))
         && (!('exp' in request.resource.data) || (request.resource.data.exp is list && request.resource.data.exp.size() <= 30))
         && (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 300));
-      allow delete: if isStaff();
+      // 통째로 지우는 화면은 없어요 → 관리자만 (최소 재고·유통기한 기록 보호, 검수 A7)
+      allow delete: if isAdmin();
     }
 
     // 캘린더: 근무 명단·근무 종류·휴게 규칙·매장 이벤트(cal/*), 월별 근무 배치·휴게조(shifts/{YYYY-MM})

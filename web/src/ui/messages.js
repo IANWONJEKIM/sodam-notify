@@ -4,7 +4,21 @@ import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
 import { emoOf } from './emoji.js';
 import { stBadge } from '../people.js';
-import { isAdmin, nameOf, roleOf, userOfEmail, chan, dm, narrow, typingIn, redoLater, roProj, S } from '../state.js';
+import {
+  isAdmin,
+  nameOf,
+  roleOf,
+  userOfEmail,
+  chan,
+  dm,
+  narrow,
+  typingIn,
+  redoLater,
+  roProj,
+  gone,
+  goneUid,
+  S,
+} from '../state.js';
 import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
@@ -259,10 +273,15 @@ function convMembers() {
   if (!v) return [];
   if (v.k === 'd') {
     var d = dm(v.id);
-    return (d && d.m) || [];
+    return ((d && d.m) || []).filter(function (u) {
+      return !goneUid(u);
+    });
   }
   var c = chan(v.id);
   return ((c && c.mem) || [])
+    .filter(function (e) {
+      return !gone(e);
+    })
     .map(function (e) {
       return userOfEmail(e);
     })

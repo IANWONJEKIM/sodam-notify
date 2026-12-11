@@ -7,6 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { gcalUrlOk, parseIcs } from './icsparse.js';
 import { addDay } from './bizrules.js';
+import { dataPath } from './sheets.js';
 
 const db = () => getFirestore();
 const EVERY = 30 * 60000;
@@ -30,7 +31,7 @@ async function fetchIcs(url) {
 /* 한 사람 가져오기 → 결과 (실패해도 예전 목록은 남기고 err 만) */
 async function pullOne(uid, url, ms) {
   const ref = db().doc('users/' + uid + '/priv/gcalev'),
-    gref = db().doc('gcal/' + uid);
+    gref = db().doc(dataPath('gcal/' + uid));
   /* 가져오는 사이에 '끊기'를 눌렀으면 아무것도 남기지 않아요 */
   const still = async () => ((await gref.get()).data() || {}).url === url;
   try {
@@ -97,7 +98,7 @@ export async function gcalIn(uid, data, ms) {
 }
 /* 1분마다(tick): 30분 지난 사람 몇 명씩 */
 export async function gcalDue(ms) {
-  const s = await db().collection('gcal').where('next', '<=', ms).limit(10).get();
+  const s = await db().collection(dataPath('gcal')).where('next', '<=', ms).limit(10).get();
   let n = 0;
   for (const d of s.docs) {
     const g = d.data();

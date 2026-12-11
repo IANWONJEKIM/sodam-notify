@@ -14,6 +14,8 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { seoulNow, schedDue, fill } from './wfrules.js';
+import { OWNER } from './owner.js';
+import { dataPath } from './sheets.js';
 export { newReacts } from './wfrules.js';
 
 const db = () => getFirestore();
@@ -45,7 +47,7 @@ async function isStaffUid(uid) {
         .get()
     ).data();
   if (!u || !u.email) return false;
-  if (u.email === 'wonjea47@gmail.com') return true;
+  if (u.email === OWNER) return true;
   const st = (
     await db()
       .doc('staff/' + u.email)
@@ -197,7 +199,7 @@ export async function once(id, key) {
 }
 /* 켜진 워크플로 (조건 종류별) */
 export async function wfsOf(k) {
-  const s = await db().collection('wf').where('on', '==', true).get();
+  const s = await db().collection(dataPath('wf')).where('on', '==', true).get();
   return s.docs.filter((d) => (d.data().trig || {}).k === k).map((d) => ({ id: d.id, wf: d.data() }));
 }
 /* 1분마다: 정해진 시각 워크플로 */
@@ -207,7 +209,7 @@ export async function runSchedWfs(sendTo, APP) {
   for (const { id, wf } of await wfsOf('sched')) {
     const key = schedDue(wf.trig, wf.lastKey, now);
     if (!key) continue;
-    const ref = db().doc('wf/' + id);
+    const ref = db().doc(dataPath('wf/' + id));
     const go = await db().runTransaction(async (t) => {
       const d = (await t.get(ref)).data() || {};
       if (d.lastKey === key || !d.on) return false;

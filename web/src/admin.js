@@ -3,9 +3,11 @@ import { connHTML } from './conn.js';
 import { wfAdminHTML } from './wf.js';
 import { hooksAdminHTML } from './hooks.js';
 import { bizAdminHTML } from './bizn.js';
+import { healthHTML } from './health.js';
 import { settleAdminHTML } from './settleadm.js';
 import { ic } from './ui/icons.js';
 import { db, FV } from './firebase.js';
+import { dref } from './store.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
 import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, roleOfEmail, S } from './state.js';
 import { stopConv, openConv, closeThread, GMAX } from './conv.js';
@@ -35,7 +37,8 @@ function adminHTML() {
   /* 칸 고르기(직원·채널·자동화·데이터 연동)는 관리자 탭 왼쪽 메뉴(휴대폰은 위 칩)로 옮겼어요 */
   var tabs = '';
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
-  if (tab === 'auto') return '<div class="page">' + tabs + bizAdminHTML() + wfAdminHTML() + hooksAdminHTML() + '</div>';
+  if (tab === 'auto')
+    return '<div class="page">' + tabs + healthHTML() + bizAdminHTML() + wfAdminHTML() + hooksAdminHTML() + '</div>';
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
   if (tab === 'settle') return settleAdminHTML();
   /* 직원 칸: 등록 한 줄 + 거르기 + 직원마다 한 줄 (팀·직급은 관리자가 직접 적어요 · 원제님 2026-12-02) */
@@ -182,6 +185,40 @@ function chAdminHTML() {
     '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요.</p></div>'
   );
 }
+/* 퇴사·복직 때 같이 정리 (원제님 2026-12-11 검수 C1·C13)
+   퇴사: 모든 채널·프로젝트 멤버에서 빼요(읽음 숫자가 남지 않게) + 근무 명단에서 오늘부터 빼요(gone)
+   복직: 공개 채널에 다시 넣어요 (비공개·프로젝트·근무 명단은 관리자가 직접) */
+function staffMove(e, on) {
+  var b = db.batch(),
+    ch = 0;
+  (S.channels || []).forEach(function (c) {
+    var inIt = (c.mem || []).indexOf(e) >= 0;
+    if (!on && inIt) {
+      b.update(db.collection('channels').doc(c.id), { mem: FV.arrayRemove(e) });
+      ch++;
+    } else if (on && !inIt && !c.priv) {
+      b.update(db.collection('channels').doc(c.id), { mem: FV.arrayUnion(e) });
+      ch++;
+    }
+  });
+  var crew = false;
+  return (on ? Promise.resolve(null) : dref('cal/crew').get())
+    .then(function (s) {
+      var L = (s && s.exists && s.data().list) || [];
+      if (L.some((c) => c.email === e && !c.gone)) {
+        crew = true;
+        b.set(
+          dref('cal/crew'),
+          { list: L.map((c) => (c.email === e && !c.gone ? Object.assign({}, c, { gone: today() }) : c)) },
+          { merge: true },
+        );
+      }
+      return ch || crew ? b.commit() : null;
+    })
+    .then(function () {
+      return { ch: ch, crew: crew };
+    });
+}
 function newdmHTML() {
   var L = Object.keys(S.staff)
     .filter(function (e) {
@@ -298,9 +335,18 @@ function adminAct(a, b) {
     db.collection('staff')
       .doc(e)
       .update({ active: on })
+      .then(function () {
+        return staffMove(e, on);
+      })
       .then(
-        function () {
-          toast(on ? '복직 처리했어요 · 다시 들어올 수 있어요' : '퇴사 처리했어요 · 이제 이 계정은 못 들어와요');
+        function (r) {
+          toast(
+            on
+              ? '복직 처리했어요 · 다시 들어올 수 있어요' + (r.ch ? ' · 공개 채널 ' + r.ch + '개에 다시 넣었어요' : '')
+              : '퇴사 처리했어요 · 이제 이 계정은 못 들어와요' +
+                  (r.ch ? ' · 채널 ' + r.ch + '개에서 뺐어요' : '') +
+                  (r.crew ? ' · 근무 명단에서 오늘부터 뺐어요' : ''),
+          );
         },
         function (x) {
           toast(errMsg(x));

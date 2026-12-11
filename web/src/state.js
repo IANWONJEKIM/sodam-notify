@@ -125,9 +125,19 @@ function dm(id) {
 function vis(c) {
   return !c.priv || (c.mem || []).indexOf(S.email) >= 0;
 }
+/* 퇴사 처리한 사람 (staff.active false) — 읽음 숫자·@멘션·담당 고르기에서 빼요 (원제님 2026-12-11 검수 C1·C2) */
+function gone(e) {
+  var s = S.staff[e];
+  return !!(s && s.active === false);
+}
+function goneUid(u) {
+  return !!(S.users[u] && gone(S.users[u].email));
+}
 function memOf(c) {
   return c && c.priv
-    ? c.mem || []
+    ? (c.mem || []).filter(function (e) {
+        return !gone(e);
+      })
     : Object.keys(S.staff).filter(function (e) {
         return S.staff[e].active !== false;
       });
@@ -255,6 +265,8 @@ function narrow() {
 }
 
 export {
+  gone,
+  goneUid,
   roProj,
   roleOf,
   roleOfEmail,

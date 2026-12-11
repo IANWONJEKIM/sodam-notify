@@ -301,10 +301,11 @@ function startPeople() {
     );
   /* 연차 계산용 휴무 신청 (직원 모두 읽을 수 있어요) */
   CU.push(
+    /* 연차 기간은 길어야 1년이라 최근 13달만 (검수 A5) · 승인 여부는 받아서 걸러요(색인 없이) */
     dcol('offreq')
-      .where('st', '==', 'ok')
+      .where('date', '>=', addD(today(), -400))
       .onSnapshot(function (s) {
-        P.offs = snap(s);
+        P.offs = snap(s).filter((o) => o.st === 'ok');
         soon();
       }, noop),
   );
@@ -2472,13 +2473,20 @@ function peopleActs(a, b, id, v) {
       var to = g('kd-to').value,
         tx = (g('kd-text').value || '').trim();
       if (!to || !tx) return (toast('받는 사람과 내용을 적어 주세요'), true);
+      /* 두 번 눌러도 한 번만 (검수 C5): 글을 먼저 비우고, 실패하면 되돌려요 */
+      g('kd-text').value = '';
       dcol('kudo')
         .doc()
         .set({ from: S.u.uid, to: to, text: tx.slice(0, 300), at: FV.serverTimestamp() })
-        .then(function () {
-          toast('👏 칭찬을 보냈어요');
-          g('kd-text').value = '';
-        }, fail);
+        .then(
+          function () {
+            toast('👏 칭찬을 보냈어요');
+          },
+          function (e) {
+            if (g('kd-text')) g('kd-text').value = tx;
+            fail(e);
+          },
+        );
       return true;
     }
     case 'ppkddel':

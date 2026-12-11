@@ -10,7 +10,7 @@ import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, stoppedBrands, dailyText, addDay
 const db = () => getFirestore();
 
 async function cfg() {
-  return ((await db().doc('bizn/cfg').get()).data() || {}).ch || {};
+  return ((await db().doc(dataPath('bizn/cfg')).get()).data() || {}).ch || {};
 }
 /* 한 종류 글 올리기 (채널을 안 정했거나 지운 채널이면 안 보냄) */
 export async function bizPost(k, text, ch) {
@@ -69,7 +69,7 @@ export async function runBizDaily(ms) {
   if (now.min < DAILY_AT) return 0;
   const ch = await cfg();
   const want = BIZ.filter((b) => /매일/.test(b[1]) && ch[b[0]]).map((b) => b[0]);
-  const ref = db().doc('bizn/day');
+  const ref = db().doc(dataPath('bizn/day'));
   const go = await db().runTransaction(async (t) => {
     const d = (await t.get(ref)).data() || {};
     if (d.last === now.date) return false;

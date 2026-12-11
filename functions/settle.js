@@ -8,6 +8,7 @@ import { logger } from 'firebase-functions/v2';
 import { randomBytes } from 'crypto';
 import nodemailer from 'nodemailer';
 import { dataPath, sheetValues } from './sheets.js';
+import { OWNER } from './owner.js';
 import {
   sheetOk,
   pinHash,
@@ -29,7 +30,6 @@ const db = () => getFirestore();
 /* index.js 의 setGlobalOptions 보다 먼저 읽혀서 지역을 직접 적어요 */
 const R = { region: 'asia-northeast3', maxInstances: 5 };
 const EMU = process.env.FUNCTIONS_EMULATOR === 'true';
-const OWNER = 'wonjea47@gmail.com';
 const MAIL_USER = 'ominbpt@gmail.com';
 /* 받는 사람에게 보이는 보내는 사람 (원제님 2026-12-04): semd@omin.co.kr
    · ominbpt Gmail 에 '다른 주소에서 메일 보내기'로 등록돼 있어야 그대로 나가요(아니면 Gmail 이 ominbpt 로 바꿔요) */
@@ -82,7 +82,7 @@ export const settlePinSet = onCall(R, async (req) => {
   const salt = randomBytes(12).toString('hex');
   await secret('settle_pin').set({ salt, h: pinHash(salt, pin), at: Date.now(), by: req.auth.uid });
   /* 바꾸면 이미 열려 있던 사람도 다시 넣어야 해요 */
-  const s = await db().collection('settleok').get();
+  const s = await db().collection(dataPath('settleok')).get();
   await Promise.all(s.docs.map((d) => d.ref.delete()));
   await db().doc(dataPath('st_meta/pin')).set({ set: true, at: Date.now() });
   return { ok: true };
@@ -101,7 +101,7 @@ export const settleUnlock = onCall(R, async (req) => {
   const pin = String((req.data || {}).pin || '');
   const p = (await secret('settle_pin').get()).data();
   if (!p) return { err: '관리자가 아직 정산 PIN 을 정하지 않았어요' };
-  const ref = db().doc('settleok/' + req.auth.uid);
+  const ref = db().doc(dataPath('settleok/' + req.auth.uid));
   const now = Date.now();
   const cur = (await ref.get()).data() || {};
   const fails = (cur.fails || []).filter((t) => t > now - TRY_WIN);

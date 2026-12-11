@@ -58,6 +58,8 @@ import { storeOf, sigOk, STORE_ID } from './tossrules.js';
 import { tossDue, backfill, onOrderEvent, tossInfo, recompute, pvDue, oldListDue } from './toss.js';
 import { dayoutDue, dayoutAct } from './dayout.js';
 import { ckDueKey, cycId, wkOf as pWkOf } from './peoplerules.js';
+import { healthStep, JOB_NAMES } from './healthrules.js';
+import { OWNER } from './owner.js';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
@@ -132,7 +134,7 @@ async function activeStaff(users) {
   await Promise.all(
     Object.keys(users).map(async (uid) => {
       const e = users[uid].email;
-      if (e === 'wonjea47@gmail.com') return (out[uid] = users[uid]);
+      if (e === OWNER) return (out[uid] = users[uid]);
       const st = e && (await db.doc('staff/' + e).get()).data();
       if (st && st.active !== false) out[uid] = users[uid];
     }),
@@ -313,7 +315,7 @@ async function claim(ref, from, to) {
 async function canSee(uid, email, k, cid) {
   /* 대화 id 모양 확인 ('/' 가 들어가면 다른 문서를 가리킬 수 있어요) */
   if (!email || !/^[A-Za-z0-9_-]{1,80}$/.test(String(cid || ''))) return null;
-  if (email !== 'wonjea47@gmail.com') {
+  if (email !== OWNER) {
     const st = (await db.doc('staff/' + email).get()).data();
     if (!st || st.active === false) return null;
   }
@@ -400,7 +402,40 @@ async function sendReminder(ref, d) {
   }
   return ref.update({ st: 'done', doneAt: FieldValue.serverTimestamp() });
 }
-async function runDue(now, tk) {
+/* 🩺 작업 하나씩 따로 돌려요: 하나가 실패해도 나머지는 계속 + 성공·실패를 sys/health 에 (검수 A1·A3) */
+async function runJobs(now, list) {
+  const ref = db.doc(dataPath('sys/health'));
+  const H = ((await ref.get().catch(() => null)) || { data: () => ({}) }).data() || {};
+  const jobs = H.jobs || {},
+    patch = {},
+    warns = [];
+  const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  let n = 0;
+  for (const [name, fn] of list) {
+    let r;
+    try {
+      n += (await fn()) || 0;
+      r = { ok: true };
+    } catch (e) {
+      logger.error((JOB_NAMES[name] || name) + ' 실패', { e: String(e) });
+      r = { ok: false, err: String((e && e.message) || e) };
+    }
+    const st = healthStep(jobs[name], r, now, day);
+    if (st.patch) patch[name] = st.patch;
+    if (st.warn) warns.push((JOB_NAMES[name] || name) + ': ' + st.patch.err.slice(0, 60));
+  }
+  if (Object.keys(patch).length) await ref.set({ jobs: patch }, { merge: true }).catch(() => {});
+  if (warns.length && !EMU)
+    await sendTo(
+      await adminUids(),
+      '🩺 서버 작업이 하루 넘게 실패하고 있어요',
+      warns.join(' · ').slice(0, 180),
+      APP,
+      'health_' + day,
+    ).catch(() => {});
+  return n;
+}
+async function runSched(now) {
   let n = 0;
   const s = await db.collectionGroup('sched').where('st', '==', 'wait').where('at', '<=', now).limit(50).get();
   for (const doc of s.docs) {
@@ -415,6 +450,10 @@ async function runDue(now, tk) {
       await doc.ref.update({ st: 'fail', err: '보내지 못했어요' }).catch(() => {});
     }
   }
+  return n;
+}
+async function runRem(now) {
+  let n = 0;
   const r = await db.collectionGroup('rem').where('st', '==', 'wait').where('at', '<=', now).limit(100).get();
   for (const doc of r.docs) {
     const d = await claim(doc.ref, 'wait', 'sending');
@@ -441,19 +480,27 @@ async function runDue(now, tk) {
       if (!x.sAt || x.sAt < now - 5 * 60000) await doc.ref.update({ st: 'wait' }).catch(() => {});
     }
   }
-  n += await runSchedWfs(sendTo, APP).catch((e) => (logger.error('워크플로(시각) 실패', { e: String(e) }), 0));
-  n += await runBizDaily(now).catch((e) => (logger.error('업무 알림(매일) 실패', { e: String(e) }), 0));
-  n += await gcalDue(now).catch((e) => (logger.error('구글 캘린더 가져오기 실패', { e: String(e) }), 0));
-  n += await tossDue(now, tk).catch((e) => (logger.error('토스 맞춰 보기 실패', { e: String(e) }), 0));
-  n += await pvDue().catch((e) => (logger.error('하루 요약 다시 계산 실패', { e: String(e) }), 0));
-  n += await oldListDue().catch((e) => (logger.error('예전 날 판매가 채우기 실패', { e: String(e) }), 0));
-  n += await peopleDue(now).catch((e) => (logger.error('PEOPLE 체크인 알림 실패', { e: String(e) }), 0));
-  n += await dayoutDue(now).catch((e) => (logger.error('일별 매출 시트 실패', { e: String(e) }), 0));
+  return n;
+}
+async function runDue(now, tk) {
+  const n = await runJobs(now, [
+    ['sched', () => runSched(now)],
+    ['rem', () => runRem(now)],
+    ['wf', () => runSchedWfs(sendTo, APP)],
+    ['biz', () => runBizDaily(now)],
+    ['gcal', () => gcalDue(now)],
+    ['toss', () => tossDue(now, tk)],
+    ['pv', () => pvDue()],
+    ['old', () => oldListDue()],
+    ['people', () => peopleDue(now)],
+    ['dayout', () => dayoutDue(now)],
+  ]);
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
   return n;
 }
+/* 작업이 차례로 돌아서 넉넉하게 (기본 60초 → 300초, 검수 A2) */
 export const tick = onSchedule(
-  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: TOSS_API },
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 300, secrets: TOSS_API },
   () => runDue(Date.now(), tossKeys()),
 );
 /* 👥 PEOPLE 주간 체크인 알림 (원제님 2026-12-08): 정한 요일·시각에 이번 주 체크인을 안 한 OKR 담당자에게 한 번 */
@@ -585,7 +632,7 @@ async function isAdminReq(req) {
   const e =
     req.auth && req.auth.token && req.auth.token.email_verified && String(req.auth.token.email || '').toLowerCase();
   if (!e) return false;
-  if (e === 'wonjea47@gmail.com') return true;
+  if (e === OWNER) return true;
   const st = (await db.doc('staff/' + e).get()).data();
   return !!(st && st.active !== false && st.admin === true);
 }
@@ -713,7 +760,7 @@ async function isStaffReq(req) {
   const e =
     req.auth && req.auth.token && req.auth.token.email_verified && String(req.auth.token.email || '').toLowerCase();
   if (!e) return false;
-  if (e === 'wonjea47@gmail.com') return true;
+  if (e === OWNER) return true;
   const st = (await db.doc('staff/' + e).get()).data();
   return !!(st && st.active !== false);
 }
@@ -733,14 +780,14 @@ export const stockNow = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async 
 });
 export const syncSheets = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 240, memory: '512MiB' },
-  () => syncDue(Date.now()),
+  () => runJobs(Date.now(), [['sheets', () => syncDue(Date.now()).then(() => 0)]]),
 );
 
 /* ══ 휴무 신청(승인제) 알림 ══ 신청 → 관리자에게 · 승인·반려 → 신청한 사람에게 (알림 시간과 상관없이) */
 async function adminUids() {
   const s = await db.collection('staff').where('admin', '==', true).get();
   const emails = s.docs.filter((d) => d.data().active !== false).map((d) => d.id);
-  if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
+  if (emails.indexOf(OWNER) < 0) emails.push(OWNER);
   return Object.keys(await usersByEmail(emails));
 }
 /* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
@@ -824,7 +871,7 @@ async function ordererUids() {
       return x.active !== false && (x.admin === true || (x.teams || []).indexOf('MD') >= 0);
     })
     .map((d) => d.id);
-  if (emails.indexOf('wonjea47@gmail.com') < 0) emails.push('wonjea47@gmail.com');
+  if (emails.indexOf(OWNER) < 0) emails.push(OWNER);
   return Object.keys(await usersByEmail(emails));
 }
 export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
@@ -963,7 +1010,7 @@ export const onChannelCreated = onDocumentCreated('channels/{cid}', async (ev) =
   if (!c || c.priv === true || c.kind === 'proj') return;
   const s = await db.collection('staff').get();
   const all = s.docs.filter((d) => d.data().active !== false).map((d) => d.id.toLowerCase());
-  if (all.indexOf('wonjea47@gmail.com') < 0) all.push('wonjea47@gmail.com');
+  if (all.indexOf(OWNER) < 0) all.push(OWNER);
   const add = all.filter((e) => (c.mem || []).indexOf(e) < 0);
   if (!add.length) return;
   await ev.data.ref.update({ mem: FieldValue.arrayUnion(...add) });
@@ -990,7 +1037,7 @@ export const wfRun = onCall(async (req) => {
   const d = req.data || {},
     id = String(d.id || ''),
     cid = String(d.cid || '');
-  const wf = id && (await db.doc('wf/' + id).get()).data();
+  const wf = id && (await db.doc(dataPath('wf/' + id)).get()).data();
   if (!wf || !wf.on || (wf.trig || {}).k !== 'manual') throw new HttpsError('not-found', '꺼졌거나 없는 워크플로예요');
   if (wf.trig.cid && wf.trig.cid !== cid)
     throw new HttpsError('failed-precondition', '이 채널에서 쓰는 워크플로가 아니에요');
@@ -1009,7 +1056,7 @@ export const wfRun = onCall(async (req) => {
       ans[f.l] = v;
     }
   /* 같은 사람이 같은 바로가기를 1분에 5번까지 (알림·할 일이 계속 쌓이지 않게) */
-  const rref = db.doc('wf/' + id + '/once/run_' + me);
+  const rref = db.doc(dataPath('wf/' + id + '/once/run_' + me));
   const ok = await db.runTransaction(async (tx) => {
     const p = (await tx.get(rref)).data() || {},
       win = Math.floor(Date.now() / 60000),
@@ -1032,7 +1079,7 @@ export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
   if (req.method !== 'POST') return res.status(405).json({ ok: false, err: 'POST로 보내 주세요' });
   const key = hookKey(req.path, req.query);
   if (!key) return res.status(404).json({ ok: false, err: '주소가 맞지 않아요' });
-  const ref = db.doc('hooks/' + key);
+  const ref = db.doc(dataPath('hooks/' + key));
   const h = await db.runTransaction(async (t) => {
     const d = await t.get(ref);
     if (!d.exists || d.data().on === false) return null;
@@ -1045,7 +1092,7 @@ export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
   const { text, fields } = readBody(req.body, req.rawBody);
   try {
     if (h.kind === 'wf') {
-      const wf = h.wf && (await db.doc('wf/' + h.wf).get()).data();
+      const wf = h.wf && (await db.doc(dataPath('wf/' + h.wf)).get()).data();
       if (!wf || !wf.on || (wf.trig || {}).k !== 'hook')
         return res.status(404).json({ ok: false, err: '워크플로가 꺼져 있어요' });
       const n = await runWf(h.wf, wf, { uid: '', cid: (wf.trig || {}).cid || '', ans: fields }, sendTo, APP);
@@ -1078,13 +1125,13 @@ export const calFeed = onCall(async (req) => {
   if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
   const uid = req.auth.uid,
     act = String((req.data || {}).act || 'get');
-  const old = await db.collection('calfeed').where('uid', '==', uid).get();
+  const old = await db.collection(dataPath('calfeed')).where('uid', '==', uid).get();
   if (act === 'get' && !old.empty) return { key: old.docs[0].id };
   if (act === 'get') return { key: '' };
   await Promise.all(old.docs.map((d) => d.ref.delete()));
   if (act === 'off') return { key: '' };
   const key = randomBytes(24).toString('base64url');
-  await db.doc('calfeed/' + key).set({ uid, at: Date.now() });
+  await db.doc(dataPath('calfeed/' + key)).set({ uid, at: Date.now() });
   return { key };
 });
 /* ══ 📋 보고용 근무자 명단 (원제님 2026-12-04) ══ 로그인 없이 비밀 주소로 보는 읽기 전용 페이지
@@ -1094,17 +1141,17 @@ export const calFeed = onCall(async (req) => {
 export const rosterLink = onCall(async (req) => {
   await adminOnly(req);
   const act = String((req.data || {}).act || 'get');
-  const old = await db.collection('roster').get();
+  const old = await db.collection(dataPath('roster')).get();
   if (act === 'get') return { key: old.empty ? '' : old.docs[0].id };
   await Promise.all(old.docs.map((d) => d.ref.delete()));
   if (act === 'off') return { key: '' };
   const key = randomBytes(24).toString('base64url');
-  await db.doc('roster/' + key).set({ by: req.auth.uid, at: Date.now() });
+  await db.doc(dataPath('roster/' + key)).set({ by: req.auth.uid, at: Date.now() });
   return { key };
 });
 export const roster = onRequest({ maxInstances: 3, timeoutSeconds: 30 }, async (req, res) => {
   const key = feedKey(req.path);
-  if (!key || !(await db.doc('roster/' + key).get()).exists) return res.status(404).send('Not found');
+  if (!key || !(await db.doc(dataPath('roster/' + key)).get()).exists) return res.status(404).send('Not found');
   const now = Date.now(),
     seoul = new Date(now + 9 * 3600e3).toISOString(),
     today = seoul.slice(0, 10);
@@ -1117,9 +1164,10 @@ export const roster = onRequest({ maxInstances: 3, timeoutSeconds: 30 }, async (
   const crew = ((await db.doc(dataPath('cal/crew')).get()).data() || {}).list || [];
   const sh = {};
   for (let i = -2; i <= 3; i++) sh[ym(i)] = (await db.doc(dataPath('shifts/' + ym(i))).get()).data() || {};
-  const offs = (await db.collection(dataPath('offreq')).where('st', '==', 'ok').get()).docs
+  /* 명단 기간만 읽어요 (검수 A5) */
+  const offs = (await db.collection(dataPath('offreq')).where('date', '>=', from).where('date', '<=', to).get()).docs
     .map((d) => d.data())
-    .filter((o) => o.date >= from && o.date <= to && !halfOff(o))
+    .filter((o) => o.st === 'ok' && !halfOff(o))
     .map((o) => ({ crew: o.crew, date: o.date }));
   const bc = (await db.doc(dataPath('board/cfg')).get()).data() || {};
   const body = rosterHtml({
@@ -1148,11 +1196,11 @@ export const gcalPull = onCall({ timeoutSeconds: 60 }, async (req) => {
 });
 export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (req, res) => {
   const key = feedKey(req.path);
-  const f = key && (await db.doc('calfeed/' + key).get()).data();
+  const f = key && (await db.doc(dataPath('calfeed/' + key)).get()).data();
   if (!f) return res.status(404).send('Not found');
   const u = (await db.doc('users/' + f.uid).get()).data() || {},
     email = String(u.email || '').toLowerCase();
-  if (email !== 'wonjea47@gmail.com') {
+  if (email !== OWNER) {
     const st = email && (await db.doc('staff/' + email).get()).data();
     if (!st || st.active === false) return res.status(404).send('Not found');
   }

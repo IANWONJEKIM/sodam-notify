@@ -231,6 +231,7 @@
 
 - 코드 정리(원제님 2026-12-10 '군더더기 전부'): 날짜·이름·금액 도우미 = `util.js` 한 곳(dk·pk·addD·today·md '12/4 (목)'·mdS '12/4'·nn·won·n0·WD) · 매출 불러오기 = `salesdb.js` 한 곳(needSales·salesDays) · 옛 이름 합치기 = stock.js fixProds 하나 · BOARD 엑셀 = `boardxls.js` · KPI(목표·수준 계산·KPI 화면·달성 기록·KPI 설정) = `boardkpi.js`(2026-12-11, 화면은 그대로 BOARD 안 · 계산은 board.js 것을 가져다 씀) · CSS 같은 선택자 두 번 정의 없앰 · 서버 코드도 lint.
 
+- 🩺 앱 검수(원제님 2026-12-11, docs/audit-2026-12-11.md): 1분 작업은 작업마다 따로(index.js runJobs, 하나가 실패해도 나머지 계속, tick 300초) + 성공·실패 `sys/health`(관리자만, functions/healthrules.js · 테스트 tests/health.test.js) → 관리자 탭 → 자동화 맨 위 '🩺 서버 상태', 하루 넘게 실패하면 관리자 알림. 퇴사 처리 = 채널·프로젝트 멤버에서 빼고 근무 명단 gone(복직 = 공개 채널 다시, admin.js staffMove) · 퇴사자는 읽음 숫자·@멘션·담당 고르기에서 빠짐(state.js gone). 완료 프로젝트 업무는 To Do·캘린더에서 빠짐. BOARD 매출은 처음 최근 14달만(board.js salesFrom, '전체'·검산 때 더). 서버 주인 Gmail = functions/owner.js 한 곳. 발주서 머리 칸은 발주 담당만(규칙).
 - 📷 다음 주 할 일(원제님 2026-12-10): 사진 원본 보내기 — 기획 docs/plan-photo-original.md ([원본] 버튼 · 줄인 사진 + 원본 같이 · 크게 보기에서 눌러야 원본 · 사진 30MB). 시작 전에 [원본] 기본값 정하기. 영상은 그다음.
 
 ## 지켜야 할 것

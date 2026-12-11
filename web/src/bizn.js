@@ -2,7 +2,7 @@
    bizn/cfg {ch:{종류:채널id}, by, at} 관리자만 · 글은 서버(functions/biz.js)가 '소다미' 이름으로 올려요.
    종류·글 규칙은 functions/bizrules.js (서버와 같은 것) */
 import { S, UN, isAdmin } from './state.js';
-import { db } from './firebase.js';
+import { dref } from './store.js';
 import { esc, toast, errMsg } from './util.js';
 import { render } from './ui/render.js';
 import { BIZ } from '../../functions/bizrules.js';
@@ -11,7 +11,7 @@ var ON = false;
 function startBiz() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var un = db.doc('bizn/cfg').onSnapshot(
+  var un = dref('bizn/cfg').onSnapshot(
     function (d) {
       var ch = (d.exists && d.data().ch) || {},
         sig = JSON.stringify(ch);
@@ -89,7 +89,7 @@ document.addEventListener('change', function (ev) {
     ch = Object.assign({}, S.biz || {});
   if (t.value) ch[k] = t.value;
   else delete ch[k];
-  db.doc('bizn/cfg')
+  dref('bizn/cfg')
     .set({ ch: ch, by: S.u.uid, at: Date.now() })
     .then(
       function () {

@@ -620,7 +620,13 @@ function newFormHTML(f) {
   h +=
     '<details class="oman"' +
     (f.man ? ' open' : '') +
-    '><summary class="small muted">목록에 없는 상품 직접 적기</summary><div class="row"><input class="inp" id="o-mb" maxlength="40" placeholder="브랜드"><input class="inp" id="o-mn" maxlength="80" placeholder="상품명"><input class="inp oq" id="o-mq" type="number" inputmode="numeric" min="1" value="1" aria-label="수량"><button class="btn sm" data-act="oman">추가</button></div></details>';
+    '><summary class="small muted">목록에 없는 상품 직접 적기</summary><div class="row"><input class="inp" id="o-mb" maxlength="40" placeholder="브랜드" value="' +
+    esc(f.mb || '') +
+    '"><input class="inp" id="o-mn" maxlength="80" placeholder="상품명" value="' +
+    esc(f.mn || '') +
+    '"><input class="inp oq" id="o-mq" type="number" inputmode="numeric" min="1" value="' +
+    esc(f.mq || '1') +
+    '" aria-label="수량"><button class="btn sm" data-act="oman">추가</button></div></details>';
   h +=
     '<textarea class="inp" id="o-memo" rows="2" maxlength="300" placeholder="요청 메모 (선택) · 예: 주말 행사 전에 필요해요">' +
     esc(f.memo || '') +
@@ -1188,6 +1194,21 @@ function upSave(btn) {
 }
 
 /* ── 클릭 ── */
+/* 직접 적기 칸: 펼친 상태·적던 글을 기억해요 — 다른 사람 요청이 와서 화면을 다시 그려도 접히거나 지워지지 않게 (검수 C11) */
+var MANK = { 'o-mb': 'mb', 'o-mn': 'mn', 'o-mq': 'mq', 'o-memo': 'memo', 'o-pq': 'pq' };
+document.addEventListener(
+  'toggle',
+  function (e) {
+    var f = O.form;
+    if (f && f.k === 'new' && e.target.classList && e.target.classList.contains('oman')) f.man = e.target.open;
+  },
+  true,
+);
+document.addEventListener('input', function (e) {
+  var f = O.form,
+    k = MANK[e.target.id];
+  if (f && f.k === 'new' && k) f[k] = e.target.value;
+});
 function keepNew() {
   var f = O.form;
   if (!f || f.k !== 'new') return;
@@ -1258,6 +1279,8 @@ function orderActs(a, b, id, v) {
     L2.push({ id: '', n: mn.trim().slice(0, 80), b: '', br: mb.trim().slice(0, 40), q: mq > 0 ? mq : 1, x: true });
     setCart(L2);
     O.form.man = true;
+    O.form.mb = O.form.mn = '';
+    O.form.mq = '1';
     render();
     return true;
   }

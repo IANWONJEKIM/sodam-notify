@@ -266,11 +266,11 @@ function startBoard() {
     LD = { pos: false, kpi: false, cfg: false, sh: false, eats: false };
     Object.keys(FROZE).forEach((k) => delete FROZE[k]); /* boardkpi.js 칸이라 비우기만 */
   });
-  /* 상회 하루 매출 = 앱 공용 매출(salesdb, 처음부터 전부) */
+  /* 상회 하루 매출 = 앱 공용 매출(salesdb) · 처음엔 최근 14달만, '전체'·검산 등 더 필요한 화면에서 더 받아요 (검수 A4) */
   SANG = salesDays();
   POS = SANG;
-  needSales('', onSales);
-  if (salesReady('')) setTimeout(onSales);
+  needSales(salesFrom(), onSales);
+  if (salesReady(salesFrom())) setTimeout(onSales);
   /* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로) */
   CU.push(
     dcol('pos/eats/days').onSnapshot(function (s) {
@@ -371,11 +371,13 @@ var WXI = { rain: '☔', cold: '🥶', ok: '' };
 function wxFactors(mon) {
   return cache('W|' + mon, function () {
     var d0 = mon + '-01',
+      w0 = monBack(d0, 14),
       G = { WD: { ok: [], rain: [], cold: [], all: 0 }, WE: { ok: [], rain: [], cold: [], all: 0 } };
     Object.keys(POS)
       .sort()
       .forEach(function (d) {
-        if (d >= d0 || !(POS[d].sales > 0)) return;
+        /* 최근 14달만 (불러온 양에 따라 목표가 바뀌지 않게, 검수 A4) */
+        if (d >= d0 || d < w0 || !(POS[d].sales > 0)) return;
         var c = wxCls(d);
         if (!c) return;
         var g = dtype(d) === 'we' ? 'WE' : 'WD';
@@ -594,6 +596,22 @@ function agg(f, t, only) {
     T.ordersD = div(T.cOrders, T.cDays);
     return T;
   });
+}
+/* 이 화면에 필요한 가장 이른 날 (검수 A4, 원제님 2026-12-11)
+   기본 = 14달 전 1일 (KPI 자동 목표: 직전 3달 + 작년 같은 달 · 지난달 고정) · '전체'·검산 = 처음부터('') */
+function monBack(ym1, n) {
+  var d = pk(ym1);
+  d.setMonth(d.getMonth() - n);
+  return dk(d);
+}
+function salesFrom() {
+  var td = TODAY(),
+    need = monBack(td.slice(0, 8) + '01', 14);
+  if (B.v === 'chk' || B.pre === 'all' || (B.v === 'kpi' && B.kpre === 'all')) return '';
+  var P = period(),
+    Q = prevOf(P),
+    K = B.v === 'kpi' ? monBack(periodOf(B.kpre || 'month', B.kcf, B.kct).f.slice(0, 8) + '01', 13) : need;
+  return [need, P.f, Q.f, K].sort()[0];
 }
 function firstDay() {
   return Object.keys(POS)
@@ -975,6 +993,7 @@ function top(title, extra) {
 }
 function boardHTML() {
   startBoard();
+  needSales(salesFrom(), onSales);
   if (B.v === 'settle') B.v = 'home'; /* 정산은 OPS 로 옮겼어요 (2026-12-08) */
   if (B.v === 'ach') B.v = 'kpi'; /* 달성 기록은 KPI 안으로 (2026-12-08) */
   if (B.v === 'okr') {
@@ -1007,10 +1026,13 @@ function boardHTML() {
 }
 function boardBody(sto) {
   var body;
-  if (!LD.pos || !LD.cfg || (sto !== 'sang' && !LD.eats)) body = '<p class="muted stempty">매출을 불러오는 중…</p>';
+  if (!LD.pos || !LD.cfg || (sto !== 'sang' && !LD.eats) || !salesReady(salesFrom()))
+    body = '<p class="muted stempty">매출을 불러오는 중…</p>';
   else if (!Object.keys(POS).length)
     body =
-      '<p class="muted stempty">아직 매출 기록이 없어요. 관리 화면 \'데이터 연동\'에서 실시간 매출 시트를 연결해 주세요.</p>';
+      '<p class="muted stempty">아직 매출 기록이 없어요. ' +
+      (isAdmin() ? '관리자 탭 → 데이터 연동에서 매출을 연결해 주세요.' : '관리자가 매출을 연결하면 보여요.') +
+      '</p>';
   else {
     var P = period(),
       pbar =
@@ -1168,8 +1190,9 @@ function dayVals(d) {
   return { sales: p.sales, orders: p.orders, conv: s.vis ? div(p.orders, s.vis) : null };
 }
 function wdAvg(w, before) {
-  var ds = Object.keys(POS).filter(
-      (d) => d < before && pk(d).getDay() === w && POS[d].sales > 0 && !(SH[d] && SH[d].note),
+  var b0 = monBack(before.slice(0, 8) + '01', 14) /* 최근 14달만 (검수 A4) */,
+    ds = Object.keys(POS).filter(
+      (d) => d < before && d >= b0 && pk(d).getDay() === w && POS[d].sales > 0 && !(SH[d] && SH[d].note),
     ),
     A = { n: ds.length, sales: 0, orders: 0, vis: 0, vo: 0 };
   ds.forEach(function (d) {

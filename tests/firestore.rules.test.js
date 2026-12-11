@@ -613,7 +613,9 @@ describe('STOCK', () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'stockx', '127'), { ...ok, stop: true, stopAt: 1 }));
     await assertFails(setDoc(doc(as(P.a), 'stockx', '128'), { ...ok, stop: 'yes' }));
     await assertFails(setDoc(doc(as(P.stranger), 'stockx', '127'), { min: 1, by: P.stranger.uid }));
-    await assertSucceeds(deleteDoc(doc(as(P.b), 'stockx', '123')));
+    /* 통째로 지우기는 관리자만 (2026-12-11 검수 A7) */
+    await assertFails(deleteDoc(doc(as(P.b), 'stockx', '123')));
+    await assertSucceeds(deleteDoc(doc(as(P.boss), 'stockx', '123')));
   });
 });
 
@@ -674,6 +676,10 @@ describe('STOCK 입고', () => {
       setDoc(doc(as(P.a), 'po', 'p3'), { title: 'x · 추가 입고 (2차)', parent: 'p1', lines: [], st: 'open' }),
     );
     await assertFails(deleteDoc(doc(as(P.a), 'po', 'p1')));
+    /* 발주서 머리(업체·제목 등)는 직원이 못 바꿔요 (2026-12-11 검수 A7) */
+    await assertFails(updateDoc(doc(as(P.a), 'po', 'p1'), { vendor: '다른 업체' }));
+    await assertFails(updateDoc(doc(as(P.a), 'po', 'p1'), { title: 'x' }));
+    await assertSucceeds(updateDoc(doc(as(P.a), 'po', 'p1'), { 'tasks.reg': { by: P.a.uid, at: 1 }, updatedAt: 1 }));
     await assertFails(updateDoc(doc(as(P.stranger), 'po', 'p1'), { st: 'done' }));
   });
   it('이슈·로스는 직원 누구나 기록, 지우기는 기록한 사람·담당', async () => {
@@ -966,6 +972,18 @@ describe('업무 알림 설정 (2026-12-03)', () => {
     await assertSucceeds(getDoc(ref(P.owner)));
     await assertFails(getDoc(ref(P.a)));
     await assertFails(setDoc(ref(P.a), { ch: {} }));
+  });
+});
+
+describe('서버 상태 sys/health (2026-12-11)', () => {
+  it('관리자만 읽고, 아무도 앱에서 못 써요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'sys', 'health'), { jobs: {} });
+    });
+    await assertSucceeds(getDoc(doc(as(P.boss), 'sys', 'health')));
+    await assertSucceeds(getDoc(doc(as(P.owner), 'sys', 'health')));
+    await assertFails(getDoc(doc(as(P.a), 'sys', 'health')));
+    await assertFails(setDoc(doc(as(P.owner), 'sys', 'health'), { jobs: {} }));
   });
 });
 

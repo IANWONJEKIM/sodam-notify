@@ -7,7 +7,7 @@
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
-import { S, UN, narrow } from './state.js';
+import { S, UN, narrow, isAdmin } from './state.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesVer } from './salesdb.js';
 import { render } from './ui/render.js';
@@ -75,8 +75,12 @@ function startStock() {
     }, noop),
   );
   CU.push(
-    dref('inv/meta').onSnapshot(function (d) {
+    /* 캐시에서 먼저 '없음'이 와도 서버 확인 뒤에 한 번 더 받게 (includeMetadataChanges) */
+    dref('inv/meta').onSnapshot({ includeMetadataChanges: true }, function (d) {
       var m = d.data() || {};
+      /* 재고가 아직 없으면(처음 설치·연결 전) '불러오는 중'에서 멈추지 않게 (검수 C9) */
+      /* (서버 새로고침이 읽은 시각만 남긴 문서도: 재고 줄(hash)이 없으면 없음) */
+      if (!m.hash && !d.metadata.fromCache) m = Object.assign({}, m, { n: 0, none: true });
       K.meta = m;
       if (m.hash && m.hash !== K.hash) loadRows(m);
       else soon();
@@ -196,8 +200,9 @@ function calc(it) {
 }
 function pass(it, c, f) {
   if (f === 'all') return true;
-  if (f === 'out') return !c.stop && it.m && it.q <= 0;
-  if (f === 'min') return !c.stop && c.min > 0 && it.q < c.min;
+  /* 상태 칸과 같은 기준: 품절이면 '최소 재고 미만'에 넣지 않아요 — 매일 11시 '재고 부족' 알림과 같은 숫자 (검수 C8) */
+  if (f === 'out') return c.st === 'out';
+  if (f === 'min') return c.st === 'min';
   if (f === 'exp') return c.expD !== null;
   if (f === 'stop') return c.stop;
   return true;
@@ -389,7 +394,10 @@ function resHTML() {
   if (!K.items)
     return (
       '<p class="muted stempty">' +
-      (K.meta && K.meta.n === 0 ? '재고 데이터가 없어요.' : '재고를 불러오는 중…') +
+      (K.meta && K.meta.n === 0
+        ? '재고 데이터가 아직 없어요. ' +
+          (isAdmin() ? '관리자 탭 → 데이터 연동에서 재고를 연결하면 보여요.' : '관리자가 재고를 연결하면 보여요.')
+        : '재고를 불러오는 중…') +
       '</p>'
     );
   var r = listOf(),

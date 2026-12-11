@@ -1,6 +1,6 @@
 /* @멘션 고르기 */
 import { esc } from './util.js';
-import { nameOf, chan, roleOf, S } from './state.js';
+import { nameOf, chan, roleOf, goneUid, S } from './state.js';
 import { av, grow } from './ui/common.js';
 import { slashList, find } from './slash.js';
 
@@ -49,7 +49,10 @@ function mpUpdate(t) {
   MP.list = Object.keys(S.users)
     .filter(function (u) {
       return (
-        u !== S.u.uid && nameOf(u).indexOf(q) >= 0 && (!cc || !cc.priv || (cc.mem || []).indexOf(S.users[u].email) >= 0)
+        u !== S.u.uid &&
+        !goneUid(u) &&
+        nameOf(u).indexOf(q) >= 0 &&
+        (!cc || !cc.priv || (cc.mem || []).indexOf(S.users[u].email) >= 0)
       );
     })
     .sort(function (a, b) {

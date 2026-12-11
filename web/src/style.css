@@ -8008,3 +8008,44 @@ button.pptrow:hover,
 .btile.warn .v {
   color: var(--bad);
 }
+
+/* 🩺 서버 상태 (검수 A3) — 한 줄씩 얇게 */
+.hlcard summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hlrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.hlname {
+  flex: none;
+}
+.hlinfo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.hldot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.hl-ok {
+  background: #22a06b;
+}
+.hl-err {
+  background: #e5484d;
+}
+.hl-old {
+  background: #a0a4a8;
+}

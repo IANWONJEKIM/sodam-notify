@@ -2,7 +2,7 @@
    hooks/{열쇠} {name, kind 'ch'(채널에 글)|'wf'(워크플로 시작), cid, wf, on, by, at, cnt, lastAt} · 관리자만 (열쇠가 곧 비밀)
    서버: functions/index.js 의 hook · 규칙 functions/hookrules.js */
 import { S, UN, isAdmin, chan } from './state.js';
-import { db } from './firebase.js';
+import { dcol } from './store.js';
 import { esc, toast, errMsg } from './util.js';
 import { ic } from './ui/icons.js';
 import { render } from './ui/render.js';
@@ -17,7 +17,7 @@ function hookUrl(k) {
 function startHooks() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var un = db.collection('hooks').onSnapshot(
+  var un = dcol('hooks').onSnapshot(
     function (s) {
       S.hooks = s.docs.map(function (d) {
         var o = d.data();
@@ -58,15 +58,13 @@ function hookOfWf(wfId) {
 /* 워크플로를 웹훅으로 시작하게 저장하면 주소를 하나 만들어 둬요 */
 function ensureWfHook(wfId, name) {
   if (hookOfWf(wfId)) return Promise.resolve();
-  return db
-    .collection('hooks')
+  return dcol('hooks')
     .where('wf', '==', wfId)
     .limit(1)
     .get()
     .then(function (s) {
       if (!s.empty) return null;
-      return db
-        .collection('hooks')
+      return dcol('hooks')
         .doc(newKey())
         .set({
           name: String(name || '워크플로').slice(0, 40),
@@ -207,7 +205,7 @@ function hookActs(a, b, id, v) {
     if (!cid) return (toast('글을 올릴 채널을 골라 주세요'), true);
     var k = newKey();
     b.disabled = true;
-    db.collection('hooks')
+    dcol('hooks')
       .doc(k)
       .set({ name: name.slice(0, 40), kind: 'ch', cid: cid, wf: '', on: true, by: S.u.uid, at: Date.now(), cnt: 0 })
       .then(
@@ -227,7 +225,7 @@ function hookActs(a, b, id, v) {
   if (a === 'hkon') {
     var h = hooks().filter((x) => x.id === id)[0];
     if (h)
-      db.collection('hooks')
+      dcol('hooks')
         .doc(id)
         .update({ on: h.on === false })
         .catch(function (e) {
@@ -238,7 +236,7 @@ function hookActs(a, b, id, v) {
   if (a === 'hkdel') {
     if (S.hkdel !== id) return ((S.hkdel = id), render(), true);
     S.hkdel = null;
-    db.collection('hooks')
+    dcol('hooks')
       .doc(id)
       .delete()
       .then(
