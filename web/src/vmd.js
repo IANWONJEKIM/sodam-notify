@@ -1195,7 +1195,9 @@ function phSlots(g, label) {
         (x, i) =>
           '<span class="rphi"><a href="' +
           safeUrl(x.u) +
-          '" target="_blank" rel="noopener"><img src="' +
+          '" target="_blank" rel="noopener" data-lbg="vph' +
+          g +
+          '"><img src="' +
           safeUrl(x.u) +
           '" alt=""></a><button class="ib" data-act="vphrm" data-v="' +
           g +

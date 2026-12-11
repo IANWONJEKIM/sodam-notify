@@ -123,7 +123,15 @@ function dlName(n, type) {
     String(n || '')
       .replace(/[\\/:*?"<>|]+/g, '_')
       .trim() || '파일';
-  if (!/\.[a-z0-9]{2,5}$/i.test(n) && /jpe?g/.test(type || '')) n += '.jpg';
+  /* 이름에 확장자가 없으면 파일 종류로 붙여요 (기록 사진은 상품 이름이 파일 이름) */
+  var ex = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+    'application/pdf': 'pdf',
+  }[String(type || '').split(';')[0]];
+  if (ex && !/\.[a-z0-9]{2,5}$/i.test(n)) n += '.' + ex;
   return n;
 }
 function dlGive(file) {
@@ -177,6 +185,19 @@ function saveFile(u, n) {
 document.addEventListener(
   'click',
   function (ev) {
+    /* OPS·VMD 기록 사진(검수 상품 사진·이슈·로스·DP 전후): 새 탭 대신 앱 크게 보기 — 같은 묶음끼리 넘기기·바로 저장 (원제님 2026-12-11) */
+    var g = ev.target.closest && ev.target.closest('a[data-lbg]');
+    if (g && !(ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+      ev.preventDefault();
+      var grp = g.getAttribute('data-lbg'),
+        as = Array.prototype.slice.call(document.querySelectorAll('a[data-lbg="' + grp + '"]')),
+        key = 'lbg_' + grp;
+      REG[key] = as.map(function (x, i) {
+        return { k: 'img', u: x.getAttribute('href'), n: x.getAttribute('data-n') || '사진 ' + (i + 1) };
+      });
+      lbOpen(key, as.indexOf(g));
+      return;
+    }
     var a = ev.target.closest && ev.target.closest('a[data-dl]');
     if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; /* 새 탭으로 열기는 그대로 */
     ev.preventDefault();

@@ -488,7 +488,9 @@ function lineHTML(p, l, i, edit) {
     (l.img
       ? '<a class="rimg" href="' +
         safeUrl(l.img) +
-        '" target="_blank" rel="noopener"><img src="' +
+        '" target="_blank" rel="noopener" data-lbg="po" data-n="' +
+        esc(l.n || '상품 사진') +
+        '"><img src="' +
         safeUrl(l.img) +
         '" alt="" loading="lazy"></a>'
       : '<span class="rimg none"></span>') +
@@ -798,7 +800,7 @@ function phHTML(f) {
         (x, i) =>
           '<span class="rphi"><a href="' +
           safeUrl(x.u) +
-          '" target="_blank" rel="noopener"><img src="' +
+          '" target="_blank" rel="noopener" data-lbg="rph"><img src="' +
           safeUrl(x.u) +
           '" alt="사진 ' +
           (i + 1) +
