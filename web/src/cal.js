@@ -93,11 +93,11 @@ function ymAdd(ym, n) {
   d.setMonth(d.getMonth() + n);
   return dk(d).slice(0, 7);
 }
-function hm12(t) {
+/* 일정 시각은 24시간 '14:00' (원제님 2026-12-11, 예전 '오후 2') */
+function hm24(t) {
   if (!t) return '';
-  var p = t.split(':'),
-    h = +p[0];
-  return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + p[1];
+  var p = String(t).split(':');
+  return (p[0].length < 2 ? '0' : '') + p[0] + ':' + (p[1] || '00');
 }
 
 /* ── 데이터 듣기 ── */
@@ -568,10 +568,7 @@ function cellBits(k, V) {
           : L.slice(0, 3)
               .map(
                 (e) =>
-                  '<span class="ce d-mine">' +
-                  (e.t1 && e.s === k ? hm12(e.t1).replace(':00', '') + ' ' : '') +
-                  esc(e.title) +
-                  '</span>',
+                  '<span class="ce d-mine">' + (e.t1 && e.s === k ? hm24(e.t1) + ' ' : '') + esc(e.title) + '</span>',
               )
               .join('') + (L.length > 3 ? '<span class="ce more">+' + (L.length - 3) + '</span>' : ''),
       );
@@ -589,10 +586,7 @@ function cellBits(k, V) {
           : G.slice(0, 3)
               .map(
                 (e) =>
-                  '<span class="ce d-gc">' +
-                  (e.t1 && e.s === k ? hm12(e.t1).replace(':00', '') + ' ' : '') +
-                  esc(e.title) +
-                  '</span>',
+                  '<span class="ce d-gc">' + (e.t1 && e.s === k ? hm24(e.t1) + ' ' : '') + esc(e.title) + '</span>',
               )
               .join('') + (G.length > 3 ? '<span class="ce more">+' + (G.length - 3) + '</span>' : ''),
       );
@@ -928,7 +922,7 @@ function evAdmHTML() {
       '</b><span class="small muted">' +
       md(e.s) +
       (e.e && e.e !== e.s ? ' ~ ' + md(e.e) : '') +
-      (e.t1 ? ' · ' + hm12(e.t1) + (e.t2 ? ' ~ ' + hm12(e.t2) : '') : '') +
+      (e.t1 ? ' · ' + hm24(e.t1) + (e.t2 ? ' ~ ' + hm24(e.t2) : '') : '') +
       '</span>' +
       (e.memo ? '<p>' + esc(e.memo) + '</p>' : '') +
       '<div class="row"><button class="btn sm ghost" data-act="evedit" data-v="' +
@@ -1120,7 +1114,7 @@ function calDayHTML() {
             esc(e.title) +
             '</b><span class="small muted">' +
             (e.e && e.e !== e.s ? md(e.s) + ' ~ ' + md(e.e) : '') +
-            (e.t1 ? ' ' + hm12(e.t1) + (e.t2 ? ' ~ ' + hm12(e.t2) : '') : '') +
+            (e.t1 ? ' ' + hm24(e.t1) + (e.t2 ? ' ~ ' + hm24(e.t2) : '') : '') +
             '</span>' +
             (e.memo ? '<p>' + esc(e.memo) + '</p>' : '') +
             '</div>'
@@ -1202,7 +1196,7 @@ function calDayHTML() {
     h +=
       '<div class="myev"><span>' +
       (e.e ? '<b>' + md(e.s) + '~' + md(e.e) + '</b> ' : '') +
-      (e.t1 && e.s === k ? '<b>' + hm12(e.t1) + '</b> ' : '') +
+      (e.t1 && e.s === k ? '<b>' + hm24(e.t1) + '</b> ' : '') +
       esc(e.title) +
       (e.rem ? ' <small class="muted">🔔' + alarmLabel(e.rem) + '</small>' : '') +
       '</span><button class="btn sm ghost" data-act="mydel" data-v="' +
@@ -1222,7 +1216,7 @@ function calDayHTML() {
       h +=
         '<div class="myev gcev"><span>' +
         (e.t1 && e.s === k
-          ? '<b>' + hm12(e.t1) + (e.t2 ? '~' + hm12(e.t2) : '') + '</b> '
+          ? '<b>' + hm24(e.t1) + (e.t2 ? '~' + hm24(e.t2) : '') + '</b> '
           : e.e
             ? '<b>' + md(e.s) + '~' + md(e.e) + '</b> '
             : '') +
@@ -1355,7 +1349,7 @@ function todoRow(x) {
     esc(x.title) +
     '</span>' +
     (x.dueT || x.rem
-      ? '<small class="muted">' + (x.dueT ? hm12(x.dueT) : '') + (x.rem ? ' 🔔' : '') + '</small>'
+      ? '<small class="muted">' + (x.dueT ? hm24(x.dueT) : '') + (x.rem ? ' 🔔' : '') + '</small>'
       : '') +
     (x.link ? '<small class="muted">💬 메시지</small>' : '') +
     '</button></div>';
