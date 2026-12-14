@@ -727,6 +727,7 @@ function offPickHTML() {
     '<div class="offbar"><select class="inp offkind" id="off-kind" aria-label="휴무 종류">' +
     [
       ['', '연차/월차'],
+      ['off', '휴무'] /* 연차·월차를 쓰지 않는 휴무 (원제님 2026-12-14) · 저장은 종일(kind 없음) + lt 없음 */,
       ['am', '오전 반차'],
       ['pm', '오후 반차'],
       ['early', 'Off Early'],
@@ -759,7 +760,7 @@ function offLtPick(days) {
   return { ok: ok, cur: cur, t: t };
 }
 function offLtHTML(days) {
-  if (!lvMine(S.email) || C.offKind === 'early') return '';
+  if (!lvMine(S.email) || C.offKind === 'early' || C.offKind === 'off') return '';
   var d0 = days[0] || today(),
     b = lvLeft(S.email, d0),
     p = offLtPick(days),
@@ -1290,7 +1291,6 @@ function calDayHTML() {
                 esc((c && c.name) || o.name || '?') +
                 lvTag(o) +
                 (o.st === 'ok' ? '' : ' <small class="half">대기</small>') +
-                (o.memo ? '<small class="muted offm">' + esc(o.memo) + '</small>' : '') +
                 '</span>'
               );
             }).join('')
@@ -2020,12 +2020,13 @@ function offSend() {
   var me = myCrew(),
     days = Object.keys(C.offPick || {}).sort(),
     memo = ((document.getElementById('off-memo') || {}).value || '').trim().slice(0, 60),
-    kind = (document.getElementById('off-kind') || {}).value || '';
+    kind = (document.getElementById('off-kind') || {}).value || '',
+    plain = kind === 'off';
   if (!PART[kind]) kind = '';
   if (!me || !days.length) return;
   /* 연차·월차: 고른 칸 · 모자라면 막아요 (원제님 2026-12-14) */
   var lt = '';
-  if (lvMine(S.email) && kind !== 'early') {
+  if (lvMine(S.email) && kind !== 'early' && !plain) {
     C.offKind = kind;
     lt = offLtPick(days).cur;
     var la = lvArgs(S.email),
