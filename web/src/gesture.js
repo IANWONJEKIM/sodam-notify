@@ -128,3 +128,66 @@ function pop(m) {
     b.classList.add('popk');
   }, 250);
 }
+
+/* 휴대폰: 왼쪽 → 오른쪽으로 밀면 뒤로 (원제님 2026-12-14)
+   화면에 보이는 '뒤로' 버튼(‹)을 대신 눌러요 → 화면마다 뒤로 가는 곳이 그 버튼과 같아요.
+   옆으로 밀리는 칸(칩 줄·표·달력 등)·입력칸·떠 있는 창·사진 크게 보기에선 안 해요. */
+var BK = null;
+function hScroll(el) {
+  for (var e = el; e && e !== document.body; e = e.parentElement) {
+    if (e.scrollWidth > e.clientWidth + 2) {
+      var ox = getComputedStyle(e).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+  }
+  return false;
+}
+function backBtn() {
+  var L = document.querySelectorAll('button.back, [data-act="tback"]');
+  for (var i = 0; i < L.length; i++) {
+    var r = L[i].getBoundingClientRect();
+    if (!r.width || r.right <= 0 || r.left >= window.innerWidth || r.bottom <= 0 || r.top >= window.innerHeight)
+      continue;
+    var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (top && (top === L[i] || L[i].contains(top))) return L[i];
+  }
+  return null;
+}
+document.addEventListener(
+  'touchstart',
+  function (ev) {
+    BK = null;
+    if (!phoneUI() || ev.touches.length !== 1 || S.lb || S.edit) return;
+    var t = ev.target;
+    if (!t.closest || t.closest('#ov .sheet, #lb, input, textarea, select, [contenteditable], .ov.on')) return;
+    var o = document.getElementById('ov');
+    if (o && o.classList.contains('on')) return;
+    if (hScroll(t)) return;
+    BK = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t0: Date.now() };
+  },
+  { passive: true },
+);
+document.addEventListener(
+  'touchend',
+  function (ev) {
+    if (!BK) return;
+    var b = BK;
+    BK = null;
+    var c = ev.changedTouches[0],
+      dx = c.clientX - b.x,
+      dy = c.clientY - b.y;
+    if (dx < 70 || Math.abs(dy) > 50 || dx < Math.abs(dy) * 2 || Date.now() - b.t0 > 700) return;
+    var btn = backBtn();
+    if (!btn) return;
+    buzz();
+    btn.click();
+  },
+  { passive: true },
+);
+document.addEventListener(
+  'touchcancel',
+  function () {
+    BK = null;
+  },
+  { passive: true },
+);

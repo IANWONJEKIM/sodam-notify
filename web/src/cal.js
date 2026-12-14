@@ -2,7 +2,7 @@
    데이터 (위치는 store.js 한 곳에서)
    - cal/crew   {list:[{id, name, email, ce 계약 종료일, gone 퇴사일, fix 고정 휴게조 1~3}]}  관리자만 고침
    - cal/cfg    {types:[{id 이름, from, to}]} (같은 날 최대 휴무 인원은 없앰, 원제님 2026-12-08)
-   - cal/events {list:[{id, title, memo, s, e, t1, t2}]}  매장 이벤트
+   - cal/events {list:[{id, title, memo, s, e, t1, t2}]}  매장 일정
    - shifts/{YYYY-MM} {d:{날짜:{a:{crewId:근무종류}, b:{crewId:휴게조}}}}
    - offreq/{id} {email, crew, name, date, kind(am 오전 반차|pm 오후 반차|없음 종일), memo, st wait|ok|no, at, by, dec, decAt}  휴무 신청(승인제)
      반차는 근무에서 안 빠지고(휴게조도 그대로) 날짜 상세에만 표시 · 근무 일수 0.5일
@@ -65,7 +65,7 @@ var HOL = {
 var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true };
 var VIS_L = [
   ['shift', '근무'],
-  ['ev', '매장 이벤트'],
+  ['ev', '매장 일정'],
   ['mine', '내 일정'],
 ];
 /* 구글 캘린더를 가져오면 보기 체크에 한 줄 더 */
@@ -526,7 +526,7 @@ function cellBits(k, V) {
     evsOn(k)
       .slice(0, 2)
       .forEach(function (e) {
-        b.push('<span class="ce ev">' + esc(e.title) + '</span>');
+        b.push('<span class="ce ev">' + (e.t1 && e.s === k ? hm24(e.t1) + ' ' : '') + esc(e.title) + '</span>');
       });
   if (V.shift) {
     var w = workers(k);
@@ -723,11 +723,11 @@ function addHTML() {
   );
 }
 
-/* ── 관리(관리자): 근무 배치 · 휴게조 · 매장 이벤트 · 휴무 승인 · 근무 명단 ── */
+/* ── 관리(관리자): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 ── */
 var ATABS = [
   ['shift', '근무 배치'],
   ['brk', '휴게조'],
-  ['ev', '매장 이벤트'],
+  ['ev', '매장 일정'],
   ['crew', '근무 명단'],
 ];
 function adminHTML() {
@@ -916,7 +916,7 @@ function evAdmHTML() {
     up = L.filter((e) => (e.e || e.s) >= t),
     past = L.filter((e) => (e.e || e.s) < t).reverse();
   var h = '<div class="page">';
-  h += C.evForm ? evFormHTML() : '<button class="btn" data-act="evnew">' + ic('plus') + ' 이벤트 더하기</button>';
+  h += C.evForm ? evFormHTML() : '<button class="btn" data-act="evnew">' + ic('plus') + ' 매장 일정 더하기</button>';
   var row = function (e) {
     return (
       '<div class="evc"><b>' +
@@ -937,13 +937,13 @@ function evAdmHTML() {
     );
   };
   h +=
-    '<p class="lbl">다가오는 이벤트 ' +
+    '<p class="lbl">다가오는 매장 일정 ' +
     up.length +
     '</p>' +
     (up.length ? up.map(row).join('') : '<p class="small muted">없어요</p>');
   if (past.length)
     h +=
-      '<details class="tddone"><summary class="small muted">지난 이벤트 ' +
+      '<details class="tddone"><summary class="small muted">지난 매장 일정 ' +
       past.length +
       '</summary>' +
       past.map(row).join('') +
@@ -1108,11 +1108,11 @@ function calDayHTML() {
     '</h2><button class="btn sm ghost" data-act="calclose" style="' +
     (narrow() ? 'display:none' : '') +
     '">닫기</button></div><div class="page cdp">';
-  /* 매장 이벤트 */
+  /* 매장 일정 */
   var evs = evsOn(k);
   if (evs.length)
     h +=
-      '<section><p class="lbl">매장 이벤트</p>' +
+      '<section><p class="lbl">매장 일정</p>' +
       evs
         .map(function (e) {
           return (
@@ -1243,7 +1243,7 @@ function alarmLabel(m) {
 function evFormHTML() {
   var f = C.evForm;
   return (
-    '<div class="evform"><input class="inp" id="ev-title" maxlength="60" placeholder="이벤트 이름" value="' +
+    '<div class="evform"><input class="inp" id="ev-title" maxlength="60" placeholder="일정 이름" value="' +
     esc(f.title || '') +
     '"><div class="row"><label class="small">시작<input class="inp" type="date" id="ev-s" value="' +
     esc(f.s || today()) +
@@ -1706,7 +1706,7 @@ function calActs(a, b, id, v) {
     var L2 = (C.ev || []).filter((e) => e.id !== ev.id).concat([ev]);
     C.evForm = null;
     listSave('cal/events', C.ev || [], L2).then(function () {
-      toast('이벤트를 저장했어요');
+      toast('매장 일정을 저장했어요');
     }, fail);
     render();
     return true;
@@ -2006,7 +2006,7 @@ document.addEventListener('keydown', function (ev) {
 });
 /* 휴대폰: 보기(캘린더 켜고 끄기) 창 */
 /* ── 📅 구글 캘린더에 연결 (선택) ──
-   내 전용 구독 주소(.ics)를 구글 캘린더 '다른 캘린더 + → URL로 추가'에 넣으면, 내 근무·승인된 휴무·내 일정·매장 이벤트가 구글 캘린더에 보여요.
+   내 전용 구독 주소(.ics)를 구글 캘린더 '다른 캘린더 + → URL로 추가'에 넣으면, 내 근무·승인된 휴무·내 일정·매장 일정가 구글 캘린더에 보여요.
    한쪽 방향(앱 → 구글) · 구글이 몇 시간마다 새로 가져가요 · 서버 calFeed(주소 만들기·새로·끊기)·ical(주소) */
 var GC_EMU = import.meta.env.VITE_EMU === '1';
 function gcalUrl(k) {
@@ -2096,7 +2096,7 @@ function gcalHTML() {
     u = g.key ? gcalUrl(g.key) : '';
   return (
     '<div class="ovbg" data-act="gcalx"></div><div class="dlg gcaldlg" role="dialog" aria-label="구글 캘린더 연결"><div class="dlg-hd"><h3>📅 구글 캘린더 연결</h3><button class="btn sm ghost" data-act="gcalx">닫기</button></div>' +
-    '<h4 class="ginh first">앱 → 구글 <span class="small muted">앱 일정을 구글 캘린더에서 보기</span></h4><p class="small muted" style="margin:0">선택이에요. 연결하면 <b>내 근무 · 승인된 휴무 · 내 일정 · 매장 이벤트</b>가 내 구글 캘린더에 보여요. 앱 → 구글 한쪽으로만 가고, 구글이 몇 시간마다 새로 가져가요.</p>' +
+    '<h4 class="ginh first">앱 → 구글 <span class="small muted">앱 일정을 구글 캘린더에서 보기</span></h4><p class="small muted" style="margin:0">선택이에요. 연결하면 <b>내 근무 · 승인된 휴무 · 내 일정 · 매장 일정</b>가 내 구글 캘린더에 보여요. 앱 → 구글 한쪽으로만 가고, 구글이 몇 시간마다 새로 가져가요.</p>' +
     (g.busy && !g.key
       ? '<p class="small muted">불러오는 중…</p>'
       : g.key

@@ -238,7 +238,8 @@ document.addEventListener('keydown', function (ev) {
       S.lvc ||
       S.tp ||
       S.wfp ||
-      S.wff)
+      S.wff ||
+      S.rxw)
   ) {
     S.sheet =
       S.fwd =
@@ -255,6 +256,7 @@ document.addEventListener('keydown', function (ev) {
       S.tp =
       S.wfp =
       S.wff =
+      S.rxw =
         null;
     renderOverlay();
     renderMsgs();
@@ -783,6 +785,14 @@ function msgActs(a, b, id, rid, v) {
     copyLink(id, rid);
     return true;
   }
+  if (a === 'rxwho') {
+    S.menu = null;
+    S.rxw = { id: id, rid: rid || '' };
+    renderMsgs();
+    renderThread();
+    renderOverlay();
+    return true;
+  }
   if (a === 'copy') {
     copyText(id, rid);
     return true;
@@ -892,6 +902,7 @@ function msgActs(a, b, id, rid, v) {
       S.wfp =
       S.wff =
       S.gcal =
+      S.rxw =
         null;
     renderOverlay();
     return true;
@@ -1357,6 +1368,25 @@ document.addEventListener(
         LP.fired = Date.now();
         if (navigator.vibrate) navigator.vibrate(10);
         openSim(si);
+      }, 450);
+      return;
+    }
+    /* 반응 칸을 길게 누르면 반응한 사람 (원제님 2026-12-14) */
+    var rx = ev.target.closest && ev.target.closest('.rx button[data-act="react"]');
+    if (rx && ev.touches.length === 1) {
+      LP.x = ev.touches[0].clientX;
+      LP.y = ev.touches[0].clientY;
+      clearTimeout(LP.t);
+      LP.t = setTimeout(function () {
+        LP.fired = Date.now();
+        if (navigator.vibrate) navigator.vibrate(10);
+        S.emo = S.sheet = null;
+        S.rxw = {
+          id: rx.getAttribute('data-id'),
+          rid: rx.getAttribute('data-rid') || '',
+          k: rx.getAttribute('data-k'),
+        };
+        renderOverlay();
       }, 450);
       return;
     }

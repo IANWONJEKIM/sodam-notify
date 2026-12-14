@@ -119,23 +119,8 @@ function msgHTML(x, prev, rid, root) {
     if (!x.del && x.files) h += filesHTML(x.files, x.id);
     if (!x.del && x.lp && x.lp.length && !x.lpOff) h += lpHTML(x.lp, x.uid === S.u.uid ? ids : '');
   }
-  /* 반응: 예전 6개 먼저, 그 밖의 이모지는 그 뒤에 */
   var re = x.re || {},
-    rk = EMO.map(function (e) {
-      return e[0];
-    })
-      .concat(
-        Object.keys(re).filter(function (k) {
-          return !EMOM[k];
-        }),
-      )
-      .filter(function (k) {
-        /* 반응 열쇠는 정해진 모양만 (이상한 열쇠는 안 그려요 · 화면에 넣는 글 보호) */
-        return (EMOM[k] || /^e[0-9A-Fa-f_]{1,40}$/.test(k)) && Array.isArray(re[k]) && re[k].length;
-      })
-      .map(function (k) {
-        return [k, emoOf(k)];
-      });
+    rk = rxList(x);
   if (rk.length)
     h +=
       '<div class="rx">' +
@@ -149,8 +134,10 @@ function msgHTML(x, prev, rid, root) {
             ids +
             ' class="' +
             (L.indexOf(S.u.uid) >= 0 ? 'mine' : '') +
-            '" title="' +
-            esc(L.map(nameOf).join(', ')) +
+            '" data-who="' +
+            esc(whoLine(L)) +
+            '" aria-label="' +
+            esc(whoLine(L)) +
             '">' +
             e[1] +
             ' ' +
@@ -224,6 +211,30 @@ function msgHTML(x, prev, rid, root) {
       ' title="다른 이모지" aria-label="다른 이모지" class="more">➕</button></div>';
   return h + '</div></div>';
 }
+/* 반응: 예전 6개 먼저, 그 밖의 이모지는 그 뒤에 → [[열쇠, 이모지, uid 목록]] */
+function rxList(x) {
+  var re = (x && x.re) || {};
+  return EMO.map(function (e) {
+    return e[0];
+  })
+    .concat(
+      Object.keys(re).filter(function (k) {
+        return !EMOM[k];
+      }),
+    )
+    .filter(function (k) {
+      /* 반응 열쇠는 정해진 모양만 (이상한 열쇠는 안 그려요 · 화면에 넣는 글 보호) */
+      return (EMOM[k] || /^e[0-9A-Fa-f_]{1,40}$/.test(k)) && Array.isArray(re[k]) && re[k].length;
+    })
+    .map(function (k) {
+      return [k, emoOf(k), re[k]];
+    });
+}
+/* 반응한 사람 한 줄 (PC 마우스 올리면 바로 보여요 · 원제님 2026-12-14) */
+function whoLine(L) {
+  var n = L.map(nameOf);
+  return n.length > 10 ? n.slice(0, 10).join(', ') + ' 외 ' + (n.length - 10) + '명' : n.join(', ');
+}
 /* ⋯ 메뉴 · 휴대폰 아래 메뉴에 같이 쓰는 항목 */
 function menuItems(x, rid, ids) {
   var mine = x.uid === S.u.uid,
@@ -249,6 +260,7 @@ function menuItems(x, rid, ids) {
     it('totodo', ic('check'), '할 일로 만들기') +
     it('fwd', ic('fwd'), '전달하기') +
     it('link', ic('link'), '링크 복사') +
+    (rxList(x).length ? it('rxwho', ic('smile'), '반응한 사람 보기') : '') +
     (x.text ? it('copy', ic('copy'), '글 복사') : '') +
     (mine && !x.fwd && !ro ? it('edit', ic('edit'), '고치기') : '') +
     (!ro && (mine || (isAdmin() && S.view.k === 'c')) ? it('del', ic('trash'), '지우기', 'bad') : '')
@@ -469,4 +481,4 @@ function fitMenu(el) {
   if (mn.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom - 4) mn.classList.add('up');
 }
 
-export { menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };
+export { rxList, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };

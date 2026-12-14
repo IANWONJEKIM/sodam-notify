@@ -5,8 +5,8 @@ import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
 import { nameOf, typingIn, redoLater, S } from '../state.js';
 import { findMsg, isSaved, fwdTargets } from '../msgact.js';
-import { menuItems } from '../ui/messages.js';
-import { fmt } from '../ui/common.js';
+import { menuItems, rxList } from '../ui/messages.js';
+import { fmt, av } from '../ui/common.js';
 import { pickerHTML, gridHTML } from './emoji.js';
 import { stSheetHTML, meMenuHTML } from './profile.js';
 import { itemMenuHTML, secMenuHTML, secNewHTML } from './sidemenu.js';
@@ -89,10 +89,12 @@ function renderOverlay() {
   else if (S.calVis) h = calVisSheet();
   else if (S.gcal) h = gcalHTML();
   else if (S.wfp || S.wff) h = wfSheetHTML();
+  else if (S.rxw) h = rxwHTML();
   else if (S.sheet) h = sheetHTML();
-  var pop = !!h && !phoneUI() && !S.secnew && !!(S.sim || S.secm) && !S.delc && !S.lvc && !S.fwd && !S.stp && !S.mem;
+  var pop =
+    !!h && !phoneUI() && !S.secnew && !!(S.sim || S.secm || S.rxw) && !S.delc && !S.lvc && !S.fwd && !S.stp && !S.mem;
   if (pop && !S.anc) S.anc = LASTPT || { x: 240, y: 120 };
-  if (!S.sim && !S.secm) S.anc = null;
+  if (!S.sim && !S.secm && !S.rxw) S.anc = null;
   o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') + (pop ? ' popm' : '') : 'ov';
   /* 전달 창이 이미 떠 있으면 입력칸은 그대로 두고 목록만 바꿔요 (한글 입력이 끊기지 않게) */
   if (S.fwd && o.querySelector('#fw-q')) {
@@ -106,6 +108,45 @@ function renderOverlay() {
   if (h && typingIn(o)) return redoLater('ov', renderOverlay);
   o.innerHTML = h;
   if (pop) placePop(o);
+}
+/* 반응한 사람 (원제님 2026-12-14): 이모지마다 한 묶음 · 누른 이모지를 맨 위로
+   휴대폰 = 반응 칸 길게 누르기·메시지 메뉴 → 아래에서 · PC = 메시지 ⋯ → 누른 자리에 */
+function rxwHTML() {
+  var w = S.rxw,
+    x = findMsg(w.id, w.rid);
+  var L = x ? rxList(x) : [];
+  if (!L.length) return '';
+  if (w.k)
+    L.sort(function (a, b) {
+      return (b[0] === w.k) - (a[0] === w.k);
+    });
+  return (
+    '<div class="ovbg" data-act="ovclose"></div><div class="sheet rxw" role="dialog" aria-label="반응한 사람"><div class="grab"></div>' +
+    '<p class="rxw-h">반응한 사람</p><div class="rxw-l">' +
+    L.map(function (e) {
+      return (
+        '<div class="rxw-g"><div class="rxw-e">' +
+        e[1] +
+        ' <span class="muted">' +
+        e[2].length +
+        '</span></div>' +
+        e[2]
+          .map(function (u) {
+            return (
+              '<div class="rxw-p">' +
+              av(u, 1) +
+              '<span>' +
+              esc(nameOf(u)) +
+              (u === S.u.uid ? ' (나)' : '') +
+              '</span></div>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    }).join('') +
+    '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'
+  );
 }
 /* 휴대폰: 메시지를 길게 누르면 아래에서 올라오는 메뉴 */
 function sheetHTML() {

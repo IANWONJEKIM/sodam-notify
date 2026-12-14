@@ -8049,3 +8049,66 @@ button.pptrow:hover,
 .hl-old {
   background: #a0a4a8;
 }
+
+/* 반응한 사람 (원제님 2026-12-14) · PC 는 반응 칸에 마우스를 올리면 이름이 바로 떠요 */
+@media (hover: hover) {
+  .rx button[data-who] {
+    position: relative;
+  }
+  .rx button[data-who]:hover::after {
+    content: attr(data-who);
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px);
+    z-index: 30;
+    width: max-content;
+    max-width: 260px;
+    white-space: normal;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: var(--rail, #111);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.4;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+}
+.rx button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.rxw-h {
+  margin: 0 4px;
+  font-weight: 700;
+}
+.rxw-l {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rxw-g {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rxw-e {
+  font-size: 18px;
+  padding: 0 4px;
+}
+.rxw-e .muted {
+  font-size: 13px;
+}
+.rxw-p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+.ov.popm .sheet.rxw {
+  max-height: 60vh;
+  min-width: 220px;
+}
