@@ -8112,3 +8112,16 @@ button.pptrow:hover,
   max-height: 60vh;
   min-width: 220px;
 }
+/* 날짜 상세 휴무 카드 2×2 (원제님 2026-12-14) */
+.brkgrid.g2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+.pn.offp {
+  display: flex;
+  flex-direction: column;
+}
+.pn.offp .offm {
+  font-size: 12px;
+  font-weight: 400;
+}

@@ -1165,19 +1165,42 @@ function calDayHTML() {
       (p, q) =>
         (p.st === q.st ? 0 : p.st === 'ok' ? -1 : 1) || String(p.name || '').localeCompare(String(q.name || ''), 'ko'),
     );
+  /* 휴무·오전 반차·오후 반차·Off Early 를 카드로 나눠요 (휴게조 A/B/C 처럼 · 원제님 2026-12-14) */
   if (myo || oth.length) {
-    h += '<section><p class="lbl">휴무 ' + (oth.length + (myo ? 1 : 0)) + '명</p>';
-    oth.forEach(function (o) {
-      var c = crewById(o.crew);
+    var all = (myo ? [myo] : []).concat(oth);
+    h += '<section><p class="lbl">휴무 ' + all.length + '명</p><div class="brkgrid g2">';
+    [
+      ['', '휴무'],
+      ['am', PART.am],
+      ['pm', PART.pm],
+      ['early', PART.early],
+    ].forEach(function (g) {
+      var L = all.filter((o) => halfOf(o) === g[0]);
       h +=
-        '<div class="offr"><b>' +
-        esc((c && c.name) || o.name || '?') +
-        '</b>' +
-        (halfOf(o) ? '<span class="st st-prog">' + halfLbl(o) + '</span>' : '') +
-        (o.st === 'ok' ? '' : '<span class="st st-fb">승인 대기</span>') +
-        (o.memo ? '<span class="small muted">' + esc(o.memo) + '</span>' : '') +
-        '</div>';
+        '<div class="brkbox' +
+        (L.length ? '' : ' none') +
+        '"><b>' +
+        g[1] +
+        (L.length ? ' <span class="muted small">' + L.length + '</span>' : '') +
+        '</b><div class="brkl col">' +
+        (L.length
+          ? L.map(function (o) {
+              var c = crewById(o.crew),
+                mine = me && o.crew === me.id;
+              return (
+                '<span class="pn offp' +
+                (mine ? ' cme' : '') +
+                '">' +
+                esc((c && c.name) || o.name || '?') +
+                (o.st === 'ok' ? '' : ' <small class="half">대기</small>') +
+                (o.memo ? '<small class="muted offm">' + esc(o.memo) + '</small>' : '') +
+                '</span>'
+              );
+            }).join('')
+          : '<span class="small muted">—</span>') +
+        '</div></div>';
     });
+    h += '</div>';
     if (myo)
       h +=
         '<div class="offr"><b>내 ' +
@@ -1186,9 +1209,7 @@ function calDayHTML() {
         (myo.st === 'ok' ? 'done' : 'fb') +
         '">' +
         (myo.st === 'ok' ? '승인' : '승인 대기') +
-        '</span>' +
-        (myo.memo ? '<span class="small muted">' + esc(myo.memo) + '</span>' : '') +
-        '<span class="sp"></span>' +
+        '</span><span class="sp"></span>' +
         (myo.st === 'wait' || k >= today()
           ? '<button class="btn sm ghost" data-act="offdel" data-v="' + esc(myo.id) + '">신청 취소</button>'
           : '') +
