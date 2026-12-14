@@ -3941,6 +3941,11 @@ body.dropping .thread {
   background: color-mix(in srgb, #e08a2c 16%, transparent);
   color: #b4651a;
 }
+/* 휴무 이름표는 잘리지 않게 줄을 넘겨요 ('민아 오후 반차' · 근무 배치 '김민아 Off Early' · 원제님 2026-12-14) */
+.ce.off {
+  white-space: normal;
+  word-break: keep-all;
+}
 .ce.d-mine {
   color: #fff;
 }
