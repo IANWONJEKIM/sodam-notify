@@ -19,7 +19,7 @@ import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 import { fixedOn, onDayOf, dayIds, rkOf, byRank } from '../../functions/calrules.js';
-import { LT, lvOn, lvBal, lvCheck } from '../../functions/leaverules.js';
+import { LT, lvOn, lvBal, lvCheck, lvType } from '../../functions/leaverules.js';
 
 var HOL = {
   '2026-01-01': '신정',
@@ -745,8 +745,9 @@ function offLtPick(days) {
   ['ann', 'mon', 'free'].forEach(function (lt) {
     ok[lt] = !lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, kind, lt);
   });
-  var cur = C.offLt && ok[C.offLt] ? C.offLt : ok.ann ? 'ann' : ok.mon ? 'mon' : 'free';
-  return { ok: ok, cur: cur };
+  var t = lvType(a.cfg, a.lv),
+    cur = C.offLt && ok[C.offLt] ? C.offLt : ok[t] ? t : 'free';
+  return { ok: ok, cur: cur, t: t };
 }
 function offLtHTML(days) {
   if (!lvMine(S.email) || C.offKind === 'early') return '';
@@ -755,9 +756,7 @@ function offLtHTML(days) {
     p = offLtPick(days),
     a = lvArgs(S.email),
     why = '';
-  ['ann', 'mon'].forEach(function (lt) {
-    if (!p.ok[lt] && !why) why = lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, C.offKind || '', lt);
-  });
+  if (!p.ok[p.t]) why = lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, C.offKind || '', p.t);
   var chip = function (lt, txt) {
     return (
       '<button class="chip" data-act="offlt" data-v="' +
@@ -773,10 +772,13 @@ function offLtHTML(days) {
   };
   return (
     '<div class="offlv">' +
-    chip('ann', '연차 <b>' + Math.max(0, b.ann.left) + '</b>일') +
-    (b.mon.q || b.mon.u ? chip('mon', +b.mon.ym.slice(5) + '월 월차 <b>' + Math.max(0, b.mon.left) + '</b>일') : '') +
+    (p.t === 'ann'
+      ? chip('ann', '연차 <b>' + Math.max(0, b.ann.left) + '</b>일')
+      : chip('mon', +b.mon.ym.slice(5) + '월 월차 <b>' + Math.max(0, b.mon.left) + '</b>일')) +
     chip('free', '무급') +
-    (why && days.length && p.cur === 'free' ? '<span class="small muted offwhy">' + esc(why) + ' → 무급으로 신청돼요</span>' : '') +
+    (why && days.length && p.cur === 'free'
+      ? '<span class="small muted offwhy">' + esc(why) + ' → 무급으로 신청돼요</span>'
+      : '') +
     '</div>'
   );
 }

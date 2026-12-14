@@ -17,7 +17,7 @@ import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { DEF, lvOn, lvBal } from '../../functions/leaverules.js';
+import { DEF, lvOn, lvBal, lvType } from '../../functions/leaverules.js';
 
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
@@ -1916,13 +1916,34 @@ function lvArgsP(email) {
 function lvBox(email) {
   var a = lvArgsP(email),
     b = lvBal(a.cfg, a.lv, a.hire, P.offs, email, today());
-  return { b: b, mon: b.mon.q || b.mon.u };
+  return { b: b, t: lvType(a.cfg, a.lv) };
+}
+/* 남은 날 한 줄: '연차 13/15' · '12월 월차 1/1' */
+function lvShort(x, full) {
+  var b = x.b;
+  return x.t === 'mon'
+    ? +b.mon.ym.slice(5) + '월 월차 ' + (full ? '<b>' + b.mon.left + '</b>/' + b.mon.q : b.mon.left)
+    : '연차 ' + (full ? '<b>' + b.ann.left + '</b>/' + b.ann.q : b.ann.left);
 }
 function leaveHTML(email, adm) {
   var la = lvArgsP(email);
   if (lvOn(la.cfg, la.lv)) {
     var x = lvBox(email),
       b = x.b;
+    if (x.t === 'mon')
+      return (
+        '<div class="ppleave"><div><b>' +
+        b.mon.left +
+        '일</b><span class="small muted">' +
+        +b.mon.ym.slice(5) +
+        '월 월차 남음</span></div><div><b>' +
+        b.mon.q +
+        '</b><span class="small muted">이번 달 월차</span></div><div><b>' +
+        b.mon.u +
+        '</b><span class="small muted">쓴 월차</span></div></div><p class="small muted" style="margin:0">달이 바뀌면 새로 생겨요(안 쓴 날은 넘어가지 않아요) · 휴무 신청 때 월차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
+        (adm ? ' · 개수는 인력 관리 → 연차·월차에서' : '') +
+        '</p>'
+      );
     return (
       '<div class="ppleave"><div><b>' +
       b.ann.left +
@@ -1933,14 +1954,7 @@ function leaveHTML(email, adm) {
       '</b><span class="small muted">올해 연차</span></div><div><b>' +
       b.ann.u +
       '</b><span class="small muted">쓴 연차</span></div>' +
-      (x.mon
-        ? '<div><b>' +
-          b.mon.left +
-          '일</b><span class="small muted">' +
-          +b.mon.ym.slice(5) +
-          '월 월차 남음</span></div>'
-        : '') +
-      '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차·월차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요 · 월차는 그달에만' +
+      '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
       (adm ? ' · 개수는 인력 관리 → 연차·월차에서' : '') +
       '</p>'
     );
@@ -1970,8 +1984,7 @@ function leaveHTML(email, adm) {
    leave/cfg {on, ann, mon} · 사람별 hr/{email}.lv {no, ann, mon, adj{연도}} · 칸을 바꾸면 바로 저장 */
 function leaveAdmHTML() {
   var c = P.lvc || {},
-    y = today().slice(0, 4),
-    m = +today().slice(5, 7);
+    y = today().slice(0, 4);
   var h =
     '<div class="card lvcard"><div class="row"><h3 style="margin:0">연차·월차 관리</h3><span class="sp"></span>' +
     '<button class="btn sm ' +
@@ -1981,8 +1994,21 @@ function leaveAdmHTML() {
     '">' +
     (c.on ? '켜짐' : P.lvAsk ? '한 번 더 눌러 켜기' : '꺼짐') +
     '</button></div>' +
-    '<p class="small muted" style="margin:0">켜면 휴무 신청 때 <b>연차 · 월차 · 무급</b>을 골라요. 남은 게 모자라면 그 칸은 못 골라요. 연차는 1월 1일 기준(입사한 해는 남은 달만큼), 월차는 그달에만 써요. 반차 0.5일, Off Early 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
-    '<div class="lvdef"><label>기본 연차 <input class="inp" type="number" min="0" max="60" step="0.5" data-lvc="ann" value="' +
+    '<p class="small muted" style="margin:0">직원마다 <b>연차</b> 또는 <b>월차</b> 하나로 관리해요. 켜면 휴무 신청 때 [연차(또는 월차) · 무급]을 골라요. 남은 게 모자라면 무급만 돼요. 연차 = 1월 1일 기준(입사한 해는 남은 달만큼) · 월차 = 달이 바뀌면 새로 생기고 안 쓴 날은 사라져요. 반차 0.5일, Off Early 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
+    '<div class="lvdef"><label>기본 방식 <select class="inp" data-lvc="t">' +
+    ['ann', 'mon']
+      .map(
+        (t) =>
+          '<option value="' +
+          t +
+          '"' +
+          (lvType(c, {}) === t ? ' selected' : '') +
+          '>' +
+          (t === 'ann' ? '연차' : '월차') +
+          '</option>',
+      )
+      .join('') +
+    '</select></label><label>기본 연차 <input class="inp" type="number" min="0" max="60" step="0.5" data-lvc="ann" value="' +
     (c.ann === undefined ? DEF.ann : c.ann) +
     '"> 일/년</label><label>기본 월차 <input class="inp" type="number" min="0" max="10" step="0.5" data-lvc="mon" value="' +
     (c.mon === undefined ? DEF.mon : c.mon) +
@@ -1990,13 +2016,13 @@ function leaveAdmHTML() {
   h +=
     '<div class="card lvcard"><h3 style="margin:0">직원별 · ' +
     y +
-    '년</h3><p class="small muted" style="margin:0">비워 두면 기본값 · 조정은 올해 연차에 더하거나 빼요(예: 이미 쓴 3일 → -3)</p>';
+    '년</h3><p class="small muted" style="margin:0">비워 두면 기본값 · 조정 = 연차는 올해, 월차는 이번 달에 더하거나 빼요(예: 이미 쓴 3일 → -3)</p>';
   staffList().forEach(function (e) {
     var hr = (P.hr || {})[e] || {},
       lv = hr.lv || {},
       x = lvBox(e),
-      b = x.b,
-      off = !!lv.no;
+      off = !!lv.no,
+      adjK = x.t === 'ann' ? y : today().slice(0, 7);
     h +=
       '<div class="lvrow' +
       (off ? ' lvoff' : '') +
@@ -2011,27 +2037,41 @@ function leaveAdmHTML() {
       '> 관리</label>' +
       (off
         ? '<span class="small muted">관리 안 함 (휴무 신청에서 고르지 않아요)</span>'
-        : '<label>연차 <input class="inp" type="number" min="0" max="60" step="0.5" data-lv="ann" data-email="' +
+        : '<select class="inp lvt-sel" data-lv="t" data-email="' +
+          esc(e) +
+          '" aria-label="방식">' +
+          ['ann', 'mon']
+            .map(
+              (t) =>
+                '<option value="' +
+                t +
+                '"' +
+                (x.t === t ? ' selected' : '') +
+                '>' +
+                (t === 'ann' ? '연차' : '월차') +
+                '</option>',
+            )
+            .join('') +
+          '</select><label>' +
+          (x.t === 'ann' ? '일/년' : '일/달') +
+          ' <input class="inp" type="number" min="0" max="' +
+          (x.t === 'ann' ? 60 : 10) +
+          '" step="0.5" data-lv="' +
+          x.t +
+          '" data-email="' +
           esc(e) +
           '" placeholder="' +
-          (c.ann === undefined ? DEF.ann : c.ann) +
+          (c[x.t] === undefined ? DEF[x.t] : c[x.t]) +
           '" value="' +
-          (lv.ann === undefined || lv.ann === null ? '' : lv.ann) +
-          '"></label><label>월차 <input class="inp" type="number" min="0" max="10" step="0.5" data-lv="mon" data-email="' +
-          esc(e) +
-          '" placeholder="' +
-          (c.mon === undefined ? DEF.mon : c.mon) +
-          '" value="' +
-          (lv.mon === undefined || lv.mon === null ? '' : lv.mon) +
-          '"></label><label>조정 <input class="inp" type="number" min="-60" max="60" step="0.5" data-lv="adj" data-email="' +
+          (lv[x.t] === undefined || lv[x.t] === null ? '' : lv[x.t]) +
+          '"></label><label>조정 <input class="inp" type="number" min="-60" max="60" step="0.5" data-lv="adj" data-k="' +
+          adjK +
+          '" data-email="' +
           esc(e) +
           '" placeholder="0" value="' +
-          ((lv.adj && lv.adj[y]) || '') +
-          '"></label><span class="lvleft">연차 <b>' +
-          b.ann.left +
-          '</b>/' +
-          b.ann.q +
-          (x.mon ? ' · ' + m + '월 월차 <b>' + b.mon.left + '</b>/' + b.mon.q : '') +
+          ((lv.adj && lv.adj[adjK]) || '') +
+          '"></label><span class="lvleft">' +
+          lvShort(x, true) +
           '</span>') +
       '</div>';
   });
@@ -2064,7 +2104,7 @@ function cardListHTML() {
       warn.map((w) => '<b class="pill warn">' + w + '</b>').join('') +
       (clOpen && on('cl') ? '<b class="pill info">입사 할 일 ' + clOpen + '</b>' : '') +
       (on('card') && lvOn(lvArgsP(e).cfg, lvArgsP(e).lv)
-        ? '<span class="small">연차 ' + lvBox(e).b.ann.left + '</span>'
+        ? '<span class="small">' + lvShort(lvBox(e)) + '</span>'
         : L && on('card')
           ? '<span class="small">연차 ' + L.left + '</span>'
           : '') +
@@ -2786,7 +2826,7 @@ document.addEventListener('change', function (ev) {
   if (!t || !t.getAttribute || !isAdmin()) return;
   var k = t.getAttribute('data-lvc');
   if (k) {
-    var n = t.value === '' ? DEF[k] : Math.max(0, +t.value || 0);
+    var n = k === 't' ? t.value : t.value === '' ? DEF[k] : Math.max(0, +t.value || 0);
     dref('leave/cfg')
       .set({ [k]: n, by: S.u.uid, at: Date.now() }, { merge: true })
       .then(() => toast('저장했어요'), fail);
@@ -2797,7 +2837,9 @@ document.addEventListener('change', function (ev) {
   if (!f || !e) return;
   var o = {};
   if (f === 'no') o.no = !t.checked;
-  else if (f === 'adj') o.adj = { [today().slice(0, 4)]: t.value === '' ? 0 : +t.value || 0 };
+  else if (f === 't') o.t = t.value;
+  else if (f === 'adj')
+    o.adj = { [t.getAttribute('data-k') || today().slice(0, 4)]: t.value === '' ? 0 : +t.value || 0 };
   else o[f] = t.value === '' ? null : Math.max(0, +t.value || 0);
   dref('hr/' + e)
     .set({ lv: o }, { merge: true })

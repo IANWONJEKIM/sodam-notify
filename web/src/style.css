@@ -8209,6 +8209,10 @@ button.pptrow:hover,
 .lvrow .lvck {
   min-height: 44px;
 }
+.lvdef select.inp,
+.lvrow select.inp {
+  width: 80px;
+}
 .lvrow .lvleft {
   margin-left: auto;
 }
@@ -8221,5 +8225,8 @@ button.pptrow:hover,
   }
   .lvrow .inp {
     width: 60px;
+  }
+  .lvrow select.inp {
+    width: 72px;
   }
 }
