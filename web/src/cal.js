@@ -726,7 +726,7 @@ function offPickHTML() {
   h +=
     '<div class="offbar"><select class="inp offkind" id="off-kind" aria-label="휴무 종류">' +
     [
-      ['', '종일'],
+      ['', '연차/월차'],
       ['am', '오전 반차'],
       ['pm', '오후 반차'],
       ['early', 'Off Early'],
@@ -1198,8 +1198,7 @@ function calDayHTML() {
     me = myCrew(),
     w = workers(k),
     offs = offsOn(k),
-    br = brkOf(k),
-    hm = halfMap(k);
+    br = brkOf(k);
   var h =
     '<div class="top"><button class="back" data-act="calclose" aria-label="뒤로">' +
     ic('back') +
@@ -1235,12 +1234,7 @@ function calDayHTML() {
   else {
     var nm = function (x) {
       return (
-        '<span class="pn' +
-        (me && x.id === me.id ? ' cme' : '') +
-        '">' +
-        esc((x.c && x.c.name) || '?') +
-        (hm[x.id] ? ' <small class="half">' + PART[hm[x.id]] + '</small>' : '') +
-        '</span>'
+        '<span class="pn' + (me && x.id === me.id ? ' cme' : '') + '">' + esc((x.c && x.c.name) || '?') + '</span>'
       );
     };
     if (w.length) {
@@ -1269,7 +1263,8 @@ function calDayHTML() {
   /* 휴무·오전 반차·오후 반차·Off Early 를 카드로 나눠요 (휴게조 A/B/C 처럼 · 원제님 2026-12-14) */
   if (myo || oth.length) {
     var all = (myo ? [myo] : []).concat(oth);
-    h += '<section><p class="lbl">휴무 ' + all.length + '명</p><div class="brkgrid g2">';
+    /* '휴무 n명'은 반차·Off Early 까지 세서 헷갈려 뺐어요 (원제님 2026-12-14) */
+    h += '<section><div class="brkgrid g2">';
     [
       ['', '휴무'],
       ['am', PART.am],

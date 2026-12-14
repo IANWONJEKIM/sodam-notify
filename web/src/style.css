@@ -8122,9 +8122,12 @@ button.pptrow:hover,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 8px;
 }
+/* 메모는 이름 오른쪽에 (원제님 2026-12-14, 짧은 메모) */
 .pn.offp {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
 }
 .pn.offp .offm {
   font-size: 12px;
