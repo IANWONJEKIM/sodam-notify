@@ -17,6 +17,7 @@ import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
+import { DEF, lvOn, lvBal } from '../../functions/leaverules.js';
 
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
@@ -173,12 +174,20 @@ function startPeople() {
     P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.cl = null;
     P.sales = null;
     P.salesC = null;
+    P.lvc = null;
   });
   var adm = isAdmin(),
     me = S.email;
   CU.push(
     dref('people/cfg').onSnapshot(function (d) {
       P.cfg = d.data() || {};
+      soon();
+    }, noop),
+  );
+  /* 연차·월차 설정 (원제님 2026-12-14 · functions/leaverules.js) */
+  CU.push(
+    dref('leave/cfg').onSnapshot(function (d) {
+      P.lvc = (d.exists && d.data()) || {};
       soon();
     }, noop),
   );
@@ -305,7 +314,8 @@ function startPeople() {
     dcol('offreq')
       .where('date', '>=', addD(today(), -400))
       .onSnapshot(function (s) {
-        P.offs = snap(s).filter((o) => o.st === 'ok');
+        /* 반려만 빼요 (연차·월차는 승인 기다리는 신청도 미리 빼서) */
+        P.offs = snap(s).filter((o) => o.st !== 'no');
         soon();
       }, noop),
   );
@@ -422,6 +432,7 @@ function menu() {
     if (on('att')) L.push(['att', 'clock', '근태']);
     if (on('eval')) L.push(['eval', 'doc', '평가']);
     if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
+    L.push(['leave', 'clock', '연차·월차']);
   } else {
     if (on('eval')) L.push(['eval', 'doc', '내 평가']);
     if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
@@ -500,6 +511,7 @@ function ppPage(mode) {
   else if (v === 'att') body = attHTML();
   else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
   else if (v === 'me') body = personHTML(S.email);
+  else if (v === 'leave') body = leaveAdmHTML();
   return { t: nm, btn: topBtn(v), h: wrap(chipsHTML(v) + body) };
 }
 /* 홈 → PEOPLE (To Do List 아래 줄을 누르면) */
@@ -1890,13 +1902,49 @@ function leaveOf(email) {
   nx.setFullYear(nx.getFullYear() + 1);
   var until = dk(nx);
   var used = (P.offs || [])
-    .filter((o) => o.email === email && o.date >= from && o.date < until)
+    .filter((o) => o.email === email && o.st === 'ok' && o.date >= from && o.date < until)
     .filter((o) => o.kind !== 'early') /* Off Early 는 연차에서 안 뺌 */
     .reduce((s, o) => s + (o.kind === 'am' || o.kind === 'pm' ? 0.5 : 1), 0);
   var adj = +c.al || 0;
   return { from: from, give: give, adj: adj, used: used, left: give + adj - used, yrs: yrs, months: months };
 }
+/* 연차·월차 관리가 켜진 사람은 새 계산 하나로 (원제님 2026-12-14) */
+function lvArgsP(email) {
+  var h = (P.hr || {})[email] || {};
+  return { cfg: P.lvc || {}, lv: h.lv || {}, hire: h.hire || '' };
+}
+function lvBox(email) {
+  var a = lvArgsP(email),
+    b = lvBal(a.cfg, a.lv, a.hire, P.offs, email, today());
+  return { b: b, mon: b.mon.q || b.mon.u };
+}
 function leaveHTML(email, adm) {
+  var la = lvArgsP(email);
+  if (lvOn(la.cfg, la.lv)) {
+    var x = lvBox(email),
+      b = x.b;
+    return (
+      '<div class="ppleave"><div><b>' +
+      b.ann.left +
+      '일</b><span class="small muted">' +
+      b.ann.y +
+      '년 연차 남음</span></div><div><b>' +
+      b.ann.q +
+      '</b><span class="small muted">올해 연차</span></div><div><b>' +
+      b.ann.u +
+      '</b><span class="small muted">쓴 연차</span></div>' +
+      (x.mon
+        ? '<div><b>' +
+          b.mon.left +
+          '일</b><span class="small muted">' +
+          +b.mon.ym.slice(5) +
+          '월 월차 남음</span></div>'
+        : '') +
+      '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차·월차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요 · 월차는 그달에만' +
+      (adm ? ' · 개수는 인력 관리 → 연차·월차에서' : '') +
+      '</p>'
+    );
+  }
   var L = leaveOf(email);
   if (!L) return '<p class="small muted">입사일을 넣으면 연차가 계산돼요.</p>';
   return (
@@ -1916,6 +1964,78 @@ function leaveHTML(email, adm) {
     (adm ? ' · 조정은 아래 칸에서' : '') +
     '</p>'
   );
+}
+
+/* ── 연차·월차 관리 (관리자 탭 → 인력 관리, 원제님 2026-12-14) ──
+   leave/cfg {on, ann, mon} · 사람별 hr/{email}.lv {no, ann, mon, adj{연도}} · 칸을 바꾸면 바로 저장 */
+function leaveAdmHTML() {
+  var c = P.lvc || {},
+    y = today().slice(0, 4),
+    m = +today().slice(5, 7);
+  var h =
+    '<div class="card lvcard"><div class="row"><h3 style="margin:0">연차·월차 관리</h3><span class="sp"></span>' +
+    '<button class="btn sm ' +
+    (c.on ? '' : 'ghost') +
+    '" data-act="pplvon" aria-pressed="' +
+    !!c.on +
+    '">' +
+    (c.on ? '켜짐' : P.lvAsk ? '한 번 더 눌러 켜기' : '꺼짐') +
+    '</button></div>' +
+    '<p class="small muted" style="margin:0">켜면 휴무 신청 때 <b>연차 · 월차 · 무급</b>을 골라요. 남은 게 모자라면 그 칸은 못 골라요. 연차는 1월 1일 기준(입사한 해는 남은 달만큼), 월차는 그달에만 써요. 반차 0.5일, Off Early 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
+    '<div class="lvdef"><label>기본 연차 <input class="inp" type="number" min="0" max="60" step="0.5" data-lvc="ann" value="' +
+    (c.ann === undefined ? DEF.ann : c.ann) +
+    '"> 일/년</label><label>기본 월차 <input class="inp" type="number" min="0" max="10" step="0.5" data-lvc="mon" value="' +
+    (c.mon === undefined ? DEF.mon : c.mon) +
+    '"> 일/달</label></div></div>';
+  h +=
+    '<div class="card lvcard"><h3 style="margin:0">직원별 · ' +
+    y +
+    '년</h3><p class="small muted" style="margin:0">비워 두면 기본값 · 조정은 올해 연차에 더하거나 빼요(예: 이미 쓴 3일 → -3)</p>';
+  staffList().forEach(function (e) {
+    var hr = (P.hr || {})[e] || {},
+      lv = hr.lv || {},
+      x = lvBox(e),
+      b = x.b,
+      off = !!lv.no;
+    h +=
+      '<div class="lvrow' +
+      (off ? ' lvoff' : '') +
+      '"><div class="lvname"><b>' +
+      esc(sname(e)) +
+      '</b>' +
+      (hr.hire ? '<span class="small muted">' + esc(hr.hire) + ' 입사</span>' : '') +
+      '</div><label class="lvck"><input type="checkbox" data-lv="no" data-email="' +
+      esc(e) +
+      '"' +
+      (off ? '' : ' checked') +
+      '> 관리</label>' +
+      (off
+        ? '<span class="small muted">관리 안 함 (휴무 신청에서 고르지 않아요)</span>'
+        : '<label>연차 <input class="inp" type="number" min="0" max="60" step="0.5" data-lv="ann" data-email="' +
+          esc(e) +
+          '" placeholder="' +
+          (c.ann === undefined ? DEF.ann : c.ann) +
+          '" value="' +
+          (lv.ann === undefined || lv.ann === null ? '' : lv.ann) +
+          '"></label><label>월차 <input class="inp" type="number" min="0" max="10" step="0.5" data-lv="mon" data-email="' +
+          esc(e) +
+          '" placeholder="' +
+          (c.mon === undefined ? DEF.mon : c.mon) +
+          '" value="' +
+          (lv.mon === undefined || lv.mon === null ? '' : lv.mon) +
+          '"></label><label>조정 <input class="inp" type="number" min="-60" max="60" step="0.5" data-lv="adj" data-email="' +
+          esc(e) +
+          '" placeholder="0" value="' +
+          ((lv.adj && lv.adj[y]) || '') +
+          '"></label><span class="lvleft">연차 <b>' +
+          b.ann.left +
+          '</b>/' +
+          b.ann.q +
+          (x.mon ? ' · ' + m + '월 월차 <b>' + b.mon.left + '</b>/' + b.mon.q : '') +
+          '</span>') +
+      '</div>';
+  });
+  return h + '</div>';
 }
 
 /* ── 직원 카드 (관리자) · 내 정보 (직원) ── */
@@ -1943,7 +2063,11 @@ function cardListHTML() {
       '</span><span class="sp"></span>' +
       warn.map((w) => '<b class="pill warn">' + w + '</b>').join('') +
       (clOpen && on('cl') ? '<b class="pill info">입사 할 일 ' + clOpen + '</b>' : '') +
-      (L && on('card') ? '<span class="small">연차 ' + L.left + '</span>' : '') +
+      (on('card') && lvOn(lvArgsP(e).cfg, lvArgsP(e).lv)
+        ? '<span class="small">연차 ' + lvBox(e).b.ann.left + '</span>'
+        : L && on('card')
+          ? '<span class="small">연차 ' + L.left + '</span>'
+          : '') +
       '</button>';
   });
   return h + '</div>';
@@ -2213,6 +2337,20 @@ function peopleActs(a, b, id, v) {
     case 'ppv':
       goView(v);
       return true;
+    case 'pplvon': {
+      /* 켜기는 두 번 눌러요 (휴무 신청이 바로 바뀌어요) · 끄기는 바로 */
+      var lc = P.lvc || {};
+      if (!lc.on && !P.lvAsk) {
+        P.lvAsk = true;
+        render();
+        return true;
+      }
+      P.lvAsk = false;
+      dref('leave/cfg')
+        .set({ on: !lc.on, by: S.u.uid, at: Date.now() }, { merge: true })
+        .then(() => toast(lc.on ? '연차·월차 관리를 껐어요' : '연차·월차 관리를 켰어요'), fail);
+      return true;
+    }
     case 'ppcyc': {
       var c = +v === 0 ? cycOf(today(), cfg().unit) : cycShift(curCyc(), +v);
       P.cyc = c.id;
@@ -2641,6 +2779,29 @@ document.addEventListener('change', function (ev) {
     })
     .then(() => toast('올렸어요'), fail);
   t.value = '';
+});
+/* 연차·월차 관리: 칸을 바꾸면 바로 저장 (원제님 2026-12-14) */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t || !t.getAttribute || !isAdmin()) return;
+  var k = t.getAttribute('data-lvc');
+  if (k) {
+    var n = t.value === '' ? DEF[k] : Math.max(0, +t.value || 0);
+    dref('leave/cfg')
+      .set({ [k]: n, by: S.u.uid, at: Date.now() }, { merge: true })
+      .then(() => toast('저장했어요'), fail);
+    return;
+  }
+  var f = t.getAttribute('data-lv'),
+    e = t.getAttribute('data-email');
+  if (!f || !e) return;
+  var o = {};
+  if (f === 'no') o.no = !t.checked;
+  else if (f === 'adj') o.adj = { [today().slice(0, 4)]: t.value === '' ? 0 : +t.value || 0 };
+  else o[f] = t.value === '' ? null : Math.max(0, +t.value || 0);
+  dref('hr/' + e)
+    .set({ lv: o }, { merge: true })
+    .then(() => toast('저장했어요'), fail);
 });
 /* 관리자 근태 시각 고치기: 입력칸을 바꾸면 바로 */
 document.addEventListener('change', function (ev) {

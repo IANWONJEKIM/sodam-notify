@@ -19,6 +19,7 @@ import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 import { fixedOn, onDayOf, dayIds, rkOf, byRank } from '../../functions/calrules.js';
+import { LT, lvOn, lvBal, lvCheck } from '../../functions/leaverules.js';
 
 var HOL = {
   '2026-01-01': '신정',
@@ -152,9 +153,28 @@ function startCal() {
       soon();
     }, noop),
   );
+  /* 연차·월차 (원제님 2026-12-14): 설정 + 사람별 개수(hr.lv · 관리자는 모두, 직원은 내 것) */
+  CU.push(
+    dref('leave/cfg').onSnapshot(function (d) {
+      C.lvc = (d.exists && d.data()) || {};
+      soon();
+    }, noop),
+  );
+  CU.push(
+    (isAdmin() ? dcol('hr') : dref('hr/' + S.email)).onSnapshot(function (s) {
+      C.hr = {};
+      (s.docs || (s.exists ? [s] : [])).forEach(function (d) {
+        C.hr[d.id] = d.data();
+      });
+      soon();
+    }, noop),
+  );
+  /* 연차는 1월 1일부터 세서 올해 1월 1일부터 (3달 전이 더 이르면 그때부터) */
+  var offFrom = ymAdd(today().slice(0, 7), -3) + '-01',
+    jan1 = today().slice(0, 4) + '-01-01';
   CU.push(
     dcol('offreq')
-      .where('date', '>=', ymAdd(today().slice(0, 7), -3) + '-01')
+      .where('date', '>=', jan1 < offFrom ? jan1 : offFrom)
       .onSnapshot(function (s) {
         C.off = s.docs.map(function (x) {
           var o = x.data();
@@ -259,6 +279,22 @@ function crewById(id) {
   return crewAll().filter(function (c) {
     return c.id === id;
   })[0];
+}
+/* 연차·월차: 이 사람(Gmail)을 관리하나요 · 그날 기준 남은 것 */
+function lvArgs(email) {
+  var h = (C.hr || {})[email] || {};
+  return { cfg: C.lvc || {}, lv: h.lv || {}, hire: h.hire || '' };
+}
+function lvMine(email) {
+  var a = lvArgs(email);
+  return !!email && lvOn(a.cfg, a.lv);
+}
+function lvLeft(email, day) {
+  var a = lvArgs(email);
+  return lvBal(a.cfg, a.lv, a.hire, C.off, email, day);
+}
+function lvTag(o) {
+  return o.lt && LT[o.lt] ? '<small class="lvt lvt-' + o.lt + '">' + LT[o.lt] + '</small>' : '';
 }
 function myCrew() {
   return crewAll().filter(function (c) {
@@ -677,6 +713,7 @@ function offPickHTML() {
       };
     }) +
     '</div></div>';
+  h += '<div class="offfoot">' + offLtHTML(Object.keys(pick).sort());
   h +=
     '<div class="offbar"><select class="inp offkind" id="off-kind" aria-label="휴무 종류">' +
     [
@@ -696,8 +733,52 @@ function offPickHTML() {
     '>' +
     /* 휴대폰에서 메모 칸이 잘리지 않게 짧게 (검수 C12) */
     (n ? n + '일 신청' : '신청') +
-    '</button></div>';
+    '</button></div></div>';
   return h;
+}
+/* 연차·월차·무급 고르기 (원제님 2026-12-14 · 관리 켜진 사람만 · Off Early 는 안 셈)
+   모자라면 그 칸은 못 눌러요 · 고른 게 막히면 다음 칸으로 */
+function offLtPick(days) {
+  var a = lvArgs(S.email),
+    kind = C.offKind || '',
+    ok = {};
+  ['ann', 'mon', 'free'].forEach(function (lt) {
+    ok[lt] = !lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, kind, lt);
+  });
+  var cur = C.offLt && ok[C.offLt] ? C.offLt : ok.ann ? 'ann' : ok.mon ? 'mon' : 'free';
+  return { ok: ok, cur: cur };
+}
+function offLtHTML(days) {
+  if (!lvMine(S.email) || C.offKind === 'early') return '';
+  var d0 = days[0] || today(),
+    b = lvLeft(S.email, d0),
+    p = offLtPick(days),
+    a = lvArgs(S.email),
+    why = '';
+  ['ann', 'mon'].forEach(function (lt) {
+    if (!p.ok[lt] && !why) why = lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, C.offKind || '', lt);
+  });
+  var chip = function (lt, txt) {
+    return (
+      '<button class="chip" data-act="offlt" data-v="' +
+      lt +
+      '" aria-pressed="' +
+      (p.cur === lt) +
+      '"' +
+      (p.ok[lt] ? '' : ' disabled') +
+      '>' +
+      txt +
+      '</button>'
+    );
+  };
+  return (
+    '<div class="offlv">' +
+    chip('ann', '연차 <b>' + Math.max(0, b.ann.left) + '</b>일') +
+    (b.mon.q || b.mon.u ? chip('mon', +b.mon.ym.slice(5) + '월 월차 <b>' + Math.max(0, b.mon.left) + '</b>일') : '') +
+    chip('free', '무급') +
+    (why && days.length && p.cur === 'free' ? '<span class="small muted offwhy">' + esc(why) + ' → 무급으로 신청돼요</span>' : '') +
+    '</div>'
+  );
 }
 
 /* ── 내 일정 더하기: 날짜 · 시간 · 내용 · 알림 ── */
@@ -963,6 +1044,15 @@ function offSideHTML() {
       esc(o.name) +
       '</span>' +
       (halfOf(o) ? '<span class="st st-prog">' + halfLbl(o) + '</span>' : '') +
+      lvTag(o) +
+      (o.st === 'wait' && (o.lt === 'ann' || o.lt === 'mon') && lvMine(o.email)
+        ? '<span class="small muted">' +
+          (function () {
+            var b = lvLeft(o.email, o.date)[o.lt];
+            return '승인하면 ' + (o.lt === 'mon' ? +o.date.slice(5, 7) + '월 ' : '') + Math.max(0, b.left) + '일 남음';
+          })() +
+          '</span>'
+        : '') +
       (o.memo ? '<span class="small muted">' + esc(o.memo) + '</span>' : '') +
       '<span class="sp"></span>' +
       (o.st === 'wait'
@@ -1192,6 +1282,7 @@ function calDayHTML() {
                 (mine ? ' cme' : '') +
                 '">' +
                 esc((c && c.name) || o.name || '?') +
+                lvTag(o) +
                 (o.st === 'ok' ? '' : ' <small class="half">대기</small>') +
                 (o.memo ? '<small class="muted offm">' + esc(o.memo) + '</small>' : '') +
                 '</span>'
@@ -1205,7 +1296,9 @@ function calDayHTML() {
       h +=
         '<div class="offr"><b>내 ' +
         (halfLbl(myo) || '휴무') +
-        '</b><span class="st st-' +
+        '</b>' +
+        lvTag(myo) +
+        '<span class="st st-' +
         (myo.st === 'ok' ? 'done' : 'fb') +
         '">' +
         (myo.st === 'ok' ? '승인' : '승인 대기') +
@@ -1538,6 +1631,15 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'offsend') return (offSend(), true);
+  if (a === 'offlt') {
+    var keepMemo2 = (document.getElementById('off-memo') || {}).value || '';
+    C.offKind = (document.getElementById('off-kind') || {}).value || '';
+    C.offLt = v;
+    render();
+    var mm2 = document.getElementById('off-memo');
+    if (mm2) mm2.value = keepMemo2;
+    return true;
+  }
   if (a === 'apick') {
     C.aPick = C.aPick === v ? '' : v;
     render();
@@ -1915,6 +2017,15 @@ function offSend() {
     kind = (document.getElementById('off-kind') || {}).value || '';
   if (!PART[kind]) kind = '';
   if (!me || !days.length) return;
+  /* 연차·월차: 고른 칸 · 모자라면 막아요 (원제님 2026-12-14) */
+  var lt = '';
+  if (lvMine(S.email) && kind !== 'early') {
+    C.offKind = kind;
+    lt = offLtPick(days).cur;
+    var la = lvArgs(S.email),
+      why = lvCheck(la.cfg, la.lv, la.hire, C.off, S.email, days, kind, lt);
+    if (why) return toast(why);
+  }
   var bt = db.batch();
   days.forEach(function (k) {
     var o = {
@@ -1928,6 +2039,7 @@ function offSend() {
       by: S.u.uid,
     };
     if (kind) o.kind = kind;
+    if (lt) o.lt = lt;
     bt.set(dcol('offreq').doc(), o);
   });
   /* 두 번 눌러도 한 번만 (원제님 2026-12-11 검수 C4): 고른 날을 먼저 비우고, 실패하면 되돌려요 */
@@ -1935,8 +2047,15 @@ function offSend() {
   C.offPick = {};
   bt.commit().then(
     function () {
-      toast(days.length + '일 ' + (PART[kind] || '휴무') + ' 신청했어요 · 관리자 승인 대기');
+      toast(
+        days.length +
+          '일 ' +
+          (PART[kind] || '휴무') +
+          (lt ? ' (' + LT[lt] + ')' : '') +
+          ' 신청했어요 · 관리자 승인 대기',
+      );
       C.offKind = '';
+      C.offLt = '';
       C.mode = 'month';
       render();
     },
@@ -1991,6 +2110,14 @@ function todoFromMsg(x, k, cid, mid, rid) {
 /* 입력: 근무 명단·근무 종류·휴무 규칙 칸은 나오면 저장 · 할 일은 Enter */
 document.addEventListener('change', function (ev) {
   var t = ev.target;
+  /* 휴무 종류를 바꾸면 연차·월차 칸을 다시 (반차 0.5 · Off Early 는 안 셈) */
+  if (t.id === 'off-kind' && lvMine(S.email)) {
+    var km = (document.getElementById('off-memo') || {}).value || '';
+    C.offKind = t.value || '';
+    render();
+    var kmm = document.getElementById('off-memo');
+    if (kmm) kmm.value = km;
+  }
   if (t.hasAttribute && t.hasAttribute('data-crew') && isAdmin()) {
     var cid = t.getAttribute('data-crew'),
       f = t.getAttribute('data-f');

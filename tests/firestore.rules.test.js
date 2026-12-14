@@ -857,6 +857,21 @@ describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h4'), off(P.a, { kind: 'early' })));
     await assertFails(setDoc(doc(as(P.a), 'offreq', 'h3'), off(P.a, { kind: 'night' })));
   });
+  it('연차·월차 (2026-12-14): 신청 종류는 ann·mon·free 만 · 설정은 관리자만 · 사람별 개수(hr.lv)는 관리자만', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'l1'), off(P.a, { lt: 'ann' })));
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'l2'), off(P.a, { lt: 'mon', kind: 'am' })));
+    await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'l3'), off(P.a, { lt: 'free' })));
+    await assertFails(setDoc(doc(as(P.a), 'offreq', 'l4'), off(P.a, { lt: 'gift' })));
+    await assertFails(updateDoc(doc(as(P.a), 'offreq', 'l1'), { lt: 'free' }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'offreq', 'l1'), { lt: 'free' }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'leave', 'cfg'), { on: true, ann: 15, mon: 1 }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'leave', 'cfg')));
+    await assertFails(setDoc(doc(as(P.a), 'leave', 'cfg'), { on: false }));
+    await assertFails(setDoc(doc(as(P.a), 'hr', P.a.email), { lv: { ann: 99 } }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'hr', P.a.email), { lv: { ann: 10 } }, { merge: true }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'hr', P.a.email)));
+    await assertFails(getDoc(doc(as(P.b), 'hr', P.a.email)));
+  });
   it('내 일정·할 일은 본인만 (관리자도 못 봐요)', async () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'cal', 'e1'), { title: '병원' }));
     await assertSucceeds(setDoc(doc(as(P.a), 'users', P.a.uid, 'todo', 't1'), { title: '발주 확인' }));

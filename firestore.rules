@@ -324,13 +324,19 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create: if (isStaff() && request.resource.data.email == em() && request.resource.data.st == 'wait'
           && request.resource.data.by == request.auth.uid
-          && request.resource.data.keys().hasOnly(['email', 'crew', 'name', 'date', 'kind', 'memo', 'st', 'at', 'by'])
+          && request.resource.data.keys().hasOnly(['email', 'crew', 'name', 'date', 'kind', 'lt', 'memo', 'st', 'at', 'by'])
           && request.resource.data.get('kind', '') in ['', 'am', 'pm', 'early']
+          && request.resource.data.get('lt', '') in ['', 'ann', 'mon', 'free']
           && request.resource.data.date is string && request.resource.data.date.size() == 10
           && request.resource.data.get('memo', '').size() <= 60)
         || isAdmin();
-      allow update: if isAdmin() && onlyKeys(['st', 'dec', 'decAt', 'decMemo']);
+      allow update: if isAdmin() && onlyKeys(['st', 'dec', 'decAt', 'decMemo', 'lt']);
       allow delete: if isAdmin() || (isStaff() && resource.data.email == em());
+    }
+    // 연차·월차 설정 (원제님 2026-12-14): 직원 보기 · 관리자만 · 사람별 개수는 hr/{email}.lv (본인+관리자)
+    match /leave/{doc} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
 
     // 직원 명단: 누구나(직원) 보기 · 관리자만 고치기

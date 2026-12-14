@@ -8125,3 +8125,101 @@ button.pptrow:hover,
   font-size: 12px;
   font-weight: 400;
 }
+/* 연차·월차 (원제님 2026-12-14) */
+.offfoot {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.offfoot .offbar {
+  position: static;
+}
+.offlv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 0;
+  border-top: 1px solid var(--line);
+}
+.offlv .chip {
+  min-height: 44px;
+}
+.offlv .chip:disabled {
+  opacity: 0.45;
+}
+.offfoot .offlv + .offbar {
+  border-top: 0;
+}
+.offwhy {
+  flex-basis: 100%;
+}
+.lvt {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--muted);
+  vertical-align: middle;
+}
+.lvt-ann {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.lvt-mon {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
+}
+.lvdef {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.lvdef label,
+.lvrow label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lvdef .inp,
+.lvrow .inp {
+  width: 72px;
+  min-height: 40px;
+}
+.lvrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.lvrow .lvname {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 120px;
+}
+.lvrow .lvck {
+  min-height: 44px;
+}
+.lvrow .lvleft {
+  margin-left: auto;
+}
+.lvrow.lvoff .lvname b {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .lvrow .lvname {
+    flex-basis: 100%;
+  }
+  .lvrow .inp {
+    width: 60px;
+  }
+}
