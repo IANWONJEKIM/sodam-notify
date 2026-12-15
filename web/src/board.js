@@ -1727,6 +1727,21 @@ function priceMap() {
     return M;
   });
 }
+/* 지금 재고 (상품 이름 → 재고 목록 줄) · 브랜드 성과표 상품 표의 '재고' 칸 (원제님 2026-12-15) */
+function stockMap() {
+  return cache('SKM', function () {
+    var M = {};
+    (invItems() || []).forEach((it) => (M[it.nn || nn(it.n)] = it));
+    return M;
+  });
+}
+function stockCell(n) {
+  var it = stockMap()[nn(n)];
+  if (!it) return '<span class="muted">—</span>';
+  if (!it.m) return '<span class="muted">관리 안 함</span>';
+  var q = +it.q || 0;
+  return q <= 0 ? '<b class="neg">' + num(q) + '개</b>' : num(q) + '개';
+}
 function normProds(p) {
   var M = priceMap(),
     o = {};
@@ -2139,7 +2154,7 @@ function brandHTML(P) {
             (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
             '</span></button>' +
             (op
-              ? '<div class="bptbl"><table><thead><tr><th>상품명</th><th>가격</th><th>판매량</th><th>총판매액</th></tr></thead><tbody>' +
+              ? '<div class="bptbl"><table><thead><tr><th>상품명</th><th>가격</th><th>판매량</th><th>총판매액</th><th>재고</th></tr></thead><tbody>' +
                 all
                   .slice(0, 50)
                   .map(function (p) {
@@ -2155,6 +2170,8 @@ function brandHTML(P) {
                       (p.q ? '<b>' + num(p.q) + '개</b>' : '판매 없음') +
                       '</td><td>' +
                       (p.s ? won(p.s) + '원' : '—') +
+                      '</td><td>' +
+                      stockCell(p.n) +
                       '</td></tr>'
                     );
                   })
@@ -2172,7 +2189,7 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액, 안 팔린 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 안 팔린 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
       D.nz +
       '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );

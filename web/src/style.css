@@ -5968,6 +5968,9 @@ details.rhelp[open] {
 .bptbl tr.off td {
   color: var(--muted);
 }
+.bptbl .neg {
+  color: var(--bad);
+}
 @container (max-width: 480px) {
   .bptbl {
     padding-left: 8px;
