@@ -14,7 +14,7 @@ import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { poAll, who, chPill, isOrderer } from './order.js';
+import { poAll, who, chPill, isOrderer, poDel } from './order.js';
 import { invItems } from './stock.js';
 import { upStockPhotos, upProg } from './files.js';
 
@@ -141,6 +141,15 @@ function donePO() {
 }
 function openIss() {
   return (R.iss || []).filter((x) => x.st !== 'done');
+}
+function canDel(p) {
+  return (
+    isOrderer() &&
+    p.st === 'open' &&
+    !p.parent &&
+    !p.moreId &&
+    (R.pol || p.lines || []).every((l) => !l.st && (l.got === '' || l.got == null))
+  );
 }
 function moreOf(p) {
   return p.moreId ? find(pos(), p.moreId) : null;
@@ -466,6 +475,9 @@ function detailHTML() {
   h += '<div class="row rfoot">';
   if (p.st === 'done' || p.st === 'issue' || p.st === 'wait')
     h += '<button class="btn ghost" data-act="rreopen">검수 다시 열기</button>';
+  /* 잘못 올라간 발주서 지우기 (원제님 2026-12-15): 발주 담당만 · 검수 전(받은 수량·완료·이슈 하나도 없음)만 · 두 번 눌러 */
+  if (canDel(p))
+    h += '<button class="btn ghost" data-act="rpodel">' + (R.delAsk ? '정말 지우기' : '발주서 지우기') + '</button>';
   h += '<span class="sp"></span>';
   if (p.st === 'wait')
     h += '<button class="btn" data-act="rwaitok" data-v="' + p.id + '">확인 완료 · 작업으로</button>';
@@ -1048,6 +1060,7 @@ function rcvActs(a, b, id, v) {
   if (a === 'ropen') {
     save();
     R.sel = v;
+    R.delAsk = false;
     R.pol = null;
     R.dirty = false;
     R.extra = false;
@@ -1056,7 +1069,26 @@ function rcvActs(a, b, id, v) {
     if (pg) pg.scrollTop = 0;
     return true;
   }
+  if (a === 'rpodel') {
+    var dp = find(pos(), R.sel);
+    if (!dp || !canDel(dp)) return (toast('검수를 시작한 발주서는 지울 수 없어요'), true);
+    if (!R.delAsk) {
+      R.delAsk = true;
+      render();
+      return true;
+    }
+    R.delAsk = false;
+    R.dirty = false;
+    poDel(dp.id).then(function () {
+      R.sel = null;
+      R.pol = null;
+      toast('발주서를 지웠어요 · 묶여 있던 발주 요청은 다시 발주 요청에 보여요');
+      render();
+    }, fail);
+    return true;
+  }
   if (a === 'rback') {
+    R.delAsk = false;
     save();
     R.sel = null;
     R.pol = null;

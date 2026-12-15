@@ -873,6 +873,22 @@ function unorder(r, poId) {
   }
   return o;
 }
+/* 발주서 지우기 (발주서 상세 · 입고/검수 둘 다, 원제님 2026-12-15): 이 발주서로 '발주됨' 표시된 요청은 되돌려요(요청이 사라지지 않게)
+   화면에 불러온 요청이 최근 400개뿐이라, 끝나지 않은 요청을 서버에서 다시 찾아요 */
+function poDel(pid) {
+  return dcol('oreq')
+    .where('st', 'in', ['open', 'checked', 'ordered'])
+    .get()
+    .then(function (s) {
+      var bd = db.batch();
+      bd.delete(dcol('po').doc(pid));
+      s.docs.forEach(function (d) {
+        var r = Object.assign({ id: d.id }, d.data());
+        if (r.poId === pid || (r.lines || []).some((l) => l.po === pid)) bd.update(d.ref, unorder(r, pid));
+      });
+      return bd.commit();
+    });
+}
 /* 이미 올린 발주서 같은지 (원제님 2026-12-03, 같은 엑셀을 두 번 올린 일이 있어서):
    같은 파일 이름 · 또는 같은 업체에 상품·수량이 똑같은 발주서 → 그 발주서 설명, 없으면 '' */
 function lineKey(L) {
@@ -1458,15 +1474,7 @@ function orderActs(a, b, id, v) {
       render();
       return true;
     }
-    /* 이 발주서로 '발주됨' 표시된 요청은 되돌려요 (요청이 사라지지 않게) */
-    var pid = O.poSel,
-      bd = db.batch();
-    bd.delete(dcol('po').doc(pid));
-    (O.req || []).forEach(function (r) {
-      if (r.poId === pid || (r.lines || []).some((l) => l.po === pid))
-        bd.update(dcol('oreq').doc(r.id), unorder(r, pid));
-    });
-    bd.commit().then(function () {
+    poDel(O.poSel).then(function () {
       O.poSel = null;
       toast('발주서를 지웠어요');
       render();
@@ -1536,6 +1544,19 @@ function orderGo(sub) {
 function poAll() {
   return O.po;
 }
-export { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo, poAll, who, isOrderer, chPill };
+export {
+  poDel,
+  orderHTML,
+  orderActs,
+  startOrder,
+  orderBadge,
+  cartAdd,
+  cartCount,
+  orderGo,
+  poAll,
+  who,
+  isOrderer,
+  chPill,
+};
 /* 에뮬레이터 시험용: 파일 고르기 창 없이 발주서 읽기 */
 if (typeof window !== 'undefined' && window.__db) window.__poRead = readFiles;
