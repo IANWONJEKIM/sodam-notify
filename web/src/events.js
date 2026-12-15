@@ -379,6 +379,7 @@ document.addEventListener('click', function (ev) {
     stopConv();
     S.view = { k: 'newdm' };
     S.nd = [];
+    S.ndq = '';
     S.pane = 'conv';
     render();
     return;
@@ -394,6 +395,7 @@ document.addEventListener('click', function (ev) {
     var pick = (S.nd || []).slice();
     if (!pick.length) return;
     S.nd = [];
+    S.ndq = '';
     return pick.length === 1 ? openDM(pick[0]) : openGroup(pick);
   }
   /* 관리 화면 = '관리자' 탭 (원제님 2026-12-03) · 채널 설정·워크플로 화면의 뒤로도 여기로 */
