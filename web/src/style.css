@@ -849,6 +849,18 @@ button {
 .srow .who.lk:hover b {
   text-decoration: underline;
 }
+/* 고정 목록: 내용 한 칸 · '○○님이 고정'은 카드 오른쪽 아래 (원제님 2026-12-15, 내용과 헷갈려서) */
+.srow .pintx {
+  display: block;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.srow .pinby {
+  display: block;
+  text-align: right;
+  margin-top: 2px;
+}
 .joinbar {
   border-top: 1px solid var(--line);
   padding: 14px 16px calc(14px + env(safe-area-inset-bottom));

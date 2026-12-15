@@ -543,9 +543,9 @@ function pinsBody(v) {
       av(x.uid, 1) +
       ' ' +
       esc(nameOf(x.uid)) +
-      '</b><span class="small muted">' +
+      '</b><span class="pintx">' +
       esc(String(x.text || (x.fwd ? '↪ ' + (x.fwd.text || '') : '')).slice(0, 140)) +
-      '</span><span class="small muted">📌 ' +
+      '</span><span class="small muted pinby">📌 ' +
       esc(nameOf(x.pinBy)) +
       '님이 고정</span></button></div>';
   });
