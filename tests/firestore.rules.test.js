@@ -613,6 +613,9 @@ describe('STOCK', () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'stockx', '127'), { ...ok, stop: true, stopAt: 1 }));
     await assertFails(setDoc(doc(as(P.a), 'stockx', '128'), { ...ok, stop: 'yes' }));
     await assertFails(setDoc(doc(as(P.stranger), 'stockx', '127'), { min: 1, by: P.stranger.uid }));
+    /* 판매 재개: 다른 칸 없이 중단만 걸린 상품도 다른 직원이 풀 수 있어요 (지우지 않고 칸만 비움, 2026-12-15) */
+    await assertSucceeds(setDoc(doc(as(P.a), 'stockx', '129'), { stop: true, stopAt: 1, by: P.a.uid, at: 1 }));
+    await assertSucceeds(setDoc(doc(as(P.b), 'stockx', '129'), { by: P.b.uid, at: 2 }));
     /* 통째로 지우기는 관리자만 (2026-12-11 검수 A7) */
     await assertFails(deleteDoc(doc(as(P.b), 'stockx', '123')));
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'stockx', '123')));

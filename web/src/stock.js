@@ -22,6 +22,7 @@ var ON = false,
 var EXP_SOON = 30; /* 유통기한 임박: 30일 안 */
 var PAGE = 150;
 var FILTERS = [
+  ['live', '판매 중'] /* 판매 중단 뺀 전부 · 처음 열면 이것 (원제님 2026-12-15) */,
   ['all', '전체'],
   ['out', '품절'],
   ['min', '최소 재고 미만'],
@@ -58,7 +59,7 @@ function startStock() {
   });
   K.items = null;
   K.x = {};
-  K.f = K.f || 'all';
+  K.f = K.f || 'live';
   K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
   CU.push(
     dref('inv/brands').onSnapshot(function (d) {
@@ -76,15 +77,19 @@ function startStock() {
   );
   CU.push(
     /* 캐시에서 먼저 '없음'이 와도 서버 확인 뒤에 한 번 더 받게 (includeMetadataChanges) */
-    dref('inv/meta').onSnapshot({ includeMetadataChanges: true }, function (d) {
-      var m = d.data() || {};
-      /* 재고가 아직 없으면(처음 설치·연결 전) '불러오는 중'에서 멈추지 않게 (검수 C9) */
-      /* (서버 새로고침이 읽은 시각만 남긴 문서도: 재고 줄(hash)이 없으면 없음) */
-      if (!m.hash && !d.metadata.fromCache) m = Object.assign({}, m, { n: 0, none: true });
-      K.meta = m;
-      if (m.hash && m.hash !== K.hash) loadRows(m);
-      else soon();
-    }, noop),
+    dref('inv/meta').onSnapshot(
+      { includeMetadataChanges: true },
+      function (d) {
+        var m = d.data() || {};
+        /* 재고가 아직 없으면(처음 설치·연결 전) '불러오는 중'에서 멈추지 않게 (검수 C9) */
+        /* (서버 새로고침이 읽은 시각만 남긴 문서도: 재고 줄(hash)이 없으면 없음) */
+        if (!m.hash && !d.metadata.fromCache) m = Object.assign({}, m, { n: 0, none: true });
+        K.meta = m;
+        if (m.hash && m.hash !== K.hash) loadRows(m);
+        else soon();
+      },
+      noop,
+    ),
   );
   CU.push(
     dcol('stockx').onSnapshot(function (s) {
@@ -200,6 +205,7 @@ function calc(it) {
 }
 function pass(it, c, f) {
   if (f === 'all') return true;
+  if (f === 'live') return !c.stop;
   /* 상태 칸과 같은 기준: 품절이면 '최소 재고 미만'에 넣지 않아요 — 매일 11시 '재고 부족' 알림과 같은 숫자 (검수 C8) */
   if (f === 'out') return c.st === 'out';
   if (f === 'min') return c.st === 'min';
@@ -377,7 +383,7 @@ function chipsHTML(cnt) {
   return FILTERS.map(function (f) {
     return (
       '<button class="chip' +
-      (f[0] !== 'all' && cnt[f[0]] ? ' f-' + f[0] : '') +
+      (f[0] !== 'all' && f[0] !== 'live' && cnt[f[0]] ? ' f-' + f[0] : '') +
       '" data-act="stf" data-v="' +
       f[0] +
       '" aria-pressed="' +
@@ -611,7 +617,8 @@ function saveX(key, patch) {
   });
   K.x[xid(key)] = o;
   var ref = dcol('stockx').doc(xid(key));
-  return (o.min || o.exp || o.memo || o.stop ? ref.set(up, { merge: true }) : ref.delete()).catch(fail);
+  /* 칸이 다 비어도 문서는 남겨요: 통째로 지우기는 관리자만이라 직원의 '판매 재개'가 권한 없음으로 막혔어요 (원제님 2026-12-15) */
+  return ref.set(up, { merge: true }).catch(fail);
 }
 
 /* ── 클릭 ── */
