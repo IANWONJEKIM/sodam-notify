@@ -2087,6 +2087,7 @@ function brandHTML(P) {
       card('많이 오른 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
       card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
   var MP = D.MP,
+    PM = priceMap(),
     TL = D.all,
     cats = {};
   TL.forEach((o) => o.cat && (cats[o.cat] = 1));
@@ -2138,16 +2139,28 @@ function brandHTML(P) {
             (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
             '</span></button>' +
             (op
-              ? '<div class="bsub">' +
+              ? '<div class="bptbl"><table><thead><tr><th>상품명</th><th>가격</th><th>판매량</th><th>총판매액</th></tr></thead><tbody>' +
                 all
-                  .slice(0, 30)
-                  .map((p) =>
-                    p.zero
-                      ? '<span class="muted">' + esc(p.n) + ' · 판매 없음</span>'
-                      : '<span>' + esc(p.n) + ' <b>' + num(p.q) + '개</b> · ' + wonS(p.s) + '원</span>',
-                  )
+                  .slice(0, 50)
+                  .map(function (p) {
+                    var u = p.q > 0 && p.s > 0 ? p.s / p.q : PM[nn(p.n)];
+                    return (
+                      '<tr' +
+                      (p.q ? '' : ' class="off"') +
+                      '><td>' +
+                      esc(p.n) +
+                      '</td><td>' +
+                      (u ? won(u) + '원' : '—') +
+                      '</td><td>' +
+                      (p.q ? '<b>' + num(p.q) + '개</b>' : '판매 없음') +
+                      '</td><td>' +
+                      (p.s ? won(p.s) + '원' : '—') +
+                      '</td></tr>'
+                    );
+                  })
                   .join('') +
-                (all.length > 30 ? '<span class="muted">외 ' + (all.length - 30) + '개</span>' : '') +
+                '</tbody></table>' +
+                (all.length > 50 ? '<p class="muted small">외 ' + (all.length - 50) + '개</p>' : '') +
                 '</div>'
               : '')
           );
@@ -2159,7 +2172,7 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 수량(안 팔린 상품 포함)이 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액, 안 팔린 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
       D.nz +
       '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );

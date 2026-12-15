@@ -5936,13 +5936,46 @@ details.rhelp[open] {
 .brow.open {
   background: var(--soft);
 }
-.bsub {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12.5px;
+.bptbl {
   padding: 4px 8px 8px 30px;
   background: var(--soft);
+  overflow-x: auto;
+}
+.bptbl table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.bptbl th,
+.bptbl td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.bptbl th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.bptbl th:first-child,
+.bptbl td:first-child {
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+  width: 100%;
+}
+.bptbl tr.off td {
+  color: var(--muted);
+}
+@container (max-width: 480px) {
+  .bptbl {
+    padding-left: 8px;
+  }
+  .bptbl th,
+  .bptbl td {
+    padding: 6px 4px;
+  }
 }
 .bmore {
   align-self: center;
