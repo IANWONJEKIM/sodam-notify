@@ -115,9 +115,13 @@ function adminHTML() {
         return (
           '<div class="srow s1' +
           (gone ? ' gone' : '') +
-          '"><div class="who"><b>' +
-          esc(s.name || '(이름 없음)') +
-          '</b><span class="small muted">' +
+          '"><div class="who"><input class="inp sm sname" data-e="' +
+          esc(e) +
+          '" maxlength="20" placeholder="이름" aria-label="' +
+          esc(e) +
+          ' 이름" value="' +
+          esc(s.name || '') +
+          '"><span class="small muted">' +
           esc(e) +
           (uid ? '' : ' · 아직 로그인 안 함') +
           '</span></div><input class="inp sm steam" data-e="' +
@@ -695,6 +699,30 @@ document.addEventListener('input', function (ev) {
 });
 document.addEventListener('compositionend', function (ev) {
   if (ev.target.id === 'sq2') render();
+});
+/* 이름: 칸에서 나오면(또는 Enter) 저장 (원제님 2026-12-15 · 관리자만, 비우면 안 바꿈) */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (!t.classList || !t.classList.contains('sname') || !isAdmin()) return;
+  var e = t.getAttribute('data-e'),
+    v = t.value.trim().slice(0, 20);
+  if (!S.staff[e]) return;
+  if (!v) {
+    t.value = S.staff[e].name || '';
+    return toast('이름을 비울 수는 없어요');
+  }
+  if ((S.staff[e].name || '') === v) return;
+  db.collection('staff')
+    .doc(e)
+    .update({ name: v })
+    .then(
+      function () {
+        toast(v + '님으로 이름을 바꿨어요');
+      },
+      function (x) {
+        toast(errMsg(x));
+      },
+    );
 });
 /* 팀: 칸에서 나오면(또는 Enter) 저장 */
 document.addEventListener('change', function (ev) {

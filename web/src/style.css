@@ -6639,6 +6639,24 @@ details.rhelp[open] {
   flex: 1 1 auto;
   min-width: 0;
 }
+.srow.s1 .who .sname {
+  width: 100%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  font-weight: 700;
+  font-size: 15px;
+  border-color: transparent;
+  background: transparent;
+  min-height: 32px;
+}
+.srow.s1 .who .sname:hover,
+.srow.s1 .who .sname:focus {
+  border-color: var(--line);
+  background: var(--bg);
+}
+.srow.s1.gone .who .sname {
+  color: var(--muted);
+}
 .srow.s1 .who b,
 .srow.s1 .who .small {
   display: block;
