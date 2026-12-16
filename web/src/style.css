@@ -623,6 +623,7 @@ button {
 .plist button:hover {
   background: var(--soft);
 }
+#slist .srow[hidden],
 .plist button[hidden] {
   display: none;
 }

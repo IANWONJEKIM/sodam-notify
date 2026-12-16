@@ -51,9 +51,16 @@ function adminHTML() {
       if (flt === 'on' && s.active === false) return false;
       if (flt === 'gone' && s.active !== false) return false;
       if (flt === 'adm' && !(s.admin || e === OWNER)) return false;
-      if (!q) return true;
-      return [s.name, e, teamOf(s), s.rank].join(' ').toLowerCase().indexOf(q) >= 0;
+      return true;
     }),
+    /* 찾는 말은 줄을 숨기기만 (입력칸이 다시 그려지지 않게 · sq2Filter) */
+    skey = function (e) {
+      var s = S.staff[e];
+      return [s.name, e, teamOf(s), s.rank].join(' ').toLowerCase();
+    },
+    nShow = shown.filter(function (e) {
+      return !q || skey(e).indexOf(q) >= 0;
+    }).length,
     cnt = function (k) {
       return L.filter(function (e) {
         var s = S.staff[e];
@@ -104,7 +111,9 @@ function adminHTML() {
       })
       .join('') +
     '</div><div id="slist">' +
-    (shown.length ? '' : '<p class="small muted">맞는 직원이 없어요.</p>') +
+    '<p class="small muted" id="sq20"' +
+    (nShow ? ' hidden' : '') +
+    '>맞는 직원이 없어요.</p>' +
     shown
       .map(function (e) {
         var s = S.staff[e],
@@ -115,7 +124,11 @@ function adminHTML() {
         return (
           '<div class="srow s1' +
           (gone ? ' gone' : '') +
-          '"><div class="who"><input class="inp sm sname" data-e="' +
+          '" data-q="' +
+          esc(skey(e)) +
+          '"' +
+          (q && skey(e).indexOf(q) < 0 ? ' hidden' : '') +
+          '><div class="who"><input class="inp sm sname" data-e="' +
           esc(e) +
           '" maxlength="20" placeholder="이름" aria-label="' +
           esc(e) +
@@ -715,14 +728,18 @@ function keepSf() {
 
 /* 직급: 칸에서 나오면(또는 Enter) 저장 */
 /* 직원 찾기: 적는 대로 목록만 거르기 (입력칸은 그대로 · 한글 입력이 끊기지 않게) */
+/* 휴대폰 한글 조합 중에도 글자마다 (원제님 2026-12-16) → 다시 그리지 않고 줄만 숨기고 보여요 */
 document.addEventListener('input', function (ev) {
   if (ev.target.id !== 'sq2') return;
   S.sq2 = ev.target.value;
-  if (ev.isComposing) return;
-  render();
-});
-document.addEventListener('compositionend', function (ev) {
-  if (ev.target.id === 'sq2') render();
+  var q = S.sq2.trim().toLowerCase(),
+    any = false;
+  document.querySelectorAll('#slist .srow[data-q]').forEach(function (r) {
+    r.hidden = !!q && (r.getAttribute('data-q') || '').indexOf(q) < 0;
+    if (!r.hidden) any = true;
+  });
+  var none = document.getElementById('sq20');
+  if (none) none.hidden = any;
 });
 /* 새 DM 직원 찾기 (원제님 2026-12-15) · 직원 찾기와 같은 방식 */
 /* 휴대폰 한글은 글자를 다 맞출 때까지 '조합 중'이라 다시 그리기를 기다리면 Enter 전엔 안 걸렀어요 (원제님 2026-12-16)
