@@ -8,7 +8,7 @@
    - loss/{id} {type, id, n, b, q, date, why, ok, ded, dedBy, dedAt, ph[{u,p}], by, at}
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
-import { S } from './state.js';
+import { S, isAdmin } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
@@ -782,7 +782,9 @@ function lossHTML() {
         (r.ded ? 'ok' : 'warn') +
         '">' +
         (r.ded ? '차감 완료' : '차감 대기') +
-        '</b><span class="otl">' +
+        '</b>' +
+        (r.done ? '<b class="pill ok">처리 완료</b>' : '') +
+        '<span class="otl">' +
         esc(r.n || '') +
         ' · ' +
         n0(r.q) +
@@ -795,11 +797,12 @@ function lossHTML() {
             '</span>'
           : '') +
         '</button>' +
-        (r.ded
+        (r.ded && r.done
           ? ''
-          : '<div class="oact"><button class="btn sm" data-act="rlsded" data-v="' +
-            r.id +
-            '">POS 차감 완료</button></div>') +
+          : '<div class="oact">' +
+            (r.ded ? '' : '<button class="btn sm" data-act="rlsded" data-v="' + r.id + '">POS 차감 완료</button>') +
+            (r.done ? '' : '<button class="btn sm ghost" data-act="rlsdone" data-v="' + r.id + '">처리 완료</button>') +
+            '</div>') +
         '</div>'
       );
     }).join('')
@@ -928,11 +931,9 @@ function formHTML() {
       esc(f.date || today()) +
       '"></label></div><label class="fld">사유<input class="inp" id="rf-why" maxlength="120" value="' +
       esc(f.why || '') +
-      '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><div class="ogrid"><label class="fld">승인자<input class="inp" id="rf-ok" maxlength="20" value="' +
-      esc(f.ok || '') +
-      '"></label><label class="fld rchk"><input type="checkbox" id="rf-ded"' +
+      '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><label class="fld rchk"><input type="checkbox" id="rf-ded"' +
       (f.ded ? ' checked' : '') +
-      '> POS 차감 완료</label></div><div class="fld">사진 · ' +
+      '> POS 차감 완료</label><div class="fld">사진 · ' +
       (f.ph || []).length +
       '/' +
       MAXPH +
@@ -948,7 +949,8 @@ function formHTML() {
           t +
           '</button>',
       ).join('') +
-      '</div></div>';
+      '</div></div>' +
+      lossDoneHTML(f);
   }
   h += '<div class="row">';
   /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
@@ -961,6 +963,26 @@ function formHTML() {
     '>저장</button></div></div>'
   );
 }
+/* 처리 완료 (원제님 2026-12-16: 승인자 적기 대신) · 버튼은 모두에게 보이고, 눌러서 되는 건 관리자만 (규칙도 같게) */
+function lossDoneHTML(f) {
+  return (
+    '<div class="fld">처리' +
+    (f.done
+      ? '<p class="ldone">✅ 처리 완료 · ' +
+        esc(who(f.doneBy, f.doneByN)) +
+        (f.doneAt ? ' · ' + md(dk(new Date(f.doneAt))) : '') +
+        '</p>' +
+        (isAdmin() ? '<button class="btn sm ghost" data-act="rlsundo">처리 완료 되돌리기</button>' : '')
+      : '<button class="btn" data-act="rlsdone"' +
+        (f.id ? ' data-v="' + esc(f.id) + '"' : '') +
+        '>처리 완료</button>') +
+    (f.ok ? '<p class="small muted" style="margin:0">예전 승인자: ' + esc(f.ok) + '</p>' : '') +
+    '</div>'
+  );
+}
+function doneSet(on) {
+  return on ? { done: true, doneBy: S.u.uid, doneAt: Date.now() } : { done: false, doneBy: '', doneAt: 0 };
+}
 function keepF() {
   var f = R.f;
   if (!f) return;
@@ -971,7 +993,6 @@ function keepF() {
     ['rf-res', 'res'],
     ['rf-q', 'q'],
     ['rf-why', 'why'],
-    ['rf-ok', 'ok'],
   ].forEach(function (x) {
     var e = document.getElementById(x[0]);
     if (e) f[x[1]] = e.value;
@@ -1438,6 +1459,22 @@ function rcvActs(a, b, id, v) {
     }
     return true;
   }
+  if (a === 'rlsdone' || a === 'rlsundo') {
+    if (!isAdmin()) return (toast('처리 완료는 관리자만 누를 수 있어요'), true);
+    var lon = a === 'rlsdone',
+      lid = v || (R.f && R.f.k === 'ls' && R.f.id);
+    if (R.f && R.f.k === 'ls' && (!v || R.f.id === v)) {
+      keepF();
+      Object.assign(R.f, doneSet(lon));
+    }
+    if (lid)
+      dcol('loss')
+        .doc(lid)
+        .update(doneSet(lon))
+        .then(() => toast(lon ? '처리 완료로 바꿨어요' : '처리 완료를 되돌렸어요'), fail);
+    render();
+    return true;
+  }
   if (a === 'rlsded') {
     dcol('loss').doc(v).update({ ded: true, dedBy: S.u.uid, dedAt: Date.now() }).catch(fail);
     return true;
@@ -1618,6 +1655,7 @@ function saveForm(btn) {
   if (!f.id) {
     o2.by = S.u.uid;
     o2.at = t;
+    if (f.done && isAdmin()) Object.assign(o2, doneSet(true));
   }
   btn.disabled = true;
   (f.id ? ref2.update(o2) : ref2.set(o2)).then(

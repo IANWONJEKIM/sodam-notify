@@ -8306,3 +8306,9 @@ button.pptrow:hover,
     width: 72px;
   }
 }
+
+/* 로스 처리 완료 (rcv.js lossDoneHTML) */
+.ldone {
+  margin: 4px 0;
+  font-weight: 600;
+}

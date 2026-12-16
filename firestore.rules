@@ -112,10 +112,14 @@ service cloud.firestore {
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;
       allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
     }
+    // 로스 '처리 완료'(원제님 2026-12-16): done·doneBy·doneAt 는 관리자만, 완료로 할 땐 doneBy = 나
+    function lossDoneBy() { return isAdmin() && (request.resource.data.get('done', false) != true || request.resource.data.get('doneBy', '') == request.auth.uid); }
     match /loss/{id} {
       allow read: if isStaff();
-      allow update: if isStaff() && request.resource.data.get('by', null) == resource.data.get('by', null);
-      allow create: if isStaff() && request.resource.data.by == request.auth.uid;
+      allow update: if isStaff() && request.resource.data.get('by', null) == resource.data.get('by', null)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['done', 'doneBy', 'doneAt']) || lossDoneBy());
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['done', 'doneBy', 'doneAt']) || lossDoneBy());
       allow delete: if isOrderer() || (isStaff() && resource.data.by == request.auth.uid);
     }
     // 재고 이동(원제님 2026-12-09, OPS 이동/로스): 직원 누구나 기록·고치기(기록한 사람 칸은 그대로), 지우기는 기록한 사람·발주 담당

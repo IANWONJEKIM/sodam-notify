@@ -957,6 +957,21 @@ describe('기록한 사람·추가 입고·예약 주소 (2026-12-02 3차 검수
     await assertSucceeds(updateDoc(doc(as(P.b), 'dplog', 'd9'), { why: '메모' }));
     await assertFails(updateDoc(doc(as(P.b), 'dplog', 'd9'), { by: P.b.uid }));
   });
+  it('로스 처리 완료는 관리자만 (원제님 2026-12-16)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'loss', 'l8'), { n: 'x', q: 1, by: P.a.uid });
+    });
+    await assertFails(updateDoc(doc(as(P.a), 'loss', 'l8'), { done: true, doneBy: P.a.uid, doneAt: 1 }));
+    await assertFails(setDoc(doc(as(P.a), 'loss', 'l7'), { n: 'x', q: 1, by: P.a.uid, done: true, doneBy: P.a.uid }));
+    await assertFails(updateDoc(doc(as(P.boss), 'loss', 'l8'), { done: true, doneBy: P.a.uid, doneAt: 1 }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'loss', 'l8'), { done: true, doneBy: P.boss.uid, doneAt: 1 }));
+    await assertSucceeds(updateDoc(doc(as(P.a), 'loss', 'l8'), { why: '고침', ded: true }));
+    await assertFails(updateDoc(doc(as(P.a), 'loss', 'l8'), { done: false, doneBy: '', doneAt: 0 }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'loss', 'l8'), { done: false, doneBy: '', doneAt: 0 }));
+    await assertSucceeds(
+      setDoc(doc(as(P.boss), 'loss', 'l6'), { n: 'x', q: 1, by: P.boss.uid, done: true, doneBy: P.boss.uid }),
+    );
+  });
   it('추가 입고 발주서는 부모 발주서가 실제로 있어야 해요', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'po', 'p1'), { st: 'issue', lines: [] });
