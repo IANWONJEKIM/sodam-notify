@@ -1712,7 +1712,7 @@ function rcvGo(v, sel) {
   R.sel = sel || null;
   R.f = null;
 }
-/* 이동/로스 메뉴의 로스 칸 (move.js · 원제님 2026-12-09: 입고/검수에서 옮김) */
+/* 로스/이동 메뉴의 로스 칸 (move.js · 원제님 2026-12-09: 입고/검수에서 옮김) */
 function lossView() {
   return R.f && R.f.k === 'ls' ? formHTML() : lossHTML();
 }

@@ -1,4 +1,4 @@
-/* 🔀 OPS · 이동/로스 (원제님 2026-12-09) — [재고 이동 | 로스]
+/* 🔀 OPS · 로스/이동 (원제님 2026-12-09 · 이름·순서 2026-12-16) — [로스 | 재고 이동]
    - 재고 이동: mv/{id} {pack 패킹 날짜, date 이동 날짜, br 브랜드, n 상품명, pid 상품 ID, q 수량, smp 샘플,
      from 출고지, to 목적지, why 이동 사유, by, at, ub, upAt} · 직원 누구나 기록·고치기, 지우기는 기록한 사람·발주 담당
      한 양식에 상품 여러 줄 → 상품마다 한 건씩 저장. 재고 숫자는 바꾸지 않아요(기록만).
@@ -13,7 +13,7 @@ import { who, isOrderer } from './order.js';
 import { invItems } from './stock.js';
 import { lossView, rcvGo } from './rcv.js';
 
-var M = { v: 'mv', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
+var M = { v: 'loss', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
 var ON = false,
   CU = [];
 var PLACES = ['소담상회', '소담이츠', '창고'];
@@ -94,8 +94,8 @@ function moveHTML() {
   var h =
     '<div class="osub">' +
     [
-      ['mv', '재고 이동'],
       ['loss', '로스'],
+      ['mv', '재고 이동'],
     ]
       .map(
         (x) =>
@@ -610,7 +610,7 @@ document.addEventListener('input', function (ev) {
   }
 });
 function moveGo(v) {
-  M.v = v === 'loss' ? 'loss' : 'mv';
+  M.v = v === 'mv' ? 'mv' : 'loss';
   M.f = null;
   rcvGo('chk');
 }
