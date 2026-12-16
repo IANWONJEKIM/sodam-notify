@@ -52,7 +52,7 @@ function toolHTML(t) {
     '</p><p class="small muted" style="margin:0">지금은 쓰던 아티팩트를 그대로 써 주세요. 옮겨 오면 여기서 바로 열려요.</p></div></div>'
   );
 }
-/* 탭마다 표시: 홈은 DM 안 읽은 수(없으면 채널 안 읽음 점), 활동은 새 활동 수, STOCK·VMD는 확인할 것 수(badges.js) */
+/* 탭마다 표시: 홈은 DM 안 읽은 수(없으면 채널 안 읽음·새 스레드 답글 점), 활동은 새 활동 수, STOCK·VMD는 확인할 것 수(badges.js) */
 function badges() {
   var home = S.channels.some(function (c) {
       return vis(c) && joined(c) && !isMuted('c_' + c.id) && unread('c_' + c.id, c);
@@ -63,6 +63,8 @@ function badges() {
     if (!isMuted(k) && unread(k, d)) dmn += (UC[k] && UC[k].n) || 1;
   });
   var tb = toolBadges();
+  /* 내가 참여한 스레드(내 글 포함)에 새 답글이 있으면 홈에도 점 (원제님 2026-12-16) */
+  if (!home && threadNew()) home = true;
   return { home: dmn || (home ? -1 : 0), act: actNew(), stock: tb.stock, vmd: tb.vmd, board: ckDue() };
 }
 function actSeenAt() {
