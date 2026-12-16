@@ -5170,7 +5170,20 @@ body.dropping .thread {
   overflow: hidden;
 }
 .opres .str {
-  grid-template-columns: minmax(0, 1fr) 48px 32px;
+  grid-template-columns: minmax(0, 1fr) auto 40px 28px;
+}
+/* 발주 찾기·담은 목록의 판매가 (원제님 2026-12-16) */
+.opres .stpr,
+.olines .opr {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.olines .opr {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .oman summary {
   cursor: pointer;

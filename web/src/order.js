@@ -7,7 +7,7 @@
    - 발주 담당 = 관리자 + MD 팀 (규칙이 같은 기준) · 담기(장바구니)는 이 기기에만(localStorage)
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
 import { S, isAdmin, nameOf } from './state.js';
-import { esc, toast, errMsg, pad, dk, today, md, nn, n0 } from './util.js';
+import { esc, toast, errMsg, pad, dk, today, md, nn, n0, won } from './util.js';
 import { dcol } from './store.js';
 import { db, FV } from './firebase.js';
 import { render } from './ui/render.js';
@@ -102,6 +102,15 @@ function cartAdd(it, q) {
   else L.push({ id: it.id || '', n: it.n, b: String(it.b || '').split(/[,\s]+/)[0] || '', br: it.br || '', q: q });
   setCart(L);
   toast(it.n + ' ' + q + '개를 발주 요청에 담았어요');
+}
+/* 판매가 (지금 재고 목록) · 발주 찾기 결과·담은 목록에 보여요 (원제님 2026-12-16) */
+function priceTxt(p) {
+  return +p > 0 ? won(+p) + '원' : '—';
+}
+function linePrice(l) {
+  var L = invItems() || [],
+    it = (l.id && L.filter((x) => x.id === l.id)[0]) || L.filter((x) => nn(x.n) === nn(l.n))[0];
+  return it ? it.p : 0;
 }
 function cartCount() {
   return cart().length;
@@ -596,6 +605,8 @@ function newFormHTML(f) {
             esc(l.n) +
             (l.br ? ' <small class="muted">' + esc(l.br) + '</small>' : '') +
             (l.x ? ' <small class="warnt">목록에 없음</small>' : '') +
+            '</span><span class="opr">' +
+            priceTxt(linePrice(l)) +
             '</span><span class="oqx"><input class="inp oq" type="number" inputmode="numeric" min="1" data-cq="' +
             i +
             '" value="' +
@@ -665,7 +676,9 @@ function pickRes(q) {
           esc(it.n) +
           '</b><small>' +
           esc(it.br || '') +
-          '</small></span><span class="stqn' +
+          '</small></span><span class="stpr">' +
+          priceTxt(it.p) +
+          '</span><span class="stqn' +
           (it.q <= 0 ? ' zero' : '') +
           '">' +
           it.q +
