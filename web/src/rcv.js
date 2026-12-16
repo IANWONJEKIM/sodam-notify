@@ -3,7 +3,7 @@
                     → (이슈·부족 있으면) 이슈 탭 '업체 확인' → 추가 입고(n차 발주서) 또는 입고 완료(완료 대기 → 확인)
    - po {st open|checking|issue|wait|done, lines[{id,n,b,o,m,e,p,q,got,st ''|ok|issue,iid,note,img,smpRes,x}],
          chkBy/At, doneBy/At, decision more|final, decMemo, decBy, decAt, moreId, parent, root, round,
-         tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock, reqId}}}
+         tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock|eats, reqId}} · 소담이츠는 tasks{pay|dlv|dp}}
    - iss/{id} {poId, poTitle, li, n, b, o, m, date, ordQ, gotQ, types[], note, ph[{u,p}], st open|done, res, by, at, doneBy, doneAt}
    - loss/{id} {type, id, n, b, q, date, why, ok, ded, dedBy, dedAt, ph[{u,p}], by, at}
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
@@ -27,6 +27,18 @@ var TASKS = [
   ['bc', '바코드'],
   ['pop', 'POP'],
 ];
+/* 소담이츠 발주서는 입고 후 작업이 '결제 완료'·'전달 완료' 두 개뿐 (원제님 2026-12-16)
+   둘 다 하면 tasks.dp {mode 'eats'} 를 같이 넣어 입고 완료로 넘어가요 (목록·배지·업무 알림이 dp 로 봐서) */
+var ETASKS = [
+  ['pay', '결제 완료'],
+  ['dlv', '전달 완료'],
+];
+function isEats(p) {
+  return !!p && p.ch === '소담이츠';
+}
+function tasksOf(p) {
+  return isEats(p) ? ETASKS : TASKS;
+}
 var ISTYPES = ['수량', '불량/파손', '오배송', '옵션·색상 다름', '유통기한', '발주에 없는 상품', '샘플 누락', '기타'];
 /* 로스 유형 · 처리 유형 (원제님 2026-12-16: 예전 유형 6개 → 3개, 업체 반송·폐기는 '처리 유형'으로 따로)
    예전 기록의 유형 글자는 그대로 보여요 · 예전 '업체 반송'·'폐기' 기록을 열면 처리 유형으로 옮겨 보여 줘요 */
@@ -120,6 +132,7 @@ function tdone(p, k) {
   return !!(p.tasks && p.tasks[k]);
 }
 function tleft(p) {
+  if (isEats(p)) return ETASKS.filter((t) => !tdone(p, t[0])).length;
   return TASKS.filter((t) => !tdone(p, t[0])).length + (tdone(p, 'dp') ? 0 : 1);
 }
 function chkPO() {
@@ -265,7 +278,7 @@ function chkHTML() {
 }
 function taskRow(p) {
   var h = '<div class="rtasks">';
-  TASKS.forEach(function (t) {
+  tasksOf(p).forEach(function (t) {
     var d = p.tasks && p.tasks[t[0]];
     h +=
       '<button class="tk' +
@@ -283,6 +296,7 @@ function taskRow(p) {
       '</button>';
   });
   var dp = p.tasks && p.tasks.dp;
+  if (isEats(p)) return h + '</div>';
   if (!dp)
     h +=
       '<button class="tk dp" data-act="rdp" data-v="' +
@@ -317,7 +331,7 @@ function taskRow(p) {
 function workHTML() {
   var L = workPO().sort((a, b) => ago(b.doneAt) - ago(a.doneAt));
   var h =
-    '<details class="rhelp small muted"><summary>사용법</summary>상품 등록 · POS 재고 · 바코드 · POP를 하고, 마지막에 <b>DP 요청</b> 또는 <b>적재 완료</b>를 누르면 입고 완료로 넘어가요.</details>';
+    '<details class="rhelp small muted"><summary>사용법</summary>상품 등록 · POS 재고 · 바코드 · POP를 하고, 마지막에 <b>DP 요청</b> 또는 <b>적재 완료</b>를 누르면 입고 완료로 넘어가요. 소담이츠 발주서는 <b>결제 완료</b> · <b>전달 완료</b> 두 가지를 다 누르면 입고 완료예요.</details>';
   if (!L.length) return h + '<p class="muted stempty">남은 입고 후 작업이 없어요.</p>';
   var old = L.filter((p) => ago(p.doneAt) >= 1).length;
   if (old) h += '<p class="onote bad">검수 후 하루가 지난 발주서 ' + old + '건 · 위에서부터 먼저 끝내 주세요</p>';
@@ -1273,6 +1287,12 @@ function rcvActs(a, b, id, v) {
       on = tdone(pp, tp[1]),
       up = {};
     up['tasks.' + tp[1]] = on ? FV.delete() : { by: S.u.uid, at: Date.now() };
+    if (isEats(pp)) {
+      /* 이츠: 둘 다 끝나면 입고 완료(dp eats), 하나라도 풀면 다시 작업으로 */
+      var rest = ETASKS.filter((t) => t[0] !== tp[1] && !tdone(pp, t[0])).length;
+      if (!on && !rest) up['tasks.dp'] = { by: S.u.uid, at: Date.now(), mode: 'eats' };
+      if (on && tdone(pp, 'dp')) up['tasks.dp'] = FV.delete();
+    }
     dcol('po').doc(tp[0]).update(up).catch(fail);
     return true;
   }

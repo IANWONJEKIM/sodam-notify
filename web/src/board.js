@@ -928,8 +928,8 @@ function dailyChart(days) {
 var MENU = [
   ['home', 'home', '개요'],
   ['sales', 'chart', '매출'],
-  ['prod', 'box', '상품·카테고리'],
-  ['brand', 'layout', '브랜드'],
+  ['prod', 'box', '카테고리'] /* 예전 상품·카테고리 → 카테고리만 (원제님 2026-12-16) */,
+  ['brand', 'layout', '브랜드/상품'],
   ['traffic', 'users', '방문·전환'],
   ['kpi', 'check', 'KPI'],
   ['okr', 'doc', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
@@ -1742,6 +1742,37 @@ function stockCell(n) {
   var q = +it.q || 0;
   return q <= 0 ? '<b class="neg">' + num(q) + '개</b>' : num(q) + '개';
 }
+/* 상품 표 (상품명 · 가격(한 개 정가) · 판매량 · 총판매액 · 지금 재고) — 브랜드 성과표 펼침·상품 찾기가 같이 써요 */
+function ptblHTML(all, max) {
+  var PM = priceMap();
+  return (
+    '<div class="bptbl"><table><thead><tr><th>상품명</th><th>가격</th><th>판매량</th><th>총판매액</th><th>재고</th></tr></thead><tbody>' +
+    all
+      .slice(0, max)
+      .map(function (p) {
+        var u = p.q > 0 && p.s > 0 ? p.s / p.q : PM[nn(p.n)];
+        return (
+          '<tr' +
+          (p.q ? '' : ' class="off"') +
+          '><td>' +
+          esc(p.n) +
+          '</td><td>' +
+          (u ? won(u) + '원' : '—') +
+          '</td><td>' +
+          (p.q ? '<b>' + num(p.q) + '개</b>' : '판매 없음') +
+          '</td><td>' +
+          (p.s ? won(p.s) + '원' : '—') +
+          '</td><td>' +
+          stockCell(p.n) +
+          '</td></tr>'
+        );
+      })
+      .join('') +
+    '</tbody></table>' +
+    (all.length > max ? '<p class="muted small">외 ' + (all.length - max) + '개</p>' : '') +
+    '</div>'
+  );
+}
 function normProds(p) {
   var M = priceMap(),
     o = {};
@@ -1800,7 +1831,7 @@ function searchRes() {
     T = agg(P.f, P.t),
     toks = B.psq.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length)
-    return '<p class="small muted">브랜드·상품 이름 일부를 넣으면 고른 기간의 판매 수량과 매출이 나와요.</p>';
+    return '<p class="small muted">브랜드·상품 이름 일부를 넣으면 고른 기간의 상품별 판매량·총판매액과 지금 재고가 나와요.</p>';
   var BM = brandMap(),
     hit = (x) =>
       toks.every(
@@ -1828,43 +1859,19 @@ function searchRes() {
     sold +
     '개 판매 · ' +
     num(L.reduce((a, x) => a + x.q, 0)) +
-    '개 · 판매가 ' +
+    '개 · 총판매액 ' +
     won(L.reduce((a, x) => a + x.s, 0)) +
-    '원</p><div class="brows">' +
-    L.slice(0, 60)
-      .map(
-        (p) =>
-          '<div class="brow' +
-          (p.zero ? ' off' : '') +
-          '"><span class="nm">' +
-          esc(p.n) +
-          '</span><span class="muted small w">' +
-          esc(BM[nn(p.n)] || p.c) +
-          '</span><b>' +
-          num(p.q) +
-          '개</b><span class="dl">' +
-          wonS(p.s) +
-          '원</span></div>',
-      )
-      .join('') +
-    '</div>' +
-    (L.length > 60 ? '<p class="small muted">' + L.length + '개 중 60개만 보여요. 이름을 더 넣어 좁혀 주세요.</p>' : '')
+    '원</p>' +
+    ptblHTML(L, 60) +
+    (L.length > 60 ? '<p class="small muted">이름을 더 넣어 좁혀 주세요.</p>' : '')
   );
 }
 function prodHTML(P) {
   var T = agg(P.f, P.t),
     Q = prevOf(P),
     U = agg(Q.f, Q.t),
-    h = card(
-      '상품 찾기',
-      '',
-      '<input class="inp" id="b-psq" type="search" placeholder="브랜드·상품 이름" value="' +
-        esc(B.psq) +
-        '" autocomplete="off" enterkeyhint="search"><div id="b-pres">' +
-        searchRes() +
-        '</div>',
-    );
-  /* 카테고리·상품: 안 팔린 것(상품 DB)도 0으로 넣어서 낮은 순으로 볼 수 있게 */
+    h = '';
+  /* 카테고리만 (원제님 2026-12-16: 상품 찾기는 브랜드/상품으로) · 안 팔린 카테고리(상품 DB)도 0으로 */
   var inv = invZero(),
     cats = catRows(T),
     C0 = catRows(U),
@@ -1896,48 +1903,6 @@ function prodHTML(P) {
       '</div>' +
       (STO === 'sang' ? sumLine(T) : ''),
     sortSel('b-prs', B.prs),
-  );
-  var BM = brandMap(),
-    seen = {},
-    PL = prodRows(T);
-  PL.forEach((p) => (seen[nn(p.n)] = 1));
-  inv.forEach(function (it) {
-    var k = it.nn || nn(it.n);
-    if (seen[k]) return;
-    seen[k] = 1;
-    PL.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
-  });
-  PL = sortRows(PL, B.prs, (p) => p.n);
-  var lim = B.prAll ? PL.length : 30;
-  h += card(
-    '상품',
-    PL.length + '개 · 판매 수량 · 오른쪽은 판매가(정가 × 수량)' + (inv.length ? ' · 안 팔린 상품 포함' : ''),
-    '<div class="brows">' +
-      PL.slice(0, lim)
-        .map(
-          (p, i) =>
-            '<div class="brow' +
-            (p.zero ? ' off' : '') +
-            '"><span class="rk">' +
-            (i + 1) +
-            '</span><span class="nm">' +
-            esc(p.n) +
-            '</span><span class="muted small w">' +
-            esc(BM[nn(p.n)] || p.c) +
-            '</span><b>' +
-            num(p.q) +
-            '개</b><span class="dl">' +
-            wonS(p.s) +
-            '원</span></div>',
-        )
-        .join('') +
-      '</div>' +
-      (PL.length > 30
-        ? '<button class="btn sm ghost bmore" data-act="bprall">' +
-          (B.prAll ? '30개만 보기' : '전체 ' + PL.length + '개 보기') +
-          '</button>'
-        : ''),
-    sortSel('b-prs2', B.prs),
   );
   return h;
 }
@@ -2056,7 +2021,17 @@ function brandHTML(P) {
     Q = D.Q,
     cmpOk = D.cmpOk,
     byQ = D.byQ;
+  /* 상품 찾기 (원제님 2026-12-16: 예전 상품·카테고리에서 옮김) — 결과는 브랜드 성과표와 같은 상품 표 */
   var h =
+    card(
+      '상품 찾기',
+      '',
+      '<input class="inp" id="b-psq" type="search" placeholder="브랜드·상품 이름" value="' +
+        esc(B.psq) +
+        '" autocomplete="off" enterkeyhint="search"><div id="b-pres">' +
+        searchRes() +
+        '</div>',
+    ) +
     '<div class="btiles">' +
     tile(
       '판매된 브랜드',
@@ -2102,7 +2077,6 @@ function brandHTML(P) {
       card('많이 오른 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
       card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
   var MP = D.MP,
-    PM = priceMap(),
     TL = D.all,
     cats = {};
   TL.forEach((o) => o.cat && (cats[o.cat] = 1));
@@ -2153,33 +2127,7 @@ function brandHTML(P) {
             '개</b><span class="dl">' +
             (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
             '</span></button>' +
-            (op
-              ? '<div class="bptbl"><table><thead><tr><th>상품명</th><th>가격</th><th>판매량</th><th>총판매액</th><th>재고</th></tr></thead><tbody>' +
-                all
-                  .slice(0, 50)
-                  .map(function (p) {
-                    var u = p.q > 0 && p.s > 0 ? p.s / p.q : PM[nn(p.n)];
-                    return (
-                      '<tr' +
-                      (p.q ? '' : ' class="off"') +
-                      '><td>' +
-                      esc(p.n) +
-                      '</td><td>' +
-                      (u ? won(u) + '원' : '—') +
-                      '</td><td>' +
-                      (p.q ? '<b>' + num(p.q) + '개</b>' : '판매 없음') +
-                      '</td><td>' +
-                      (p.s ? won(p.s) + '원' : '—') +
-                      '</td><td>' +
-                      stockCell(p.n) +
-                      '</td></tr>'
-                    );
-                  })
-                  .join('') +
-                '</tbody></table>' +
-                (all.length > 50 ? '<p class="muted small">외 ' + (all.length - 50) + '개</p>' : '') +
-                '</div>'
-              : '')
+            (op ? ptblHTML(all, 50) : '')
           );
         })
         .join('') +
@@ -2339,7 +2287,6 @@ function boardActs(a, b, id, v) {
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
   if (a === 'bbrall') return ((B.brAll = !B.brAll), render(), true);
-  if (a === 'bprall') return ((B.prAll = !B.prAll), render(), true);
   if (a === 'bsd') {
     var td = TODAY();
     B.sd = v === '0' ? null : addD(B.sd || td, +v);
@@ -2441,7 +2388,7 @@ document.addEventListener('change', function (ev) {
   }
   if (t.id === 'b-brc') B.brc = t.value;
   else if (t.id === 'b-brs') B.brs = t.value;
-  else if (t.id === 'b-prs' || t.id === 'b-prs2') B.prs = t.value;
+  else if (t.id === 'b-prs') B.prs = t.value;
   else return;
   render();
 });
