@@ -150,6 +150,8 @@ button {
   grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr);
   height: 100%;
   height: calc(100dvh / var(--z, 1));
+  /* 휴대폰 키보드가 올라오면 보이는 칸 높이로 (vv.js) */
+  height: calc(var(--vvh, 100dvh) / var(--z, 1));
 }
 .shell.thr {
   grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr) var(--tw, 380px);
@@ -620,6 +622,9 @@ button {
 }
 .plist button:hover {
   background: var(--soft);
+}
+.plist button[hidden] {
+  display: none;
 }
 .plist button[disabled] {
   opacity: 0.5;

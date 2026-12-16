@@ -223,6 +223,10 @@ function staffMove(e, on) {
       return { ch: ch, crew: crew };
     });
 }
+/* 새 DM 찾기: 고른 사람은 늘 보이고, 나머지는 찾는 말이 들어 있어야 보여요 */
+function ndqHide(key, on, q) {
+  return !!q && !on && key.indexOf(q) < 0;
+}
 function newdmHTML() {
   var L = Object.keys(S.staff)
     .filter(function (e) {
@@ -252,40 +256,44 @@ function newdmHTML() {
     esc(S.ndq || '') +
     '">' +
     '<div class="plist">' +
-    (L.filter(function (e) {
-      /* 찾는 말이 있으면 맞는 사람만 (고른 사람은 그대로 보여요) */
-      if (!q) return true;
-      var uid = userOfEmail(e);
-      if (uid && sel.indexOf(uid) >= 0) return true;
-      return [S.staff[e].name, uid ? nameOf(uid) : '', roleOfEmail(e), e].join(' ').toLowerCase().indexOf(q) >= 0;
+    L.map(function (e) {
+      var uid = userOfEmail(e),
+        on = uid && sel.indexOf(uid) >= 0,
+        key = [S.staff[e].name, uid ? nameOf(uid) : '', roleOfEmail(e), e].join(' ').toLowerCase();
+      return (
+        '<button data-act="dmpick" data-q="' +
+        esc(key) +
+        '"' +
+        (ndqHide(key, on, q) ? ' hidden' : '') +
+        ' data-v="' +
+        esc(uid) +
+        '" aria-pressed="' +
+        !!on +
+        '"' +
+        (uid && (on || !full || uid === S.u.uid) ? '' : ' disabled') +
+        '><span class="ck" aria-hidden="true">' +
+        (on ? '✓' : '') +
+        '</span>' +
+        (uid
+          ? av(uid)
+          : '<span class="av" style="background:#999">' + esc(String(S.staff[e].name || '?').slice(0, 1)) + '</span>') +
+        '<span><b>' +
+        esc(S.staff[e].name || e) +
+        (uid === S.u.uid ? ' (나 · 메모용)' : '') +
+        '</b><br><span class="small muted">' +
+        (uid ? esc(roleOfEmail(e)) : '아직 앱에 로그인하지 않았어요') +
+        '</span></span></button>'
+      );
+    }).join('') +
+    '<p class="small muted" id="ndq0"' +
+    (L.some((e) => {
+      var u = userOfEmail(e),
+        k = [S.staff[e].name, u ? nameOf(u) : '', roleOfEmail(e), e].join(' ').toLowerCase();
+      return !ndqHide(k, u && sel.indexOf(u) >= 0, q);
     })
-      .map(function (e) {
-        var uid = userOfEmail(e),
-          on = uid && sel.indexOf(uid) >= 0;
-        return (
-          '<button data-act="dmpick" data-v="' +
-          esc(uid) +
-          '" aria-pressed="' +
-          !!on +
-          '"' +
-          (uid && (on || !full || uid === S.u.uid) ? '' : ' disabled') +
-          '><span class="ck" aria-hidden="true">' +
-          (on ? '✓' : '') +
-          '</span>' +
-          (uid
-            ? av(uid)
-            : '<span class="av" style="background:#999">' +
-              esc(String(S.staff[e].name || '?').slice(0, 1)) +
-              '</span>') +
-          '<span><b>' +
-          esc(S.staff[e].name || e) +
-          (uid === S.u.uid ? ' (나 · 메모용)' : '') +
-          '</b><br><span class="small muted">' +
-          (uid ? esc(roleOfEmail(e)) : '아직 앱에 로그인하지 않았어요') +
-          '</span></span></button>'
-        );
-      })
-      .join('') || '<p class="small muted">찾는 직원이 없어요.</p>') +
+      ? ' hidden'
+      : '') +
+    '>찾는 직원이 없어요.</p>' +
     '</div></div></div>'
   );
 }
@@ -717,14 +725,20 @@ document.addEventListener('compositionend', function (ev) {
   if (ev.target.id === 'sq2') render();
 });
 /* 새 DM 직원 찾기 (원제님 2026-12-15) · 직원 찾기와 같은 방식 */
+/* 휴대폰 한글은 글자를 다 맞출 때까지 '조합 중'이라 다시 그리기를 기다리면 Enter 전엔 안 걸렀어요 (원제님 2026-12-16)
+   → 다시 그리지 않고 목록 줄만 숨기고 보여요 · 조합 중에도 글자마다 */
 document.addEventListener('input', function (ev) {
   if (ev.target.id !== 'ndq') return;
   S.ndq = ev.target.value;
-  if (ev.isComposing) return;
-  render();
-});
-document.addEventListener('compositionend', function (ev) {
-  if (ev.target.id === 'ndq') render();
+  var q = S.ndq.trim().toLowerCase(),
+    any = false;
+  document.querySelectorAll('.plist [data-act="dmpick"]').forEach(function (b) {
+    var hide = ndqHide(b.getAttribute('data-q') || '', b.getAttribute('aria-pressed') === 'true', q);
+    b.hidden = hide;
+    if (!hide) any = true;
+  });
+  var none = document.getElementById('ndq0');
+  if (none) none.hidden = any;
 });
 /* 이름: 칸에서 나오면(또는 Enter) 저장 (원제님 2026-12-15 · 관리자만, 비우면 안 바꿈) */
 document.addEventListener('change', function (ev) {
