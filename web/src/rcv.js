@@ -28,7 +28,10 @@ var TASKS = [
   ['pop', 'POP'],
 ];
 var ISTYPES = ['수량', '불량/파손', '오배송', '옵션·색상 다름', '유통기한', '발주에 없는 상품', '샘플 누락', '기타'];
-var LTYPES = ['업체 반송', '불량/파손', '폐기', '내부 사용', '점포 이동', '분실·도난'];
+/* 로스 유형 · 처리 유형 (원제님 2026-12-16: 예전 유형 6개 → 3개, 업체 반송·폐기는 '처리 유형'으로 따로)
+   예전 기록의 유형 글자는 그대로 보여요 · 예전 '업체 반송'·'폐기' 기록을 열면 처리 유형으로 옮겨 보여 줘요 */
+var LTYPES = ['불량/파손', '유통기한 만료', '분실/도난'];
+var LHOW = ['업체 반송', '폐기'];
 var MAXPH = 3;
 
 function day(t) {
@@ -774,7 +777,7 @@ function lossHTML() {
         '<div class="ocard"><button class="opo rin" data-act="rlsopen" data-v="' +
         r.id +
         '"><span class="ohd"><b class="pill">' +
-        esc(r.type || '') +
+        esc([r.type, r.how].filter(Boolean).join(' · ')) +
         '</b><b class="pill ' +
         (r.ded ? 'ok' : 'warn') +
         '">' +
@@ -934,7 +937,18 @@ function formHTML() {
       '/' +
       MAXPH +
       phHTML(f) +
-      '</div>';
+      '</div><div class="fld">처리 유형<div class="ochs">' +
+      LHOW.map(
+        (t) =>
+          '<button class="chip" data-act="rfhow" data-v="' +
+          t +
+          '" aria-pressed="' +
+          (f.how === t) +
+          '">' +
+          t +
+          '</button>',
+      ).join('') +
+      '</div></div>';
   }
   h += '<div class="row">';
   /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
@@ -1416,6 +1430,10 @@ function rcvActs(a, b, id, v) {
     if (y0) {
       R.f = JSON.parse(JSON.stringify(y0));
       R.f.k = 'ls';
+      if (!R.f.how && LHOW.indexOf(R.f.type) >= 0) {
+        R.f.how = R.f.type;
+        R.f.type = '';
+      }
       render();
     }
     return true;
@@ -1435,6 +1453,12 @@ function rcvActs(a, b, id, v) {
       k = T.indexOf(v);
     if (k >= 0) T.splice(k, 1);
     else T.push(v);
+    render();
+    return true;
+  }
+  if (a === 'rfhow') {
+    keepF();
+    R.f.how = R.f.how === v ? '' : v; /* 한 번 더 누르면 빼요 */
     render();
     return true;
   }
@@ -1574,6 +1598,7 @@ function saveForm(btn) {
   if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 적어 주세요');
   var o2 = {
     type: f.type,
+    how: LHOW.indexOf(f.how) >= 0 ? f.how : '',
     pid: f.id0 || f.pid || '',
     n: f.n,
     b: f.b || '',
