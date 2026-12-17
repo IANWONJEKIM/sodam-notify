@@ -1048,9 +1048,8 @@ export const onLossNew = onDocumentCreated(dataPath('loss') + '/{id}', async (ev
     kvCard('📉 로스 등록', [
       ['상품', x.n],
       ['수량', x.q ? x.q + '개' : ''],
-      ['유형', x.type],
-      ['처리 유형', x.how],
-      ['내용', x.why],
+      ['사유', x.type],
+      ['상세 사유', x.why],
       ['기록한 사람', x.by ? await nameOf(x.by) : ''],
     ]),
   );

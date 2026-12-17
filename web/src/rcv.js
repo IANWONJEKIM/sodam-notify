@@ -42,7 +42,7 @@ function tasksOf(p) {
   return isEats(p) ? ETASKS : TASKS;
 }
 var ISTYPES = ['수량', '불량/파손', '오배송', '옵션·색상 다름', '유통기한', '발주에 없는 상품', '샘플 누락', '기타'];
-/* 로스 유형 · 처리 유형 (원제님 2026-12-16: 예전 유형 6개 → 3개, 업체 반송·폐기는 '처리 유형'으로 따로)
+/* 로스 사유(화면 이름, 데이터는 type · 원제님 2026-12-17: 예전 '유형') · 원제님 2026-12-16: 예전 6개 → 3개, 업체 반송·폐기는 처리 단계로
    예전 기록의 유형 글자는 그대로 보여요 · 예전 '업체 반송'·'폐기' 기록을 열면 처리 유형으로 옮겨 보여 줘요 */
 var LTYPES = ['불량/파손', '유통기한 만료', '분실/도난'];
 var LHOW = ['폐기', '반송'];
@@ -986,7 +986,13 @@ function formHTML() {
     h +=
       '<h3>' +
       (f.id ? '로스 기록' : '로스 기록하기') +
-      '</h3><div class="fld">유형<div class="ochs">' +
+      '</h3>' +
+      prodPick(f) +
+      '<div class="ogrid"><label class="fld">수량<input class="inp" type="number" min="1" inputmode="numeric" id="rf-q" value="' +
+      esc(f.q || '') +
+      '"></label><label class="fld">날짜<input class="inp" type="date" id="rf-date" value="' +
+      esc(f.date || today()) +
+      '"></label></div><div class="fld">사유<div class="ochs">' +
       LTYPES.map(
         (t) =>
           '<button class="chip" data-act="rftype1" data-v="' +
@@ -997,13 +1003,7 @@ function formHTML() {
           t +
           '</button>',
       ).join('') +
-      '</div></div>' +
-      prodPick(f) +
-      '<div class="ogrid"><label class="fld">수량<input class="inp" type="number" min="1" inputmode="numeric" id="rf-q" value="' +
-      esc(f.q || '') +
-      '"></label><label class="fld">날짜<input class="inp" type="date" id="rf-date" value="' +
-      esc(f.date || today()) +
-      '"></label></div><label class="fld">사유<input class="inp" id="rf-why" maxlength="120" value="' +
+      '</div></div><label class="fld">상세 사유<input class="inp" id="rf-why" maxlength="120" value="' +
       esc(f.why || '') +
       '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><div class="fld">사진 · ' +
       (f.ph || []).length +
@@ -1662,7 +1662,7 @@ function saveForm(btn) {
     );
     return;
   }
-  if (!f.type) return toast('로스 유형을 골라 주세요');
+  if (!f.type) return toast('사유를 골라 주세요');
   if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 적어 주세요');
   var o2 = {
     type: f.type,
