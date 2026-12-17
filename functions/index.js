@@ -25,17 +25,14 @@ import {
   syncDue,
   dataPath,
   buildInv,
-  readTable,
   readPlugin,
   PLUG_STALE,
   nameLink,
 } from './sheets.js';
-import { normStock, hashOf } from './sheetparse.js';
+import { hashOf } from './sheetparse.js';
 import {
   cleanPush,
   keyHash,
-  compareInv,
-  makerCmp,
   pairKeyOk,
   pairNext,
   fpOf,
@@ -52,11 +49,11 @@ import { rosterHtml } from './rosterpage.js';
 import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
-export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail, settleSrc } from './settle.js';
+export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail } from './settle.js';
 import { oreqTitle, oreqChange, poChange, kvCard, oreqBrands, mdS } from './bizrules.js';
 import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';
-import { tossDue, backfill, onOrderEvent, tossInfo, recompute, pvDue, oldListDue } from './toss.js';
+import { tossDue, backfill, onOrderEvent, tossInfo, pvDue, oldListDue } from './toss.js';
 import { dayoutDue, dayoutAct } from './dayout.js';
 import { ckDueKey, cycId, wkOf as pWkOf } from './peoplerules.js';
 import { healthStep, JOB_NAMES } from './healthrules.js';
@@ -678,7 +675,7 @@ export const connSync = onCall({ timeoutSeconds: 300 }, async (req) => {
    키 원문은 secrets/{key} 에만 둬요 (보안 규칙에 길이 없어서 앱에서는 아무도 못 읽어요 · 서버만)
    conn/{key}.api = {last4, extra, at, by, test{ok,msg,at}} 는 관리자 화면 표시용 (키 원문 없음)
    가져오기는 API 마다 붙여요 (지금: 기상청 시험 호출만) · 붙기 전까지는 시트에서 가져오던 대로 */
-const API_KEYS = ['sales', 'stock', 'pdb', 'weather', 'visit'];
+const API_KEYS = ['weather', 'visit'];
 function ymd(d) {
   const p = (n) => String(n).padStart(2, '0');
   return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate());
@@ -776,8 +773,9 @@ export const stockNow = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async 
     return true;
   });
   if (!go) return { fresh: false };
-  const r = await syncOne('stock');
-  return { fresh: true, ok: !r || r.ok !== false, err: (r && r.err) || '' };
+  /* 재고는 포스 플러그인이 바뀔 때마다 보내요 (2026-12-17 시트 끊음) → 받은 것으로 다시 만들기만 */
+  await buildInv();
+  return { fresh: true, ok: true, err: '' };
 });
 export const syncSheets = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'Asia/Seoul', retryCount: 0, timeoutSeconds: 240, memory: '512MiB' },
@@ -1386,7 +1384,7 @@ export const tossInfoGet = onCall(async (req) => {
   await adminOnly(req);
   return tossInfo(Date.now());
 });
-/* 관리자: 처음 가져오기(이어서) · 상회 BOARD 를 API 로 / 시트로 */
+/* 관리자: 처음 가져오기(이어서) */
 export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: TOSS_API }, async (req) => {
   await adminOnly(req);
   const d = req.data || {},
@@ -1406,30 +1404,6 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
       await db.doc(dataPath('pos/' + store)).set({ err, errAt: Date.now() }, { merge: true });
       throw new HttpsError('unavailable', err);
     }
-  }
-  if (act === 'src') {
-    const src = d.src === 'api' ? 'api' : 'sheet';
-    if (src === 'api') {
-      const m = (await db.doc(dataPath('pos/sang')).get()).data() || {};
-      if (!m.bf || !m.bf.done) throw new HttpsError('failed-precondition', '상회 처음 가져오기를 먼저 끝내 주세요');
-    }
-    await db.doc(dataPath('pos/cfg')).set({ src, at: Date.now(), by: req.auth.uid }, { merge: true });
-    if (src === 'api') {
-      /* API 로 계산한 날을 모두 sales/{날짜} 로 (예전 대시보드에서 옮긴 날은 그대로) */
-      const s = await db.collection(dataPath('pos/sang/days')).get();
-      await recompute(
-        'sang',
-        s.docs.map((x) => x.id),
-      );
-      return { src, days: s.size };
-    }
-    /* 시트로 되돌리기: 시트 값을 sales/ 에 다시 다 씀 */
-    await db
-      .doc(dataPath('tables/sales'))
-      .update({ h: FieldValue.delete() })
-      .catch(() => {});
-    const r = await syncOne('sales');
-    return { src, sync: r };
   }
   throw new HttpsError('invalid-argument', '알 수 없는 동작이에요');
 });
@@ -1527,8 +1501,7 @@ export const stockPush = onRequest(
       { merge: true },
     );
     await b.commit();
-    const cfg = (await db.doc(dataPath('pos/cfg')).get()).data() || {};
-    if (cfg.stock === 'plugin' && (old.h !== h || !old.at || now - old.at > PLUG_STALE))
+    if (old.h !== h || !old.at || now - old.at > PLUG_STALE)
       await buildInv().catch((e) => logger.error('포스 재고 → inv 실패', { e: String(e) }));
     return res.json({ ok: true, n: items.length, changed: old.h !== h });
   },
@@ -1561,49 +1534,18 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     return { ok: true, n: keep.length };
   }
   if (act === 'reset') {
-    /* 처음부터 다시: 승인된 기기·연결 요청·포스 소식을 모두 지우고 STOCK 재고는 시트로 */
-    const c0 = (await cfgRef.get()).data() || {};
+    /* 처음부터 다시: 승인된 기기·연결 요청·포스 소식을 모두 지움 (STOCK 재고는 마지막으로 받은 그대로) */
     await Promise.all([
       db.doc(dataPath('secrets/stockpush')).delete(),
       db.doc(dataPath('secrets/stockpair')).delete(),
       db.doc(dataPath('pstock/diag')).delete(),
     ]);
-    await cfgRef.set({ stockKey: FieldValue.delete(), stock: 'sheet' }, { merge: true });
-    if (c0.stock === 'plugin') await buildInv();
+    await cfgRef.set({ stockKey: FieldValue.delete() }, { merge: true });
     return { ok: true };
-  }
-  if (act === 'src') {
-    const src = d.src === 'plugin' ? 'plugin' : 'sheet';
-    if (src === 'plugin') {
-      const m = (await db.doc(dataPath('pstock/meta')).get()).data();
-      if (!m || !m.chunks || Date.now() - (m.at || 0) > PLUG_STALE)
-        throw new HttpsError('failed-precondition', '플러그인에서 30분 안에 받은 재고가 없어요');
-    }
-    await cfgRef.set({ stock: src, stockAt: Date.now() }, { merge: true });
-    await buildInv();
-    return { src };
   }
   const cfg = (await cfgRef.get()).data() || {};
   const pl = await readPlugin();
-  const sheet = await readTable('stock');
-  let cmp = null;
-  if (pl && sheet) {
-    try {
-      cmp = compareInv(normStock(sheet, null, null).rows, normStock(pl.table, null, null).rows);
-    } catch (e) {
-      cmp = { err: String((e && e.message) || e) };
-    }
-  }
   const inv = (await db.doc(dataPath('inv/meta')).get()).data() || {};
-  /* 포스 제조사 vs 상품 DB (1.0.9부터 · 원제님 2026-12-17) */
-  let mk = null;
-  if (pl) {
-    try {
-      mk = makerCmp(pl.items, await readTable('pdb'));
-    } catch (e) {
-      mk = { err: String((e && e.message) || e) };
-    }
-  }
   return {
     src: cfg.stock || 'sheet',
     key: cfg.stockKey || null,
@@ -1621,7 +1563,6 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     diag: (await db.doc(dataPath('pstock/diag')).get()).data() || null,
     invSrc: inv.src || 'sheet',
     invUpd: inv.upd || '',
-    cmp,
-    mk,
+    mk: pl ? { tot: pl.items.length, has: pl.items.filter((x) => x.r).length } : null,
   };
 });

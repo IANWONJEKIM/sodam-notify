@@ -10,12 +10,10 @@ import { plugHTML, plugActs } from './stockplug.js';
 import { dayoutHTML, dayoutActs } from './dayout.js';
 import { pnameHTML, pnameActs } from './pname.js';
 
-var ORDER = ['sales', 'stock', 'pdb', 'seller', 'weather', 'visit'];
+/* 2026-12-17 원제님: 상품 DB·실시간 재고·실시간 매출 시트는 끊음 (상품·재고·제조사 = 포스 플러그인, 매출 = 토스 API) */
+var ORDER = ['seller', 'weather', 'visit'];
 /* API 로 바꿀 수 있는 데이터 (셀러관리 보드는 매장이 직접 쓰는 시트라 API 없음) · 원제님 2026-12-03 */
 var API = {
-  sales: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
-  stock: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
-  pdb: { prov: '토스플레이스 (토스 포스)', ex: ['store', '매장 ID'] },
   weather: { prov: '기상청 · 공공데이터포털 서비스키', ex: ['stn', '관측소 번호 (서울 108)'], def: '108', live: 1 },
   visit: { prov: '방문자 집계 업체', ex: ['store', '매장 ID'] },
 };
@@ -123,7 +121,7 @@ function connHTML() {
     src = info.sources || {},
     em = info.email;
   var h =
-    '<div class="card conncard" id="connadm"><h3>데이터 연동 <span class="small muted">구글 시트 · 5분마다 자동</span></h3>' +
+    '<div class="card conncard" id="connadm"><h3>데이터 연동 <span class="small muted">구글 시트 · 30분마다 자동</span></h3>' +
     '<ol class="connhow small"><li>구글 클라우드에서 <b>Google Sheets API</b>가 켜져 있어야 해요 (처음 한 번)</li><li>아래 이메일에 시트를 <b>보기 권한</b>으로 공유해요</li><li>시트 링크를 붙여 넣고 <b>연결</b>을 눌러요</li></ol>' +
     '<div class="connem">' +
     (em
@@ -152,7 +150,7 @@ function connHTML() {
           (c.err
             ? '<span class="bad">⚠ ' + esc(c.err) + '</span>'
             : c.at
-              ? '<span class="ok">✓ ' + esc(when(c.at)) + ' · ' + (c.n || 0) + (k === 'sales' ? '일' : '줄') + '</span>'
+              ? '<span class="ok">✓ ' + esc(when(c.at)) + ' · ' + (c.n || 0) + '줄' + '</span>'
               : '<span class="muted">처음 가져오는 중…</span>') +
           ' · <span class="muted">' +
           esc(c.title || '') +
@@ -210,7 +208,7 @@ function connHTML() {
     fold(
       'sheet',
       h +
-        '<p class="small muted" style="margin:0">시트에는 쓰지 않아요(보기 권한만 받아요). 매출은 5분, 나머지는 30분마다 새로 가져와요.</p></div>',
+        '<p class="small muted" style="margin:0">시트에는 쓰지 않아요(보기 권한만 받아요). 30분마다 새로 가져와요. 매출은 토스플레이스 API, 상품·재고·브랜드는 포스 플러그인에서 받아요.</p></div>',
     ) +
     fold('toss', tossHTML()) +
     fold('plug', plugHTML()) +
@@ -366,7 +364,7 @@ function connActs(a, b, id, v) {
               (d.title || '') +
               (d.guessed ? " ('" + d.tab + "' 탭으로 맞췄어요. 아니면 알려 주세요)" : ''),
           );
-        else toast('가져왔어요 · ' + ((s && s.n) || 0) + (v === 'sales' ? '일' : '줄'));
+        else toast('가져왔어요 · ' + ((s && s.n) || 0) + '줄');
         render();
       },
       function (e) {

@@ -6,6 +6,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath, SOURCES } from './sheets.js';
+import { SHEETS } from './settlerules.js';
 import { sheetIdOf } from './sheetparse.js';
 import { DAYOUT_TAB, DAYOUT_HEAD, writeOk, dayoutRows, patchRows, findForm, formWrites } from './dayoutrules.js';
 
@@ -32,9 +33,9 @@ function niceErr(e) {
     return '서버 인증이 없어요(에뮬레이터에서는 시트에 쓸 수 없어요).';
   return '시트에 쓰지 못했어요: ' + msg.slice(0, 160);
 }
-/* 데이터 연동에서 읽어 오는 시트(원본) id 들 → 여기엔 쓰지 않아요 */
+/* 데이터 연동에서 읽어 오는 시트(원본) id 들 → 여기엔 쓰지 않아요 (끊은 상품 DB·셀러관리·실시간 매출 시트도 늘 막음) */
 async function srcIds() {
-  const ids = [];
+  const ids = Object.keys(SHEETS);
   await Promise.all(
     Object.keys(SOURCES).map(async (k) => {
       const c = (await dref('conn/' + k).get()).data();

@@ -1,5 +1,5 @@
 /* 관리 → 데이터 연동 → 🟦 포스 플러그인 재고 (소담상회) · 관리자만 (원제님 2026-12-05)
-   포스 연결 요청 승인·거절·끊기 · 받은 상태 · 시트와 비교 · STOCK 재고 출처 [시트 | 포스 플러그인] */
+   포스 연결 요청 승인·거절·끊기 · 받은 상태 · 제조사 있는 상품 수 (2026-12-17 재고 시트 끊음 → OPS 재고는 늘 포스) */
 import { fns } from './firebase.js';
 import { esc, toast, hm, dayLabel } from './util.js';
 import { S } from './state.js';
@@ -74,7 +74,6 @@ export function plugHTML() {
   var p = S.plug || {},
     pl = p.plug,
     k = p.key,
-    on = p.src === 'plugin',
     fresh = !!(pl && Date.now() - pl.at < 30 * 60000);
   var h =
     '<div class="card conncard" id="plugadm"><h3>포스 플러그인 재고 <span class="small muted">소담상회 · 포스에서 바로</span>' +
@@ -145,109 +144,19 @@ export function plugHTML() {
     (S.plugCut ? '정말 처음부터 (연결·요청 모두 지움)' : '처음부터 다시') +
     '</button></div>';
   h += '</div>';
-  /* 포스 제조사 (1.0.9부터, 원제님 2026-12-17) — 상품 DB 시트를 앱에서 빼기 전 확인 */
+  /* 포스 제조사 (1.0.9부터, 원제님 2026-12-17) — OPS·VMD·BOARD 브랜드 = 포스 제조사 (상품 DB 시트 끊음) */
   var mk = p.mk;
-  if (mk) {
+  if (mk)
     h +=
-      '<div class="connrow"><div class="connhd"><b>포스 제조사</b><span class="small muted">상품 ID 로 상품 DB 제조사와 맞춰 봐요</span></div>';
-    if (mk.err) h += '<div class="small bad">⚠ ' + esc(mk.err) + '</div>';
-    else if (!mk.has)
-      h +=
-        '<div class="small muted">아직 포스에서 받은 제조사가 없어요 (플러그인 1.0.9부터 보내요) · 상품 ' +
-        n(mk.tot) +
-        '개</div>';
-    else {
-      h +=
-        '<div class="small">제조사 있음 <b>' +
-        n(mk.has) +
-        '</b> / ' +
-        n(mk.tot) +
-        '개 · <span class="ok">상품 DB와 같음 ' +
-        n(mk.same) +
-        '</span> · <span class="' +
-        (mk.diff ? 'bad' : 'muted') +
-        '">다름 ' +
-        n(mk.diff) +
-        '</span> · <span class="muted">포스에만 ' +
-        n(mk.posOnly) +
-        ' · 상품 DB에만 ' +
-        n(mk.dbOnly) +
-        ' · 둘 다 없음 ' +
-        n(mk.none) +
-        '</span></div>';
-      if (mk.ex && mk.ex.length)
-        h +=
-          '<div class="plugex">' +
-          mk.ex
-            .map(function (x) {
-              return (
-                '<div class="small"><span class="nm">' +
-                esc(x.n) +
-                '</span> <span class="muted">포스 ' +
-                esc(x.pos) +
-                ' · 상품 DB ' +
-                esc(x.db) +
-                '</span></div>'
-              );
-            })
-            .join('') +
-          '</div>';
-    }
-    h += '</div>';
-  }
-  /* 비교 */
-  var c = p.cmp;
-  h +=
-    '<div class="connrow"><div class="connhd"><b>시트와 비교</b><span class="small muted">상품 ID 로 맞춰 재고 수량</span></div>';
-  if (!c) h += '<div class="small muted">포스에서 재고를 받으면 보여요</div>';
-  else if (c.err) h += '<div class="small bad">⚠ ' + esc(c.err) + '</div>';
-  else {
-    h +=
-      '<div class="small"><span class="ok">같음 ' +
-      n(c.same) +
-      '</span> · <span class="' +
-      (c.diff ? 'bad' : 'muted') +
-      '">다름 ' +
-      n(c.diff) +
-      '</span> · <span class="muted">시트에만 ' +
-      n(c.onlySheet) +
-      ' · 포스에만 ' +
-      n(c.onlyPlug) +
-      '</span></div>';
-    if (c.ex && c.ex.length)
-      h +=
-        '<div class="plugex">' +
-        c.ex
-          .map(function (x) {
-            return (
-              '<div class="small"><span class="nm">' +
-              esc(x.n) +
-              '</span> <span class="muted">시트 ' +
-              n(x.s) +
-              ' → 포스 ' +
-              n(x.p) +
-              '</span></div>'
-            );
-          })
-          .join('') +
-        '</div>';
-  }
-  h += '</div>';
-  /* 재고 출처 */
-  h +=
-    '<div class="connrow"><div class="connhd"><b>OPS 재고</b><span class="small muted">' +
-    (on
-      ? p.invSrc === 'plugin'
-        ? '포스 플러그인으로 보여 줘요'
-        : '포스 소식이 없어 잠시 시트로 보여 줘요'
-      : '지금은 시트로 보여 줘요') +
-    '</span></div><div class="chips"><button class="chip" data-act="plugsrc" data-v="sheet" aria-pressed="' +
-    !on +
-    '">구글 시트</button><button class="chip" data-act="plugsrc" data-v="plugin" aria-pressed="' +
-    on +
-    '"' +
-    (!on && !fresh ? ' disabled title="포스에서 30분 안에 받은 재고가 있어야 해요"' : '') +
-    '>포스 플러그인</button></div></div>';
+      '<div class="connrow"><div class="connhd"><b>브랜드 (포스 제조사)</b></div><div class="small' +
+      (mk.has < mk.tot ? ' bad' : '') +
+      '">제조사 있는 상품 ' +
+      n(mk.has) +
+      ' / ' +
+      n(mk.tot) +
+      '개' +
+      (mk.has < mk.tot ? ' · 비어 있는 상품은 포스에서 제조사를 넣어 주세요' : '') +
+      '</div></div>';
   return h + '</div>';
 }
 export function plugActs(a, b) {
@@ -272,28 +181,12 @@ export function plugActs(a, b) {
               ? '승인했어요. 1분 안에 재고가 들어와요'
               : act === 'reject'
                 ? '연결 요청을 거절했어요'
-                : '처음부터 다시 시작해요 (OPS 재고는 시트로) · 포스를 껐다 켜면 연결 요청이 와요',
+                : '처음부터 다시 시작해요 · 포스를 껐다 켜면 연결 요청이 와요',
           );
           load();
         },
         function (e) {
           toast(e.message || '하지 못했어요');
-        },
-      );
-    return true;
-  }
-  if (a === 'plugsrc') {
-    var v2 = b.getAttribute('data-v');
-    if (v2 === ((S.plug || {}).src || 'sheet')) return true;
-    fns
-      .httpsCallable('stockPlug', { timeout: 130000 })({ act: 'src', src: v2 })
-      .then(
-        function () {
-          toast(v2 === 'plugin' ? 'OPS 재고를 포스 플러그인으로 바꿨어요' : 'OPS 재고를 시트로 되돌렸어요');
-          load();
-        },
-        function (e) {
-          toast(e.message || '바꾸지 못했어요');
         },
       );
     return true;

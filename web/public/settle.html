@@ -211,13 +211,13 @@ try{var sv=JSON.parse(localStorage.getItem('sodam_settle_ui')||'null');if(sv&&sv
 function saveUi(){try{localStorage.setItem('sodam_settle_ui',JSON.stringify({tab:ui.tab}))}catch(e){}}
 function cfg(){var c=D.cfg||{},o={};for(var k in DEF)o[k]=c[k]!=null&&c[k]!==''?c[k]:DEF[k];return o}
 
-/* ---------- 상품 DB → 업체(제조사) 연결 ---------- */
+/* ---------- 상품 목록 → 업체(제조사) 연결 ---------- */
 var CMAP=null;
 function catMap(){if(CMAP)return CMAP;var ex={},nm={},pr={},pn={},it={},itn={};((D.catalog&&D.catalog.items)||[]).forEach(function(x){if(!x.n)return;if(x.m){ex[x.n]=x.m;nm[norm(x.n)]=x.m}if(x.p){pr[x.n]=x.p;pn[norm(x.n)]=x.p}it[x.n]=x;if(!itn[norm(x.n)])itn[norm(x.n)]=x});CMAP={ex:ex,nm:nm,pr:pr,pn:pn,it:it,itn:itn};return CMAP}
-/* 리포트 상품명 → 상품 DB 상품: 이름이 같으면 그대로, 다르면 직접 연결한 DB 상품(plink)을 써요 */
+/* 리포트 상품명 → 상품 목록 상품: 이름이 같으면 그대로, 다르면 직접 연결한 DB 상품(plink)을 써요 */
 function dbItem(name){var m=catMap(),l=D.plink[name];if(l&&m.it[l])return m.it[l];return m.it[name]||m.itn[norm(name)]||null}
 function priceOf(name){var m=catMap(),x=dbItem(name);if(x&&x.p)return x.p;return m.pr[name]||m.pn[norm(name)]||0}
-/* 판매 분석용: 상품 DB(토스포스 양식)의 제조사만 써요. 카테고리 규칙·업체만 연결·셀러관리 보드 정보는 쓰지 않아요 */
+/* 판매 분석용: 상품 목록(토스포스 양식)의 제조사만 써요. 카테고리 규칙·업체만 연결·셀러관리 보드 정보는 쓰지 않아요 */
 function vendorOf(name){var m=catMap(),x=dbItem(name);if(x&&x.m)return x.m;return m.ex[name]||D.aliases[name]||m.nm[norm(name)]||''}
 function makers(){var o={};((D.catalog&&D.catalog.items)||[]).forEach(function(x){if(x.m)o[x.m]=1});D.vendors.forEach(function(v){if(v.name)o[v.name]=1});Object.keys(D.aliases).forEach(function(k){if(D.aliases[k])o[D.aliases[k]]=1});var cv=catV();Object.keys(cv).forEach(function(k){if(cv[k])o[cv[k]]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'ko')})}
 function vinfo(name){for(var i=0;i<D.vendors.length;i++)if(D.vendors[i].name===name)return D.vendors[i];return {name:name}}
@@ -256,16 +256,16 @@ function netCats(f,t){var m=((D.cfg||{}).netc||{})[f+'_'+t];return Array.isArray
 function hasNet(){return !!(S&&S.rows.length&&S.rows.every(function(r){return r.net!=null}))}
 /* 정산 제외 (사입 상품 등): config/main.excl = {v:[업체명], c:[POS 카테고리]} · 모든 기간에 적용 */
 function exclCfg(){var e=(D.cfg||{}).excl||{};return {v:Array.isArray(e.v)?e.v:[],c:Array.isArray(e.c)?e.c:[]}}
-/* 업체 정하기: 상품 DB에 카테고리가 있으면 DB 카테고리 기준(카테고리 규칙 → 제조사), 없을 때만 판매 당시 POS 카테고리 규칙을 써요 */
+/* 업체 정하기: 상품 목록에 카테고리가 있으면 목록 카테고리 기준(카테고리 규칙 → 제조사), 없을 때만 판매 당시 POS 카테고리 규칙을 써요 */
 function vOf(r,dbx,cvm){if(dbx&&dbx.c){if(cvm[dbx.c])return cvm[dbx.c];var m=vendorOf(r.n);if(m)return m}return cvm[r.cat]||vendorOf(r.n)}
 function rowV(r){return vOf(r,dbItem(r.n),catV())}
-/* 가격으로 상품 나누기: config/main.prule=[{n:판매 상품명, pp:개당 판매가, to:상품 DB 상품명}] · 이름이 같아도 그 가격에 팔린 줄만 바꿔요 (예: 이름이 바뀌기 전 가격으로 팔린 상품) */
+/* 가격으로 상품 나누기: config/main.prule=[{n:판매 상품명, pp:개당 판매가, to:상품 목록 상품명}] · 이름이 같아도 그 가격에 팔린 줄만 바꿔요 (예: 이름이 바뀌기 전 가격으로 팔린 상품) */
 function applyPrule(){var L=((D.cfg||{}).prule)||[];if(!S||!L.length)return;S.rows.forEach(function(r){if(!r.q)return;var u=Math.round(r.g/r.q);for(var i=0;i<L.length;i++){var x=L[i];if(r.n===x.n&&u===n0(x.pp)){r.n=x.to;break}}})}
-/* 가격 변경일: config/main.pchg=[{n:상품 DB 상품명, d:변경일(이날부터 새 가격), old:변경 전 판매가, by, at}]
-   변경일 전 판매분은 변경 전 가격, 변경일부터는 다음 변경의 '변경 전 가격' 또는 지금 상품 DB 가격으로 정산해요 */
+/* 가격 변경일: config/main.pchg=[{n:상품 목록 상품명, d:변경일(이날부터 새 가격), old:변경 전 판매가, by, at}]
+   변경일 전 판매분은 변경 전 가격, 변경일부터는 다음 변경의 '변경 전 가격' 또는 지금 상품 목록 가격으로 정산해요 */
 /* 포스 판매가 정산(원제님 2026-12-17): 이 날부터 팔린 것은 팔린 날의 POS 판매가(상품가격+옵션가격, 할인 전) × 수량으로 정산해요.
-   가격이 중간에 바뀌어도 줄마다 그날 가격이라 가격 변경일이 필요 없어요. POS 가격이 0원인 줄만 상품 DB 판매가로 계산해요.
-   그 전 판매(이미 확정한 9~11월)는 예전처럼 상품 DB 판매가 + 가격 변경일 */
+   가격이 중간에 바뀌어도 줄마다 그날 가격이라 가격 변경일이 필요 없어요. POS 가격이 0원인 줄만 상품 목록 판매가로 계산해요.
+   그 전 판매(이미 확정한 9~11월)는 예전처럼 상품 목록 판매가 + 가격 변경일 */
 var PCUT='2026-12-01';
 function pchAll(){var L=((D.cfg||{}).pchg)||[];return Array.isArray(L)?L:[]}
 function pchOf(n){return pchAll().filter(function(x){return x.n===n&&x.d}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0})}
@@ -321,7 +321,7 @@ function stVi(R,name){return R&&R.snap?(R.snap.vi[name]||vinfo(name)):vinfo(name
 function stIssued(R,v){if(!(R&&R.snap))return TODAY;var n=v&&(v.name||v),x=R.snap.iss&&n&&R.snap.iss[n];return x||R.snap.issued}
 function stPay(R){return R&&R.snap?R.snap.payDate:payDate(R.to)}
 function stNotes(R,v){return noteLines(stCfg(R),v?v.rate:null,v?v.basis:'list')}
-/* 정산서 매입가액의 기준 단가: 판매가 기준은 상품 DB 판매가, 실결제 기준은 개당 평균 실결제 금액 */
+/* 정산서 매입가액의 기준 단가: 판매가 기준은 상품 목록 판매가, 실결제 기준은 개당 평균 실결제 금액 */
 function r2(x){return Math.round(x*100)/100}
 function stUnit(p,list){return list?p.unit:(p.q?p.net/p.q:0)}
 var BASIS={list:'판매가',net:'실결제',mix:'일부 실결제'};
@@ -363,16 +363,16 @@ function render(){
   document.getElementById('main').innerHTML=h;
 }
 function setStat(t,w){var e=document.getElementById('stat');e.textContent=t;e.className='stat'+(w?' warn':'')}
-function catLine(){var ct=D.catalog;return ct?'상품 DB '+(ct.count||0)+'개'+(ct.syncedAt?' · '+dot(dkey(new Date(ct.syncedAt))).slice(5)+' 불러옴':''):'상품 DB 없음'}
+function catLine(){var ct=D.catalog;return ct?'상품 목록 '+(ct.count||0)+'개'+(ct.syncedAt?' · '+dot(dkey(new Date(ct.syncedAt))).slice(5)+' 불러옴':''):'상품 목록 없음'}
 
 function makeHTML(R){
   var c=cfg(),h='';
-  h+='<div class="card"><div class="row"><h2>정산 만들기</h2><span class="sp"></span><span class="small muted">'+esc(catLine())+'</span><button class="btn sm ghost" data-act="sync">상품 DB 다시 불러오기</button></div>';
+  h+='<div class="card"><div class="row"><h2>정산 만들기</h2><span class="sp"></span><span class="small muted">'+esc(catLine())+'</span><button class="btn sm ghost" data-act="sync">상품 목록 다시 불러오기</button></div>';
   h+='<div class="row" style="margin:8px 0"><button class="btn" data-act="rtload">실시간 매출 불러오기</button><span class="small muted" style="flex:1;min-width:180px">'+(S?'지금 쓰는 판매 데이터: <b>'+esc(S.file)+'</b> · '+S.rows.length+'줄 · '+dot(S.min)+' ~ '+dot(S.max):'토스 POS 연동 시트에서 판매 내역을 바로 읽어요. 연동 전 날짜는 아래 리포트로 채울 수 있어요.')+'</span></div>';
   h+='<details class="small" style="margin:0 0 8px"><summary class="muted" style="cursor:pointer">실시간 데이터가 없는 날짜가 있나요? (매출 리포트 엑셀로 채우기)</summary><p class="muted" style="margin:6px 0">토스포스 매출 리포트 엑셀을 먼저 올리고 <b>실시간 매출 불러오기</b>를 누르면, 실시간 데이터가 없는 날짜만 리포트로 채워요.</p><label class="drop" id="drop" for="rep-file"><b>매출 리포트 엑셀 올리기</b><span class="small muted">끌어다 놓거나 눌러서 골라요 · ‘상품 주문 상세내역’ 시트를 읽어요</span></label></details><input type="file" id="rep-file" accept=".xlsx,.xls" class="vh">';
-  if(!S)return h+'</div>'+carryOnlyHTML()+(D.catalog?'':'<div class="notice">상품 DB가 아직 없어요. 위의 <b>상품 DB 다시 불러오기</b>를 눌러 주세요. 상품마다 업체를 찾을 때 써요.</div>');
+  if(!S)return h+'</div>'+carryOnlyHTML()+(D.catalog?'':'<div class="notice">상품 목록이 아직 없어요. 위의 <b>상품 목록 다시 불러오기</b>를 눌러 주세요. 상품마다 업체를 찾을 때 써요.</div>');
   h+='<div class="g2"><label class="fld">정산 시작일<input class="inp" type="date" id="p-from" value="'+ui.from+'" min="'+S.min+'" max="'+S.max+'"></label><label class="fld">정산 종료일<input class="inp" type="date" id="p-to" value="'+ui.to+'" min="'+S.min+'" max="'+S.max+'"></label></div>';
-  h+='<p class="small muted" style="margin:0">판매 데이터를 다시 불러와도 <b>정산 기간은 그대로</b> 유지돼요. 바꾸려면 위 날짜를 직접 고쳐 주세요. <b>12월부터</b> 팔린 상품은 <b>팔린 날의 POS 판매가(할인 전) × 판매 수량</b>으로 정산해요. 가격이 중간에 바뀌어도 그날 가격으로 들어가요(그 전 판매는 상품 DB 판매가). 할인·결제 금액은 보지 않아요(할인은 매장 부담). 설정 탭에서 <b>이번 기간만 실결제</b>로 고른 업체만 예외예요. 취소된 주문은 수량에서 자동으로 빠져요.</p></div>';
+  h+='<p class="small muted" style="margin:0">판매 데이터를 다시 불러와도 <b>정산 기간은 그대로</b> 유지돼요. 바꾸려면 위 날짜를 직접 고쳐 주세요. <b>12월부터</b> 팔린 상품은 <b>팔린 날의 POS 판매가(할인 전) × 판매 수량</b>으로 정산해요. 가격이 중간에 바뀌어도 그날 가격으로 들어가요(그 전 판매는 상품 목록 판매가). 할인·결제 금액은 보지 않아요(할인은 매장 부담). 설정 탭에서 <b>이번 기간만 실결제</b>로 고른 업체만 예외예요. 취소된 주문은 수량에서 자동으로 빠져요.</p></div>';
   h+='<div class="tiles"><div><span>판매 수량</span><b>'+won(R.tot.q)+'개</b></div><div><span>매출 (판매가 × 수량)</span><b>'+won(R.tot.amt)+'</b></div><div><span>수수료</span><b>'+won(R.tot.fee)+'</b></div><div class="hl"><span>'+esc(monthLabel(R.from,R.to))+' 정산 지급액 · '+R.vendors.length+'곳</span><b>'+won(R.tot.pay)+'원</b></div></div>';
   h+=gapHTML();
   if(cap.isOwner)h+=reconHTML(R);
@@ -410,19 +410,19 @@ function reconHTML(R){var umAmt=R.unmatched.reduce(function(a,u){return a+u.amt}
   h+='<tr><td>POS 상품가격 합계 · 이 기간 ('+dot(R.from)+' ~ '+dot(R.to)+')</td><td class="n">'+won(R.pos)+'</td></tr>';
   if(R.exG)h+='<tr><td>사입 상품 (설정 탭) · '+won(R.exQ)+'개</td><td class="n">-'+won(R.exG)+'</td></tr>';
   h+='<tr><td>① 업체를 못 찾은 상품 · 아직 어느 업체에도 안 들어감</td><td class="n">'+(umPos?'-'+won(umPos):'0')+'</td></tr>';
-  h+='<tr><td>② '+(R.live?'POS 가격이 0원이라 상품 DB 판매가로 계산한 상품':'상품 DB 판매가와 POS 판매가가 다른 상품')+' '+R.pdiff.length+'개</td><td class="n">'+(pd>0?'+':'')+won(pd)+'</td></tr>';
-  h+='<tr class="tot"><td>정산 매출 ('+(R.live?'POS 판매가 × 수량':'상품 DB 판매가 × 수량')+')</td><td class="n">'+won(R.tot.amt)+'</td></tr></tbody></table></div>';
+  h+='<tr><td>② '+(R.live?'POS 가격이 0원이라 상품 목록 판매가로 계산한 상품':'상품 목록 판매가와 POS 판매가가 다른 상품')+' '+R.pdiff.length+'개</td><td class="n">'+(pd>0?'+':'')+won(pd)+'</td></tr>';
+  h+='<tr class="tot"><td>정산 매출 ('+(R.live?'POS 판매가 × 수량':'상품 목록 판매가 × 수량')+')</td><td class="n">'+won(R.tot.amt)+'</td></tr></tbody></table></div>';
   if(R.outG)h+='<p class="small muted" style="margin:0">불러온 판매 데이터에는 정산 기간 밖의 판매도 '+won(R.outQ)+'개 · '+won(R.outG)+'원 들어 있어요(예: 다른 달). 정산에는 들어가지 않아요.</p>';
-  if(R.pdiff.length)h+='<div class="lbl">판매가가 다른 상품 · 차이 큰 순</div><div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">DB 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+R.pdiff.slice(0,ui.pdAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+(x.pos.length?x.pos.map(won).join(' / '):'-')+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(R.pdiff.length>10?'<button class="btn sm ghost" data-act="pdall">'+(ui.pdAll?'접기':'나머지 '+(R.pdiff.length-10)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">'+(R.live?'12월부터는 POS 가격이 0원인 줄만 상품 DB 판매가로 계산해요. ':'')+'POS 판매가는 판매 당시 POS에 등록돼 있던 가격이에요. 상품 DB 가격이 맞지 않으면 시트에서 고친 뒤 <b>상품 DB 다시 불러오기</b>를 눌러 주세요.</p>';
+  if(R.pdiff.length)h+='<div class="lbl">판매가가 다른 상품 · 차이 큰 순</div><div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">목록 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+R.pdiff.slice(0,ui.pdAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+(x.pos.length?x.pos.map(won).join(' / '):'-')+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(R.pdiff.length>10?'<button class="btn sm ghost" data-act="pdall">'+(ui.pdAll?'접기':'나머지 '+(R.pdiff.length-10)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">'+(R.live?'12월부터는 POS 가격이 0원인 줄만 상품 목록 판매가로 계산해요. ':'')+'POS 판매가는 판매 당시 POS에 등록돼 있던 가격이에요. 상품 목록 가격이 맞지 않으면 시트에서 고친 뒤 <b>상품 목록 다시 불러오기</b>를 눌러 주세요.</p>';
   var dd=R.dbdiff||[];if(dd.length){var dsum=dd.reduce(function(a,x){return a+x.diff},0),bv={};dd.forEach(function(x){bv[x.v]=(bv[x.v]||0)+x.diff});var bl=Object.keys(bv).map(function(k){return [k,bv[k]]}).filter(function(x){return Math.round(x[1])}).sort(function(a,b){return Math.abs(b[1])-Math.abs(a[1])});
-    h+='<div class="lbl">참고 · 상품 DB 판매가로 했다면 (12월부터 판매) · 차이 '+(dsum>0?'+':'')+won(dsum)+'원</div><p class="small muted" style="margin:0">+ 는 POS 판매가 정산이 더 많아요. 업체별 합계예요.</p><div class="tblw"><table><thead><tr><th>업체</th><th class="n">차이</th></tr></thead><tbody>'+bl.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td class="n">'+(x[1]>0?'+':'')+won(x[1])+'</td></tr>'}).join('')+'</tbody></table></div>';
-    h+='<div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">DB 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+dd.slice(0,ui.ddAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+(x.seg?' · '+esc(x.seg):'')+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+won(x.pos[0])+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(dd.length>10?'<button class="btn sm ghost" data-act="ddall">'+(ui.ddAll?'접기':'나머지 '+(dd.length-10)+'개 더 보기')+'</button>':'')}
+    h+='<div class="lbl">참고 · 상품 목록 판매가로 했다면 (12월부터 판매) · 차이 '+(dsum>0?'+':'')+won(dsum)+'원</div><p class="small muted" style="margin:0">+ 는 POS 판매가 정산이 더 많아요. 업체별 합계예요.</p><div class="tblw"><table><thead><tr><th>업체</th><th class="n">차이</th></tr></thead><tbody>'+bl.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td class="n">'+(x[1]>0?'+':'')+won(x[1])+'</td></tr>'}).join('')+'</tbody></table></div>';
+    h+='<div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">목록 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+dd.slice(0,ui.ddAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+(x.seg?' · '+esc(x.seg):'')+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+won(x.pos[0])+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(dd.length>10?'<button class="btn sm ghost" data-act="ddall">'+(ui.ddAll?'접기':'나머지 '+(dd.length-10)+'개 더 보기')+'</button>':'')}
   return h+'</details>'}
 function umHTML(R){var L=R.noPrice,noV=L.filter(function(u){return !u.v}),ms=makers(),cn=((D.catalog&&D.catalog.items)||[]).map(function(x){return x.n});
-  var h='<div class="card" style="border-color:var(--warn)"><div class="row"><h3>상품 DB에서 못 찾은 상품 · '+L.length+'개</h3><span class="small muted">판매 데이터의 상품명이 DB와 달라요(예전 이름·오타). 같은 <b>DB 상품</b>을 고르면 '+(R.live?'그 상품의 업체로 정산되고':'DB 판매가로 정산되고')+', 다음부터 자동으로 연결돼요.'+(noV.length?' 업체가 없는 '+noV.length+'개는 지금 정산에서 빠져 있어요.':R.live?'':' 지금은 POS 판매가로 임시 계산 중이에요.')+'</span></div>';
+  var h='<div class="card" style="border-color:var(--warn)"><div class="row"><h3>상품 목록에서 못 찾은 상품 · '+L.length+'개</h3><span class="small muted">판매 데이터의 상품명이 DB와 달라요(예전 이름·오타). 같은 <b>DB 상품</b>을 고르면 '+(R.live?'그 상품의 업체로 정산되고':'목록 판매가로 정산되고')+', 다음부터 자동으로 연결돼요.'+(noV.length?' 업체가 없는 '+noV.length+'개는 지금 정산에서 빠져 있어요.':R.live?'':' 지금은 POS 판매가로 임시 계산 중이에요.')+'</span></div>';
   h+='<datalist id="mk">'+cn.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+ms.map(function(m){return '<option value="'+esc(m)+'" label="업체만 연결">'}).join('')+'</datalist><div>';
   var lim=ui.umAll?L.length:8;L.slice(0,lim).forEach(function(u){h+='<div class="um"><span><b style="font-weight:600">'+esc(u.n)+'</b><span class="small" style="display:block;color:'+(u.v?'var(--warn)':'var(--bad)')+'">'+(u.v?esc(u.v)+' · POS 판매가로 임시 계산':'업체 없음 · 정산에서 빠짐')+'</span></span><span class="small muted hide-s">'+esc(u.cat)+'</span><span class="mono small hide-s" style="text-align:right">'+won(u.q)+'개 · '+won(u.pos)+'</span><span class="row" style="gap:6px;flex-wrap:nowrap"><input class="inp" list="mk" data-alias="'+esc(u.n)+'" placeholder="DB 상품명 검색" autocomplete="off"><button class="btn sm" data-act="alset">연결</button></span></div>'});
-  return h+'</div>'+(L.length>8?'<button class="btn sm ghost" data-act="umall">'+(ui.umAll?'접기':'나머지 '+(L.length-8)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">DB에 정말 없는 상품이면 업체 이름을 골라도 돼요. 그 경우엔 POS 판매가로 계산돼요. 가능하면 상품 DB에 등록해 주세요.</p></div>'}
+  return h+'</div>'+(L.length>8?'<button class="btn sm ghost" data-act="umall">'+(ui.umAll?'접기':'나머지 '+(L.length-8)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">DB에 정말 없는 상품이면 업체 이름을 골라도 돼요. 그 경우엔 POS 판매가로 계산돼요. 가능하면 상품 목록에 등록해 주세요.</p></div>'}
 function missing(name){var v=vinfo(name),m=[];[['biz','사업자번호'],['contact','담당자'],['account','지급 계좌']].forEach(function(k){if(!String(v[k[0]]||'').trim())m.push(k[1])});return m}
 
 /* ---------- 정산서 미리보기 (시안과 같은 구성) ---------- */
@@ -465,8 +465,8 @@ function vState(m){if(isBuy(m))return {miss:false,mbad:false,mnone:false,need:fa
 function vendHTML(){var cov=coveredBy(),all=makers(),ms=all.filter(function(m){return !cov[m]}),q=ui.vq.trim().toLowerCase(),c=cfg(),vf=ui.vf||'all',ST={};ms.forEach(function(m){ST[m]=vState(m)});
   var list=ms.filter(function(m){var v=vinfo(m);return (vf==='all'||ST[m][vf])&&(!q||(m+' '+(v.brand||'')).toLowerCase().indexOf(q)>=0)});
   var full=ms.filter(function(m){return isBuy(m)||!missing(m).length}).length;
-  var h='<div class="card"><div class="row"><h2>업체 정보</h2><span class="sp"></span><span class="small muted">'+ms.length+'곳 · 정보 완료 '+full+'곳</span></div><p class="small muted" style="margin:0">정산서의 ‘입점 업체’ 칸에 들어가요. 업체 목록은 상품 DB의 제조사에서 가져와요. 수수료율을 비우면 기본 '+c.rate+'%가 적용돼요.</p><div class="row"><input class="inp" id="vq" type="search" placeholder="업체·브랜드 검색" value="'+esc(ui.vq)+'" autocomplete="off" style="flex:1;width:auto"><button class="btn ghost" data-act="vimport">셀러관리 보드에서 채우기</button></div><label class="small" style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vover"'+(ui.vover?' checked':'')+'> 이미 채운 칸도 보드 값으로 새로 고치기 <span class="muted" style="font-weight:500">(보드에서 정보를 고쳤을 때)</span></label><p class="small muted" style="margin:0">‘소담상회 셀러관리 보드’의 선정244(1차)·선정156(2차) 시트에서 사업자번호·담당자·연락처·지급 계좌·<b>대표 메일·담당자 메일</b>을, ‘상품리스트’ 시트에서 브랜드명을 가져와 <b>비어 있는 칸만</b> 채워요. 직접 고친 내용은 덮어쓰지 않아요.</p>'+vimpHTML()+'</div>';
-  if(!ms.length)return h+'<div class="card"><p class="empty">아직 업체가 없어요. 정산 만들기 탭에서 상품 DB를 불러와 주세요.</p></div>';
+  var h='<div class="card"><div class="row"><h2>업체 정보</h2><span class="sp"></span><span class="small muted">'+ms.length+'곳 · 정보 완료 '+full+'곳</span></div><p class="small muted" style="margin:0">정산서의 ‘입점 업체’ 칸에 들어가요. 업체 목록은 상품 목록의 제조사에서 가져와요. 수수료율을 비우면 기본 '+c.rate+'%가 적용돼요.</p><div class="row"><input class="inp" id="vq" type="search" placeholder="업체·브랜드 검색" value="'+esc(ui.vq)+'" autocomplete="off" style="flex:1;width:auto"><button class="btn ghost" data-act="vimport">셀러관리 보드에서 채우기</button></div><label class="small" style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="vover"'+(ui.vover?' checked':'')+'> 이미 채운 칸도 보드 값으로 새로 고치기 <span class="muted" style="font-weight:500">(보드에서 정보를 고쳤을 때)</span></label><p class="small muted" style="margin:0">‘소담상회 셀러관리 보드’의 선정244(1차)·선정156(2차) 시트에서 사업자번호·담당자·연락처·지급 계좌·<b>대표 메일·담당자 메일</b>을, ‘상품리스트’ 시트에서 브랜드명을 가져와 <b>비어 있는 칸만</b> 채워요. 직접 고친 내용은 덮어쓰지 않아요.</p>'+vimpHTML()+'</div>';
+  if(!ms.length)return h+'<div class="card"><p class="empty">아직 업체가 없어요. 정산 만들기 탭에서 상품 목록을 불러와 주세요.</p></div>';
   h+='<div class="chips" role="group" aria-label="업체 상태로 보기" style="margin:0 0 10px">'+VFILT.map(function(x){var n=x[0]==='all'?ms.length:ms.filter(function(m){return ST[m][x[0]]}).length;return '<button data-act="vfilt" data-v="'+x[0]+'" aria-pressed="'+(vf===x[0])+'">'+x[1]+' '+n+'</button>'}).join('')+'</div>'+
     (vf==='need'?'<p class="small muted" style="margin:-4px 0 10px">사업자번호·담당자·지급 계좌가 비었거나, 메일 주소가 틀렸거나, 메일이 없는 업체예요.</p>':vf==='mbad'?'<p class="small muted" style="margin:-4px 0 10px">주소 형식이 맞지 않는 업체예요. 셀러관리 보드에서 고친 뒤 ‘이미 채운 칸도 새로 고치기’를 켜고 다시 채워 주세요.</p>':'');
   h+='<div id="vres"><div class="vlist">';
@@ -603,7 +603,7 @@ function exclHTML(){var E=exclCfg(),vs={},cs={};makers().forEach(function(m){vs[
   h+='<div class="lbl">사입 업체</div>'+chips(E.v,'exvdel',function(n){var b=vinfo(n).brand;return n+(b&&b!==n?' · '+b:'')});
   h+='<div class="row"><select class="inp" id="ex-v" style="flex:1;width:auto"><option value="">업체 고르기</option>'+Object.keys(vs).filter(function(n){return E.v.indexOf(n)<0}).sort(function(a,b){return a.localeCompare(b,'ko')}).map(function(n){var b=vinfo(n).brand;return '<option value="'+esc(n)+'">'+esc(n+(b&&b!==n?' · '+b:''))+'</option>'}).join('')+'</select><button class="btn sm ghost" data-act="exvadd">사입으로</button></div>';
   h+='<div class="lbl">사입 카테고리</div>'+chips(E.c,'excdel',function(n){return n||'(카테고리 없음)'});
-  h+='<div class="row"><select class="inp" id="ex-c" style="flex:1;width:auto"><option value="">카테고리 고르기 · POS·상품 DB 카테고리</option>'+Object.keys(cs).filter(function(n){return E.c.indexOf(n)<0}).sort(function(a,b){return a.localeCompare(b,'ko')}).map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm ghost" data-act="excadd">사입으로</button></div></div>';
+  h+='<div class="row"><select class="inp" id="ex-c" style="flex:1;width:auto"><option value="">카테고리 고르기 · POS·상품 목록 카테고리</option>'+Object.keys(cs).filter(function(n){return E.c.indexOf(n)<0}).sort(function(a,b){return a.localeCompare(b,'ko')}).map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm ghost" data-act="excadd">사입으로</button></div></div>';
   return h}
 /* ---------- 설정: 직접 전달 업체 (메일 대신 직접 전달 · 끌 때까지 매달) ---------- */
 function directHTML(){var L=directList(),ms=makers().filter(function(m){return L.indexOf(m)<0&&!isBuy(m)});
@@ -612,7 +612,7 @@ function directHTML(){var L=directList(),ms=makers().filter(function(m){return L
   h+='<div class="row"><select class="inp" id="dr-v" style="flex:1;width:auto"><option value="">업체 고르기</option>'+ms.map(function(n){var b=vinfo(n).brand;return '<option value="'+esc(n)+'">'+esc(n+(b&&b!==n?' · '+b:''))+'</option>'}).join('')+'</select><button class="btn sm ghost" data-act="dradd">직접 전달로</button></div></div>';
   return h}
 /* ---------- 설정: 이번 기간만 실결제로 정산할 업체 (config/main.netv['from_to'] = [업체명]) ---------- */
-function netHTML(){var h='<div class="card"><h3>이번 기간만 실결제로 정산</h3><p class="small muted" style="margin:0">고른 <b>업체</b>나 <b>POS 카테고리</b>의 상품은 <b>지금 정산 기간에만</b> 상품 DB 판매가 대신 POS의 <b>실판매금액(할인 반영)</b>으로 정산해요. 다른 기간과 나머지 상품은 그대로 판매가 기준이에요. 정산서의 매입가액은 개당 평균 결제 금액에서 수수료를 뺀 금액으로 나오고, 한 업체 안에서 일부 상품만 실결제면 그 상품 옆에 * 표시가 붙어요.</p>';
+function netHTML(){var h='<div class="card"><h3>이번 기간만 실결제로 정산</h3><p class="small muted" style="margin:0">고른 <b>업체</b>나 <b>POS 카테고리</b>의 상품은 <b>지금 정산 기간에만</b> 상품 목록 판매가 대신 POS의 <b>실판매금액(할인 반영)</b>으로 정산해요. 다른 기간과 나머지 상품은 그대로 판매가 기준이에요. 정산서의 매입가액은 개당 평균 결제 금액에서 수수료를 뺀 금액으로 나오고, 한 업체 안에서 일부 상품만 실결제면 그 상품 옆에 * 표시가 붙어요.</p>';
   if(!S)return h+'<p class="empty" style="margin:8px 0 0">정산 만들기 탭에서 판매 데이터를 불러오고 기간을 정하면 쓸 수 있어요.</p></div>';
   var L=compute(),sel=netList(ui.from,ui.to),selC=netCats(ui.from,ui.to),VM={};L.vendors.forEach(function(v){VM[v.name]=v});
   h+='<div class="lbl">정산 기간 · '+dot(ui.from)+' ~ '+dot(ui.to)+(histRec(ui.from+'_'+ui.to)?' <span class="pill acc">확정됨</span>':'')+'</div>';
@@ -637,7 +637,7 @@ function pwHTML(){var h='<div class="card"><h3>포스 가격이 바뀐 상품'+(
   if(!L.length)return h+'<p class="small muted" style="margin:0">이 기간엔 가격이 바뀐 상품이 없어요.</p></div>';
   h+='<div class="tblw"><table><thead><tr><th>상품 · 업체</th><th>POS 판매가 흐름</th></tr></thead><tbody>'+L.map(function(x){
     var fl=x.segs.map(function(g){return '<span style="white-space:nowrap'+(g.u<=0?';color:var(--bad)':'')+'">'+won(g.u)+'<span class="small muted"> '+mdl(g.from)+(g.to!==g.from?'~'+mdl(g.to):'')+' · '+won(g.q)+'개</span></span>'}).join(' → ');
-    var hint=x.zero?'<span class="small" style="display:block;color:var(--bad)">0원으로 팔린 날이 있어요 · 그 줄은 상품 DB 판매가로 계산했어요</span>':x.back?'<span class="small" style="display:block;color:var(--warn)">가격이 바뀌었다가 돌아왔어요 · 행사·입력 실수인지 확인해 주세요</span>':'';
+    var hint=x.zero?'<span class="small" style="display:block;color:var(--bad)">0원으로 팔린 날이 있어요 · 그 줄은 상품 목록 판매가로 계산했어요</span>':x.back?'<span class="small" style="display:block;color:var(--warn)">가격이 바뀌었다가 돌아왔어요 · 행사·입력 실수인지 확인해 주세요</span>':'';
     return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td style="min-width:12em">'+fl+hint+'</td></tr>'}).join('')+'</tbody></table></div></div>';
   return h}
 /* 예전 가격 변경일 (12월 전 정산에만 쓰여요) */
@@ -651,13 +651,13 @@ function setHTML(){var c=cfg();
   '<label class="fld">담당자 메일<input class="inp" id="s-mgrEmail" type="email" value="'+esc(c.mgrEmail)+'"></label>'+
   '<label class="fld">매장명<input class="inp" id="s-store" value="'+esc(c.store)+'"></label>'+
   '<label class="fld">정산 방식<input class="inp" id="s-method" value="'+esc(c.method)+'"></label>'+
-  '</div><div class="lbl" style="margin-top:4px">카테고리로 업체를 정하는 곳</div><p class="small muted" style="margin:0">POS 카테고리가 곧 업체인 경우예요. 이 카테고리로 팔린 상품은 상품 DB의 제조사와 관계없이 오른쪽 업체로 정산해요. 가격은 그대로 상품 DB 판매가를 써요.</p><div class="chips">'+Object.keys(catV()).map(function(k){return '<span class="chip">'+esc(k)+'<small>→ '+esc(catV()[k])+'</small><button class="btn sm ghost" style="padding:0 6px" data-act="cvdel" data-v="'+esc(k)+'" aria-label="지우기">×</button></span>'}).join('')+'</div><div class="row"><input class="inp" id="cv-c" placeholder="POS 카테고리" style="flex:1;width:auto"><input class="inp" id="cv-v" placeholder="정산할 업체" style="flex:1;width:auto"><button class="btn sm ghost" data-act="cvadd">추가</button></div><div class="g3">'+
+  '</div><div class="lbl" style="margin-top:4px">카테고리로 업체를 정하는 곳</div><p class="small muted" style="margin:0">POS 카테고리가 곧 업체인 경우예요. 이 카테고리로 팔린 상품은 상품 목록의 제조사와 관계없이 오른쪽 업체로 정산해요. 가격은 그대로 상품 목록 판매가를 써요.</p><div class="chips">'+Object.keys(catV()).map(function(k){return '<span class="chip">'+esc(k)+'<small>→ '+esc(catV()[k])+'</small><button class="btn sm ghost" style="padding:0 6px" data-act="cvdel" data-v="'+esc(k)+'" aria-label="지우기">×</button></span>'}).join('')+'</div><div class="row"><input class="inp" id="cv-c" placeholder="POS 카테고리" style="flex:1;width:auto"><input class="inp" id="cv-v" placeholder="정산할 업체" style="flex:1;width:auto"><button class="btn sm ghost" data-act="cvadd">추가</button></div><div class="g3">'+
   '<label class="fld">지급 예정일 · 정산 다음 달<select class="inp" id="s-payDay">'+[5,10,15,20,25].map(function(d){return '<option value="'+d+'"'+(n0(c.payDay)===d?' selected':'')+'>'+d+'일</option>'}).join('')+'</select></label>'+
   '</div><div class="row"><span class="small muted">정산서의 매장 칸과 수수료 계산에 쓰여요. 업체마다 다른 수수료율은 업체 정보 탭에서 정해요.</span><span class="sp"></span><button class="btn" data-act="ssave">저장</button></div></div>'+
   netHTML()+pwHTML()+pchHTML()+exclHTML()+directHTML()+
   '<div class="card"><h3>매장 사업자 정보 · 세금계산서용</h3><p class="small muted" style="margin:0">정산서 아래 <b>세금계산서 발행 정보</b>에 들어가요. 비워 둔 칸은 정산서에 나오지 않아요.</p><div class="g3">'+BIZF.map(function(f){return '<label class="fld"'+(f[0]==='bizAddr'?' style="grid-column:1/-1"':'')+'>'+f[1]+'<input class="inp" id="s-'+f[0]+'" value="'+esc(c[f[0]])+'"'+(f[0]==='bizEmail'?' type="email" placeholder="세금계산서를 받을 메일 주소"':'')+'></label>'}).join('')+'</div><div class="row"><span class="sp"></span><button class="btn" data-act="ssave">저장</button></div>'+
   '<div class="lbl">사업자등록증 파일</div><p class="small muted" style="margin:0">업체가 요청하면 여기나 정산 만들기 탭에서 바로 받아 보낼 수 있어요. 새로 발급받으면 파일을 다시 올려 바꿔 주세요.</p>'+certRows()+'</div>'+
-  '<div class="card"><h3>상품 DB</h3><div class="row"><span class="small muted">'+esc(catLine())+' · 구글 시트 ‘[1.소담상회] 상품 관련 DB’의 상품 리스트 탭에서 읽어요. 앱을 열 때 마지막으로 불러온 지 6시간이 지났으면 자동으로 새로 불러와요.</span><span class="sp"></span><button class="btn sm ghost" data-act="sync">지금 불러오기</button></div>'+
+  '<div class="card"><h3>상품 목록</h3><div class="row"><span class="small muted">'+esc(catLine())+' · 포스 상품(제조사 = 업체)에서 읽어요. 포스에서 지운 상품은 예전에 불러온 값을 그대로 둬요. 앱을 열 때 마지막으로 불러온 지 6시간이 지났으면 자동으로 새로 불러와요.</span><span class="sp"></span><button class="btn sm ghost" data-act="sync">지금 불러오기</button></div>'+
   (Object.keys(D.aliases).length+Object.keys(D.plink).length?'<div class="lbl">직접 연결한 상품 · '+(Object.keys(D.aliases).length+Object.keys(D.plink).length)+'개</div><div class="chips">'+Object.keys(D.plink).concat(Object.keys(D.aliases)).sort().map(function(k){return '<span class="chip">'+esc(k)+'<small>→ '+esc(D.plink[k]?D.plink[k]+' (DB 상품)':D.aliases[k]+' (업체)')+'</small><button class="btn sm ghost" style="padding:0 6px" data-act="aldel" data-v="'+esc(k)+'" aria-label="연결 지우기">×</button></span>'}).join('')+'</div>':'')+'</div>';
 }
 
@@ -807,13 +807,13 @@ function runAudit(R){var c=cfg(),cv=catV(),chk=[];
   add('qty','판매 수량 대조',qBad.length||rq!==R.tot.q-manQ?'fail':'ok','리포트 '+won(rq)+'개 · 정산서 합계 '+won(R.tot.q-manQ)+'개 · 상품 '+names.length+(qBad.length?'개 중 '+qBad.length+'개 다름':'개 모두 일치')+(manV.length?' · 수기 입력 '+manV.length+'곳('+manV.map(function(v){return v.name}).join(', ')+')은 대조에서 뺐어요':''),qBad);
   var miss=names.filter(function(n){return !sp[n]});add('miss','업체 없이 빠진 상품',miss.length?'fail':'ok',miss.length?miss.length+'개 상품이 어느 정산서에도 없어요':'판매된 모든 상품이 정산서에 들어갔어요',miss);
   var dup=Object.keys(sp).filter(function(n){return Object.keys(sp[n].vs).length>1});add('dup','두 업체에 중복 정산',dup.length?'fail':'ok',dup.length?dup.length+'개 상품이 두 곳 이상에 들어갔어요':'중복 없음',dup.map(function(n){return n+' → '+Object.keys(sp[n].vs).join(', ')}));
-  var np=R.noPrice.map(function(u){return u.n+' · '+(u.v||'업체 없음')});add('price',R.live?'상품 DB 연결':'상품 DB 판매가 적용',np.length?'warn':'ok',np.length?np.length+(R.live?'개 상품이 상품 DB에 없어요 · 업체를 확인해 주세요':'개 상품이 DB에 없어 POS 판매가로 계산됐어요'):R.live?'모든 상품이 상품 DB와 연결됐어요':'모든 상품이 상품 DB 판매가로 계산됐어요',np);
+  var np=R.noPrice.map(function(u){return u.n+' · '+(u.v||'업체 없음')});add('price',R.live?'상품 목록 연결':'상품 목록 판매가 적용',np.length?'warn':'ok',np.length?np.length+(R.live?'개 상품이 상품 목록에 없어요 · 업체를 확인해 주세요':'개 상품이 DB에 없어 POS 판매가로 계산됐어요'):R.live?'모든 상품이 상품 목록과 연결됐어요':'모든 상품이 상품 목록 판매가로 계산됐어요',np);
   var cb=[];Object.keys(sp).forEach(function(n){var x=dbItem(n),want=(x&&x.c&&cv[x.c])||null;if(!want&&!(x&&x.c&&x.m)){var rc=Object.keys((rp[n]||{}).cats||{});for(var i=0;i<rc.length;i++)if(cv[rc[i]]){want=cv[rc[i]];break}}var got=Object.keys(sp[n].vs)[0];if(want&&got!==want)cb.push(n+' → '+got+' (규칙상 '+want+')')});
   add('cat','카테고리 정산 규칙',cb.length?'fail':'ok',cb.length?cb.length+'개 상품이 규칙과 다른 업체로 갔어요':Object.keys(cv).map(function(k){return k+' → '+cv[k]}).join(' · ')+' 규칙대로 들어갔어요',cb);
   var mb=[],tt={amt:0,fee:0,pay:0};R.vendors.forEach(function(v){var s0=0;v.items.forEach(function(p){if(Math.round(p.unit*p.q)!==Math.round(p.g))mb.push(v.name+' · '+p.name+' 판매가×수량 불일치');s0+=p.nb?p.net:p.g});if(Math.round(s0)!==Math.round(v.amt))mb.push(v.name+' · 매출 합계 불일치');if(v.fee!==Math.round(v.amt*v.rate/100))mb.push(v.name+' · 수수료 불일치');if(v.pay!==v.amt-v.fee)mb.push(v.name+' · 지급액 불일치');tt.amt+=v.amt;tt.fee+=v.fee;tt.pay+=v.pay});
   if(tt.amt!==R.tot.amt||tt.pay!==R.tot.pay)mb.push('전체 합계 불일치');add('calc','금액 계산',mb.length?'fail':'ok',mb.length?mb.length+'건 이상':'판매가×수량'+(R.vendors.some(function(v){return v.basis&&v.basis!=='list'})?'(실결제 상품은 실판매금액)':'')+' · 업체 합계 · 수수료 · 지급액 모두 맞아요 (지급 합계 '+won(R.tot.pay)+'원)',mb);
   var mi=R.vendors.filter(function(v){return missing(v.name).length}).map(function(v){return v.name+' · '+missing(v.name).join(', ')+' 비어 있음'});add('info','업체 정보',mi.length?'warn':'ok',mi.length?mi.length+'곳 정보가 비어 있어요(정산서에 노란 칸)':'모든 업체 정보가 채워져 있어요',mi);
-  add('pdiff','POS 판매가와 다른 상품',R.pdiff.length?'warn':'ok',R.pdiff.length?R.pdiff.length+'개 · 상품 DB 판매가로 정산했어요(차이 '+won(R.pdiff.reduce(function(a,x){return a+x.diff},0))+'원)':'모두 같아요',R.pdiff.map(function(x){return x.n+' · DB '+won(x.db)+' / POS '+x.pos.map(won).join('·')}));
+  add('pdiff','POS 판매가와 다른 상품',R.pdiff.length?'warn':'ok',R.pdiff.length?R.pdiff.length+'개 · 상품 목록 판매가로 정산했어요(차이 '+won(R.pdiff.reduce(function(a,x){return a+x.diff},0))+'원)':'모두 같아요',R.pdiff.map(function(x){return x.n+' · DB '+won(x.db)+' / POS '+x.pos.map(won).join('·')}));
   var gp=gapDays(R.from,R.to);add('cover','판매 데이터가 있는 날',gp.out.length?'fail':gp.none.length?'warn':'ok',gp.out.length?gp.out.length+'일은 판매 데이터 자체가 없어요 · 정산에서 빠져요 ('+dayList(gp.out)+')':gp.none.length?'판매가 0건인 날 '+gp.none.length+'일 · 휴무일인지 확인해 주세요':'정산 기간의 모든 날에 판매 데이터가 있어요',gp.out.concat(gp.none).map(function(k){return dayList([k])+(gp.out.indexOf(k)>=0?' · 데이터 없음':' · 판매 0건')}));
   var cross=R.from.slice(0,7)!==R.to.slice(0,7);add('period','정산 기간',cross?'warn':'ok',dot(R.from)+' ~ '+dot(R.to)+(cross?' · 두 달에 걸쳐 있어요(정산서 제목 '+monthLabel(R.from,R.to)+')':'')+(out?' · 기간 밖 판매 '+out+'줄은 제외':''),[]);
   var bz=bizRows().map(function(x){return x[0]}),bm=['상호','사업자등록번호','수신 메일'].filter(function(k){return bz.indexOf(k)<0});add('biz','세금계산서 발행 정보',bm.length||!c.mgrEmail?'warn':'ok',bm.length||!c.mgrEmail?(bm.concat(c.mgrEmail?[]:['담당자 메일'])).join(', ')+' 비어 있음 · 설정 탭에서 채워 주세요':'상호·사업자번호·수신 메일·담당자 메일 모두 들어가요',[]);
@@ -845,7 +845,7 @@ function applyPartial(R,Q,b){var h=R.rec;if(!h||!Q.length)return;var doc=JSON.pa
   var tot={q:0,amt:0,fee:0,pay:0,g:0,net:0};Object.keys(doc.vendors).forEach(function(n){var v=doc.vendors[n];Object.keys(tot).forEach(function(k){tot[k]+=n0(v[k])})});doc.tot=tot;doc.file=S.file;doc.partialAt=t;
   if(b)b.disabled=true;cap.db.doc('settlements/'+h.id).set(doc).then(function(){toast(Q.length+'곳만 새 판매 데이터로 반영했어요 · 나머지는 확정 내용 그대로예요')},function(){if(b)b.disabled=false;toast('저장하지 못했어요. 잠시 후 다시 해 주세요.')})}
 function snapHTML(R){if(!R.snap)return '';var d=R.diff||{amt:[],info:[]},c=R.confirmed||{};
-  var chN=Object.keys((R.rec&&R.rec.changed)||{}).length;var h='<div class="card" style="border-color:var(--accent)"><div class="row"><span class="pill acc">확정됨</span>'+(chN?'<span class="pill warn">수정 '+chN+'곳</span>':'')+'<h3>'+esc(monthLabel(R.from,R.to))+' 정산 · '+(c.at?dtShort(c.at):'')+' 확정</h3></div><p class="small muted" style="margin:0">정산서·이미지·지급 금액은 <b>확정 당시 내용 그대로</b> 만들어져요. 나중에 상품 DB 가격이나 업체 정보가 바뀌어도 이미 보낸 정산서와 똑같이 다시 받을 수 있어요.</p>';
+  var chN=Object.keys((R.rec&&R.rec.changed)||{}).length;var h='<div class="card" style="border-color:var(--accent)"><div class="row"><span class="pill acc">확정됨</span>'+(chN?'<span class="pill warn">수정 '+chN+'곳</span>':'')+'<h3>'+esc(monthLabel(R.from,R.to))+' 정산 · '+(c.at?dtShort(c.at):'')+' 확정</h3></div><p class="small muted" style="margin:0">정산서·이미지·지급 금액은 <b>확정 당시 내용 그대로</b> 만들어져요. 나중에 상품 목록 가격이나 업체 정보가 바뀌어도 이미 보낸 정산서와 똑같이 다시 받을 수 있어요.</p>';
   var Q=qtyDiff(R);h+=partialHTML(R,Q);
   if(d.amt.length||d.info.length){h+='<details class="small"><summary style="cursor:pointer;color:var(--muted)">그 밖에 지금 계산과 다른 점 '+(d.amt.length+d.info.length)+'건 (가격·업체 정보 등)</summary><div class="notice" style="margin-top:6px">전부 지금 계산대로 바꾸려면 정산 전 검수 칸의 <b>다시 확정하기</b>를 누르세요. 그러면 모든 업체가 새로 확정돼요.<ul style="margin:6px 0 0;padding-left:18px">'+d.amt.concat(d.info).slice(0,30).map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+(d.amt.length+d.info.length>30?'<li>…</li>':'')+'</ul></div></details>'}
   else h+='<p class="small" style="margin:0;color:var(--ok)">확정 이후 바뀐 점 없음 · 지금 계산과 확정 내용이 같아요</p>';
@@ -937,7 +937,7 @@ function auditHTML(R){var A=ui.audit,stale=A&&A.sig!==audSig(R);
   var btns='<div class="actg">'+(A&&!stale?'<button class="btn ghost actb" data-act="audxl">검수표 엑셀</button>':'')+'<button class="btn actb'+(A&&!stale?' ghost':'')+'" data-act="audit">'+(ui.auditing?'검수 중…':A?'다시 검수':'검수 시작')+'</button></div>';
   var h='<div class="card"><h3>정산 전 검수</h3>';
   if(!A)return h+'<div class="row"><span class="small muted" style="flex:1 1 280px;min-width:0">정산서를 보내기 전에 눌러 주세요. 판매 데이터 원본 줄과 정산 계산, 그리고 실제로 만들어지는 정산서 엑셀 파일을 서로 대조해요. 1분 안쪽으로 걸려요.</span>'+btns+'</div>'+confirmRow(R)+'</div>';
-  if(stale)h+='<div class="notice">검수한 뒤에 판매 데이터·기간·상품 DB가 바뀌었어요. 다시 검수해 주세요.</div>';
+  if(stale)h+='<div class="notice">검수한 뒤에 판매 데이터·기간·상품 목록이 바뀌었어요. 다시 검수해 주세요.</div>';
   h+='<div class="row"><span class="small" style="flex:1 1 280px;min-width:0">'+(A.fail?'<b style="color:var(--bad)">확인 필요 '+A.fail+'건</b>':'<b style="color:var(--ok)">정산서와 판매 데이터가 모두 맞아요</b>')+(A.warn?' · <span style="color:var(--warn)">참고 '+A.warn+'건</span>':'')+' <span class="muted">· '+dtShort(A.at)+' 검수</span></span>'+btns+'</div><ul class="aud">';
   A.checks.forEach(function(x){h+='<li><div class="h"><span class="pill '+(x.st==='ok'?'ok':x.st==='warn'?'warn':'bad')+'">'+(x.st==='ok'?'통과':x.st==='warn'?'참고':'확인 필요')+'</span><b>'+esc(x.label)+'</b></div><div class="d">'+esc(x.detail)+'</div>'+(x.list.length?'<details><summary class="small" style="cursor:pointer">목록 '+x.list.length+'개</summary><ul>'+x.list.slice(0,50).map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+(x.list.length>50?'<li>… 검수표 엑셀에서 전체 보기</li>':'')+'</ul></details>':'')+'</li>'});
   return h+'</ul>'+confirmRow(R)+'</div>'}
@@ -951,7 +951,7 @@ function audBlob(R,A){return lib('exceljs','ExcelJS').then(function(EX){var wb=n
   var cv=catV(),pr=Object.keys(A.rp).filter(function(n){return A.rp[n].q!==0}).sort(function(a,b){return a.localeCompare(b,'ko')}).map(function(n){var r=A.rp[n],s0=A.sp[n],x=dbItem(n),v=s0?Object.keys(s0.vs).join(', '):'';
     var res=!s0?'정산서에 없음':s0.q!==r.q?'수량 다름':Object.keys(s0.vs).length>1?'중복':s0.pos?'DB 없음(POS가)':'일치';
     return [Object.keys(r.src).join(' / '),r.q,Object.keys(r.cats).join(', '),x?x.n:'',Object.keys(r.src).map(matchHow).filter(function(t,i,a){return a.indexOf(t)===i}).join(', '),x?x.c||'':'',v,s0?s0.unit:'',s0?s0.q:0,s0?Math.round(s0.amt):0,Object.keys(r.pos).map(Number).sort(function(a,b){return a-b}).map(won).join(' / '),res]});
-  sh('상품별 대조','상품별 대조 · 판매 데이터 ↔ 정산서 · '+per,['판매 상품명','판매 수량','POS 카테고리','상품 DB 상품명','연결 방식','DB 카테고리','정산 업체','판매가(DB)','정산서 수량','정산 금액','POS 판매가','결과'],pr,[34,10,14,34,14,14,24,11,10,12,14,14],[null,N,null,null,null,null,null,N,N,N],11);
+  sh('상품별 대조','상품별 대조 · 판매 데이터 ↔ 정산서 · '+per,['판매 상품명','판매 수량','POS 카테고리','상품 목록 상품명','연결 방식','목록 카테고리','정산 업체','판매가(DB)','정산서 수량','정산 금액','POS 판매가','결과'],pr,[34,10,14,34,14,14,24,11,10,12,14,14],[null,N,null,null,null,null,null,N,N,N],11);
   var vr=R.vendors.map(function(v){var f=A.fileOk[v.name]||{},mi=missing(v.name);return [v.no,v.name,v.items.length,v.q,Math.round(v.amt),v.fee,v.pay,f.q,f.pay,mi.length?mi.join(', ')+' 비어 있음':'완료',f.ok?'일치':'파일 다름']});
   sh('업체별 대조','업체별 대조 · 정산 계산 ↔ 실제 정산서 파일 · '+per,['No','업체','품목','판매 수량','매출','수수료','지급액','파일 수량','파일 지급액','업체 정보','결과'],vr,[6,28,7,10,13,12,13,10,13,26,11],[null,null,N,N,N,N,N,N,N],10);
   return wb.xlsx.writeBuffer()}).then(function(b){return new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}
@@ -959,20 +959,20 @@ function trimSheet(buf){return lib('jszip','JSZip').then(function(JZ){return JZ.
 function stBlob(R,v){return lib('exceljs','ExcelJS').then(function(EX){var wb=new EX.Workbook();wb.creator='SODAM 정산';stSheet(wb,R,v);return wb.xlsx.writeBuffer()}).then(trimSheet).then(function(b){return new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}
 
 /* ---------- 엑셀: 판매 분석 (브랜드·상품·일별·카테고리·월별 추이) ---------- */
-/* 정산 기록 저장용: 판매 분석과 같은 기준(상품 DB 제조사)의 브랜드별 합계 */
-function anaMakers(R){var o={};S.rows.forEach(function(r){if(r.d<R.from||r.d>R.to)return;var x=dbItem(r.n),br=x&&x.m?x.m:(x?'(제조사 없음)':'(상품 DB에 없음)'),u=x&&x.p?x.p:(r.q?Math.round(r.g/r.q):0),m=o[br]||(o[br]={q:0,amt:0});m.q+=r.q;m.amt+=u*r.q});return o}
+/* 정산 기록 저장용: 판매 분석과 같은 기준(상품 목록 제조사)의 브랜드별 합계 */
+function anaMakers(R){var o={};S.rows.forEach(function(r){if(r.d<R.from||r.d>R.to)return;var x=dbItem(r.n),br=x&&x.m?x.m:(x?'(제조사 없음)':'(상품 목록에 없음)'),u=x&&x.p?x.p:(r.q?Math.round(r.g/r.q):0),m=o[br]||(o[br]={q:0,amt:0});m.q+=r.q;m.amt+=u*r.q});return o}
 function anaBlob(R){return lib('exceljs','ExcelJS').then(function(EX){var wb=new EX.Workbook(),list=R.basis==='list';
   function sheet(name,heads,rows,widths,fmts,total){var ws=wb.addWorksheet(name,{views:[{state:'frozen',ySplit:3}]});
-    ws.getCell('A1').value=name+' · '+dot(R.from)+' ~ '+dot(R.to)+' · 상품 DB 기준';ws.getCell('A1').font={name:XF,size:12,bold:true,color:{argb:XC.INK}};ws.getRow(1).height=22;
+    ws.getCell('A1').value=name+' · '+dot(R.from)+' ~ '+dot(R.to)+' · 상품 목록 기준';ws.getCell('A1').font={name:XF,size:12,bold:true,color:{argb:XC.INK}};ws.getRow(1).height=22;
     var hr=ws.getRow(3);heads.forEach(function(h,i){var cl=hr.getCell(i+1);cl.value=h;cl.font={name:XF,size:10,bold:true,color:{argb:XC.WHITE}};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:XC.GRN}};cl.alignment={horizontal:'center',vertical:'middle'}});hr.height=22;
     rows.forEach(function(rw,ri){var row=ws.getRow(4+ri);rw.forEach(function(v,i){var cl=row.getCell(i+1);cl.value=v;cl.font={name:XF,size:10};if(fmts[i])cl.numFmt=fmts[i]})});
     widths.forEach(function(w,i){ws.getColumn(i+1).width=w});
     if(rows.length){ws.autoFilter={from:{row:3,column:1},to:{row:3+rows.length,column:heads.length}};
       if(total){var tr=ws.getRow(4+rows.length);tr.getCell(1).value='합계';total.forEach(function(ci){var L=String.fromCharCode(64+ci);tr.getCell(ci).value={formula:'SUBTOTAL(9,'+L+'4:'+L+(3+rows.length)+')'};tr.getCell(ci).numFmt=fmts[ci-1]||'#,##0'});tr.eachCell(function(cl){cl.font={name:XF,size:10,bold:true};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:XC.SOFT}}})}}
     return ws}
-  var N='#,##0',P='0.0%',NONE='(상품 DB에 없음)';
-  /* 판매 분석은 정산과 별개: 리포트의 판매 수량 × 상품 DB(토스포스 양식) 상품으로만 집계해요.
-     브랜드 = 상품 DB의 제조사. 카테고리 정산 규칙·업체 정보(셀러관리 보드)는 쓰지 않아요. */
+  var N='#,##0',P='0.0%',NONE='(상품 목록에 없음)';
+  /* 판매 분석은 정산과 별개: 리포트의 판매 수량 × 상품 목록(토스포스 양식) 상품으로만 집계해요.
+     브랜드 = 상품 목록의 제조사. 카테고리 정산 규칙·업체 정보(셀러관리 보드)는 쓰지 않아요. */
   var cat=(D.catalog&&D.catalog.items)||[],PR={},days={},BD={};
   S.rows.forEach(function(r){if(r.d<R.from||r.d>R.to)return;var x=dbItem(r.n)||(function(){var m=catMap();return m.it[r.n]||null})();
     var nm=x?x.n:r.n,br=x&&x.m?x.m:(x?'(제조사 없음)':NONE),unit=x&&x.p?x.p:(r.q?Math.round(r.g/r.q):0);
@@ -1053,9 +1053,9 @@ function sendMails(b){if(mailing)return;var R=curR();if(!R||!R.snap)return;var P
       return mailBlob(R,x.v).then(b64).then(function(c){return m.callTool('Gmail','send_message',{to:x.to,subject:subj,body:body,attachments:[{content:c,filename:stFile(R,x.v),mimeType:XT}]})}).then(function(){okN++;st(i,'<span class="pill ok">보냄</span>');logDl(R,[x.name],'mail',{to:x.to.join(', ')})},function(e){if(e&&STOP[e.code])throw e;fail.push(x.name);st(i,'<span class="pill bad">실패</span>')}).then(function(){return new Promise(function(r){setTimeout(r,600)})})})},Promise.resolve())}).then(function(){mailing=false;b.textContent='보내기 끝';if(prog)prog.textContent=okN+'곳 보냄'+(fail.length?' · 실패 '+fail.length+'곳: '+fail.join(', ')+' · 잠시 후 그 업체만 다시 보내 주세요':' · 모두 보냈어요');toast(okN+'곳에 정산 메일을 보냈어요'+(fail.length?' · 실패 '+fail.length+'곳':''));ui.msel={};soon()},
     function(e){mailing=false;b.disabled=false;var c=e&&e.code,msg=c==='server_not_connected'||c==='selection_required'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='needs_reauth'?'Gmail 연결이 끊겼어요. 커넥터에서 다시 연결해 주세요.':c==='not_granted'||c==='denied'?'Gmail 사용을 허용하지 않았어요. 다시 누르고 허용해 주세요.':c==='unavailable'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='file_mismatch'?(e.v+' 정산서 파일이 정산 내용과 달라서 발송을 멈췄어요. 보내지 않았어요. 정산 전 검수를 눌러 확인해 주세요.'):'메일을 보내지 못했어요'+(c?' ('+c+')':'')+'.';if(prog)prog.textContent=msg+(okN?' · 그 전까지 '+okN+'곳은 보냈어요':'');toast(msg)})}
 
-/* ---------- 상품 DB 불러오기 ---------- */
+/* ---------- 상품 목록 불러오기 ---------- */
 var syncing=false;
-function syncCatalog(silent){if(syncing)return;var C2=window.claude;if(!C2||!C2.use)return;syncing=true;if(!silent)toast('상품 DB를 불러오는 중이에요…');
+function syncCatalog(silent){if(syncing)return;var C2=window.claude;if(!C2||!C2.use)return;syncing=true;if(!silent)toast('상품 목록을 불러오는 중이에요…');
   (cap.mcp?Promise.resolve(cap.mcp):C2.use('mcp')).then(function(m){cap.mcp=m;if(!m)throw {code:'unavailable'};return m.callTool('Google Sheets','get_values',{spreadsheetId:SHEET_ID,range:SHEET_RANGE},{cache:false})}).then(function(r){
     var vals=(r&&r.payload&&r.payload.values)||[],hi=-1;for(var i=0;i<Math.min(10,vals.length);i++){if((vals[i]||[]).indexOf('상품이름')>=0){hi=i;break}}if(hi<0)throw {code:'shape'};
     var H=vals[hi],ix=function(t){for(var j=0;j<H.length;j++)if(String(H[j]).indexOf(t)>=0)return j;return -1},iN=ix('상품이름'),iP=ix('기본가격'),iM=ix('제조사'),iC=ix('카테고리'),out=[];
@@ -1064,7 +1064,7 @@ function syncCatalog(silent){if(syncing)return;var C2=window.claude;if(!C2||!C2.
     var doc={items:out,count:out.length,syncedAt:nowISO()};D.catalog=doc;CMAP=null;render();
     return cap.db.doc('catalog/products').set(doc).then(function(){syncing=false;if(!silent)toast('상품 '+out.length+'개를 불러왔어요')});
   }).catch(function(e){syncing=false;if(silent)return;var c=e&&e.code;
-    toast(c==='server_not_connected'||c==='selection_required'?'시트를 읽지 못했어요. 서버 계정에 시트 보기 권한이 있는지 확인해 주세요.':c==='needs_reauth'?'Google Sheets 연결이 끊겼어요. 커넥터에서 다시 연결해 주세요.':c==='shape'?'시트에서 상품이름 열을 찾지 못했어요.':c==='unavailable'?'이 화면에서는 시트에 연결할 수 없어요.':'상품 DB를 불러오지 못했어요.')})}
+    toast(c==='server_not_connected'||c==='selection_required'?'시트를 읽지 못했어요. 서버 계정에 시트 보기 권한이 있는지 확인해 주세요.':c==='needs_reauth'?'Google Sheets 연결이 끊겼어요. 커넥터에서 다시 연결해 주세요.':c==='shape'?'포스 상품을 아직 받지 못했어요.':c==='unavailable'?'이 화면에서는 시트에 연결할 수 없어요.':'상품 목록을 불러오지 못했어요.')})}
 function autoSync(){var ct=D.catalog,age=ct&&ct.syncedAt?Date.now()-new Date(ct.syncedAt).getTime():Infinity;if(age>6*36e5)syncCatalog(true)}
 
 /* ---------- 동작 ---------- */

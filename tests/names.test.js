@@ -38,15 +38,8 @@ describe('상품 이름 바뀜', () => {
 });
 
 describe('상품 이름 → 브랜드 (재고 목록에 없는 매출 이름용)', () => {
-  it('상품 DB 제조사가 먼저, 없으면 셀러관리 브랜드명 · 띄어쓰기·대소문자 무시', async () => {
+  it('셀러관리 < 기억 < 지금 재고 목록(포스 제조사) · 한 번 본 이름은 계속 · 띄어쓰기·대소문자 무시', async () => {
     const { nameBrands } = await import('../functions/sheetparse.js');
-    const pdb = {
-      cols: ['상품 ID', '상품이름', '제조사'],
-      rows: [
-        ['1', '모공 포어 패드 (60매)', '(주)이엔코스'],
-        ['2', 'Old Cup', ''],
-      ],
-    };
     const seller = {
       cols: ['업체명', '브랜드명', '상품명'],
       rows: [
@@ -54,9 +47,16 @@ describe('상품 이름 → 브랜드 (재고 목록에 없는 매출 이름용)
         ['B사', '다른브랜드', '모공포어패드(60매)'],
       ],
     };
-    const m = nameBrands(pdb, seller);
+    const prev = { 지운상품: '오브제랩', oldcup: '예전브랜드' };
+    const inv = [
+      ['1', '모공 포어 패드 (60매)', '', '', '', 1, 0, 1, '', '(주)이엔코스', ''],
+      ['2', 'New', '', '', '', 1, 0, 1, '', '', ''],
+    ];
+    const m = nameBrands(prev, inv, seller);
     expect(m['모공포어패드(60매)']).toBe('(주)이엔코스');
-    expect(m['oldcup']).toBe('셀러브랜드');
-    expect(nameBrands(null, null)).toEqual({});
+    expect(m['oldcup']).toBe('예전브랜드');
+    expect(m['지운상품']).toBe('오브제랩');
+    expect(m['new']).toBeUndefined();
+    expect(nameBrands(null, null, null)).toEqual({});
   });
 });

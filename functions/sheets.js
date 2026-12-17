@@ -1,18 +1,18 @@
 /* 시트 연동 (설정 → 연동) · 시트 공유 방식
    - 관리자가 시트를 이 서버 계정 이메일에 '보기 권한'으로 공유하고 링크를 붙여 넣어요
-   - 서버가 5분마다 읽어요(매출은 5분, 나머지는 30분마다). 시트에는 쓰지 않아요(읽기 권한만)
+   - 서버가 30분마다 읽어요. 시트에는 쓰지 않아요(읽기 권한만)
+   - 2026-12-17 원제님: 상품 DB·실시간 재고·실시간 매출 시트는 끊음 → 상품·재고·제조사 = 포스 플러그인, 매출 = 토스 API (남은 시트: 셀러관리·날씨·방문자)
    저장 위치 (매장 도구 데이터는 dataPath() 한 곳에서만 정해요 → 나중에 회사 단위로 바꿀 때 여기만)
    - conn/{key}        {sheetId, title, tab, at, n, err, by}  · 관리자만
    - tables/{key}      {cols, n, chunks, at, hash, title, tab} · 직원 읽기
      tables/{key}/rows/{i} {j: JSON(1,000줄)}
    - inv/names {last{상품ID:이름}, al{옛 이름:상품ID}, h, v}: 이름 바뀜 기록 (sheetparse.nameLog · 화면이 옛 이름 매출을 지금 이름으로 합쳐요)
-   - inv/brands {m{normName(이름): 브랜드}, h}: 상품 DB 제조사(+셀러관리 브랜드명)를 이름으로 · 재고 목록에서 빠진 상품도 BOARD 브랜드 붙이기
-   - inv/meta {cols, n, chunks, hash, upd(시트 갱신 시각), src, at, pull} + inv/meta/rows/{i} {j}: 재고를 정해진 모양으로 (STOCK 화면은 이것만 읽어요)
-   - sales/{YYYY-MM-DD} 하루 매출 요약 (sheetparse.parseSales) · tables/sales {at, last, days, h{날짜:지문}} */
+   - inv/brands {m{normName(이름): 브랜드}, h}: 포스 제조사(+셀러관리 브랜드명, 한 번 본 이름은 계속 기억)를 이름으로 · 재고 목록에서 빠진 상품도 BOARD 브랜드 붙이기
+   - inv/meta {cols, n, chunks, hash, upd(갱신 시각), src, at, pull} + inv/meta/rows/{i} {j}: 재고를 정해진 모양으로 (STOCK 화면은 이것만 읽어요) */
 import { GoogleAuth } from 'google-auth-library';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { sheetIdOf, tableOf, parseSales, hashOf, normStock, nameLog, nameBrands, INV_COLS, PV } from './sheetparse.js';
+import { sheetIdOf, tableOf, hashOf, normStock, nameLog, nameBrands, INV_COLS } from './sheetparse.js';
 import { pluginTable } from './stockrules.js';
 
 /* 매장 도구 데이터 위치: 지금은 맨 위. 회사 단위로 바꾸면 'ws/{회사}/' + p */
@@ -22,19 +22,7 @@ export function dataPath(p) {
 const dref = (p) => getFirestore().doc(dataPath(p));
 
 export const SOURCES = {
-  pdb: {
-    label: '상품 DB',
-    tab: '상품 리스트(토스 포스 양식)',
-    must: ['상품이름'],
-    hint: '상품 이름·제조사·바코드·가격',
-  },
   seller: { label: '셀러관리 보드', tab: '상품리스트', must: ['업체명'], hint: '업체명 → 브랜드명' },
-  stock: { label: '실시간 재고', tab: '재고', hint: '상품별 현재 재고' },
-  sales: {
-    label: '실시간 매출 (토스 포스)',
-    tabs: ['주문', '주문상품'],
-    hint: '포스 플러그인이 채우는 주문·주문상품 탭',
-  },
   weather: { label: '날씨', tab: '날씨', must: ['날짜'], hint: '일별 날씨·강수' },
   visit: { label: '방문자 DB', tab: 'DB', hint: '일별 방문자·합계 매출' },
 };
@@ -151,50 +139,6 @@ async function syncTable(key, c) {
   await b.commit();
   return t.n;
 }
-/* 실시간 매출 → sales/{날짜} (바뀐 날만 씀) */
-async function syncSales(c) {
-  const [O, L] = await Promise.all([values(c.sheetId, "'주문'!A2:P"), values(c.sheetId, "'주문상품'!A2:J")]);
-  const days = parseSales(O, L);
-  /* 상회 매출을 토스 API 로 바꿨으면(pos/cfg.src) 시트 값은 비교용 칸(pos/sheet/days)에만 */
-  const api = ((await dref('pos/cfg').get()).data() || {}).src === 'api';
-  const col = api ? 'pos/sheet/days/' : 'sales/';
-  const metaRef = dref(api ? 'pos/sheet' : 'tables/sales');
-  const old = (await metaRef.get()).data() || {};
-  const H = Object.assign({}, old.h || {});
-  const ks = Object.keys(days).sort();
-  /* 예전 대시보드에서 옮긴 날(sales old)은 시트로 덮지 않아요 (API 때와 같게 · 2026-12-10 검수) */
-  const olds = new Set();
-  if (!api) {
-    const os = await getFirestore().collection(dataPath('sales')).where('old', '==', true).select().get();
-    os.forEach((x) => olds.add(x.id));
-  }
-  for (let i = 0; i < ks.length; i += 400) {
-    const b = getFirestore().batch();
-    let any = false;
-    ks.slice(i, i + 400).forEach((d) => {
-      const h = hashOf(days[d]) + ':' + PV;
-      if (H[d] === h || olds.has(d)) return;
-      H[d] = h;
-      b.set(dref(col + d), Object.assign({}, days[d], { src: 'sheet', pv: PV, up: FieldValue.serverTimestamp() }));
-      any = true;
-    });
-    if (any) await b.commit();
-  }
-  if (api) {
-    await metaRef.set({ at: FieldValue.serverTimestamp(), last: ks[ks.length - 1] || '', h: H });
-    return ks.length;
-  }
-  await metaRef.set({
-    at: FieldValue.serverTimestamp(),
-    last: ks[ks.length - 1] || '',
-    days: ks.length,
-    orders: O.length,
-    h: H,
-    title: c.title || '',
-  });
-  return ks.length;
-}
-
 /* 저장해 둔 표 읽기 */
 export async function readTable(key) {
   const m = (await dref('tables/' + key).get()).data();
@@ -207,7 +151,7 @@ export async function readTable(key) {
   return { cols: m.cols || [], rows };
 }
 /* 포스 플러그인이 보낸 재고 (pstock/meta + rows) → 재고 시트와 같은 표 · 없으면 null */
-export const PLUG_STALE = 30 * 60000; /* 30분 넘게 소식이 없으면 시트로 */
+export const PLUG_STALE = 30 * 60000; /* 30분 넘게 소식이 없으면 관리자 카드에 경고 */
 export async function readPlugin() {
   const m = (await dref('pstock/meta').get()).data();
   if (!m || !m.chunks) return null;
@@ -219,25 +163,12 @@ export async function readPlugin() {
   return { meta: m, items, table: pluginTable(items, m.at || Date.now()) };
 }
 /* 재고 → inv (브랜드·업체를 붙여 정해진 모양으로 · 바뀐 때만 줄을 씀)
-   재고 출처: pos/cfg.stock = 'plugin' 이고 플러그인 소식이 30분 안이면 플러그인, 아니면 시트 */
+   재고·브랜드 = 포스 플러그인(브랜드 = 포스 제조사) · 업체 = 셀러관리 (2026-12-17 시트 재고·상품 DB 끊음) */
 export async function buildInv() {
-  const [sheet, pdb, sel, cfgDoc] = await Promise.all([
-    readTable('stock'),
-    readTable('pdb'),
-    readTable('seller'),
-    dref('pos/cfg').get(),
-  ]);
-  let st = sheet,
-    src = 'sheet';
-  if ((cfgDoc.data() || {}).stock === 'plugin') {
-    const pl = await readPlugin();
-    if (pl && Date.now() - (pl.meta.at || 0) < PLUG_STALE) {
-      st = pl.table;
-      src = 'plugin';
-    }
-  }
-  if (!st) return 0;
-  const { rows, upd } = normStock(st, pdb, sel);
+  const [pl, sel] = await Promise.all([readPlugin(), readTable('seller')]);
+  if (!pl) return 0;
+  const src = 'plugin';
+  const { rows, upd } = normStock(pl.table, null, sel);
   const chunks = [];
   for (let i = 0; i < rows.length; i += 1000) chunks.push(rows.slice(i, i + 1000));
   const h = hashOf(rows);
@@ -253,9 +184,10 @@ export async function buildInv() {
     b.set(nref, { last: nNew.last, al: nNew.al, h: nh, v: hashOf(nNew.al), at: FieldValue.serverTimestamp() });
   /* 상품 이름 → 브랜드 (재고 목록에 없는 매출 이름용 · sheetparse.nameBrands) · 바뀐 때만 */
   const bref = dref('inv/brands'),
-    bm = nameBrands(pdb, sel),
+    bOld = (await bref.get()).data() || {},
+    bm = nameBrands(bOld.m, rows, sel),
     bh = hashOf(bm);
-  if (((await bref.get()).data() || {}).h !== bh) b.set(bref, { m: bm, h: bh, at: FieldValue.serverTimestamp() });
+  if (bOld.h !== bh) b.set(bref, { m: bm, h: bh, at: FieldValue.serverTimestamp() });
   if (old.hash !== h) {
     chunks.forEach((c, i) => b.set(dref('inv/meta/rows/' + i), { j: JSON.stringify(c) }));
     for (let i = chunks.length; i < (old.chunks || 0); i++) b.delete(dref('inv/meta/rows/' + i));
@@ -282,8 +214,8 @@ export async function syncOne(key) {
   const c = (await ref.get()).data();
   if (!c || !c.sheetId) return null;
   try {
-    const n = key === 'sales' ? await syncSales(c) : await syncTable(key, c);
-    if (key === 'stock' || key === 'pdb' || key === 'seller') await buildInv();
+    const n = await syncTable(key, c);
+    if (key === 'seller') await buildInv();
     await ref.update({ at: FieldValue.serverTimestamp(), n, err: '' });
     return { ok: true, n };
   } catch (e) {
@@ -293,15 +225,12 @@ export async function syncOne(key) {
     return { ok: false, err };
   }
 }
-/* 5분마다: 매출은 매번, 나머지는 30분마다
-   상회 매출을 토스 API 로 쓰면(pos/cfg.src 'api') 시트 매출은 비교용(pos/sheet/days)이라 다른 시트처럼 30분마다만 (API 먼저 · 2026-12-10 정리) */
+/* 5분마다 불려서 30분마다 시트를 읽어요 */
 export async function syncDue(now) {
   const min = new Date(now).getUTCMinutes();
-  const half = min % 30 < 5;
-  const api = ((await dref('pos/cfg').get()).data() || {}).src === 'api';
-  const keys = Object.keys(SOURCES).filter((k) => half || (k === 'sales' && !api));
+  if (min % 30 >= 5) return {};
   const out = {};
-  for (const k of keys) out[k] = await syncOne(k);
+  for (const k of Object.keys(SOURCES)) out[k] = await syncOne(k);
   return out;
 }
 /* 관리자가 손으로 잇기·끊기 (관리 → 데이터 연동 → 상품 이름 연결 · 원제님 2026-12-08)

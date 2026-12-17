@@ -18,6 +18,7 @@ export const SHEET_COLS = [
   '재고 관리',
   '재고 최종 변경 시각',
   '갱신 시각',
+  '제조사',
 ];
 
 function pad(n) {
@@ -97,40 +98,20 @@ export function pluginTable(items, at) {
     cols: SHEET_COLS.slice(),
     rows: items
       .filter((x) => x.n)
-      .map((x) => [x.i, x.n, x.b, '', x.c, x.q == null ? '' : String(x.q), String(x.p), x.m ? 'Y' : 'N', x.t, now]),
+      .map((x) => [
+        x.i,
+        x.n,
+        x.b,
+        '',
+        x.c,
+        x.q == null ? '' : String(x.q),
+        String(x.p),
+        x.m ? 'Y' : 'N',
+        x.t,
+        now,
+        x.r || '',
+      ]),
   };
-}
-
-/* 포스 제조사 vs 상품 DB 제조사 (원제님 2026-12-17: 상품 DB 시트를 앱에서 빼기 전 확인) — 상품 ID 로 맞춤
-   pdb = 상품 DB 표 {cols, rows} | null → {tot, has 포스에 제조사 있음, same, diff, posOnly, dbOnly, none, ex[{n, pos, db}]} */
-export function makerCmp(items, pdb) {
-  const norm = (s) => String(s || '').replace(/\s+/g, '');
-  const ci = (nm) => (pdb ? pdb.cols.findIndex((c) => norm(c) === nm) : -1);
-  const pi = ci('상품ID'),
-    pm = ci('제조사');
-  const D = {};
-  if (pi >= 0 && pm >= 0)
-    pdb.rows.forEach((r) => {
-      const id = String(r[pi] || '').trim();
-      if (/^\d+$/.test(id)) D[id] = String(r[pm] || '').trim();
-    });
-  const o = { tot: 0, has: 0, same: 0, diff: 0, posOnly: 0, dbOnly: 0, none: 0, ex: [] };
-  (items || []).forEach((x) => {
-    o.tot++;
-    const p = String(x.r || '').trim(),
-      d = D[x.i] || '';
-    if (p) o.has++;
-    if (p && d) {
-      if (norm(p) === norm(d)) o.same++;
-      else {
-        o.diff++;
-        if (o.ex.length < 8) o.ex.push({ n: x.n, pos: p, db: d });
-      }
-    } else if (p) o.posOnly++;
-    else if (d) o.dbOnly++;
-    else o.none++;
-  });
-  return o;
 }
 
 /* 연결 열쇠: 원문은 저장하지 않고 sha256 만 */
@@ -144,36 +125,6 @@ export function keyOk(k, h) {
   const a = Buffer.from(keyHash(k)),
     b = Buffer.from(String(h));
   return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/* 시트 재고 vs 플러그인 재고 비교 (normStock 결과 줄 끼리, 상품 ID 로) — 관리자 화면 */
-export function compareInv(sheetRows, plugRows) {
-  const P = {};
-  plugRows.forEach((r) => (P[r[0]] = r));
-  let same = 0,
-    diff = 0,
-    onlySheet = 0;
-  const ex = [];
-  const S = {};
-  sheetRows.forEach((r) => {
-    S[r[0]] = 1;
-    const p = P[r[0]];
-    if (!p) {
-      onlySheet++;
-      return;
-    }
-    if (!r[7] && !p[7]) {
-      same++;
-      return;
-    }
-    if (r[5] === p[5]) same++;
-    else {
-      diff++;
-      if (ex.length < 8) ex.push({ n: r[1], s: r[5], p: p[5], st: r[8], pt: p[8] });
-    }
-  });
-  const onlyPlug = plugRows.filter((r) => !S[r[0]]).length;
-  return { same, diff, onlySheet, onlyPlug, ex };
 }
 
 /* 연결 요청 (포스 설정 칸이 워커 플러그인엔 안 보여서 · 원제님 2026-12-05)

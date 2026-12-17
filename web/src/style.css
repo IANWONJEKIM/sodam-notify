@@ -7243,7 +7243,7 @@ details.rhelp[open] {
 }
 .tosscmp .tc {
   display: grid;
-  grid-template-columns: 44px 1fr 1.3fr 1fr;
+  grid-template-columns: 44px 1fr 1fr;
   gap: 6px;
   padding: 5px 0;
   border-bottom: 1px solid var(--line);

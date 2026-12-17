@@ -2,16 +2,19 @@
    예전 정산 아티팩트가 읽던 시트·범위만 읽게 허락해요 (셀러관리 보드·상품 DB '상품 리스트(토스 포스 양식)'은 읽기만). 테스트 tests/settle.test.js */
 import { createHash } from 'crypto';
 
+/* 2026-12-17 원제님: 상품 DB·실시간 매출 시트는 끊음 → 정산 화면이 예전처럼 이 범위를 달라고 하면 서버가
+   상품 DB = 포스 상품 목록(posCatalog) · 실시간 매출 = 토스 API 주문(10/1부터)으로 대신 줘요. 시트는 읽지 않아요 */
+export const PDB_ID = '1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y';
 export const SHEETS = {
-  /* 상품 DB '상품 리스트(토스 포스 양식)' (읽기만) */
-  '1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y': ["'상품 리스트(토스 포스 양식)'!A1:I3000"],
+  /* 상품 DB '상품 리스트(토스 포스 양식)' → 포스 상품 목록 */
+  [PDB_ID]: ["'상품 리스트(토스 포스 양식)'!A1:I3000"],
   /* 셀러관리 보드 (읽기만) */
   '1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU': [
     "'선정244(1차)'!A1:BB600",
     "'선정156(2차)'!A1:AZ600",
     "'상품리스트'!A1:E3000",
   ],
-  /* 실시간 매출(토스 포스 플러그인) */
+  /* 실시간 매출 → 토스 API 주문 */
   '1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY': ["'주문상품'!A2:J", "'주문'!A2:I"],
 };
 export function sheetOk(id, range) {
@@ -83,6 +86,26 @@ function nc(x) {
   const v = Number(String(x == null ? '' : x).replace(/[,\s원]/g, ''));
   return isFinite(v) ? v : 0;
 }
+/* 정산 상품 목록 = 포스 상품(플러그인 i,n,c,p,b,r) + 지금 포스에 없는 예전 상품(지난 정산 상품 목록 {n,m,p,c} 그대로)
+   → 상품 DB 시트와 같은 머리글이라 정산 화면 syncCatalog 가 그대로 읽어요 (상품이름·기본가격·제조사·카테고리) */
+export function posCatalog(items, prev) {
+  const out = [['상품 ID', '상품이름', '카테고리', '기본가격 (원)', '바코드', '제조사']],
+    seen = {};
+  const p0 = (v) => String(Math.max(0, Math.round(Number(v) || 0)));
+  (items || []).forEach((x) => {
+    const n = String((x && x.n) || '').trim();
+    if (!n || seen[n]) return;
+    seen[n] = 1;
+    out.push([String(x.i || ''), n, String(x.c || ''), p0(x.p), String(x.b || ''), String(x.r || '')]);
+  });
+  (prev || []).forEach((x) => {
+    const n = String((x && x.n) || '').trim();
+    if (!n || seen[n]) return;
+    seen[n] = 1;
+    out.push(['', n, String(x.c || ''), p0(x.p), '', String(x.m || '')]);
+  });
+  return out;
+}
 /* 정산 화면 loadRT 와 같은 계산 (판매·0원만 · 실판매금액 = 정가 − 상품 할인 − 주문 할인 나눈 몫(올림)) */
 export function settleOut(L, O) {
   const od = {};
@@ -114,53 +137,4 @@ export function settleOut(L, O) {
     });
   });
   return out;
-}
-/* 시트 vs API 를 정산 계산 그대로 비교 (from~to 영업일) → 같음·다름·한쪽에만 + 날짜별 합계 */
-export function settleCmp(sheetL, sheetO, apiL, apiO, from, to) {
-  const inR = (x) => x.d >= from && x.d <= to;
-  const pack = function (rows) {
-    const M = {};
-    rows.filter(inR).forEach(function (x) {
-      const k = x.id + '|' + x.n,
-        o = M[k] || (M[k] = { id: x.id, d: x.d, n: x.n, cat: x.cat, q: 0, g: 0, net: 0 });
-      o.q += x.q;
-      o.g += x.g;
-      o.net += x.net || 0;
-    });
-    return M;
-  };
-  const A = pack(settleOut(sheetL, sheetO)),
-    B = pack(settleOut(apiL, apiO));
-  const r = { from, to, same: 0, diff: 0, onlySheet: 0, onlyApi: 0, ex: [], days: {} };
-  const day = (d) => r.days[d] || (r.days[d] = { s: { n: 0, q: 0, g: 0, net: 0 }, a: { n: 0, q: 0, g: 0, net: 0 } });
-  const addT = (t, o) => {
-    t.n++;
-    t.q += o.q;
-    t.g += o.g;
-    t.net += o.net;
-  };
-  Object.keys(A).forEach((k) => addT(day(A[k].d).s, A[k]));
-  Object.keys(B).forEach((k) => addT(day(B[k].d).a, B[k]));
-  const ex = (o) => r.ex.length < 20 && r.ex.push(o);
-  Object.keys(A).forEach(function (k) {
-    const s = A[k],
-      a = B[k];
-    if (!a) {
-      r.onlySheet++;
-      return ex({ k: 'sheet', d: s.d, n: s.n, id: s.id, s: [s.q, s.g, s.net] });
-    }
-    if (s.q === a.q && s.g === a.g && s.net === a.net && s.cat === a.cat) r.same++;
-    else {
-      r.diff++;
-      ex({ k: 'diff', d: s.d, n: s.n, id: s.id, s: [s.q, s.g, s.net, s.cat], a: [a.q, a.g, a.net, a.cat] });
-    }
-  });
-  Object.keys(B).forEach(function (k) {
-    if (A[k]) return;
-    r.onlyApi++;
-    const a = B[k];
-    ex({ k: 'api', d: a.d, n: a.n, id: a.id, a: [a.q, a.g, a.net] });
-  });
-  r.ok = !r.diff && !r.onlySheet && !r.onlyApi && r.same > 0;
-  return r;
 }

@@ -12,7 +12,7 @@
    키는 Secret Manager (firebase functions:secrets:set) 에만 · 여기서는 값을 받아 쓰기만 해요 */
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { dataPath, readTable } from './sheets.js';
+import { dataPath } from './sheets.js';
 import { parseSales, hashOf, fillList, priceBook, PV } from './sheetparse.js';
 import { orderRows, STORE_ID, kstDayStart } from './tossrules.js';
 
@@ -123,7 +123,7 @@ export async function oldListDue() {
     await ref.set({ oldLv: OLD_LV }, { merge: true });
     return 0;
   }
-  /* 지금 가격표: 재고 목록(포스) + 상품 DB + 옛 이름 */
+  /* 지금 가격표: 재고 목록(포스) + 옛 이름 (상품 DB 시트는 2026-12-17 끊음 · 이 일은 이미 끝남 oldLv 2) */
   const im = (await dref('inv/meta').get()).data() || {};
   let inv = [];
   for (let i = 0; i < (im.chunks || 0); i++) {
@@ -131,7 +131,7 @@ export async function oldListDue() {
     if (d) inv = inv.concat(JSON.parse(d.j));
   }
   const al = ((await dref('inv/names').get()).data() || {}).al || {};
-  const price = priceBook(inv, await readTable('pdb'), al);
+  const price = priceBook(inv, null, al);
   const tot = { api: 0, est: 0, none: 0 };
   for (const doc of todo) {
     const api = (await dref('pos/sang/days/' + doc.id).get()).data() || {};
@@ -293,7 +293,7 @@ export async function onOrderEvent(keys, store, ev) {
   return { id, days };
 }
 
-/* 관리자 화면: 매장별 상태 + 최근 14일 시트 vs API */
+/* 관리자 화면: 매장별 상태 + 최근 14일 매출 (2026-12-17 매출 시트 끊음 → 비교 없음) */
 export async function tossInfo(now) {
   const cfg = (await dref('pos/cfg').get()).data() || {};
   const ds = [];
@@ -307,8 +307,7 @@ export async function tossInfo(now) {
     const got = await db().getAll(...refs);
     return got.map((g) => (g.exists ? g.data() : null));
   };
-  const sheetCol = cfg.src === 'api' ? 'pos/sheet/days' : 'sales';
-  const [sh, sa, ea] = await Promise.all([read(sheetCol), read('pos/sang/days'), read('pos/eats/days')]);
+  const [sa, ea] = await Promise.all([read('pos/sang/days'), read('pos/eats/days')]);
   const stores = {};
   for (const st of Object.keys(STORE_ID)) {
     const m = (await dref('pos/' + st).get()).data() || {};
@@ -325,7 +324,6 @@ export async function tossInfo(now) {
     srcAt: cfg.at || 0,
     days: ds.map((d, i) => ({
       d,
-      sheet: sh[i] && !(sh[i].src === 'api') ? pick(sh[i]) : null,
       sang: pick(sa[i]),
       eats: pick(ea[i]),
     })),

@@ -1,6 +1,6 @@
 /* 🟦 포스 플러그인 재고 → 재고 시트와 같은 표 → normStock (STOCK 화면은 그대로) */
 import { describe, it, expect } from 'vitest';
-import { cleanPush, pluginTable, keyHash, keyOk, compareInv, stampOf, SHEET_COLS } from '../functions/stockrules.js';
+import { cleanPush, pluginTable, keyHash, keyOk, stampOf, SHEET_COLS } from '../functions/stockrules.js';
 import { normStock } from '../functions/sheetparse.js';
 
 const push = (items, mid = '668938') => ({ mid, v: '1.0.0', items });
@@ -72,15 +72,6 @@ describe('포스 플러그인 재고', () => {
     expect(keyOk('', h)).toBe(false);
     expect(keyOk('abc', '')).toBe(false);
   });
-  it('비교: 같음·다름·한쪽에만', () => {
-    const r = (id, q, m = 1) => [id, 'n' + id, '', '', '', q, 0, m, '', '', ''];
-    const c = compareInv(
-      [r('1', 2), r('2', 3), r('3', 1), r('5', 0, 0)],
-      [r('1', 2), r('2', 1), r('4', 9), r('5', 7, 0)],
-    );
-    expect(c).toMatchObject({ same: 2, diff: 1, onlySheet: 1, onlyPlug: 1 });
-    expect(c.ex[0]).toMatchObject({ s: 3, p: 1 });
-  });
 });
 
 describe('포스 플러그인 코드 → 서버', () => {
@@ -122,37 +113,34 @@ describe('포스 플러그인 코드 → 서버', () => {
       ),
     );
   });
-  it('제조사(1.0.9): 포스 provenance → r · 서버가 받고 상품 DB 와 상품 ID 로 맞춰 봄', async () => {
+  it('제조사(1.0.9): 포스 provenance → r → 재고 목록 브랜드 (포스 제조사가 셀러관리보다 먼저)', async () => {
     const { toItems, sig } = await import('../plugin/src/items.ts');
-    const { makerCmp } = await import('../functions/stockrules.js');
     const base = { state: 'ON_SALE', category: { title: 'A' }, price: { priceValue: 1000 } };
     const list = [
       { ...base, id: 1, title: '가', provenance: { displayProvenance: ' 스튜디오배추 ' } },
-      { ...base, id: 2, title: '나', provenance: { displayProvenance: '오브제랩' } },
-      { ...base, id: 3, title: '다', provenance: null },
-      { ...base, id: 4, title: '라' },
-      { ...base, id: 5, title: '마', provenance: { displayProvenance: '종이가게' } },
+      { ...base, id: 2, title: '나', provenance: null },
+      { ...base, id: 3, title: '다' },
     ];
     const items = toItems(list);
-    expect(items.map((x) => x.r)).toEqual(['스튜디오배추', '오브제랩', '', '', '종이가게']);
+    expect(items.map((x) => x.r)).toEqual(['스튜디오배추', '', '']);
     expect(sig(items)).not.toBe(
       sig(toItems([{ ...list[0], provenance: { displayProvenance: '다른' } }, ...list.slice(1)])),
     );
     const c = cleanPush({ mid: '668938', v: '1.0.9', items });
     expect(c.items[0].r).toBe('스튜디오배추');
-    const pdb = {
-      cols: ['상품 ID', '상품이름', '제조사'],
+    const seller = {
+      cols: ['업체명', '브랜드명', '상품명'],
       rows: [
-        ['1', '가', '스튜디오 배추'],
-        ['2', '나', '세라믹하우스'],
-        ['3', '다', '없던곳'],
-        ['4', '라', ''],
+        ['A사', '복온당', '가'],
+        ['B사', '셀러브랜드', '나'],
       ],
     };
-    const m = makerCmp(c.items, pdb);
-    expect(m).toMatchObject({ tot: 5, has: 3, same: 1, diff: 1, posOnly: 1, dbOnly: 1, none: 1 });
-    expect(m.ex).toEqual([{ n: '나', pos: '오브제랩', db: '세라믹하우스' }]);
-    expect(makerCmp(c.items, null)).toMatchObject({ has: 3, posOnly: 3, none: 2 });
+    const inv = normStock(pluginTable(c.items, 0), null, seller).rows;
+    expect(inv.map((r) => [r[9], r[10]])).toEqual([
+      ['스튜디오배추', 'A사'],
+      ['셀러브랜드', 'B사'],
+      ['', ''],
+    ]);
     /* 예전 플러그인(r 없음)도 그대로 받음 */
     expect(cleanPush({ mid: '668938', v: '1.0.6', items: [{ i: 9, n: 'x', p: 1 }] }).items[0].r).toBe('');
   });

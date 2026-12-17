@@ -1,7 +1,7 @@
 /* 정산 매출 12월부터 API (원제님 2026-12-05) — 정산 화면 계산과 똑같은지, 시트·API 섞기, 비교 */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { cellDay, mixRT, settleOut, settleCmp, RT_LINES, RT_ORD, SETTLE_CUT } from '../functions/settlerules.js';
+import { cellDay, mixRT, settleOut, posCatalog, RT_LINES, RT_ORD, SETTLE_CUT } from '../functions/settlerules.js';
 import { orderRows } from '../functions/tossrules.js';
 
 /* 정산 화면(settle.html loadRT)의 계산 부분을 그대로 꺼내 돌려요 → 서버 비교가 화면과 어긋나지 않게 */
@@ -89,16 +89,35 @@ describe('정산 매출 API', () => {
     const sheetOut = strip(settleOut(SL.slice(0, 2), SO.slice(0, 1)));
     expect(apiOut.map((x) => [x.d, x.q, x.g, x.net])).toEqual(sheetOut.map((x) => [x.d, x.q, x.g, x.net]));
   });
-  it('비교: 같음·다름·한쪽에만', () => {
-    const aL = SL.map((r) => r.slice());
-    aL[0][7] = '3'; /* 머그컵 수량 다름 */
-    aL.push(['5', '2026. 12. 1', '', '판매', '새 상품', '', 'X', '1', '1,000', '0']);
-    const c = settleCmp(SL, SO, aL, SO, '2026-12-01', '2026-12-01');
-    expect(c.same).toBe(2);
-    expect(c.diff).toBe(1);
-    expect(c.onlyApi).toBe(1);
-    expect(c.onlySheet).toBe(0);
-    expect(c.ok).toBe(false);
-    expect(settleCmp(SL, SO, SL, SO, '2026-12-01', '2026-12-01').ok).toBe(true);
+  it('상품 목록 = 포스 상품 + 포스에 없는 예전 상품 → 정산 화면 syncCatalog 가 그대로 읽음', () => {
+    const v = posCatalog(
+      [
+        { i: '1', n: '머그컵', c: 'LIVING', p: 18000, b: '201', r: '세라믹하우스' },
+        { i: '2', n: '엽서', c: 'PAPER', p: 0, b: '', r: '' },
+      ],
+      [
+        { n: '머그컵', m: '옛업체', p: 15000, c: 'X' },
+        { n: '지운 상품', m: '오브제랩', p: 9000, c: 'LIVING' },
+      ],
+    );
+    expect(v[0]).toEqual(['상품 ID', '상품이름', '카테고리', '기본가격 (원)', '바코드', '제조사']);
+    expect(v.slice(1)).toEqual([
+      ['1', '머그컵', 'LIVING', '18000', '201', '세라믹하우스'],
+      ['2', '엽서', 'PAPER', '0', '', ''],
+      ['', '지운 상품', 'LIVING', '9000', '', '오브제랩'],
+    ]);
+    /* settle.html syncCatalog 와 같은 읽기 */
+    const s = html.slice(html.indexOf('function syncCatalog('));
+    const H = v[0],
+      ix = (t) => H.findIndex((h) => String(h).indexOf(t) >= 0);
+    expect([ix('상품이름'), ix('기본가격'), ix('제조사'), ix('카테고리')].every((i) => i >= 0)).toBe(true);
+    expect(s.indexOf("indexOf('상품이름')")).toBeGreaterThan(0);
+  });
+  it('API 만으로 섞기 (시트 없이)', () => {
+    const api = [
+      { row: ['9', '2026. 11. 2'], lines: [['9', '2026. 11. 2', '', '판매', '컵', '', 'A', '1', '1,000', '0']] },
+    ];
+    expect(mixRT(RT_LINES, [], api, '')).toEqual([api[0].lines[0]]);
+    expect(mixRT(RT_ORD, [], api, '')).toEqual([api[0].row]);
   });
 });

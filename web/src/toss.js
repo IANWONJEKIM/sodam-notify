@@ -78,35 +78,21 @@ function storeRow(k, name, st) {
   );
 }
 function cmpHTML(days) {
-  var h =
-    '<div class="tosscmp"><div class="tc th"><span>날짜</span><span>시트 (상회)</span><span>API 상회</span><span>API 이츠</span></div>';
+  var h = '<div class="tosscmp"><div class="tc th"><span>날짜</span><span>소담상회</span><span>소담이츠</span></div>';
   days
     .slice()
     .reverse()
     .forEach(function (r) {
       var p = r.d.split('-'),
-        sh = r.sheet,
         a = r.sang,
-        e = r.eats,
-        diff = sh && a ? a.s - sh.s : null;
+        e = r.eats;
       h +=
         '<div class="tc"><span>' +
         +p[1] +
         '/' +
         +p[2] +
         '</span><span>' +
-        (sh ? won(sh.s) + '<i> · ' + sh.o + '건</i>' : '<i>—</i>') +
-        '</span><span>' +
         (a ? won(a.s) + '<i> · ' + a.o + '건</i>' : '<i>—</i>') +
-        (diff == null
-          ? ''
-          : diff === 0 && sh.o === a.o
-            ? ' <b class="ok">✓</b>'
-            : ' <b class="bad">' +
-              (diff > 0 ? '+' : '') +
-              won(diff) +
-              (sh.o !== a.o ? ' · ' + (a.o - sh.o) + '건' : '') +
-              '</b>') +
         '</span><span>' +
         (e ? won(e.s) + '<i> · ' + e.o + '건</i>' : '<i>—</i>') +
         '</span></div>';
@@ -116,9 +102,7 @@ function cmpHTML(days) {
 export function tossHTML() {
   if (!S.toss && !loading) load();
   var t = S.toss || {},
-    st = t.stores || {},
-    api = t.src === 'api',
-    ready = !!(st.sang && st.sang.bf && st.sang.bf.done);
+    st = t.stores || {};
   var h =
     '<div class="card conncard" id="tossadm"><h3>토스플레이스 API <span class="small muted">매출 · 웹훅 + 5분마다 맞춰 보기</span>' +
     '<button class="btn sm ghost" data-act="tossre" style="margin-left:auto">새로 보기</button></h3>';
@@ -128,23 +112,9 @@ export function tossHTML() {
     h += storeRow(s[0], s[1], st);
   });
   h +=
-    '<div class="connrow"><div class="connhd"><b>최근 14일 비교</b><span class="small muted">매출 · 구매 건수 (취소·내부출고·0원 뺌)</span></div>' +
+    '<div class="connrow"><div class="connhd"><b>최근 14일 매출</b><span class="small muted">매출 · 구매 건수 (취소·내부출고·0원 뺌)</span></div>' +
     cmpHTML(t.days || []) +
     '</div>';
-  h +=
-    '<div class="connrow"><div class="connhd"><b>상회 BOARD 매출</b><span class="small muted">' +
-    (api ? 'API 로 보여 줘요 · 시트 값은 비교용으로 계속 가져와요' : '지금은 시트로 보여 줘요') +
-    '</span></div><div class="chips"><button class="chip" data-act="tosssrc" data-v="sheet" aria-pressed="' +
-    !api +
-    '">구글 시트</button><button class="chip' +
-    (S.tossSrc === 'api' ? ' bad' : '') +
-    '" data-act="tosssrc" data-v="api" aria-pressed="' +
-    api +
-    '"' +
-    (!api && !ready ? ' disabled title="상회 처음 가져오기를 먼저 끝내 주세요"' : '') +
-    '>' +
-    (S.tossSrc === 'api' ? '정말 API 로 바꾸기' : 'API') +
-    '</button></div></div>';
   return h + '</div>';
 }
 /* 처음 가져오기: 한 번에 7분까지 · 남으면 자동으로 이어서 */
@@ -187,33 +157,6 @@ export function tossActs(a, b, id, v) {
     S.tossFrom = S.tossFrom || {};
     S.tossFrom[v] = from;
     runBf(v, from);
-    return true;
-  }
-  if (a === 'tosssrc') {
-    var cur = (S.toss || {}).src === 'api' ? 'api' : 'sheet';
-    if (v === cur) return true;
-    /* API 로 바꿀 때는 두 번 눌러요 */
-    if (v === 'api' && S.tossSrc !== 'api') {
-      S.tossSrc = 'api';
-      render();
-      return true;
-    }
-    S.tossSrc = null;
-    S.tossBusy = 'src';
-    fns
-      .httpsCallable('tossAct', { timeout: 560000 })({ act: 'src', src: v })
-      .then(
-        function () {
-          S.tossBusy = null;
-          toast(v === 'api' ? '상회 BOARD 매출을 API 로 바꿨어요' : '상회 BOARD 매출을 시트로 되돌렸어요');
-          load();
-        },
-        function (e) {
-          S.tossBusy = null;
-          toast(e.message || '바꾸지 못했어요');
-          render();
-        },
-      );
     return true;
   }
   return false;
