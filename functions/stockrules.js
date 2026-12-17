@@ -1,6 +1,6 @@
 /* 🟦 포스 플러그인 재고 (원제님 2026-12-05) — 소담상회 포스 안의 플러그인(sodam-app-store-stock)이 보내는 재고를
    재고 시트와 같은 표 모양으로 바꿔요 → sheetparse.normStock 을 그대로 써서 STOCK 화면은 바뀌지 않아요
-   플러그인이 보내는 한 상품 = {i 상품ID, n 이름, b 바코드, c 카테고리, q 현재 재고|null, p 판매가, m 재고 관리(1|0), t 마지막 변경 시각, s 상태}
+   플러그인이 보내는 한 상품 = {i 상품ID, n 이름, b 바코드, c 카테고리, q 현재 재고|null, p 판매가, m 재고 관리(1|0), t 마지막 변경 시각, s 상태, r 제조사(1.0.9부터)}
    서버(index.js)와 테스트가 같이 써요 · node 기본 모듈(crypto)만 써요 */
 import { createHash, timingSafeEqual } from 'crypto';
 
@@ -84,6 +84,7 @@ export function cleanPush(body) {
       p: numOr(x.p, 0),
       m: x.m ? 1 : 0,
       t: stampOf(x.t),
+      r: str(x.r, 60),
     });
   });
   return { items, v: str(body.v, 20) };
@@ -98,6 +99,38 @@ export function pluginTable(items, at) {
       .filter((x) => x.n)
       .map((x) => [x.i, x.n, x.b, '', x.c, x.q == null ? '' : String(x.q), String(x.p), x.m ? 'Y' : 'N', x.t, now]),
   };
+}
+
+/* 포스 제조사 vs 상품 DB 제조사 (원제님 2026-12-17: 상품 DB 시트를 앱에서 빼기 전 확인) — 상품 ID 로 맞춤
+   pdb = 상품 DB 표 {cols, rows} | null → {tot, has 포스에 제조사 있음, same, diff, posOnly, dbOnly, none, ex[{n, pos, db}]} */
+export function makerCmp(items, pdb) {
+  const norm = (s) => String(s || '').replace(/\s+/g, '');
+  const ci = (nm) => (pdb ? pdb.cols.findIndex((c) => norm(c) === nm) : -1);
+  const pi = ci('상품ID'),
+    pm = ci('제조사');
+  const D = {};
+  if (pi >= 0 && pm >= 0)
+    pdb.rows.forEach((r) => {
+      const id = String(r[pi] || '').trim();
+      if (/^\d+$/.test(id)) D[id] = String(r[pm] || '').trim();
+    });
+  const o = { tot: 0, has: 0, same: 0, diff: 0, posOnly: 0, dbOnly: 0, none: 0, ex: [] };
+  (items || []).forEach((x) => {
+    o.tot++;
+    const p = String(x.r || '').trim(),
+      d = D[x.i] || '';
+    if (p) o.has++;
+    if (p && d) {
+      if (norm(p) === norm(d)) o.same++;
+      else {
+        o.diff++;
+        if (o.ex.length < 8) o.ex.push({ n: x.n, pos: p, db: d });
+      }
+    } else if (p) o.posOnly++;
+    else if (d) o.dbOnly++;
+    else o.none++;
+  });
+  return o;
 }
 
 /* 연결 열쇠: 원문은 저장하지 않고 sha256 만 */

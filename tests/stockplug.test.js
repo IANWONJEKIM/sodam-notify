@@ -122,6 +122,40 @@ describe('포스 플러그인 코드 → 서버', () => {
       ),
     );
   });
+  it('제조사(1.0.9): 포스 provenance → r · 서버가 받고 상품 DB 와 상품 ID 로 맞춰 봄', async () => {
+    const { toItems, sig } = await import('../plugin/src/items.ts');
+    const { makerCmp } = await import('../functions/stockrules.js');
+    const base = { state: 'ON_SALE', category: { title: 'A' }, price: { priceValue: 1000 } };
+    const list = [
+      { ...base, id: 1, title: '가', provenance: { displayProvenance: ' 스튜디오배추 ' } },
+      { ...base, id: 2, title: '나', provenance: { displayProvenance: '오브제랩' } },
+      { ...base, id: 3, title: '다', provenance: null },
+      { ...base, id: 4, title: '라' },
+      { ...base, id: 5, title: '마', provenance: { displayProvenance: '종이가게' } },
+    ];
+    const items = toItems(list);
+    expect(items.map((x) => x.r)).toEqual(['스튜디오배추', '오브제랩', '', '', '종이가게']);
+    expect(sig(items)).not.toBe(
+      sig(toItems([{ ...list[0], provenance: { displayProvenance: '다른' } }, ...list.slice(1)])),
+    );
+    const c = cleanPush({ mid: '668938', v: '1.0.9', items });
+    expect(c.items[0].r).toBe('스튜디오배추');
+    const pdb = {
+      cols: ['상품 ID', '상품이름', '제조사'],
+      rows: [
+        ['1', '가', '스튜디오 배추'],
+        ['2', '나', '세라믹하우스'],
+        ['3', '다', '없던곳'],
+        ['4', '라', ''],
+      ],
+    };
+    const m = makerCmp(c.items, pdb);
+    expect(m).toMatchObject({ tot: 5, has: 3, same: 1, diff: 1, posOnly: 1, dbOnly: 1, none: 1 });
+    expect(m.ex).toEqual([{ n: '나', pos: '오브제랩', db: '세라믹하우스' }]);
+    expect(makerCmp(c.items, null)).toMatchObject({ has: 3, posOnly: 3, none: 2 });
+    /* 예전 플러그인(r 없음)도 그대로 받음 */
+    expect(cleanPush({ mid: '668938', v: '1.0.6', items: [{ i: 9, n: 'x', p: 1 }] }).items[0].r).toBe('');
+  });
 });
 
 describe('포스 연결 요청', () => {
@@ -170,7 +204,12 @@ describe('포스 연결 요청', () => {
 describe('포스 소식', () => {
   it('소담상회만 · 모양 확인', async () => {
     const { diagOf } = await import('../functions/stockrules.js');
-    expect(diagOf({ mid: '668938', v: '1.0.2', diag: { ev: 'start' } })).toEqual({ ev: 'start', err: '', v: '1.0.2', mid: '668938' });
+    expect(diagOf({ mid: '668938', v: '1.0.2', diag: { ev: 'start' } })).toEqual({
+      ev: 'start',
+      err: '',
+      v: '1.0.2',
+      mid: '668938',
+    });
     expect(diagOf({ mid: '668938', diag: { ev: 'catalog', err: 'x'.repeat(900) } }).err).toHaveLength(500);
     expect(diagOf({ mid: '645347', diag: { ev: 'start' } }).mid).toBe('645347');
     expect(diagOf({ mid: 'x', diag: { ev: 'start' } })).toBeNull();

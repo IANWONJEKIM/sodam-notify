@@ -216,7 +216,7 @@ export async function readPlugin() {
     const d = (await dref('pstock/meta/rows/' + i).get()).data();
     if (d) items = items.concat(JSON.parse(d.j));
   }
-  return { meta: m, table: pluginTable(items, m.at || Date.now()) };
+  return { meta: m, items, table: pluginTable(items, m.at || Date.now()) };
 }
 /* 재고 → inv (브랜드·업체를 붙여 정해진 모양으로 · 바뀐 때만 줄을 씀)
    재고 출처: pos/cfg.stock = 'plugin' 이고 플러그인 소식이 30분 안이면 플러그인, 아니면 시트 */

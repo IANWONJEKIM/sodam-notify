@@ -145,6 +145,56 @@ export function plugHTML() {
     (S.plugCut ? '정말 처음부터 (연결·요청 모두 지움)' : '처음부터 다시') +
     '</button></div>';
   h += '</div>';
+  /* 포스 제조사 (1.0.9부터, 원제님 2026-12-17) — 상품 DB 시트를 앱에서 빼기 전 확인 */
+  var mk = p.mk;
+  if (mk) {
+    h +=
+      '<div class="connrow"><div class="connhd"><b>포스 제조사</b><span class="small muted">상품 ID 로 상품 DB 제조사와 맞춰 봐요</span></div>';
+    if (mk.err) h += '<div class="small bad">⚠ ' + esc(mk.err) + '</div>';
+    else if (!mk.has)
+      h +=
+        '<div class="small muted">아직 포스에서 받은 제조사가 없어요 (플러그인 1.0.9부터 보내요) · 상품 ' +
+        n(mk.tot) +
+        '개</div>';
+    else {
+      h +=
+        '<div class="small">제조사 있음 <b>' +
+        n(mk.has) +
+        '</b> / ' +
+        n(mk.tot) +
+        '개 · <span class="ok">상품 DB와 같음 ' +
+        n(mk.same) +
+        '</span> · <span class="' +
+        (mk.diff ? 'bad' : 'muted') +
+        '">다름 ' +
+        n(mk.diff) +
+        '</span> · <span class="muted">포스에만 ' +
+        n(mk.posOnly) +
+        ' · 상품 DB에만 ' +
+        n(mk.dbOnly) +
+        ' · 둘 다 없음 ' +
+        n(mk.none) +
+        '</span></div>';
+      if (mk.ex && mk.ex.length)
+        h +=
+          '<div class="plugex">' +
+          mk.ex
+            .map(function (x) {
+              return (
+                '<div class="small"><span class="nm">' +
+                esc(x.n) +
+                '</span> <span class="muted">포스 ' +
+                esc(x.pos) +
+                ' · 상품 DB ' +
+                esc(x.db) +
+                '</span></div>'
+              );
+            })
+            .join('') +
+          '</div>';
+    }
+    h += '</div>';
+  }
   /* 비교 */
   var c = p.cmp;
   h +=

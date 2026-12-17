@@ -35,6 +35,7 @@ import {
   cleanPush,
   keyHash,
   compareInv,
+  makerCmp,
   pairKeyOk,
   pairNext,
   fpOf,
@@ -1594,6 +1595,15 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     }
   }
   const inv = (await db.doc(dataPath('inv/meta')).get()).data() || {};
+  /* 포스 제조사 vs 상품 DB (1.0.9부터 · 원제님 2026-12-17) */
+  let mk = null;
+  if (pl) {
+    try {
+      mk = makerCmp(pl.items, await readTable('pdb'));
+    } catch (e) {
+      mk = { err: String((e && e.message) || e) };
+    }
+  }
   return {
     src: cfg.stock || 'sheet',
     key: cfg.stockKey || null,
@@ -1612,5 +1622,6 @@ export const stockPlug = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     invSrc: inv.src || 'sheet',
     invUpd: inv.upd || '',
     cmp,
+    mk,
   };
 });
