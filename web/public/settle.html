@@ -294,12 +294,15 @@ function compute(){
     if(!v){var u=um[r.n]||(um[r.n]={n:r.n,cat:r.cat,q:0,amt:0});u.q+=r.q;u.amt+=amt}
   });
   var prods=Object.keys(P).map(function(k){return P[k]}).filter(function(p){return p.q!==0||Math.round(p.g)!==0||Math.round(p.net)!==0});segFix(prods);
-  /* 가격이 바뀐 것 같은 상품: 기간 중 POS 판매가가 바뀌었고, 바뀐 뒤 가격이 지금 DB 가격과 같아요 → 처음 DB 가격으로 팔린 날을 변경일로 추천 */
-  var psug=[];Object.keys(PT).forEach(function(n){var t=PT[n],R0=t.rows.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0}),i0=-1;R0.forEach(function(x,i){if(x.u!==t.db)i0=i});
-    if(i0<0||i0===R0.length-1)return;var before=R0.slice(0,i0+1),after=R0.slice(i0+1);if(before.some(function(x){return x.u===t.db})||after.some(function(x){return x.u!==t.db}))return;
-    var c={};before.forEach(function(x){c[x.u]=(c[x.u]||0)+x.q});var old=+Object.keys(c).sort(function(a,b){return c[b]-c[a]})[0];
-    psug.push({n:n,v:t.v,d:after[0].d,old:old,db:t.db,qb:before.reduce(function(a,x){return a+x.q},0),qa:after.reduce(function(a,x){return a+x.q},0)})});
-  psug.sort(function(a,b){return a.v.localeCompare(b.v,'ko')||a.n.localeCompare(b.n,'ko')});
+  /* 가격 변동 의심 상품(원제님 2026-12-17, 설정 탭 '가격 변경일' 위 목록): 기간 중 POS 판매가가 지금 DB 가격과 다르게 팔린 상품 전부.
+     clean = 앞은 다른 가격·뒤는 모두 DB 가격 → 처음 DB 가격으로 팔린 날을 변경일로 추천 · 마지막이 DB 가격이면 그 시작일을 추천(섞여 있어 애매) · 끝까지 다르면 추천 없음 */
+  var psug=[];Object.keys(PT).forEach(function(n){var t=PT[n],R0=t.rows.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});if(!R0.some(function(x){return x.u!==t.db}))return;
+    var segs=[];R0.forEach(function(x){var z=segs[segs.length-1];if(z&&z.u===x.u){z.to=x.d;z.q+=x.q}else segs.push({u:x.u,from:x.d,to:x.d,q:x.q})});
+    var i0=-1;R0.forEach(function(x,i){if(x.u!==t.db)i0=i});var lz=segs[segs.length-1],d='',clean=false;
+    if(i0>=0&&i0<R0.length-1&&!R0.slice(0,i0+1).some(function(x){return x.u===t.db})){d=R0[i0+1].d;clean=true}else if(segs.length>1&&lz.u===t.db)d=lz.from;
+    var old='';if(d){var c={};R0.forEach(function(x){if(x.d<d&&x.u!==t.db)c[x.u]=(c[x.u]||0)+x.q});var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a]});if(ks.length)old=+ks[0];else d=''}
+    psug.push({n:n,v:t.v,db:t.db,segs:segs,d:d,old:old,lv:clean?0:d?1:2})});
+  psug.sort(function(a,b){return a.lv-b.lv||a.v.localeCompare(b.v,'ko')||a.n.localeCompare(b.n,'ko')});
   prods.forEach(function(p){var v=V[p.v||'']||(V[p.v||'']={name:p.v,q:0,g:0,net:0,items:[]});v.q+=p.q;v.g+=p.g;v.net+=p.net;v.items.push(p)});
   var vs=Object.keys(V).filter(function(k){return k}).map(function(k){var v=V[k],nn=0;v.amt=0;v.items.forEach(function(p){if(p.nb)nn++;v.amt+=p.nb?p.net:p.g});v.basis=!nn?'list':nn===v.items.length?'net':'mix';v.rate=vrate(k);v.fee=Math.round(v.amt*v.rate/100);v.pay=v.amt-v.fee;
     v.items.sort(itSort);return v}).sort(function(a,b){return a.name.localeCompare(b.name,'ko')});
@@ -375,7 +378,6 @@ function makeHTML(R){
   h+=gapHTML();
   if(cap.isOwner)h+=reconHTML(R);
   if(R.noPrice.length)h+=umHTML(R);
-  if(R.psug&&R.psug.length)h+=psugHTML(R);
   h+=snapHTML(R);
   h+=auditHTML(R);
   h+=taxCardHTML(R);
@@ -625,10 +627,18 @@ h+='<div class="row"><select class="inp" id="nv-v" style="flex:1;width:auto"><op
   var copts=Object.keys(CM).filter(function(k){return k&&selC.indexOf(k)<0}).map(function(k){return {n:k,d:Math.round(CM[k].g-CM[k].net)}}).sort(function(a,b){return (b.d!==0)-(a.d!==0)||a.n.localeCompare(b.n,'ko')});
   h+='<div class="row"><select class="inp" id="nc-v" style="flex:1;width:auto"><option value="">카테고리 고르기 · 할인이 있었던 카테고리가 위에 있어요</option>'+copts.map(function(o){return '<option value="'+esc(o.n)+'">'+esc(o.n)+(o.d?' · 할인 '+won(o.d)+'원':' · 할인 없음')+'</option>'}).join('')+'</select><button class="btn sm ghost" data-act="ncadd">실결제로 바꾸기</button></div></div>';
   return h}
-function psugHTML(R){var L=R.psug;return '<div class="card" style="border-color:var(--warn)"><div class="row"><h3>가격이 바뀐 것 같은 상품 · '+L.length+'개</h3><span class="sp"></span>'+(L.length>1?'<button class="btn sm" data-act="pcall">모두 등록</button>':'')+'</div><p class="small muted" style="margin:0">이 기간 중 POS 판매가가 바뀌었고, 바뀐 뒤 가격이 지금 상품 DB 가격과 같아요. <b>등록</b>하면 변경일 전 판매분은 변경 전 가격으로 정산해요. 맞지 않으면 설정 탭에서 날짜·가격을 고칠 수 있어요.</p><div class="tblw"><table><thead><tr><th>상품</th><th>업체</th><th>변경일(추천)</th><th class="n">변경 전 가격</th><th class="n">지금 DB 가격</th><th></th></tr></thead><tbody>'+
-  L.map(function(x,i){return '<tr><td>'+esc(x.n)+'</td><td class="small">'+esc(x.v)+'</td><td class="mono">'+dot(x.d).slice(5)+'<span class="small muted"> · 전 '+won(x.qb)+'개 / 후 '+won(x.qa)+'개</span></td><td class="n">'+won(x.old)+'</td><td class="n">'+won(x.db)+'</td><td class="n"><button class="btn sm" data-act="pcsug" data-v="'+i+'">등록</button></td></tr>'}).join('')+'</tbody></table></div></div>'}
+function mdl(k){return k?(+k.slice(5,7))+'/'+(+k.slice(8,10)):''}
+function pwHTML(){if(!S)return '<div class="lbl">가격 변동 의심 상품</div><p class="small muted" style="margin:0 0 10px">정산 만들기에서 판매 데이터를 불러오면, 정산 기간 중 POS 판매가가 상품 DB 가격과 다르게 팔린 상품이 여기 보여요.</p>';
+  var L=compute().psug||[],h='<div class="lbl">가격 변동 의심 상품 · '+L.length+'개 <span class="muted" style="font-weight:400">· 정산 기간 '+dot(ui.from).slice(5)+' ~ '+dot(ui.to).slice(5)+'</span></div>';
+  if(!L.length)return h+'<p class="small muted" style="margin:0 0 10px">이 기간엔 모두 상품 DB 가격대로 팔렸어요.</p>';
+  h+='<p class="small muted" style="margin:0">POS 판매가가 지금 상품 DB 가격과 다르게 팔린 상품이에요. 가격이 바뀐 거라면 <b>채우기</b>로 아래 칸을 채우고, 확인한 뒤 <b>추가</b>를 눌러 주세요. 할인 행사나 POS 가격 입력 실수일 수도 있어요. 등록한 상품은 목록에서 빠져요.</p>';
+  h+='<div class="tblw"><table><thead><tr><th>상품 · 업체</th><th>POS 판매가 흐름</th><th class="n">지금 DB</th><th></th></tr></thead><tbody>'+L.map(function(x,i){
+    var fl=x.segs.map(function(g){return '<span style="white-space:nowrap">'+(g.u===x.db?'<b>'+won(g.u)+'</b>':won(g.u))+'<span class="small muted"> '+mdl(g.from)+(g.to!==g.from?'~'+mdl(g.to):'')+'</span></span>'}).join(' → ');
+    var hint=x.lv===0?'':x.lv===1?'<span class="small muted" style="display:block">가격이 섞여 있어요 · 추천 날짜를 꼭 확인해 주세요</span>':'<span class="small muted" style="display:block">기간 내내 DB 가격과 달라요 · 변경일·DB 가격을 확인해 주세요</span>';
+    return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td style="min-width:9em">'+fl+hint+'</td><td class="n">'+won(x.db)+'</td><td class="n"><button class="btn sm" data-act="pcfill" data-v="'+i+'">채우기</button></td></tr>'}).join('')+'</tbody></table></div>';
+  return h}
 function pchHTML(){var L=pchAll().slice().sort(function(a,b){return String(a.n).localeCompare(String(b.n),'ko')||(a.d<b.d?-1:1)}),cn=((D.catalog&&D.catalog.items)||[]).map(function(x){return x.n});
-  var h='<div class="card"><h3>가격 변경일 · '+L.length+'개</h3><p class="small muted" style="margin:0">입점 업체가 판매가를 바꾼 상품이에요. <b>변경일 전</b> 판매분은 적어 둔 <b>변경 전 가격</b>으로, <b>변경일부터</b>는 지금 상품 DB 가격으로 정산해요. 정산서에는 같은 상품이 판매 기간별로 두 줄로 나와요. 이미 확정한 정산서는 바뀌지 않아요.</p>';
+  var h='<div class="card"><h3>가격 변경일 · '+L.length+'개</h3><p class="small muted" style="margin:0">입점 업체가 판매가를 바꾼 상품이에요. <b>변경일 전</b> 판매분은 적어 둔 <b>변경 전 가격</b>으로, <b>변경일부터</b>는 지금 상품 DB 가격으로 정산해요. 정산서에는 같은 상품이 판매 기간별로 두 줄로 나와요. 이미 확정한 정산서는 바뀌지 않아요.</p>'+pwHTML();
   if(L.length)h+='<div class="tblw"><table><thead><tr><th>상품</th><th>업체</th><th>변경일</th><th class="n">변경 전</th><th class="n">지금 DB</th><th></th></tr></thead><tbody>'+L.map(function(x){var it=catMap().it[x.n];return '<tr><td>'+esc(x.n)+(it?'':'<span class="small" style="display:block;color:var(--bad)">상품 DB에 없는 이름이에요</span>')+'</td><td class="small">'+esc(vendorOf(x.n)||'')+'</td><td class="mono">'+dot(x.d)+'</td><td class="n">'+won(x.old)+'</td><td class="n">'+(it&&it.p?won(it.p):'-')+'</td><td class="n"><button class="btn sm ghost" data-act="pcdel" data-v="'+esc(x.n+'|'+x.d)+'">지우기</button></td></tr>'}).join('')+'</tbody></table></div>';
   h+='<datalist id="pcdl">'+cn.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="g3"><label class="fld" style="grid-column:1/-1">상품 (상품 DB 이름)<input class="inp" id="pc-n" list="pcdl" placeholder="상품명 검색" autocomplete="off"></label><label class="fld">변경일 · 이날부터 새 가격<input class="inp" id="pc-d" type="date"></label><label class="fld">변경 전 판매가<input class="inp" id="pc-o" type="number" min="0" step="10" placeholder="상품·날짜를 고르면 자동으로 채워요"></label><label class="fld">지금 DB 판매가<input class="inp" id="pc-db" disabled value=""></label></div><div class="row"><span class="small muted" id="pc-hint">변경 전 가격은 지난 정산 기록 → 변경일 전 POS 판매가 순서로 찾아 채워요. 맞는지 꼭 확인해 주세요.</span><span class="sp"></span><button class="btn" data-act="pcadd">추가</button></div></div>';
   return h}
@@ -1162,8 +1172,9 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-ac
     if(!pit)return toast('상품 DB에 있는 상품명을 골라 주세요.');if(!pd)return toast('변경일을 골라 주세요.');if(!(po>0))return toast('변경 전 판매가를 적어 주세요.');
     pchSave([{n:pn,d:pd,old:po,by:cap.me||'',at:nowISO()}],[],pn+' · '+dot(pd)+'부터 새 가격으로 정산해요');return}
   if(a==='pcdel'){pchSave([],[v],'가격 변경일을 지웠어요');return}
-  if(a==='pcsug'||a==='pcall'){var R9=curR(),SG=(R9&&R9.live?R9.live.psug:R9&&R9.psug)||[],pick=a==='pcall'?SG:[SG[+v]].filter(Boolean);if(!pick.length)return;
-    pchSave(pick.map(function(x){return {n:x.n,d:x.d,old:x.old,by:cap.me||'',at:nowISO(),auto:1}}),[],pick.length===1?pick[0].n+' · '+dot(pick[0].d)+'부터 새 가격으로 정산해요':pick.length+'개 상품의 가격 변경일을 등록했어요');return}
+  if(a==='pcfill'){var x9=(S?compute().psug:[])[+v];if(!x9)return;var en=document.getElementById('pc-n'),ed=document.getElementById('pc-d'),eo=document.getElementById('pc-o');if(!en)return;
+    en.value=x9.n;ed.value=x9.d||'';eo.value=x9.old||'';eo.removeAttribute('data-auto');pcFill();en.scrollIntoView({block:'center',behavior:'smooth'});(x9.d?eo:ed).focus({preventScroll:true});
+    toast(x9.d?'아래 칸을 채웠어요 · 확인하고 추가를 눌러 주세요':'상품만 채웠어요 · 변경일과 변경 전 가격을 적어 주세요');return}
   if(a==='dradd'||a==='drdel'){var dn=a==='drdel'?v:(document.getElementById('dr-v').value||'');if(!dn)return toast('업체를 골라 주세요.');var c7=Object.assign({},D.cfg||{}),l7=directList().filter(function(x){return x!==dn});if(a==='dradd')l7.push(dn);c7.direct=l7;D.cfg=c7;if(ui.msel)delete ui.msel[dn];render();cap.db.doc('config/main').set(c7).then(function(){toast(dn+(a==='dradd'?' · 직접 전달 업체로 정했어요 · 메일 대상에서 빠져요':' · 다시 메일 대상이에요'))},function(){toast('저장하지 못했어요.')});return}
   if(a==='exvadd'||a==='exvdel'||a==='excadd'||a==='excdel'){var isV=a.charAt(2)==='v',add=/add$/.test(a),nx=add?(document.getElementById(isV?'ex-v':'ex-c').value||''):v;if(!nx)return toast(isV?'업체를 골라 주세요.':'카테고리를 골라 주세요.');var c6=Object.assign({},D.cfg||{}),E6=exclCfg(),key=isV?'v':'c',l6=E6[key].filter(function(x){return x!==nx});if(add)l6.push(nx);var ne={v:E6.v,c:E6.c};ne[key]=l6;c6.excl=ne;D.cfg=c6;render();cap.db.doc('config/main').set(c6).then(function(){toast((isV?'':'카테고리 ')+nx+(add?' · 사입으로 분류했어요':' · 다시 정산 업체로 돌렸어요'))},function(){toast('저장하지 못했어요.')});return}
   if(a==='ncadd'||a==='ncdel'){var pkc=ui.from+'_'+ui.to,nc=a==='ncdel'?v:(document.getElementById('nc-v').value||'');if(!nc)return toast('카테고리를 골라 주세요.');var c5=Object.assign({},D.cfg||{}),cc=Object.assign({},c5.netc||{}),lc=(cc[pkc]||[]).filter(function(x){return x!==nc});if(a==='ncadd')lc.push(nc);if(lc.length)cc[pkc]=lc;else delete cc[pkc];c5.netc=cc;D.cfg=c5;render();cap.db.doc('config/main').set(c5).then(function(){toast(a==='ncadd'?'카테고리 '+nc+' · 이번 기간만 실결제로 정산해요':'카테고리 '+nc+' · 다시 판매가로 정산해요')},function(){toast('저장하지 못했어요.')});return}
