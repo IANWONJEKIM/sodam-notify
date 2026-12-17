@@ -52,7 +52,7 @@ import { randomBytes } from 'crypto';
 import { bizPost, runBizDaily } from './biz.js';
 import { gcalIn, gcalDue } from './gcalin.js';
 export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail, settleSrc } from './settle.js';
-import { oreqTitle, oreqChange, poChange } from './bizrules.js';
+import { oreqTitle, oreqChange, poChange, kvCard, oreqBrands, mdS } from './bizrules.js';
 import { defineSecret } from 'firebase-functions/params';
 import { storeOf, sigOk, STORE_ID } from './tossrules.js';
 import { tossDue, backfill, onOrderEvent, tossInfo, recompute, pvDue, oldListDue } from './toss.js';
@@ -232,7 +232,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const c = (await db.doc('channels/' + cid).get()).data();
   if (!c) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
-  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : m.bot.k === 'biz' ? '🔔 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
+  const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : m.bot.k === 'biz' ? '' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
     users,
     { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
@@ -886,17 +886,55 @@ export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) =
     'oreq_' + ev.params.id,
   );
   logger.info('발주 요청 알림', { n });
-  await bizPost('oreq', '🛒 발주 요청 · ' + (await byName(o)) + ' · ' + oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''));
+  const who = await byName(o);
+  await bizPost(
+    'oreq',
+    '🛒 발주 요청 · ' + who + ' · ' + oreqTitle(o) + (o.memo ? ' · ' + o.memo : ''),
+    null,
+    kvCard('🛒 발주 요청', [
+      ['요청한 사람', who],
+      ['구분', o.ch],
+      ['브랜드', oreqBrands(o)],
+      ['품목', (o.lines || []).length + '품목'],
+      ['메모', o.memo],
+    ]),
+  );
 });
 export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev) => {
   const a = ev.data.before.data(),
     b = ev.data.after.data();
   const bk = oreqChange(a, b);
   if (bk === 'oreqr')
-    await bizPost('oreqr', '⛔ 발주 불가 · ' + oreqTitle(b) + (b.rejWhy ? ' · ' + String(b.rejWhy).slice(0, 80) : ''));
+    await bizPost(
+      'oreqr',
+      '⛔ 발주 불가 · ' + oreqTitle(b) + (b.rejWhy ? ' · ' + String(b.rejWhy).slice(0, 80) : ''),
+      null,
+      kvCard('⛔ 발주 불가', [
+        ['요청한 사람', await byName(b)],
+        ['브랜드', oreqBrands(b)],
+        ['품목', (b.lines || []).length + '품목'],
+        ['사유', b.rejWhy],
+      ]),
+    );
   if (bk === 'oreqq') {
     const c = b.changes[b.changes.length - 1] || {};
-    await bizPost('oreqq', '✏️ 발주 수량 변경 · ' + oreqTitle(b) + (c.why ? ' · ' + String(c.why).slice(0, 80) : ''));
+    await bizPost(
+      'oreqq',
+      '✏️ 발주 수량 변경 · ' + oreqTitle(b) + (c.why ? ' · ' + String(c.why).slice(0, 80) : ''),
+      null,
+      kvCard('✏️ 발주 수량 변경', [
+        ['요청한 사람', await byName(b)],
+        ['브랜드', oreqBrands(b)],
+        [
+          '바뀐 수량',
+          (c.lines || [])
+            .slice(0, 5)
+            .map((l) => l.n + ' ' + l.from + '→' + l.to)
+            .join(', ') + ((c.lines || []).length > 5 ? ' 외 ' + (c.lines.length - 5) + '개' : ''),
+        ],
+        ['사유', c.why],
+      ]),
+    );
   }
   if (!b || !b.by) return;
   let title = '';
@@ -928,7 +966,17 @@ export const onOreqDel = onDocumentDeleted(dataPath('oreq') + '/{id}', async (ev
   const o = ev.data && ev.data.data();
   /* 발주 전(대기·확인함)에 지운 것만 = 요청 취소 */
   if (!o || (o.st !== 'open' && o.st !== 'checked')) return;
-  await bizPost('oreqx', '↩️ 발주 요청 취소 · ' + (await byName(o)) + ' · ' + oreqTitle(o));
+  const who = await byName(o);
+  await bizPost(
+    'oreqx',
+    '↩️ 발주 요청 취소 · ' + who + ' · ' + oreqTitle(o),
+    null,
+    kvCard('↩️ 발주 요청 취소', [
+      ['요청한 사람', who],
+      ['브랜드', oreqBrands(o)],
+      ['품목', (o.lines || []).length + '품목'],
+    ]),
+  );
 });
 export const onPoNew = onDocumentCreated(dataPath('po') + '/{id}', async (ev) => {
   const p = ev.data && ev.data.data();
@@ -941,6 +989,14 @@ export const onPoNew = onDocumentCreated(dataPath('po') + '/{id}', async (ev) =>
       (p.lines || []).length +
       '품목' +
       (p.eta ? ' · 입고 예정 ' + p.eta : ''),
+    null,
+    kvCard('📄 발주서 등록', [
+      ['발주서', p.title || '발주서'],
+      ['업체', p.vendor !== p.title ? p.vendor : ''],
+      ['구분', p.ch],
+      ['품목', (p.lines || []).length + '품목'],
+      ['입고 예정', mdS(p.eta)],
+    ]),
   );
 });
 export const onPoUpd = onDocumentUpdated(dataPath('po') + '/{id}', async (ev) => {
@@ -949,8 +1005,18 @@ export const onPoUpd = onDocumentUpdated(dataPath('po') + '/{id}', async (ev) =>
     k = poChange(a, b);
   if (!k) return;
   const t = b.title || b.vendor || '발주서';
-  const txt = { wait: '⏳ 입고 완료 대기 · ', work: '🧰 검수 끝 · 작업해 주세요 · ', rcv: '✅ 입고 완료 · ' }[k] + t;
-  await bizPost(k, txt);
+  const head = { wait: '⏳ 입고 완료 대기', work: '🧰 검수 끝 · 작업해 주세요', rcv: '✅ 입고 완료' }[k];
+  await bizPost(
+    k,
+    head + ' · ' + t,
+    null,
+    kvCard(head, [
+      ['발주서', t],
+      ['업체', b.vendor !== t ? b.vendor : ''],
+      ['구분', b.ch],
+      ['품목', (b.lines || []).length + '품목'],
+    ]),
+  );
 });
 export const onIssNew = onDocumentCreated(dataPath('iss') + '/{id}', async (ev) => {
   const x = ev.data && ev.data.data();
@@ -962,6 +1028,15 @@ export const onIssNew = onDocumentCreated(dataPath('iss') + '/{id}', async (ev) 
       ' · ' +
       (x.n || '') +
       ((x.types || []).length ? ' · ' + x.types.join(', ') : ''),
+    null,
+    kvCard('⚠️ 입고 이슈', [
+      ['발주서', x.poTitle],
+      ['상품', x.n],
+      ['유형', (x.types || []).join(', ')],
+      ['수량', x.ordQ != null && x.gotQ != null ? '발주 ' + x.ordQ + ' · 받음 ' + x.gotQ : ''],
+      ['내용', x.note],
+      ['기록한 사람', x.by ? await nameOf(x.by) : ''],
+    ]),
   );
 });
 export const onLossNew = onDocumentCreated(dataPath('loss') + '/{id}', async (ev) => {
@@ -970,12 +1045,30 @@ export const onLossNew = onDocumentCreated(dataPath('loss') + '/{id}', async (ev
   await bizPost(
     'loss',
     '📉 로스 등록 · ' + (x.n || '') + (x.q ? ' ' + x.q + '개' : '') + (x.type ? ' · ' + x.type : ''),
+    null,
+    kvCard('📉 로스 등록', [
+      ['상품', x.n],
+      ['수량', x.q ? x.q + '개' : ''],
+      ['유형', x.type],
+      ['처리 유형', x.how],
+      ['내용', x.why],
+      ['기록한 사람', x.by ? await nameOf(x.by) : ''],
+    ]),
   );
 });
 export const onDpreqNew = onDocumentCreated(dataPath('dpreq') + '/{id}', async (ev) => {
   const x = ev.data && ev.data.data();
   if (!x) return;
-  await bizPost('dp', '🖼 DP 요청 · ' + (x.title || x.vendor || '') + ' · ' + (x.lines || []).length + '품목');
+  await bizPost(
+    'dp',
+    '🖼 DP 요청 · ' + (x.title || x.vendor || '') + ' · ' + (x.lines || []).length + '품목',
+    null,
+    kvCard('🖼 DP 요청', [
+      ['발주서', x.title || x.vendor],
+      ['품목', (x.lines || []).length + '품목'],
+      ['메모', x.memo],
+    ]),
+  );
 });
 
 /* ══ ⚡ 워크플로 ══ (wf.js) 정해진 시각은 tick 에서 · 반응·새 멤버는 문서가 바뀔 때 · 바로가기는 wfRun */

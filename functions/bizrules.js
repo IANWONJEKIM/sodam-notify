@@ -60,7 +60,10 @@ export function stoppedBrands(items, xs) {
 export function stockAlerts(items, xs, today) {
   const out = [],
     low = [],
-    exp = {};
+    exp = {},
+    outL = [] /* 표용 (원제님 2026-12-17): {n, br, q} */,
+    lowL = [] /* {n, br, q, min} */,
+    expL = []; /* {dd 남은 날, n, d 유통기한, q 그 날짜 수량} */
   EXP_DAYS.forEach((d) => (exp[d] = []));
   for (const it of items || []) {
     if (!it || !it.n) continue;
@@ -68,15 +71,24 @@ export function stockAlerts(items, xs, today) {
       x = (xs || {})[xid(key)] || {},
       q = +it.q || 0;
     /* 판매 중단한 상품은 품절·재고 부족으로 알리지 않아요 */
-    if (!x.stop && it.m && q <= 0) out.push(it.n);
-    else if (!x.stop && x.min && q < x.min) low.push(it.n + ' ' + q + '/' + x.min);
+    if (!x.stop && it.m && q <= 0) {
+      out.push(it.n);
+      outL.push({ n: it.n, br: it.br || '', q });
+    } else if (!x.stop && x.min && q < x.min) {
+      low.push(it.n + ' ' + q + '/' + x.min);
+      lowL.push({ n: it.n, br: it.br || '', q, min: +x.min });
+    }
     for (const e of x.exp || []) {
       if (!e || !/^\d{4}-\d\d-\d\d$/.test(e.d || '')) continue;
       const dd = dayDiff(today, e.d);
-      if (exp[dd] && exp[dd].indexOf(it.n) < 0) exp[dd].push(it.n);
+      if (exp[dd] && exp[dd].indexOf(it.n) < 0) {
+        exp[dd].push(it.n);
+        expL.push({ dd, n: it.n, d: e.d, q: +e.q || 0 });
+      }
     }
   }
-  return { out, low, exp };
+  expL.sort((a, b) => a.dd - b.dd || (a.n < b.n ? -1 : 1));
+  return { out, low, exp, outL, lowL, expL };
 }
 
 /* 매일 11시 글 (보낼 게 없으면 '') */
@@ -92,6 +104,73 @@ export function dailyText(k, d) {
   if (k === 'vmdt') return d.closed ? '' : '🧭 오늘 VMD 할 일을 확인해 주세요 (VMD → 오늘 할 일)';
   if (k === 'vmdp') return d.perf.length ? '📈 DP 성과가 나왔어요 · ' + names(d.perf, 5) + ' (VMD → 성과)' : '';
   return '';
+}
+
+/* ── 표 카드 (원제님 2026-12-17: 글 대신 표로) ──
+   메시지 card = {t 제목, kv[{k,v}] 항목|내용 표, th[] 칸 이름, al 칸 맞춤('l' 왼쪽 'r' 오른쪽 'n' 빨간 숫자 'h' 줄 안 바꿈), rows[{c[], hot}], more 남은 줄 수, ft 아래 한 줄}
+   (Firestore 는 목록 안 목록이 안 돼서 줄은 {c:[...]}) · 글(text)은 휴대폰 알림·검색·예전 앱용으로 그대로 */
+export const CARD_ROWS = 20;
+export function kvCard(t, pairs) {
+  const kv = pairs
+    .filter((p) => p && p[1] != null && String(p[1]).trim() !== '')
+    .map((p) => ({ k: String(p[0]), v: String(p[1]).slice(0, 300) }));
+  return { t, kv };
+}
+function tblCard(t, th, al, rows, ft) {
+  const c = { t, th, al, rows: rows.slice(0, CARD_ROWS) };
+  if (rows.length > CARD_ROWS) c.more = rows.length - CARD_ROWS;
+  if (ft) c.ft = ft;
+  return c;
+}
+export const mdS = (d) => (/^\d{4}-\d\d-\d\d$/.test(d || '') ? +d.slice(5, 7) + '/' + +d.slice(8, 10) : d || '');
+/* 매일 11시 표 (보낼 게 없으면 null) */
+export function dailyCard(k, d) {
+  if (k === 'out' && (d.outL || []).length)
+    return tblCard(
+      '🚫 품절 ' + d.outL.length + '개',
+      ['상품', '브랜드', '재고'],
+      'lln',
+      d.outL.map((x) => ({ c: [x.n, x.br, String(x.q)] })),
+      'OPS → 상품에서 보기',
+    );
+  if (k === 'low' && (d.lowL || []).length)
+    return tblCard(
+      '📦 재고 부족 ' + d.lowL.length + '개',
+      ['상품', '브랜드', '재고', '최소'],
+      'llnr',
+      d.lowL.map((x) => ({ c: [x.n, x.br, String(x.q), String(x.min)] })),
+      'OPS → 상품에서 보기',
+    );
+  if (k === 'exp' && (d.expL || []).length)
+    return tblCard(
+      '⏳ 유통기한 알림 ' + d.expL.length + '개',
+      ['남은 날', '상품', '유통기한', '수량'],
+      'hlrr',
+      d.expL.map((x) => ({
+        c: [x.dd === 0 ? '오늘 만료' : 'D-' + x.dd, x.n, mdS(x.d), x.q ? String(x.q) : ''],
+        hot: x.dd <= 3,
+      })),
+      'OPS → 상품 → 유통기한에서 보기',
+    );
+  if (k === 'vmdt' && !d.closed) return kvCard('🧭 오늘 VMD 할 일', [['확인', 'VMD → 오늘 할 일']]);
+  if (k === 'vmdp' && (d.perf || []).length)
+    return tblCard(
+      '📈 DP 성과 ' + d.perf.length + '개 브랜드',
+      ['브랜드'],
+      'l',
+      d.perf.map((b) => ({ c: [b] })),
+      PERF_DAYS + '일 전 DP · VMD → 성과에서 보기',
+    );
+  return null;
+}
+/* 발주 요청 브랜드 (2개까지 + 외) */
+export function oreqBrands(o) {
+  const bs = [];
+  (o.lines || []).forEach((l) => {
+    const b = l.br || l.m || '';
+    if (b && bs.indexOf(b) < 0) bs.push(b);
+  });
+  return bs.slice(0, 2).join(', ') + (bs.length > 2 ? ' 외' : '');
 }
 
 /* 발주 요청 한 줄 이름 (브랜드 2개까지 · n품목) */

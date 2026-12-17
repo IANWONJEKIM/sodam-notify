@@ -1,11 +1,11 @@
-/* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 '소다미' 이름으로(원제님 2026-12-10, 예전 '🔔 업무 알림') 짧은 글을 올려요.
+/* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 'SODAM STORE' 이름으로(원제님 2026-12-17, 예전 '소다미'·'🔔 업무 알림') 표 카드(card, bizrules.js)를 올려요.
    글이 올라가면 채널 알림(onChannelMsg)이 멤버 각자의 알림 설정대로 휴대폰 알림을 보내요.
    규칙(종류·글)은 bizrules.js · 설정 bizn/cfg {ch:{종류:채널id}} · 매일 11시 기록 bizn/day {last} */
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
-import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, stoppedBrands, dailyText, addDay } from './bizrules.js';
+import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, stoppedBrands, dailyText, dailyCard, addDay } from './bizrules.js';
 
 const db = () => getFirestore();
 
@@ -13,7 +13,7 @@ async function cfg() {
   return ((await db().doc(dataPath('bizn/cfg')).get()).data() || {}).ch || {};
 }
 /* 한 종류 글 올리기 (채널을 안 정했거나 지운 채널이면 안 보냄) */
-export async function bizPost(k, text, ch) {
+export async function bizPost(k, text, ch, card) {
   try {
     const cid = (ch || (await cfg()))[k];
     if (!cid || !text) return false;
@@ -27,8 +27,9 @@ export async function bizPost(k, text, ch) {
       .collection('channels/' + cid + '/msgs')
       .add({
         uid: 'biz',
-        bot: { n: '소다미', k: 'biz' } /* 보내는 이름 (원제님 2026-12-10) */,
-        text: String(text).slice(0, 4000),
+        bot: { n: 'SODAM STORE', k: 'biz' } /* 보내는 이름 (원제님 2026-12-17) */,
+        text: String(text).slice(0, 4000) /* 휴대폰 알림·검색용 한 줄 */,
+        ...(card ? { card } : {}),
         men: [],
         at: FieldValue.serverTimestamp(),
       });
@@ -99,7 +100,7 @@ export async function runBizDaily(ms) {
     d.closed = (bc.closed || [1]).indexOf(now.dow) >= 0 || (bc.hol || []).indexOf(now.date) >= 0;
   }
   let n = 0;
-  for (const k of want) if (await bizPost(k, dailyText(k, d), ch)) n++;
+  for (const k of want) if (await bizPost(k, dailyText(k, d), ch, dailyCard(k, d))) n++;
   logger.info('업무 알림(매일)', { n });
   return n;
 }

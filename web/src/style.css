@@ -6370,6 +6370,73 @@ details.rhelp[open] {
   background: var(--accent);
   font-size: 17px;
 }
+/* 업무 알림 SODAM STORE (원제님 2026-12-17) */
+.av.bot.biz {
+  background: #1e3a8a;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.bzc {
+  max-width: 460px;
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px 8px 8px 2px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.bzh {
+  padding: 7px 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.bzt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.bzt th,
+.bzt td {
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.bzt tr:last-child td,
+.bzt tr:last-child th {
+  border-bottom: none;
+}
+.bzt th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+  white-space: nowrap;
+}
+.bzt.kv th {
+  width: 1%;
+  background: none;
+  font-weight: 400;
+}
+.bzt .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.bzt .nw {
+  white-space: nowrap;
+}
+.bzt .neg {
+  color: var(--bad);
+}
+.bzf {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
 .wfed .card {
   gap: 10px;
 }

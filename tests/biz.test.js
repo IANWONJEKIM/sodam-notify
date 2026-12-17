@@ -3,6 +3,9 @@ import {
   stockAlerts,
   stoppedBrands,
   dailyText,
+  dailyCard,
+  kvCard,
+  oreqBrands,
   poChange,
   oreqChange,
   names,
@@ -62,6 +65,35 @@ describe('업무 알림 규칙', () => {
     expect(oreqChange({ st: 'open' }, { st: 'rejected' })).toBe('oreqr');
     expect(oreqChange({ st: 'checked', changes: [] }, { st: 'checked', changes: [{}] })).toBe('oreqq');
     expect(oreqChange({ st: 'open' }, { st: 'checked' })).toBe('');
+  });
+  it('표 카드 (원제님 2026-12-17): 품절·재고 부족·유통기한·빈 칸 빼기·20줄', () => {
+    const items = [
+      { id: 'a', n: '사과잼', q: 0, m: 1, br: '과수원' },
+      { id: 'b', n: '배즙', q: 2, m: 1, br: '과수원' },
+      { id: 'c', n: '꿀', q: 9, m: 1 },
+    ];
+    const xs = { b: { min: 3, exp: [{ d: '2026-12-06', q: 4 }] }, c: { exp: [{ d: '2026-12-03' }] } };
+    const r = stockAlerts(items, xs, '2026-12-03');
+    const out = dailyCard('out', r);
+    expect(out.t).toBe('🚫 품절 1개');
+    expect(out.rows).toEqual([{ c: ['사과잼', '과수원', '0'] }]);
+    expect(dailyCard('low', r).rows[0].c).toEqual(['배즙', '과수원', '2', '3']);
+    const ex = dailyCard('exp', r);
+    expect(ex.rows.map((x) => x.c[0])).toEqual(['오늘 만료', 'D-3']);
+    expect(ex.rows[1]).toEqual({ c: ['D-3', '배즙', '12/6', '4'], hot: true });
+    expect(dailyCard('vmdp', { perf: [] })).toBe(null);
+    const many = { outL: Array.from({ length: 25 }, (_, i) => ({ n: 'p' + i, br: '', q: 0 })) };
+    const m = dailyCard('out', many);
+    expect(m.rows.length).toBe(20);
+    expect(m.more).toBe(5);
+    expect(
+      kvCard('x', [
+        ['a', '1'],
+        ['b', ''],
+        ['c', null],
+      ]).kv,
+    ).toEqual([{ k: 'a', v: '1' }]);
+    expect(oreqBrands({ lines: [{ br: 'A' }, { br: 'B' }, { br: 'A' }, { br: 'C' }] })).toBe('A, B 외');
   });
   it('기타', () => {
     expect(names(['a', 'b', 'c'], 2)).toBe('a, b 외 1개');

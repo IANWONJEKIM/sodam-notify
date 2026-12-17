@@ -23,6 +23,57 @@ import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
+
+/* 🔔 업무 알림 표 카드 (원제님 2026-12-17, 서버 functions/bizrules.js card · al: l 왼쪽 r 오른쪽 n 빨간 숫자 h 줄 안 바꿈)
+   {t, kv[{k,v}]} = 항목|내용 · {t, th[], al, rows[{c[], hot}], more, ft} = 목록 표 */
+function bizCardHTML(c, rnh) {
+  var h = '<div class="bzc"><div class="bzh">' + esc(c.t || '') + rnh + '</div>';
+  if (c.kv && c.kv.length)
+    h +=
+      '<table class="bzt kv">' +
+      c.kv
+        .map(function (r) {
+          return '<tr><th scope="row">' + esc(r.k) + '</th><td>' + esc(r.v) + '</td></tr>';
+        })
+        .join('') +
+      '</table>';
+  if (c.rows && c.rows.length) {
+    var al = c.al || '',
+      cl = function (i) {
+        var a = al[i];
+        return a === 'r' ? ' class="r"' : a === 'n' ? ' class="r neg"' : a === 'h' ? ' class="nw"' : '';
+      },
+      thc = function (i) {
+        var a = al[i];
+        return a === 'r' || a === 'n' ? ' class="r"' : '';
+      };
+    h +=
+      '<table class="bzt"><tr>' +
+      (c.th || [])
+        .map(function (t, i) {
+          return '<th' + thc(i) + '>' + esc(t) + '</th>';
+        })
+        .join('') +
+      '</tr>' +
+      c.rows
+        .map(function (r) {
+          return (
+            '<tr>' +
+            (r.c || [])
+              .map(function (v, i) {
+                return '<td' + (i === 0 && r.hot ? ' class="neg nw"' : cl(i)) + '>' + esc(v) + '</td>';
+              })
+              .join('') +
+            '</tr>'
+          );
+        })
+        .join('') +
+      '</table>';
+  }
+  if (c.more || c.ft)
+    h += '<div class="bzf">' + (c.more ? '외 ' + c.more + '개' + (c.ft ? ' · ' : '') : '') + esc(c.ft || '') + '</div>';
+  return h + '</div>';
+}
 import { listen as listenMore } from '../conv.js';
 
 function msgHTML(x, prev, rid, root) {
@@ -61,9 +112,11 @@ function msgHTML(x, prev, rid, root) {
         '</div>'
       : '') +
     (x.bot
-      ? '<span class="avb"><span class="av bot" aria-hidden="true">' +
-        (x.bot.k === 'hook' ? '🔗' : x.bot.k === 'biz' ? '🔔' : '⚡') +
-        '</span></span>'
+      ? x.bot.k === 'biz'
+        ? '<span class="avb"><span class="av bot biz" aria-hidden="true">SODAM</span></span>'
+        : '<span class="avb"><span class="av bot" aria-hidden="true">' +
+          (x.bot.k === 'hook' ? '🔗' : '⚡') +
+          '</span></span>'
       : '<button class="avb" data-act="prof" data-v="' +
         esc(x.uid) +
         '" aria-label="' +
@@ -77,7 +130,7 @@ function msgHTML(x, prev, rid, root) {
       '<div class="hd">' +
       (x.bot
         ? '<b class="nmb">' +
-          esc(x.bot.k === 'biz' ? '소다미' : x.bot.n) /* 예전 업무 알림 글도 새 이름으로 */ +
+          esc(x.bot.k === 'biz' ? 'SODAM STORE' : x.bot.n) /* 예전 업무 알림 글도 새 이름으로 (원제님 2026-12-17) */ +
           '</b><span class="pill">' +
           (x.bot.k === 'hook' ? '웹훅' : x.bot.k === 'biz' ? '자동' : '워크플로') +
           '</span>'
@@ -113,9 +166,11 @@ function msgHTML(x, prev, rid, root) {
         : '';
     h += x.del
       ? '<div class="tx del">삭제된 메시지예요</div>'
-      : (x.text || !x.fwd
-          ? '<div class="tx">' + fmt(x.text) + (x.ed ? ' <span class="ed">(수정됨)</span>' : '') + rnh + '</div>'
-          : '') + (x.fwd ? fwdHTML(x.fwd) + (x.text ? '' : '<div class="tx">' + rnh + '</div>') : '');
+      : x.card
+        ? bizCardHTML(x.card, rnh)
+        : (x.text || !x.fwd
+            ? '<div class="tx">' + fmt(x.text) + (x.ed ? ' <span class="ed">(수정됨)</span>' : '') + rnh + '</div>'
+            : '') + (x.fwd ? fwdHTML(x.fwd) + (x.text ? '' : '<div class="tx">' + rnh + '</div>') : '');
     if (!x.del && x.files) h += filesHTML(x.files, x.id);
     if (!x.del && x.lp && x.lp.length && !x.lpOff) h += lpHTML(x.lp, x.uid === S.u.uid ? ids : '');
   }
