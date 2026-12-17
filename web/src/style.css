@@ -8400,12 +8400,23 @@ button.pptrow:hover,
 /* 로스 처리 단계 (원제님 2026-12-17): 업체 연락 · [폐기 | 반송] · POS 재고 조정 + 메모 */
 .lssteps {
   margin-top: 8px;
-  grid-template-columns: 1fr 1.4fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* 폐기 / 반송: 세로로 나란히, 한 칸이 다른 버튼의 절반 두께 (원제님 2026-12-17) */
 .tkseg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
   gap: 4px;
+}
+.tkseg .tk {
+  min-height: 20px;
+  padding: 2px 9px;
+  flex-direction: row;
+  align-items: center;
+}
+.tkseg .tk svg {
+  width: 13px;
+  height: 13px;
 }
 .lsmemo {
   margin-top: 6px;
@@ -8416,8 +8427,5 @@ button.pptrow:hover,
 @media (max-width: 640px) {
   .lssteps {
     grid-template-columns: 1fr 1fr;
-  }
-  .lssteps > .tk:last-child {
-    grid-column: 1 / -1;
   }
 }

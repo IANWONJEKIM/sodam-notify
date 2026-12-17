@@ -6,7 +6,7 @@
          tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock|eats, reqId}} · 소담이츠는 tasks{pay|dlv|dp}}
    - iss/{id} {poId, poTitle, li, n, b, o, m, date, ordQ, gotQ, types[], note, ph[{u,p}], st open|done, res, by, at, doneBy, doneAt}
    - loss/{id} {type, id, n, b, q, date, why, ph[{u,p}], by, at} + 처리 단계(원제님 2026-12-17, 목록 카드 버튼 · 직원 누구나):
-       vc{by,at} 업체 연락 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 재고 조정 완료 · memo(300자)
+       vc{by,at} 업체 소통 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 출고 처리 완료 · fin{by,at} 처리 완료 · memo(300자)
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
@@ -51,11 +51,11 @@ function howOf(r) {
   var h = r.how || (r.type === '업체 반송' || r.type === '폐기' ? r.type : '');
   return h === '업체 반송' ? '반송' : LHOW.indexOf(h) >= 0 ? h : '';
 }
-function lsSteps(r) {
-  return (r.vc ? 1 : 0) + (howOf(r) ? 1 : 0) + (r.ded ? 1 : 0);
-}
 function lsFin(r) {
-  return lsSteps(r) === 3 || !!r.done;
+  return !!(r.fin || r.done); /* done = 예전 관리자 처리 완료 */
+}
+function lsSteps(r) {
+  return (r.vc ? 1 : 0) + (howOf(r) ? 1 : 0) + (r.ded ? 1 : 0) + (lsFin(r) ? 1 : 0);
 }
 var MAXPH = 3;
 
@@ -785,7 +785,7 @@ function lossHTML() {
     M = L.filter((r) => (r.date || '').slice(0, 7) === mon),
     pend = L.filter((r) => !lsFin(r));
   var h =
-    '<div class="row"><p class="small muted rhelp" style="margin:0">판매 외로 나간 상품을 기록하고, 카드에서 <b>업체 연락 → 폐기·반송 → POS 재고 조정</b>을 눌러요.</p><span class="sp"></span><button class="btn sm" data-act="rlsnew">' +
+    '<div class="row"><p class="small muted rhelp" style="margin:0">판매 외로 나간 상품을 기록하고, 카드에서 <b>업체 소통 → 폐기·반송 → POS 출고 처리 → 처리 완료</b>를 눌러요.</p><span class="sp"></span><button class="btn sm" data-act="rlsnew">' +
     ic('plus') +
     ' 로스 기록</button></div><div class="stkpi rsum"><div><span>이번 달</span><b>' +
     M.length +
@@ -835,7 +835,7 @@ function lsCard(r) {
     '<b class="pill ' +
     (fin ? 'ok' : 'warn') +
     '">' +
-    (fin ? '처리 끝' : '처리 ' + lsSteps(r) + '/3') +
+    (fin ? '처리 완료' : '처리 ' + lsSteps(r) + '/4') +
     '</b><span class="otl">' +
     esc(r.n || '') +
     ' · ' +
@@ -849,7 +849,7 @@ function lsCard(r) {
         '</span>'
       : '') +
     '</button><div class="rtasks lssteps">' +
-    stepTk(r, 'vc', '업체 연락 완료', r.vc) +
+    stepTk(r, 'vc', '업체 소통 완료', r.vc) +
     '<div class="tkseg">' +
     LHOW.map(function (t) {
       var on = how === t;
@@ -863,16 +863,17 @@ function lsCard(r) {
         '" aria-pressed="' +
         on +
         '">' +
+        '<span>' +
         (on ? ic('check') + ' ' : '') +
         t +
-        (on && hd && hd.by
-          ? '<small>' + esc(who(hd.by)) + (hd.at ? ' · ' + md(dk(new Date(hd.at))) : '') + '</small>'
-          : '') +
+        (on && hd && hd.by ? '<small> · ' + esc(who(hd.by)) + '</small>' : '') +
+        '</span>' +
         '</button>'
       );
     }).join('') +
     '</div>' +
-    stepTk(r, 'ded', 'POS 재고 조정 완료', r.ded ? { by: r.dedBy, at: r.dedAt } : null) +
+    stepTk(r, 'ded', 'POS 출고 처리 완료', r.ded ? { by: r.dedBy, at: r.dedAt } : null) +
+    stepTk(r, 'fin', '처리 완료', r.fin || (r.done ? { by: r.doneBy, at: r.doneAt } : null)) +
     '</div><textarea class="inp lsmemo" id="lm-' +
     r.id +
     '" data-keep data-lsmemo="' +
@@ -1509,7 +1510,11 @@ function rcvActs(a, b, id, v) {
       if (howOf(lr) === sp[1]) Object.assign(lu, { how: '', howBy: '', howAt: 0 });
       else Object.assign(lu, { how: sp[1], howBy: S.u.uid, howAt: now });
     } else if (sp[1] === 'vc') lu.vc = lr.vc ? FV.delete() : { by: S.u.uid, at: now };
-    else if (sp[1] === 'ded')
+    else if (sp[1] === 'fin') {
+      /* 예전 관리자 처리 완료(done)는 관리자만 풀 수 있어요 (규칙) */
+      if (!lr.fin && lr.done) return (toast('예전에 관리자가 처리 완료한 기록이에요'), true);
+      lu.fin = lr.fin ? FV.delete() : { by: S.u.uid, at: now };
+    } else if (sp[1] === 'ded')
       Object.assign(lu, lr.ded ? { ded: false, dedBy: '', dedAt: 0 } : { ded: true, dedBy: S.u.uid, dedAt: now });
     dcol('loss').doc(lr.id).update(lu).catch(fail);
     return true;
