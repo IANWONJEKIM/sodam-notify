@@ -309,6 +309,10 @@ function snapComposer() {
     var e = document.getElementById(id);
     if (e) o[id] = { v: e.value, f: document.activeElement === e, s: e.selectionStart };
   });
+  /* data-keep 칸(로스 메모 등): 쓰는 중일 때만 지키고, 아니면 새 값 그대로 */
+  document.querySelectorAll('[data-keep][id]').forEach(function (e) {
+    if (document.activeElement === e) o[e.id] = { v: e.value, f: true, s: e.selectionStart };
+  });
   return o;
 }
 /* 대화마다 쓰던 글 (다른 대화에 다녀와도 남아요 · 슬랙처럼) — 이 탭 안에서만 */

@@ -8396,3 +8396,28 @@ button.pptrow:hover,
   margin: 4px 0;
   font-weight: 600;
 }
+
+/* 로스 처리 단계 (원제님 2026-12-17): 업체 연락 · [폐기 | 반송] · POS 재고 조정 + 메모 */
+.lssteps {
+  margin-top: 8px;
+  grid-template-columns: 1fr 1.4fr 1fr;
+}
+.tkseg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.lsmemo {
+  margin-top: 6px;
+  min-height: 44px;
+  resize: vertical;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .lssteps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lssteps > .tk:last-child {
+    grid-column: 1 / -1;
+  }
+}

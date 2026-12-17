@@ -5,10 +5,12 @@
          chkBy/At, doneBy/At, decision more|final, decMemo, decBy, decAt, moreId, parent, root, round,
          tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock|eats, reqId}} · 소담이츠는 tasks{pay|dlv|dp}}
    - iss/{id} {poId, poTitle, li, n, b, o, m, date, ordQ, gotQ, types[], note, ph[{u,p}], st open|done, res, by, at, doneBy, doneAt}
-   - loss/{id} {type, id, n, b, q, date, why, ok, ded, dedBy, dedAt, ph[{u,p}], by, at}
+   - loss/{id} {type, id, n, b, q, date, why, ph[{u,p}], by, at} + 처리 단계(원제님 2026-12-17, 목록 카드 버튼 · 직원 누구나):
+       vc{by,at} 업체 연락 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 재고 조정 완료 · memo(300자)
+       예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
-import { S, isAdmin } from './state.js';
+import { S } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
@@ -43,7 +45,18 @@ var ISTYPES = ['수량', '불량/파손', '오배송', '옵션·색상 다름', 
 /* 로스 유형 · 처리 유형 (원제님 2026-12-16: 예전 유형 6개 → 3개, 업체 반송·폐기는 '처리 유형'으로 따로)
    예전 기록의 유형 글자는 그대로 보여요 · 예전 '업체 반송'·'폐기' 기록을 열면 처리 유형으로 옮겨 보여 줘요 */
 var LTYPES = ['불량/파손', '유통기한 만료', '분실/도난'];
-var LHOW = ['업체 반송', '폐기'];
+var LHOW = ['폐기', '반송'];
+/* 예전 값까지 '폐기'|'반송'|'' 로 */
+function howOf(r) {
+  var h = r.how || (r.type === '업체 반송' || r.type === '폐기' ? r.type : '');
+  return h === '업체 반송' ? '반송' : LHOW.indexOf(h) >= 0 ? h : '';
+}
+function lsSteps(r) {
+  return (r.vc ? 1 : 0) + (howOf(r) ? 1 : 0) + (r.ded ? 1 : 0);
+}
+function lsFin(r) {
+  return lsSteps(r) === 3 || !!r.done;
+}
 var MAXPH = 3;
 
 function day(t) {
@@ -770,15 +783,15 @@ function lossHTML() {
   var L = (R.loss || []).slice(),
     mon = today().slice(0, 7),
     M = L.filter((r) => (r.date || '').slice(0, 7) === mon),
-    pend = L.filter((r) => !r.ded);
+    pend = L.filter((r) => !lsFin(r));
   var h =
-    '<div class="row"><p class="small muted rhelp" style="margin:0">판매 외로 나간 상품을 기록하고, POS에서 뺀 뒤 <b>POS 차감 완료</b>를 눌러요.</p><span class="sp"></span><button class="btn sm" data-act="rlsnew">' +
+    '<div class="row"><p class="small muted rhelp" style="margin:0">판매 외로 나간 상품을 기록하고, 카드에서 <b>업체 연락 → 폐기·반송 → POS 재고 조정</b>을 눌러요.</p><span class="sp"></span><button class="btn sm" data-act="rlsnew">' +
     ic('plus') +
     ' 로스 기록</button></div><div class="stkpi rsum"><div><span>이번 달</span><b>' +
     M.length +
     '건</b></div><div><span>이번 달 수량</span><b>' +
     M.reduce((a, r) => a + n0(r.q), 0) +
-    '개</b></div><div><span>차감 대기</span><b class="' +
+    '개</b></div><div><span>처리 대기</span><b class="' +
     (pend.length ? 'bad' : '') +
     '">' +
     pend.length +
@@ -787,39 +800,86 @@ function lossHTML() {
   return (
     h +
     L.map(function (r) {
-      return (
-        '<div class="ocard"><button class="opo rin" data-act="rlsopen" data-v="' +
-        r.id +
-        '"><span class="ohd"><b class="pill">' +
-        esc([r.type, r.how].filter(Boolean).join(' · ')) +
-        '</b><b class="pill ' +
-        (r.ded ? 'ok' : 'warn') +
-        '">' +
-        (r.ded ? '차감 완료' : '차감 대기') +
-        '</b>' +
-        (r.done ? '<b class="pill ok">처리 완료</b>' : '') +
-        '<span class="otl">' +
-        esc(r.n || '') +
-        ' · ' +
-        n0(r.q) +
-        '개</span><span class="small muted">' +
-        [md(r.date), r.why, r.ok ? '승인 ' + r.ok : '', who(r.by, r.byN)].filter(Boolean).map(esc).join(' · ') +
-        '</span></span>' +
-        ((r.ph || []).length
-          ? '<span class="rths">' +
-            r.ph.map((f) => '<img src="' + safeUrl(f.u) + '" alt="" loading="lazy">').join('') +
-            '</span>'
-          : '') +
-        '</button>' +
-        (r.ded && r.done
-          ? ''
-          : '<div class="oact">' +
-            (r.ded ? '' : '<button class="btn sm" data-act="rlsded" data-v="' + r.id + '">POS 차감 완료</button>') +
-            (r.done ? '' : '<button class="btn sm ghost" data-act="rlsdone" data-v="' + r.id + '">처리 완료</button>') +
-            '</div>') +
-        '</div>'
-      );
+      return lsCard(r);
     }).join('')
+  );
+}
+function stepTk(r, k, label, d) {
+  return (
+    '<button class="tk' +
+    (d ? ' on' : '') +
+    '" data-act="rlsstep" data-v="' +
+    r.id +
+    '|' +
+    k +
+    '" aria-pressed="' +
+    !!d +
+    '">' +
+    (d ? ic('check') + ' ' : '') +
+    label +
+    (d ? '<small>' + esc(who(d.by, d.byN)) + (d.at ? ' · ' + md(dk(new Date(d.at))) : '') + '</small>' : '') +
+    '</button>'
+  );
+}
+/* 로스 카드: 위 = 기록(누르면 고치기) · 아래 = 처리 단계 버튼 3개 + 메모 */
+function lsCard(r) {
+  var how = howOf(r),
+    fin = lsFin(r),
+    tp = r.type === '업체 반송' || r.type === '폐기' ? '' : r.type,
+    hd = r.how ? { by: r.howBy, at: r.howAt } : null;
+  return (
+    '<div class="ocard"><button class="opo rin" data-act="rlsopen" data-v="' +
+    r.id +
+    '"><span class="ohd">' +
+    (tp ? '<b class="pill">' + esc(tp) + '</b>' : '') +
+    '<b class="pill ' +
+    (fin ? 'ok' : 'warn') +
+    '">' +
+    (fin ? '처리 끝' : '처리 ' + lsSteps(r) + '/3') +
+    '</b><span class="otl">' +
+    esc(r.n || '') +
+    ' · ' +
+    n0(r.q) +
+    '개</span><span class="small muted">' +
+    [md(r.date), r.why, who(r.by, r.byN)].filter(Boolean).map(esc).join(' · ') +
+    '</span></span>' +
+    ((r.ph || []).length
+      ? '<span class="rths">' +
+        r.ph.map((f) => '<img src="' + safeUrl(f.u) + '" alt="" loading="lazy">').join('') +
+        '</span>'
+      : '') +
+    '</button><div class="rtasks lssteps">' +
+    stepTk(r, 'vc', '업체 연락 완료', r.vc) +
+    '<div class="tkseg">' +
+    LHOW.map(function (t) {
+      var on = how === t;
+      return (
+        '<button class="tk' +
+        (on ? ' on' : '') +
+        '" data-act="rlshow" data-v="' +
+        r.id +
+        '|' +
+        t +
+        '" aria-pressed="' +
+        on +
+        '">' +
+        (on ? ic('check') + ' ' : '') +
+        t +
+        (on && hd && hd.by
+          ? '<small>' + esc(who(hd.by)) + (hd.at ? ' · ' + md(dk(new Date(hd.at))) : '') + '</small>'
+          : '') +
+        '</button>'
+      );
+    }).join('') +
+    '</div>' +
+    stepTk(r, 'ded', 'POS 재고 조정 완료', r.ded ? { by: r.dedBy, at: r.dedAt } : null) +
+    '</div><textarea class="inp lsmemo" id="lm-' +
+    r.id +
+    '" data-keep data-lsmemo="' +
+    r.id +
+    '" rows="1" maxlength="300" placeholder="메모 (예: 업체 담당자 통화, 다음 입고 때 교환)">' +
+    esc(r.memo || '') +
+    '</textarea></div>'
   );
 }
 
@@ -945,26 +1005,12 @@ function formHTML() {
       esc(f.date || today()) +
       '"></label></div><label class="fld">사유<input class="inp" id="rf-why" maxlength="120" value="' +
       esc(f.why || '') +
-      '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><label class="fld rchk"><input type="checkbox" id="rf-ded"' +
-      (f.ded ? ' checked' : '') +
-      '> POS 차감 완료</label><div class="fld">사진 · ' +
+      '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><div class="fld">사진 · ' +
       (f.ph || []).length +
       '/' +
       MAXPH +
       phHTML(f) +
-      '</div><div class="fld">처리 유형<div class="ochs">' +
-      LHOW.map(
-        (t) =>
-          '<button class="chip" data-act="rfhow" data-v="' +
-          t +
-          '" aria-pressed="' +
-          (f.how === t) +
-          '">' +
-          t +
-          '</button>',
-      ).join('') +
-      '</div></div>' +
-      lossDoneHTML(f);
+      '</div>';
   }
   h += '<div class="row">';
   /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
@@ -976,26 +1022,6 @@ function formHTML() {
     (f.up ? ' disabled' : '') +
     '>저장</button></div></div>'
   );
-}
-/* 처리 완료 (원제님 2026-12-16: 승인자 적기 대신) · 버튼은 모두에게 보이고, 눌러서 되는 건 관리자만 (규칙도 같게) */
-function lossDoneHTML(f) {
-  return (
-    '<div class="fld">처리' +
-    (f.done
-      ? '<p class="ldone">✅ 처리 완료 · ' +
-        esc(who(f.doneBy, f.doneByN)) +
-        (f.doneAt ? ' · ' + md(dk(new Date(f.doneAt))) : '') +
-        '</p>' +
-        (isAdmin() ? '<button class="btn sm ghost" data-act="rlsundo">처리 완료 되돌리기</button>' : '')
-      : '<button class="btn" data-act="rlsdone"' +
-        (f.id ? ' data-v="' + esc(f.id) + '"' : '') +
-        '>처리 완료</button>') +
-    (f.ok ? '<p class="small muted" style="margin:0">예전 승인자: ' + esc(f.ok) + '</p>' : '') +
-    '</div>'
-  );
-}
-function doneSet(on) {
-  return on ? { done: true, doneBy: S.u.uid, doneAt: Date.now() } : { done: false, doneBy: '', doneAt: 0 };
 }
 function keepF() {
   var f = R.f;
@@ -1011,8 +1037,6 @@ function keepF() {
     var e = document.getElementById(x[0]);
     if (e) f[x[1]] = e.value;
   });
-  var d = document.getElementById('rf-ded');
-  if (d) f.ded = d.checked;
 }
 function pickRes(q) {
   q = String(q || '').trim();
@@ -1471,32 +1495,25 @@ function rcvActs(a, b, id, v) {
     if (y0) {
       R.f = JSON.parse(JSON.stringify(y0));
       R.f.k = 'ls';
-      if (!R.f.how && LHOW.indexOf(R.f.type) >= 0) {
-        R.f.how = R.f.type;
-        R.f.type = '';
-      }
+      if (R.f.type === '업체 반송' || R.f.type === '폐기') R.f.type = '';
       render();
     }
     return true;
   }
-  if (a === 'rlsdone' || a === 'rlsundo') {
-    if (!isAdmin()) return (toast('처리 완료는 관리자만 누를 수 있어요'), true);
-    var lon = a === 'rlsdone',
-      lid = v || (R.f && R.f.k === 'ls' && R.f.id);
-    if (R.f && R.f.k === 'ls' && (!v || R.f.id === v)) {
-      keepF();
-      Object.assign(R.f, doneSet(lon));
-    }
-    if (lid)
-      dcol('loss')
-        .doc(lid)
-        .update(doneSet(lon))
-        .then(() => toast(lon ? '처리 완료로 바꿨어요' : '처리 완료를 되돌렸어요'), fail);
-    render();
-    return true;
-  }
-  if (a === 'rlsded') {
-    dcol('loss').doc(v).update({ ded: true, dedBy: S.u.uid, dedAt: Date.now() }).catch(fail);
+  /* 로스 처리 단계 (원제님 2026-12-17) · 다시 누르면 풀림 */
+  if (a === 'rlsstep' || a === 'rlshow') {
+    var sp = v.split('|'),
+      lr = find(R.loss, sp[0]);
+    if (!lr) return true;
+    var lu = {},
+      now = Date.now();
+    if (a === 'rlshow') {
+      if (howOf(lr) === sp[1]) Object.assign(lu, { how: '', howBy: '', howAt: 0 });
+      else Object.assign(lu, { how: sp[1], howBy: S.u.uid, howAt: now });
+    } else if (sp[1] === 'vc') lu.vc = lr.vc ? FV.delete() : { by: S.u.uid, at: now };
+    else if (sp[1] === 'ded')
+      Object.assign(lu, lr.ded ? { ded: false, dedBy: '', dedAt: 0 } : { ded: true, dedBy: S.u.uid, dedAt: now });
+    dcol('loss').doc(lr.id).update(lu).catch(fail);
     return true;
   }
   if (a === 'rfclose') {
@@ -1510,12 +1527,6 @@ function rcvActs(a, b, id, v) {
       k = T.indexOf(v);
     if (k >= 0) T.splice(k, 1);
     else T.push(v);
-    render();
-    return true;
-  }
-  if (a === 'rfhow') {
-    keepF();
-    R.f.how = R.f.how === v ? '' : v; /* 한 번 더 누르면 빼요 */
     render();
     return true;
   }
@@ -1655,27 +1666,19 @@ function saveForm(btn) {
   if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 적어 주세요');
   var o2 = {
     type: f.type,
-    how: LHOW.indexOf(f.how) >= 0 ? f.how : '',
     pid: f.id0 || f.pid || '',
     n: f.n,
     b: f.b || '',
     q: n0(f.q),
     date: f.date || today(),
     why: String(f.why || '').slice(0, 120),
-    ok: String(f.ok || '').slice(0, 20),
-    ded: !!f.ded,
     ph: f.ph || [],
     updatedAt: t,
   };
-  if (f.ded && !f.dedAt) {
-    o2.dedBy = S.u.uid;
-    o2.dedAt = t;
-  }
   var ref2 = f.id ? dcol('loss').doc(f.id) : dcol('loss').doc();
   if (!f.id) {
     o2.by = S.u.uid;
     o2.at = t;
-    if (f.done && isAdmin()) Object.assign(o2, doneSet(true));
   }
   btn.disabled = true;
   (f.id ? ref2.update(o2) : ref2.set(o2)).then(
@@ -1690,6 +1693,19 @@ function saveForm(btn) {
     },
   );
 }
+/* 로스 메모: 칸을 벗어나면 저장 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target,
+    id = t && t.getAttribute && t.getAttribute('data-lsmemo');
+  if (!id) return;
+  var lr = find(R.loss, id),
+    mv = String(t.value || '').slice(0, 300);
+  if (!lr || (lr.memo || '') === mv) return;
+  dcol('loss')
+    .doc(id)
+    .update({ memo: mv, memoBy: S.u.uid, memoAt: Date.now() })
+    .then(() => toast('메모를 저장했어요'), fail);
+});
 document.addEventListener('input', function (ev) {
   var t = ev.target;
   if (!t) return;
