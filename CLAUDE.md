@@ -19,6 +19,7 @@
 - `npm run emu` — 에뮬레이터 켜기(Auth·Firestore·Storage, 화면 http://127.0.0.1:4000). 프로젝트 id `demo-sodam`이라 진짜 데이터와 안 섞여요. 데이터는 `.emu/`에 저장.
 - `npm run dev` — 에뮬레이터에 붙는 앱(http://localhost:5173/app/). 가짜 구글 계정으로 wonjea47@gmail.com 을 넣으면 관리자로 시작.
 - `npm run dev:live` — 진짜 Firebase에 붙는 앱(조심).
+- 서버 배포 = `npm run deploy:fn` · 규칙 게시 = `npm run deploy:rules` (sodam 폴더에서, 원제님이 직접). Firebase CLI는 이 프로젝트 안에만 깔려 있어 그냥 `firebase …`는 안 돼요 → 원제님께 명령을 줄 땐 늘 `npm run …` 또는 `npx firebase …`(예: `npx firebase functions:secrets:set 이름`).
 - `npm run test:rules` · `npm run lint` · `npm run build` · `npm run format`
 - `npm run seed` — (에뮬레이터 켠 상태) 에뮬레이터 데이터를 비우고 시험 직원(김민아·이수아·박준)을 넣어요. 앱 개발자 도구에서 `__as('mina@sodam.test')`로 계정을 바로 바꿔요(에뮬레이터 전용).
   - 주의: 에뮬레이터가 켜진 채로 `npx vitest`를 돌리면 테스트가 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.

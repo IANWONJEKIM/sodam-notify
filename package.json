@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite --mode emu",
     "dev:live": "vite",
+    "deploy:fn": "firebase deploy --only functions",
+    "deploy:rules": "firebase deploy --only firestore:rules,storage",
     "emu": "node -e \"require('fs').mkdirSync('.emu',{recursive:true})\" && firebase emulators:start --project demo-sodam --only auth,firestore,storage,functions --import=.emu --export-on-exit",
     "build": "vite build",
     "preview": "vite preview",
