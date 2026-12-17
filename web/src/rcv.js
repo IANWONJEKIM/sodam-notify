@@ -988,11 +988,9 @@ function formHTML() {
       (f.id ? '로스 기록' : '로스 기록하기') +
       '</h3>' +
       prodPick(f) +
-      '<div class="ogrid"><label class="fld">수량<input class="inp" type="number" min="1" inputmode="numeric" id="rf-q" value="' +
+      '<label class="fld">수량<input class="inp" type="number" min="1" inputmode="numeric" id="rf-q" value="' +
       esc(f.q || '') +
-      '"></label><label class="fld">날짜<input class="inp" type="date" id="rf-date" value="' +
-      esc(f.date || today()) +
-      '"></label></div><div class="fld">사유<div class="ochs">' +
+      '"></label><div class="fld">사유<div class="ochs">' +
       LTYPES.map(
         (t) =>
           '<button class="chip" data-act="rftype1" data-v="' +
@@ -1670,7 +1668,7 @@ function saveForm(btn) {
     n: f.n,
     b: f.b || '',
     q: n0(f.q),
-    date: f.date || today(),
+    date: f.id ? f.date || today() : today() /* 날짜는 고르지 않고 등록한 날 (원제님 2026-12-17) */,
     why: String(f.why || '').slice(0, 120),
     ph: f.ph || [],
     updatedAt: t,
