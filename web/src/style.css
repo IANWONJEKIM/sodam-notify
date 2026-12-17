@@ -8429,3 +8429,81 @@ button.pptrow:hover,
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* 캘린더 '프로젝트' (원제님 2026-12-17): 업무 기간 막대 · 프로젝트마다 색 · 이어지는 날은 칸 경계까지 붙여 한 줄로 */
+.cv-pj i {
+  background: #7c4dcc;
+}
+.ce.pjb {
+  color: #fff;
+  font-weight: 600;
+}
+.ce.pjb.pl {
+  margin-left: -5px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.ce.pjb.pr {
+  margin-right: -4px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.ce.pjb.pjd,
+.pjrow.pjd {
+  opacity: 0.45;
+}
+.cvpj {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 4px 22px;
+}
+.cvpj .chip {
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.pjrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+.pjdot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+  margin-top: 4px;
+}
+.pjtx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pjtx small {
+  white-space: normal;
+}
+@media (max-width: 899px) {
+  .ce.pjb.pl {
+    margin-left: -2px;
+  }
+  .ce.pjb.pr {
+    margin-right: -1px;
+  }
+}
+.ce.pjgap {
+  background: none;
+}
+.ce.pjthin {
+  height: 5px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  margin-top: 1px;
+}
+@media (max-width: 899px) {
+  .cvpj .chip {
+    min-height: 44px;
+    padding: 2px 14px;
+  }
+}

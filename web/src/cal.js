@@ -11,7 +11,8 @@
 import { db, firebase, FV, fns } from './firebase.js';
 import { renderOverlay } from './ui/overlay.js';
 import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
-import { S, UN, isAdmin, narrow, chan, joined } from './state.js';
+import { stOf } from './tasks.js';
+import { S, UN, isAdmin, narrow, chan, joined, sname } from './state.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { setPref } from './people.js';
@@ -63,12 +64,87 @@ var HOL = {
   '2027-12-25': '성탄절',
   '2027-12-27': '대체공휴일',
 };
-var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true };
+var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true, pj: true, pjAll: false };
 var VIS_L = [
   ['shift', '근무'],
   ['ev', '매장 일정'],
   ['mine', '내 일정'],
+  ['pj', '프로젝트'],
 ];
+/* 프로젝트 업무 (원제님 2026-12-17, 플로우 캘린더처럼): 시작일~마감일 막대 · 프로젝트마다 색 · [내 담당 | 전체] */
+var PJC = ['#7c4dcc', '#d9822b', '#1f8a9e', '#c2477a', '#5a8f29', '#b8860b', '#3b6fd0', '#a0522d'];
+function pjList() {
+  return (S.channels || [])
+    .filter((c) => c.kind === 'proj' && joined(c) && c.done !== true)
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+function pjCol(cid) {
+  var i = pjList().findIndex((c) => c.id === cid);
+  return PJC[(i < 0 ? 0 : i) % PJC.length];
+}
+function pjSpan(t) {
+  var s = t.start || t.due,
+    e = t.due || t.start;
+  return s > e ? [e, s] : [s, e];
+}
+/* 그날 걸친 업무 (완료 포함 · 완료는 흐리게) · 순서 = 시작일 → 이름 (칸마다 같은 순서라 막대가 이어져 보여요) */
+function pjOn(k, V) {
+  var L = [];
+  Object.keys(C.pall || {}).forEach(function (cid) {
+    if (!chan(cid) || chan(cid).done) return;
+    (C.pall[cid] || []).forEach(function (t) {
+      if (!t.start && !t.due) return;
+      if (!V.pjAll && (t.who || []).indexOf(S.email) < 0) return;
+      var sp = pjSpan(t);
+      if (k >= sp[0] && k <= sp[1]) L.push(t);
+    });
+  });
+  return L.sort(function (a, b) {
+    var x = pjSpan(a)[0],
+      y = pjSpan(b)[0];
+    return x < y ? -1 : x > y ? 1 : (a.title || '').localeCompare(b.title || '');
+  });
+}
+/* 그 주의 줄 나누기: 같은 업무는 한 주 안에서 같은 줄 → 막대가 끊기지 않고 이어져요 (구글·플로우 캘린더처럼) */
+function pjLanes(k, V) {
+  var ws = addD(k, -pk(k).getDay()),
+    we = addD(ws, 6),
+    seen = {},
+    W = [];
+  for (var i = 0; i < 7; i++)
+    pjOn(addD(ws, i), V).forEach(function (t) {
+      var id = t.cid + '/' + t.id;
+      if (!seen[id]) {
+        seen[id] = 1;
+        W.push(t);
+      }
+    });
+  var ends = [],
+    lane = {};
+  W.forEach(function (t) {
+    var sp = pjSpan(t),
+      s = sp[0] < ws ? ws : sp[0],
+      e = sp[1] > we ? we : sp[1],
+      j = 0;
+    while (ends[j] && ends[j] >= s) j++;
+    ends[j] = e;
+    lane[t.cid + '/' + t.id] = j;
+  });
+  var row = [];
+  pjOn(k, V).forEach(function (t) {
+    row[lane[t.cid + '/' + t.id]] = t;
+  });
+  return Array.from(row, (t) => t || null); /* 빈 줄도 칸으로 (map 이 구멍을 건너뛰지 않게) */
+}
+function pjScope(V) {
+  return V.pj
+    ? '<div class="cvpj" role="group" aria-label="프로젝트 업무 범위"><button class="chip" data-act="calpjall" data-v="0" aria-pressed="' +
+        !V.pjAll +
+        '">내 담당</button><button class="chip" data-act="calpjall" data-v="1" aria-pressed="' +
+        !!V.pjAll +
+        '">전체</button></div>'
+    : '';
+}
 /* 구글 캘린더를 가져오면 보기 체크에 한 줄 더 */
 function visL() {
   return C.gc && C.gc.list ? VIS_L.concat([['gc', '구글 캘린더']]) : VIS_L;
@@ -106,7 +182,9 @@ var C = {}; /* 캘린더 상태 (S를 불러올 때 쓰지 않아요: 시작 순
 var ON = false,
   MUN = {},
   CU = [];
+var PJS = {}; /* 듣고 있는 프로젝트 업무 */
 function startCal() {
+  loadProj();
   if (ON) return;
   ON = true;
   /* 로그아웃·계정 바꿀 때 구독을 끊고 처음부터 */
@@ -119,6 +197,7 @@ function startCal() {
     CU = [];
     ON = false;
     MUN = {};
+    PJS = {};
   });
   C.crew = [];
   C.cfg = {};
@@ -129,6 +208,7 @@ function startCal() {
   C.gc = null;
   C.todo = [];
   C.ptask = {};
+  C.pall = {};
   C.ym = C.ym || today().slice(0, 7);
   C.mode = C.mode === 'crew' ? 'crew' : 'month';
   C.wk = C.wk || weekStart(today());
@@ -230,32 +310,34 @@ function watchMonth(ym) {
     );
   });
 }
-/* 나에게 배정된 프로젝트 업무 (마감일 있는 것) */
+/* 참여한 프로젝트 업무 전부 듣기 (캘린더 '프로젝트' · To Do List 내 프로젝트 업무) */
 function loadProj() {
   (S.channels || [])
     .filter(function (c) {
       /* 완료된 프로젝트(읽기 전용)의 업무는 빼요 — 고칠 수 없는데 마감 지남으로 남아서 (원제님 2026-12-11 검수 C3) */
-      return c.kind === 'proj' && joined(c) && c.done !== true;
+      return c.kind === 'proj' && joined(c) && c.done !== true && !PJS[c.id];
     })
     .forEach(function (c) {
-      db.collection('channels')
-        .doc(c.id)
-        .collection('tasks')
-        .where('who', 'array-contains', S.email)
-        .get()
-        .then(function (s) {
-          C.ptask[c.id] = s.docs
-            .map(function (x) {
+      PJS[c.id] = 1;
+      CU.push(
+        db
+          .collection('channels')
+          .doc(c.id)
+          .collection('tasks')
+          .onSnapshot(function (s) {
+            /* 전체 = 캘린더 '프로젝트'(전체 보기) · 내 담당 + 마감 + 안 끝남 = To Do List */
+            C.pall[c.id] = s.docs.map(function (x) {
               var o = x.data();
               o.id = x.id;
               o.cid = c.id;
               return o;
-            })
-            .filter(function (t) {
-              return t.due && t.st !== 'done';
             });
-          if (S.view && (S.view.k === 'cal' || S.view.k === 'todo')) render();
-        }, noop);
+            C.ptask[c.id] = C.pall[c.id].filter(function (t) {
+              return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
+            });
+            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo')) render();
+          }, noop),
+      );
     });
 }
 
@@ -501,6 +583,7 @@ function visRow(cls) {
         );
       })
       .join('') +
+    pjScope(V) +
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
     ' 구글 캘린더 연결</button>' +
@@ -558,6 +641,42 @@ function calHTML() {
 function cellBits(k, V) {
   var b = [],
     me = myCrew();
+  if (V.pj) {
+    var P = pjOn(k, V);
+    if (P.length) {
+      var nw = narrow(),
+        R = pjLanes(k, V),
+        hid = P.length - R.slice(0, 3).filter(Boolean).length;
+      var wd = pk(k).getDay();
+      /* 휴대폰: 글자 없는 얇은 막대 (같은 줄로 이어져요) */
+      b.push(
+        R.slice(0, 3)
+          .map(function (t) {
+            if (!t)
+              return (
+                '<span class="ce pjgap' + (nw ? ' pjthin' : '') + '">&nbsp;</span>'
+              ); /* 빈 줄: 다른 날 막대와 높이 맞춤 */
+            var sp = pjSpan(t),
+              head = k === sp[0] || wd === 0 || k.slice(8) === '01';
+            return (
+              '<span class="ce pjb' +
+              (nw ? ' pjthin' : '') +
+              (k !== sp[0] && wd !== 0 ? ' pl' : '') +
+              (k !== sp[1] && wd !== 6 ? ' pr' : '') +
+              (stOf(t) === 'done' ? ' pjd' : '') +
+              '" style="background:' +
+              pjCol(t.cid) +
+              '" title="' +
+              esc(t.title || '') +
+              '">' +
+              (head && !nw ? esc(t.title || '') : nw ? '' : '&nbsp;') +
+              '</span>'
+            );
+          })
+          .join('') + (hid > 0 ? '<span class="ce more">+' + hid + '</span>' : ''),
+      );
+    }
+  }
   if (V.ev)
     evsOn(k)
       .slice(0, 2)
@@ -1335,6 +1454,43 @@ function calDayHTML() {
     '">' +
     ic('plus') +
     ' 이날 일정 더하기</button></section>';
+  /* 프로젝트 업무 (보기 체크 '프로젝트'가 켜져 있을 때 · 범위도 같게) */
+  var VV = vis(),
+    pl = VV.pj ? pjOn(k, VV) : [];
+  if (pl.length)
+    h +=
+      '<section><p class="lbl">프로젝트 업무 <span class="muted">(' +
+      (VV.pjAll ? '참여한 프로젝트 전체' : '내 담당') +
+      ')</span></p>' +
+      pl
+        .map(function (t) {
+          var c = chan(t.cid),
+            sp = pjSpan(t),
+            st = stOf(t);
+          return (
+            '<button class="lkrow pjrow' +
+            (st === 'done' ? ' pjd' : '') +
+            '" data-act="gotask" data-v="' +
+            esc(t.cid + '/' + t.id) +
+            '"><i class="pjdot" style="background:' +
+            pjCol(t.cid) +
+            '"></i><span class="pjtx"><b>' +
+            esc(t.title || '') +
+            '</b><small class="muted">' +
+            [
+              c ? c.name : '',
+              { req: '요청', prog: '진행', fb: '피드백', done: '완료', hold: '보류' }[st] || '',
+              sp[0] === sp[1] ? md(sp[0]) : md(sp[0]) + ' ~ ' + md(sp[1]),
+              (t.who || []).map(sname).join(', '),
+            ]
+              .filter(Boolean)
+              .map(esc)
+              .join(' · ') +
+            '</small></span></button>'
+          );
+        })
+        .join('') +
+      '</section>';
   var gl = gcOn(k);
   if (gl.length) {
     h += '<section><p class="lbl">구글 캘린더 <span class="muted">(나만 보여요 · 구글에서 고쳐요)</span></p>';
@@ -1771,6 +1927,12 @@ function calActs(a, b, id, v) {
       () => toast('주소를 복사했어요'),
       () => toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요'),
     );
+    return true;
+  }
+  if (a === 'calpjall') {
+    var VP = vis();
+    VP.pjAll = v === '1';
+    setPref('cal', VP);
     return true;
   }
   if (a === 'calvis') {
@@ -2367,6 +2529,7 @@ function calVisSheet() {
         );
       })
       .join('') +
+    pjScope(V) +
     '</div>' +
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
