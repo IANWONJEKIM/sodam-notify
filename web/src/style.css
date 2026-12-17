@@ -153,6 +153,10 @@ button {
   /* 휴대폰 키보드가 올라오면 보이는 칸 높이로 (vv.js) */
   height: calc(var(--vvh, 100dvh) / var(--z, 1));
 }
+/* 키보드 올라오고 내려갈 때 높이를 부드럽게 (vv.js kbm) */
+html.kbm .shell {
+  transition: height 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
 .shell.thr {
   grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr) var(--tw, 380px);
 }

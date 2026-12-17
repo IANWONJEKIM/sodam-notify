@@ -7,11 +7,16 @@
    입력칸이 이미 키보드 위에 있으니 브라우저가 페이지를 밀어 올리지 않아요. 기기에서 처음 한 번은 예전처럼 맞춰요.
    (원제님 2026-12-17: 누르는 순간(touchstart) 줄였더니 입력칸이 손가락 아래에서 비켜나 키보드가 아예 안 떴음
     → 손을 뗄 때(touchend) 브라우저 기본 동작을 막고 앱이 먼저 focus → 그다음 줄이기)
+   부드럽게(원제님 2026-12-17: '화면이 툭 튐'): 앱이 미리 줄이거나 늘릴 땐 키보드가 올라오고 내려가는 속도에 맞춰
+   0.26초 동안 높이를 바꿔요(html.kbm). 맨 아래를 보던 큰 대화는 그동안 매 순간 맨 아래로. 내려갈 때도 키보드가 다 내려갈 때까지
+   기다리지 않고 입력칸을 벗어나는 순간 함께 늘려요.
    안드로이드 크롬은 viewport 의 interactive-widget=resizes-content 로 처음부터 화면이 줄어요(밀어 올림 없음). */
 var vv = window.visualViewport;
 if (vv) {
   var lastH = 0,
-    pre = 0;
+    pre = 0,
+    post = 0,
+    anT = 0;
   var ori = function () {
     return window.innerWidth > window.innerHeight ? 'l' : 'p';
   };
@@ -22,11 +27,28 @@ if (vv) {
       return {};
     }
   };
-  var setH = function (h) {
-    var m = document.getElementById('msgs'),
+  var setH = function (h, anim) {
+    var de = document.documentElement,
+      m = document.getElementById('msgs'),
       atBot = m && m.scrollHeight - m.scrollTop - m.clientHeight < 80;
     lastH = h;
-    document.documentElement.style.setProperty('--vvh', h + 'px');
+    clearTimeout(anT);
+    if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      de.classList.add('kbm');
+      anT = setTimeout(function () {
+        de.classList.remove('kbm');
+      }, 320);
+      /* 높이가 바뀌는 동안 맨 아래 그대로 */
+      if (atBot) {
+        var end = Date.now() + 330;
+        var keep = function () {
+          m.scrollTop = m.scrollHeight;
+          if (Date.now() < end) requestAnimationFrame(keep);
+        };
+        requestAnimationFrame(keep);
+      }
+    } else de.classList.remove('kbm');
+    de.style.setProperty('--vvh', h + 'px');
     if (atBot) m.scrollTop = m.scrollHeight;
   };
   var fit = function () {
@@ -46,6 +68,9 @@ if (vv) {
     /* 미리 줄여 둔 동안엔 키보드가 다 올라올 때까지 그대로 (줄였다 늘였다 하지 않게) */
     if (pre && kb < 150 && Date.now() - pre < 1200) h = lastH;
     else pre = 0;
+    /* 미리 늘려 둔 동안엔 키보드가 다 내려갈 때까지 그대로 */
+    if (post && kb > 150 && Date.now() - post < 1000) h = lastH;
+    else post = 0;
     if (h !== lastH) setH(h);
     if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
   };
@@ -87,7 +112,8 @@ if (vv) {
       } catch {}
       if (document.activeElement !== t) return; /* 못 열었으면 화면도 그대로 */
       pre = Date.now();
-      setH(Math.round(window.innerHeight - kb));
+      post = 0;
+      setH(Math.round(window.innerHeight - kb), true);
       /* 키보드가 끝내 안 올라오면(외부 키보드) 1.3초 뒤 맞추기 */
       setTimeout(fit, 1300);
     },
@@ -97,6 +123,12 @@ if (vv) {
   document.addEventListener('focusout', function () {
     setTimeout(function () {
       pre = 0;
+      /* 다른 입력칸으로 옮긴 게 아니고 키보드가 떠 있던 중이면 → 내려가는 것과 함께 늘리기 */
+      if (!editable(document.activeElement) && lastH < window.innerHeight - 150 && kbAll()[ori()]) {
+        post = Date.now();
+        setH(window.innerHeight, true);
+        return;
+      }
       fit();
     }, 50);
   });
