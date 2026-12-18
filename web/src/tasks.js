@@ -5,7 +5,7 @@
    └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
      subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
 import { db, FV } from './firebase.js';
-import { toast, errMsg, ST5, PRI } from './util.js';
+import { toast, errMsg, ST5, PRI, ms } from './util.js';
 import { convRef, soon, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
@@ -21,6 +21,30 @@ function progOf(t) {
   return stOf(t) === 'done' ? 100 : 0;
 }
 
+/* 업무 번호 (원제님 2026-12-17, 플로우처럼 #12): 새 업무 = 만들 때 no (프로젝트 channels.tn 다음 번호, 트랜잭션) ·
+   번호가 없던 예전 업무는 만든 순서로 1, 2, 3… → 새 번호는 그 뒤부터 */
+function numMap(list) {
+  var m = {},
+    i = 0;
+  (list || [])
+    .slice()
+    .sort(function (a, b) {
+      return ms(a.at) - ms(b.at);
+    })
+    .forEach(function (t) {
+      m[t.id] = t.no > 0 ? t.no : ++i;
+    });
+  return m;
+}
+function nextBase(list) {
+  var old = 0,
+    mx = 0;
+  (list || []).forEach(function (t) {
+    if (t.no > 0) mx = Math.max(mx, t.no);
+    else old++;
+  });
+  return Math.max(old, mx);
+}
 function tk(id) {
   for (var i = 0; i < S.tasks.length; i++) if (S.tasks[i].id === id) return S.tasks[i];
   return null;
@@ -140,9 +164,10 @@ function tkAdd() {
   var t = document.getElementById('tk-title'),
     title = ((t && t.value) || '').trim();
   if (!title) return toast('업무 이름을 적어 주세요.');
-  var ref = convRef().collection('tasks').doc();
-  ref
-    .set({
+  var ref = convRef().collection('tasks').doc(),
+    cref = convRef(),
+    base0 = nextBase(S.tasks),
+    d0 = {
       title: title.slice(0, 200),
       memo: '',
       who: [],
@@ -155,6 +180,18 @@ function tkAdd() {
       by: S.u.uid,
       at: FV.serverTimestamp(),
       cc: 0,
+    };
+  db.runTransaction(function (x) {
+    return x.get(cref).then(function (c) {
+      var no = Math.max((c.exists && c.data().tn) || 0, base0) + 1;
+      x.update(cref, { tn: no });
+      x.set(ref, Object.assign({ no: no }, d0));
+    });
+  })
+    /* 번호 규칙을 아직 게시하기 전이면 번호 없이 (예전처럼 만든 순서로 보여요) */
+    .catch(function (e) {
+      if (e && e.code === 'permission-denied') return ref.set(d0);
+      throw e;
     })
     .catch(function (e) {
       toast('추가하지 못했어요 · ' + errMsg(e));
@@ -241,6 +278,7 @@ export {
   PRI,
   stOf,
   progOf,
+  numMap,
   tk,
   tkRef,
   listenTasks,

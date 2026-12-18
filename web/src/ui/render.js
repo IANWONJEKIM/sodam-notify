@@ -112,6 +112,7 @@ function render() {
   restoreDirty();
   restoreComposer(keep);
   sc();
+  ganttToday();
   if (S.cv) renderCanvas();
   renderAllPend();
   renderOverlay();
@@ -137,7 +138,7 @@ function popTitle() {
 /* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
 var SCK = '';
 /* 가로로 미는 칩 줄 (휴대폰 매장 도구 메뉴 · 필터 · 기간 등) */
-var HX = '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick';
+var HX = '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick, #app .gt';
 /* 지금 보고 있는 칸 이름 (도구 탭은 메뉴를 바꿔도 vkey 가 같아서 · 머리 제목 + 고른 메뉴·칩) */
 function curLabel() {
   return Array.prototype.map
@@ -148,6 +149,15 @@ function curLabel() {
       (e) => e.textContent,
     )
     .join('|');
+}
+/* 간트차트: 그 프로젝트에서 처음 열 때만 오늘 근처로 (그 뒤엔 밀어 둔 자리 그대로 = HX) */
+var GTK = '';
+function ganttToday() {
+  var g = document.querySelector('#app .gt[data-x]');
+  if (!g) return (GTK = '');
+  if (g.dataset.k === GTK) return;
+  GTK = g.dataset.k;
+  g.scrollLeft = +g.dataset.x;
 }
 function keepScroll() {
   var key = vkey(),

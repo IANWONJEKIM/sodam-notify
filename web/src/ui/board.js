@@ -1,9 +1,10 @@
 /* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 상세
    PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
 import { ic } from './icons.js';
-import { esc, num, ms, hm, dayLabel, today, mdS, ST5, PRI } from '../util.js';
+import { esc, num, ms, hm, dayLabel, today, md, mdS, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, gone, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
-import { tk, stOf, progOf } from '../tasks.js';
+import { tk, stOf, progOf, numMap } from '../tasks.js';
+import { ganttHTML, pjMonthHTML, onDayOf } from './pjviews.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
 import { filesHTML } from './files.js';
 
@@ -94,6 +95,128 @@ function chip(act, v, on, label) {
   );
 }
 
+/* 보기 (원제님 2026-12-17, 플로우처럼): [목록 | 간트차트 | 캘린더] · 목록 묶기 [안 묶음 | 상태 | 담당자 | 우선순위] — 기기에 기억 */
+function lsGet(k, d) {
+  try {
+    return localStorage.getItem(k) || d;
+  } catch {
+    return d;
+  }
+}
+function pjv() {
+  return S.pjv || (S.pjv = lsGet('sodam_pjv', 'list'));
+}
+function tkg() {
+  return S.tkg !== undefined ? S.tkg : (S.tkg = lsGet('sodam_tkg', ''));
+}
+var NO = {};
+function noTag(t) {
+  return NO[t.id] ? '<small class="tkno">#' + NO[t.id] + '</small>' : '';
+}
+function viewBar() {
+  var v = pjv();
+  return (
+    '<div class="pjvb"><div class="seg" role="group" aria-label="업무 보기">' +
+    [
+      ['list', '목록'],
+      ['gantt', '간트차트'],
+      ['cal', '캘린더'],
+    ]
+      .map(function (x) {
+        return '<button data-act="pjv" data-v="' + x[0] + '" aria-pressed="' + (v === x[0]) + '">' + x[1] + '</button>';
+      })
+      .join('') +
+    '</div>' +
+    (v === 'list'
+      ? '<label class="tkgl">묶기 <select class="inp" id="tkg" aria-label="목록 묶기">' +
+        [
+          ['', '안 묶음'],
+          ['st', '상태'],
+          ['who', '담당자'],
+          ['pri', '우선순위'],
+        ]
+          .map(function (x) {
+            return '<option value="' + x[0] + '"' + (tkg() === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+          })
+          .join('') +
+        '</select></label>'
+      : '') +
+    '</div>'
+  );
+}
+/* 묶은 목록: 담당자가 여럿이면 사람마다 한 번씩 보여요 (플로우처럼) */
+function groupsHTML(L, g) {
+  var G;
+  if (g === 'st')
+    G = ST5.map(function (s) {
+      return [s[1], L.filter((t) => stOf(t) === s[0])];
+    });
+  else if (g === 'pri')
+    G = PRI.slice()
+      .reverse()
+      .map(function (p) {
+        return [p[1], L.filter((t) => (PRL[t.pri] ? t.pri : 'mid') === p[0])];
+      });
+  else {
+    var who = {};
+    L.forEach(function (t) {
+      (t.who || []).forEach(function (e) {
+        who[e] = 1;
+      });
+    });
+    G = Object.keys(who)
+      .sort(function (a, b) {
+        return a === S.email ? -1 : b === S.email ? 1 : sname(a).localeCompare(sname(b));
+      })
+      .map(function (e) {
+        return [sname(e), L.filter((t) => (t.who || []).indexOf(e) >= 0)];
+      });
+    G.push(['담당 없음', L.filter((t) => !(t.who || []).length)]);
+  }
+  return G.filter((x) => x[1].length)
+    .map(function (x) {
+      return (
+        '<div class="bdg"><b>' +
+        esc(x[0]) +
+        '</b> <span class="muted">' +
+        x[1].length +
+        '</span></div><div class="bdl">' +
+        x[1].map(rowHTML).join('') +
+        '</div>'
+      );
+    })
+    .join('');
+}
+/* 프로젝트 캘린더: 달 이동 + 달력 + 고른 날 업무 */
+function pjCalHTML(L) {
+  var ym = S.pjym || (S.pjym = today().slice(0, 7)),
+    y = +ym.slice(0, 4),
+    m = +ym.slice(5);
+  var h =
+    '<div class="pjcal"><div class="calnav pjcn"><button class="ib" data-act="pjym" data-v="-1" aria-label="지난달">' +
+    ic('back') +
+    '</button><b>' +
+    y +
+    '년 ' +
+    m +
+    '월</b><button class="ib" data-act="pjym" data-v="1" aria-label="다음 달">' +
+    ic('chev') +
+    '</button><button class="chip" data-act="pjym" data-v="0">오늘</button></div>' +
+    pjMonthHTML(L, ym, S.pjday, narrow());
+  if (S.pjday) {
+    var D = onDayOf(L)(S.pjday);
+    h +=
+      '<div class="bdg"><b>' +
+      md(S.pjday) +
+      '</b> <span class="muted">' +
+      D.length +
+      '</span></div>' +
+      (D.length
+        ? '<div class="bdl">' + D.map(rowHTML).join('') + '</div>'
+        : '<p class="small muted">이날 걸친 업무가 없어요.</p>');
+  }
+  return h + '</div>';
+}
 function boardHTML() {
   var all = S.tasks,
     me = S.email,
@@ -107,6 +230,7 @@ function boardHTML() {
     f = S.tkf || 'all',
     s = S.tks || '',
     L = filtered();
+  NO = numMap(all);
   var ro = roProj();
   var h =
     '<div class="page wide bdpage">' +
@@ -127,17 +251,21 @@ function boardHTML() {
       }).length;
       return chip('tks', st[0], s === st[0], st[1] + (n ? ' ' + n : ''));
     }).join('') +
-    '</div></div>';
+    '</div></div>' +
+    (all.length ? viewBar() : '');
   if (!all.length)
     return (
       h +
       '<div class="bdempty"><b>아직 업무가 없어요</b><p class="small muted">위 칸에 큰 업무를 적고, 업무를 눌러 담당자·기간·세부업무를 정해요.</p></div></div>'
     );
   if (!L.length) return h + '<p class="small muted bdempty">조건에 맞는 업무가 없어요.</p></div>';
+  if (pjv() === 'gantt')
+    return h + ganttHTML(L, NO, { nw: narrow(), sel: S.task, key: S.view && S.view.id }) + '</div>';
+  if (pjv() === 'cal') return h + pjCalHTML(L) + '</div>';
   if (!narrow())
     h +=
       '<div class="bdh"><span></span><span>업무</span><span>상태</span><span>우선순위</span><span>담당</span><span>진척</span><span>마감</span></div>';
-  h += '<div class="bdl">' + L.map(rowHTML).join('') + '</div>';
+  h += tkg() ? groupsHTML(L, tkg()) : '<div class="bdl">' + L.map(rowHTML).join('') + '</div>';
   return h + '</div>';
 }
 function rowHTML(t) {
@@ -158,7 +286,9 @@ function rowHTML(t) {
     ic('chev', open ? 'rot' : '') +
     '</button><button class="bdt" data-act="tkopen" data-id="' +
     esc(t.id) +
-    '"><span class="tt">' +
+    '">' +
+    noTag(t) +
+    '<span class="tt">' +
     esc(t.title) +
     '</span>' +
     (t.cc ? '<span class="cc">' + ic('reply') + num(t.cc) + '</span>' : '') +
@@ -266,7 +396,9 @@ function taskHTML() {
   var h =
     '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
     ic('back') +
-    '</button><h2>업무</h2><button class="btn sm ghost" data-act="tclose" style="' +
+    '</button><h2>업무' +
+    (numMap(S.tasks)[t.id] ? ' <span class="muted">#' + numMap(S.tasks)[t.id] + '</span>' : '') +
+    '</h2><button class="btn sm ghost" data-act="tclose" style="' +
     (narrow() ? 'display:none' : '') +
     '">닫기</button></div><div class="msgs" id="tkd"><div class="tkd">' +
     (ro ? '<fieldset class="rofs" disabled>' : '');

@@ -8507,3 +8507,240 @@ button.pptrow:hover,
     padding: 2px 14px;
   }
 }
+
+/* ══ 프로젝트 업무 보기 (원제님 2026-12-17, 플로우처럼): [목록 | 간트차트 | 캘린더] · 묶기 · 업무 번호 ══ */
+.pjvb {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.pjvb .seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tkgl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tkgl .inp {
+  width: auto;
+  min-height: 40px;
+  padding: 4px 28px 4px 10px;
+}
+.tkno {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.bdg {
+  margin: 6px 2px -2px;
+  font-size: 13px;
+}
+/* 막대 상태 색 (프로젝트 화면 · 색을 정하지 않은 막대) */
+.ce.pjb[class*='st-'],
+.gtb {
+  background: var(--c);
+}
+.ce.pjb.st-done,
+.gtb.st-done {
+  --c: #2e8a6e;
+}
+/* 간트차트 */
+.gt {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overscroll-behavior-x: contain;
+}
+.gti {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+.gtr {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  min-height: 36px;
+}
+.gtr:last-of-type {
+  border-bottom: 0;
+}
+.gtr.sel .gtn {
+  background: color-mix(in srgb, var(--accent-hi) 12%, var(--surface));
+}
+.gtn {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: var(--gn);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+  min-width: 0;
+}
+.gtn small {
+  color: var(--muted);
+  font-weight: 600;
+  flex: none;
+}
+.gtn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gtn.gtc {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.gtt {
+  position: relative;
+  flex: none;
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: var(--gw) 100%;
+}
+.gth .gtt {
+  background: none;
+}
+.gtms {
+  position: relative;
+  height: 18px;
+}
+.gtm {
+  position: absolute;
+  top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  padding-left: 4px;
+  white-space: nowrap;
+}
+.gtds {
+  display: flex;
+}
+.gtd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10.5px;
+  line-height: 1.15;
+  padding: 2px 0 4px;
+  color: var(--muted);
+}
+.gtd b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.gtd.sun b,
+.gtd.sun small {
+  color: var(--bad);
+}
+.gtd.sat b,
+.gtd.sat small {
+  color: var(--accent-text);
+}
+.gtd.now b {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+.gtb {
+  position: absolute;
+  top: 7px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 6px;
+  text-align: left;
+  overflow: hidden;
+  min-width: 10px;
+}
+.gtb span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gtb.pjd {
+  opacity: 0.5;
+}
+.gtno {
+  position: sticky;
+  left: calc(var(--gn) + 8px);
+  display: inline-block;
+  padding: 10px 0 0 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.gtnow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bad);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 프로젝트 캘린더 */
+.pjcal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pjm .mc {
+  cursor: pointer;
+  min-height: 96px;
+}
+.pjm .ce.pjb {
+  cursor: pointer;
+}
+@media (max-width: 899px) {
+  .gtr {
+    min-height: 44px;
+  }
+  .gtb {
+    top: 11px;
+  }
+  .pjm .mc {
+    min-height: 64px;
+  }
+}
+.atf {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.pjrow .tkno {
+  margin-right: 4px;
+}
+.pjtx .late {
+  color: var(--bad);
+}
+.pjtx .st {
+  padding: 0 6px;
+  font-size: 11px;
+}

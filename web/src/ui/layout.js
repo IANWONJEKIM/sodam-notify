@@ -1,5 +1,5 @@
 /* 사이드바 · 가운데 화면 */
-import { calHTML, todoHTML } from '../cal.js';
+import { calHTML, todoHTML, allTkHTML } from '../cal.js';
 import { menuPanelHTML } from './sidemenu.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
@@ -104,6 +104,12 @@ function sideHTML() {
       '<button class="si' +
       (S.view && S.view.k === 'todo' ? ' on' : '') +
       '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>' +
+      /* 📋 전체 업무 (원제님 2026-12-17): 참여한 프로젝트가 있을 때만 */
+      (S.channels.some((c) => c.kind === 'proj' && c.done !== true && joined(c))
+        ? '<button class="si' +
+          (S.view && S.view.k === 'alltk' ? ' on' : '') +
+          '" data-act="alltkopen"><span class="hash">📋</span><span class="nm">전체 업무</span></button>'
+        : '') +
       /* 👥 직원 PEOPLE (원제님 2026-12-08: 탭 대신 To Do List 아래) */
       '<button class="si' +
       (S.view && S.view.k === 'people' ? ' on' : '') +
@@ -330,6 +336,7 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
   if (v.k === 'todo') return todoHTML();
+  if (v.k === 'alltk') return allTkHTML();
   if (v.k === 'people') return peopleHomeHTML();
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,

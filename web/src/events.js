@@ -15,7 +15,7 @@ import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
 import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
-import { toast, errMsg } from './util.js';
+import { toast, errMsg, today } from './util.js';
 import { off, isAdmin, chan, narrow, roProj, S } from './state.js';
 import { cjoin, cleave } from './chmem.js';
 import { browseList } from './ui/layout.js';
@@ -117,6 +117,14 @@ document.addEventListener('input', function (ev) {
     var bl = document.getElementById('br-list');
     if (bl) bl.innerHTML = browseList();
   }
+});
+document.addEventListener('change', function (ev) {
+  if (ev.target.id !== 'tkg') return;
+  S.tkg = ev.target.value;
+  try {
+    localStorage.setItem('sodam_tkg', S.tkg);
+  } catch {}
+  render();
 });
 document.addEventListener('change', function (ev) {
   var t = ev.target,
@@ -483,6 +491,28 @@ document.addEventListener('click', function (ev) {
     S.pane = 'conv';
     S.atBottom = true;
     markRead();
+    render();
+    return;
+  }
+  /* 프로젝트 업무 보기 [목록 | 간트차트 | 캘린더] · 캘린더 달 이동·날짜 (원제님 2026-12-17) */
+  if (a === 'pjv') {
+    S.pjv = v;
+    try {
+      localStorage.setItem('sodam_pjv', v);
+    } catch {}
+    render();
+    return;
+  }
+  if (a === 'pjym') {
+    var pym = S.pjym || today().slice(0, 7),
+      pd = new Date(+pym.slice(0, 4), +pym.slice(5) - 1 + +v, 1);
+    S.pjym = v === '0' ? today().slice(0, 7) : pd.getFullYear() + '-' + String(pd.getMonth() + 1).padStart(2, '0');
+    if (v === '0') S.pjday = today();
+    render();
+    return;
+  }
+  if (a === 'pjday') {
+    S.pjday = S.pjday === v ? '' : v;
     render();
     return;
   }

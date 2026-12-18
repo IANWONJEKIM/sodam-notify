@@ -11,7 +11,8 @@
 import { db, firebase, FV, fns } from './firebase.js';
 import { renderOverlay } from './ui/overlay.js';
 import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
-import { stOf } from './tasks.js';
+import { stOf, numMap } from './tasks.js';
+import { pjSpan, onDayOf as pjDays, barsHTML } from './ui/pjviews.js';
 import { S, UN, isAdmin, narrow, chan, joined, sname } from './state.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
@@ -82,59 +83,23 @@ function pjCol(cid) {
   var i = pjList().findIndex((c) => c.id === cid);
   return PJC[(i < 0 ? 0 : i) % PJC.length];
 }
-function pjSpan(t) {
-  var s = t.start || t.due,
-    e = t.due || t.start;
-  return s > e ? [e, s] : [s, e];
-}
-/* 그날 걸친 업무 (완료 포함 · 완료는 흐리게) · 순서 = 시작일 → 이름 (칸마다 같은 순서라 막대가 이어져 보여요) */
+/* 그날 걸친 업무 (완료 포함 · 완료는 흐리게) · 프로젝트 화면과 같은 계산 (ui/pjviews.js) */
+var PJM = { key: '', fn: null };
 function pjOn(k, V) {
-  var L = [];
-  Object.keys(C.pall || {}).forEach(function (cid) {
-    if (!chan(cid) || chan(cid).done) return;
-    (C.pall[cid] || []).forEach(function (t) {
-      if (!t.start && !t.due) return;
-      if (!V.pjAll && (t.who || []).indexOf(S.email) < 0) return;
-      var sp = pjSpan(t);
-      if (k >= sp[0] && k <= sp[1]) L.push(t);
+  /* 다시 그릴 때마다 한 번만 모아요 */
+  var key = (V.pjAll ? 1 : 0) + '|' + C.pver;
+  if (PJM.key !== key) {
+    var L = [];
+    Object.keys(C.pall || {}).forEach(function (cid) {
+      if (!chan(cid) || chan(cid).done) return;
+      (C.pall[cid] || []).forEach(function (t) {
+        if (!V.pjAll && (t.who || []).indexOf(S.email) < 0) return;
+        L.push(t);
+      });
     });
-  });
-  return L.sort(function (a, b) {
-    var x = pjSpan(a)[0],
-      y = pjSpan(b)[0];
-    return x < y ? -1 : x > y ? 1 : (a.title || '').localeCompare(b.title || '');
-  });
-}
-/* 그 주의 줄 나누기: 같은 업무는 한 주 안에서 같은 줄 → 막대가 끊기지 않고 이어져요 (구글·플로우 캘린더처럼) */
-function pjLanes(k, V) {
-  var ws = addD(k, -pk(k).getDay()),
-    we = addD(ws, 6),
-    seen = {},
-    W = [];
-  for (var i = 0; i < 7; i++)
-    pjOn(addD(ws, i), V).forEach(function (t) {
-      var id = t.cid + '/' + t.id;
-      if (!seen[id]) {
-        seen[id] = 1;
-        W.push(t);
-      }
-    });
-  var ends = [],
-    lane = {};
-  W.forEach(function (t) {
-    var sp = pjSpan(t),
-      s = sp[0] < ws ? ws : sp[0],
-      e = sp[1] > we ? we : sp[1],
-      j = 0;
-    while (ends[j] && ends[j] >= s) j++;
-    ends[j] = e;
-    lane[t.cid + '/' + t.id] = j;
-  });
-  var row = [];
-  pjOn(k, V).forEach(function (t) {
-    row[lane[t.cid + '/' + t.id]] = t;
-  });
-  return Array.from(row, (t) => t || null); /* 빈 줄도 칸으로 (map 이 구멍을 건너뛰지 않게) */
+    PJM = { key: key, fn: pjDays(L) };
+  }
+  return PJM.fn(k);
 }
 function pjScope(V) {
   return V.pj
@@ -332,10 +297,11 @@ function loadProj() {
               o.cid = c.id;
               return o;
             });
+            C.pver = (C.pver || 0) + 1;
             C.ptask[c.id] = C.pall[c.id].filter(function (t) {
               return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
             });
-            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo')) render();
+            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'alltk')) render();
           }, noop),
       );
     });
@@ -642,40 +608,20 @@ function cellBits(k, V) {
   var b = [],
     me = myCrew();
   if (V.pj) {
-    var P = pjOn(k, V);
-    if (P.length) {
-      var nw = narrow(),
-        R = pjLanes(k, V),
-        hid = P.length - R.slice(0, 3).filter(Boolean).length;
-      var wd = pk(k).getDay();
-      /* 휴대폰: 글자 없는 얇은 막대 (같은 줄로 이어져요) */
-      b.push(
-        R.slice(0, 3)
-          .map(function (t) {
-            if (!t)
-              return (
-                '<span class="ce pjgap' + (nw ? ' pjthin' : '') + '">&nbsp;</span>'
-              ); /* 빈 줄: 다른 날 막대와 높이 맞춤 */
-            var sp = pjSpan(t),
-              head = k === sp[0] || wd === 0 || k.slice(8) === '01';
-            return (
-              '<span class="ce pjb' +
-              (nw ? ' pjthin' : '') +
-              (k !== sp[0] && wd !== 0 ? ' pl' : '') +
-              (k !== sp[1] && wd !== 6 ? ' pr' : '') +
-              (stOf(t) === 'done' ? ' pjd' : '') +
-              '" style="background:' +
-              pjCol(t.cid) +
-              '" title="' +
-              esc(t.title || '') +
-              '">' +
-              (head && !nw ? esc(t.title || '') : nw ? '' : '&nbsp;') +
-              '</span>'
-            );
-          })
-          .join('') + (hid > 0 ? '<span class="ce more">+' + hid + '</span>' : ''),
-      );
-    }
+    b.push(
+      barsHTML(
+        k,
+        function (x) {
+          return pjOn(x, V);
+        },
+        {
+          nw: narrow(),
+          color: function (t) {
+            return pjCol(t.cid);
+          },
+        },
+      ),
+    );
   }
   if (V.ev)
     evsOn(k)
@@ -1536,6 +1482,94 @@ function evFormHTML() {
 }
 
 /* ── ✅ 할 일 ── */
+/* ── 📋 전체 업무 (원제님 2026-12-17, 플로우처럼): 참여한 프로젝트(완료 뺌) 업무를 한 목록에 ──
+   [내 담당 | 전체] · 완료 포함 · 묶기 [프로젝트 | 상태 | 담당자] → 누르면 그 프로젝트의 업무 상세 */
+var STN = { req: '요청', prog: '진행', fb: '피드백', done: '완료', hold: '보류' },
+  STO = { prog: 0, fb: 1, req: 2, hold: 3, done: 4 };
+function allTkRow(t, NO) {
+  var c = chan(t.cid),
+    st = stOf(t),
+    late = t.due && st !== 'done' && t.due < today();
+  return (
+    '<button class="lkrow pjrow' +
+    (st === 'done' ? ' pjd' : '') +
+    '" data-act="gotask" data-v="' +
+    esc(t.cid + '/' + t.id) +
+    '"><i class="pjdot" style="background:' +
+    pjCol(t.cid) +
+    '"></i><span class="pjtx"><b>' +
+    (NO[t.cid][t.id] ? '<small class="tkno">#' + NO[t.cid][t.id] + '</small>' : '') +
+    esc(t.title || '') +
+    '</b><small class="muted">' +
+    [
+      c ? esc(c.name) : '',
+      '<span class="st st-' + st + '">' + STN[st] + '</span>',
+      t.due ? '<span' + (late ? ' class="late"' : '') + '>' + (late ? '지남 ' : '~') + md(t.due) + '</span>' : '',
+      esc((t.who || []).map(sname).join(', ')),
+    ]
+      .filter(Boolean)
+      .join(' · ') +
+    '</small></span></button>'
+  );
+}
+function allTkHTML() {
+  startCal();
+  var f = C.atf || 'me',
+    g = C.atg || 'pj',
+    L = [],
+    NO = {};
+  pjList().forEach(function (c) {
+    var T = C.pall[c.id] || [];
+    NO[c.id] = numMap(T);
+    T.forEach(function (t) {
+      if (f === 'me' && (t.who || []).indexOf(S.email) < 0) return;
+      if (!C.atd && stOf(t) === 'done') return;
+      L.push(t);
+    });
+  });
+  L.sort(function (a, b) {
+    return (
+      STO[stOf(a)] - STO[stOf(b)] ||
+      (a.due || '9').localeCompare(b.due || '9') ||
+      (a.title || '').localeCompare(b.title || '')
+    );
+  });
+  var chip = (act, v, on, label) =>
+    '<button class="chip" data-act="' + act + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>';
+  var h =
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>전체 업무</h2></div><div class="page tdpage"><div class="atf"><div class="chips">' +
+    chip('atf', 'me', f === 'me', '내 담당') +
+    chip('atf', 'all', f === 'all', '전체') +
+    chip('atd', '1', !!C.atd, '완료 포함') +
+    '</div><label class="tkgl">묶기 <select class="inp" id="atg" aria-label="묶기">' +
+    [
+      ['pj', '프로젝트'],
+      ['st', '상태'],
+      ['who', '담당자'],
+    ]
+      .map((x) => '<option value="' + x[0] + '"' + (g === x[0] ? ' selected' : '') + '>' + x[1] + '</option>')
+      .join('') +
+    '</select></label></div>';
+  if (!pjList().length) return h + '<p class="small muted tdempty">참여한 프로젝트가 없어요.</p></div>';
+  if (!L.length) return h + '<p class="small muted tdempty">조건에 맞는 업무가 없어요.</p></div>';
+  var G;
+  if (g === 'pj') G = pjList().map((c) => [c.name, L.filter((t) => t.cid === c.id)]);
+  else if (g === 'st') G = ['prog', 'fb', 'req', 'hold', 'done'].map((s) => [STN[s], L.filter((t) => stOf(t) === s)]);
+  else {
+    var who = {};
+    L.forEach((t) => (t.who || []).forEach((e) => (who[e] = 1)));
+    G = Object.keys(who)
+      .sort((a, b) => (a === S.email ? -1 : b === S.email ? 1 : sname(a).localeCompare(sname(b))))
+      .map((e) => [sname(e), L.filter((t) => (t.who || []).indexOf(e) >= 0)]);
+    G.push(['담당 없음', L.filter((t) => !(t.who || []).length)]);
+  }
+  G.filter((x) => x[1].length).forEach(function (x) {
+    h += '<p class="lbl">' + esc(x[0]) + ' ' + x[1].length + '</p>' + x[1].map((t) => allTkRow(t, NO)).join('');
+  });
+  return h + '</div>';
+}
 function todoHTML() {
   startCal();
   var t = today(),
@@ -1745,6 +1779,23 @@ function brkSet(k, map) {
 
 /* ── 클릭 ── */
 function calActs(a, b, id, v) {
+  if (a === 'alltkopen') {
+    S.view = { k: 'alltk' };
+    S.pane = 'conv';
+    S.calDay = false;
+    render();
+    return true;
+  }
+  if (a === 'atf') {
+    C.atf = v;
+    render();
+    return true;
+  }
+  if (a === 'atd') {
+    C.atd = !C.atd;
+    render();
+    return true;
+  }
   if (a === 'todoopen') {
     S.view = { k: 'todo' };
     S.pane = 'conv';
@@ -2539,4 +2590,10 @@ function calVisSheet() {
   );
 }
 
-export { calHTML, calDayHTML, todoHTML, calActs, calVisSheet, gcalHTML };
+/* 전체 업무 묶기 */
+document.addEventListener('change', function (ev) {
+  if (ev.target.id !== 'atg') return;
+  C.atg = ev.target.value;
+  render();
+});
+export { calHTML, calDayHTML, todoHTML, allTkHTML, calActs, calVisSheet, gcalHTML };

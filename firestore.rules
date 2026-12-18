@@ -553,7 +553,14 @@ service cloud.firestore {
         && request.resource.data.mem == [em()]);
       allow delete: if isAdmin();
       // 마지막 메시지 표시: 글은 남기지 않아요 (채널 문서는 관리자도 읽어서 비공개 글이 새지 않게)
-      allow update: if isAdmin() || joinOrLeave() || (isStaff() && (resource.data.get('priv', false) == false || em() in resource.data.mem) && onlyKeys(['last', 'lastAt'])
+      // 업무 번호(원제님 2026-12-17): 프로젝트 멤버가 다음 번호 tn 만 올려요 (업무 만들 때 트랜잭션으로)
+      function tnUp() {
+        return onlyKeys(['tn']) && resource.data.get('kind', '') == 'proj' && chW(cid)
+          && request.resource.data.tn is int
+          && request.resource.data.tn > resource.data.get('tn', 0)
+          && request.resource.data.tn <= resource.data.get('tn', 0) + 1000;
+      }
+      allow update: if isAdmin() || joinOrLeave() || tnUp() || (isStaff() && (resource.data.get('priv', false) == false || em() in resource.data.mem) && onlyKeys(['last', 'lastAt'])
         && !('text' in request.resource.data.get('last', {})));
       match /msgs/{mid} {
         allow read: if chOk(cid);
@@ -581,8 +588,11 @@ service cloud.firestore {
       // 프로젝트 업무: 멤버 누구나 만들고 고쳐요. 지우기는 만든 사람이나 관리자
       match /tasks/{tid} {
         allow read: if chOk(cid);
-        allow create: if chW(cid) && request.resource.data.by == request.auth.uid;
-        allow update: if chW(cid) && request.resource.data.by == resource.data.by;
+        // 업무 번호 no: 만들 때 숫자로만, 그 뒤엔 못 바꿔요
+        allow create: if chW(cid) && request.resource.data.by == request.auth.uid
+          && (!('no' in request.resource.data) || request.resource.data.no is int);
+        allow update: if chW(cid) && request.resource.data.by == resource.data.by
+          && request.resource.data.get('no', 0) == resource.data.get('no', 0);
         allow delete: if chW(cid) && (isAdmin() || resource.data.by == request.auth.uid);
         // 세부업무: 멤버 누구나 만들고·체크하고·지워요 (체크한 사람은 나로만)
         match /subs/{sid} {

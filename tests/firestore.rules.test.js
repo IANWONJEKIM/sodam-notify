@@ -253,6 +253,21 @@ describe('비공개 채널 · 프로젝트', () => {
     await assertFails(getDocs(collection(as(P.boss), 'channels', 'proj', 'tasks', 't1', 'subs')));
     await assertSucceeds(deleteDoc(s1a));
   });
+  it('업무 번호: 멤버는 프로젝트 다음 번호(tn)만 올리고, 업무 번호(no)는 만든 뒤 못 바꿔요', async () => {
+    const pj = (p) => doc(as(p), 'channels', 'proj');
+    await assertSucceeds(updateDoc(pj(P.b), { tn: 3 }));
+    await assertFails(updateDoc(pj(P.b), { tn: 2 }));
+    await assertFails(updateDoc(pj(P.b), { tn: 3.5 }));
+    await assertFails(updateDoc(pj(P.b), { tn: 4, name: '바꿈' }));
+    await assertFails(updateDoc(pj(P.c), { tn: 4 }));
+    await assertFails(updateDoc(doc(as(P.a), 'channels', 'sec'), { tn: 1 }));
+    await assertSucceeds(
+      setDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 'n1'), { title: '번호', by: P.b.uid, no: 4 }),
+    );
+    await assertFails(setDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 'n2'), { title: '번호', by: P.b.uid, no: '5' }));
+    await assertFails(updateDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 'n1'), { no: 9 }));
+    await assertSucceeds(updateDoc(doc(as(P.b), 'channels', 'proj', 'tasks', 'n1'), { st: 'prog' }));
+  });
   it('프로젝트 멤버가 아니면 할 일을 못 봐요', async () => {
     await assertFails(getDocs(collection(as(P.c), 'channels', 'proj', 'tasks')));
   });
