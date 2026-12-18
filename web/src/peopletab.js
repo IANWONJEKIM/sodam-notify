@@ -12,6 +12,7 @@
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf } from './state.js';
 import { esc, toast, errMsg, pad, dk, pk, today, addD, md, WD } from './util.js';
+import { pav } from './ui/common.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
@@ -423,7 +424,7 @@ function menu() {
     L = [];
   if (P.mode === 'board') {
     if (on('okr')) {
-      L.push(['okr', 'check', '나의 OKR']);
+      L.push(['okr', 'check', '대시보드']);
       L.push(['tree', 'chart', '회사·팀']);
       if (adm && on('ck')) L.push(['ck', 'clock', '체크인 현황']);
     }
@@ -560,13 +561,59 @@ function cycBar() {
   );
 }
 
-/* ── 내 OKR ── */
+/* ── OKR 대시보드 (원제님 2026-12-18, 플로우 OKR 처럼) ──
+   숫자 4칸(전체 목표 · 평균 달성률 · 주의 목표 · 이번 주 체크인) + 목표 카드 · [전체 | 회사 | 팀 | 나의] (P.df, 기기에서만) */
+var DF = [
+  ['all', '전체'],
+  ['co', '회사'],
+  ['team', '팀'],
+  ['me', '나의'],
+];
+/* 신호등: KR 중 가장 나쁜 것 (빨강 > 노랑 > 초록) */
+function okrConf(o) {
+  var c = '';
+  (o.krs || []).forEach(function (kr) {
+    if (kr.conf === 'r' || (kr.conf === 'y' && c !== 'r') || (kr.conf === 'g' && !c)) c = kr.conf;
+  });
+  return c;
+}
+/* 주의 = 진행 중인데 빨강·노랑이거나, 지금 주기인데 이번 주 체크인이 없음 */
+function okrWarn(o) {
+  if (o.st === 'closed') return '';
+  var cf = okrConf(o);
+  if (cf === 'r' || cf === 'y') return cf;
+  var lc = lastCk(o.id);
+  if (on('ck') && o.cyc === cycOf(today(), cfg().unit).id && !(lc && lc.wk === wkOf(today()))) return 'ck';
+  return '';
+}
 function myOkrHTML() {
-  var c = curCyc();
+  var c = curCyc(),
+    f = P.df || 'all',
+    cur = c.id === cycOf(today(), cfg().unit).id,
+    wk = wkOf(today());
   loadSales(c);
-  var L = okrsOf(c.id).filter((o) => o.owner === S.email);
-  var h = cycBar();
-  if (!L.length)
+  var all = okrsOf(c.id),
+    L = all.filter((o) => (f === 'me' ? o.owner === S.email : f === 'all' || o.lv === f));
+  var h =
+    cycBar() +
+    '<div class="ppchips okdf" role="tablist">' +
+    DF.map(function (x) {
+      var n =
+        x[0] === 'all' ? all.length : all.filter((o) => (x[0] === 'me' ? o.owner === S.email : o.lv === x[0])).length;
+      return (
+        '<button class="chip" role="tab" data-act="ppdf" data-v="' +
+        x[0] +
+        '" aria-pressed="' +
+        (f === x[0]) +
+        '">' +
+        x[1] +
+        ' <small class="muted">' +
+        n +
+        '</small></button>'
+      );
+    }).join('') +
+    '</div>';
+  if (!L.length && f === 'me')
     return (
       h +
       '<div class="card ppempty"><h3>이번 ' +
@@ -576,8 +623,89 @@ function myOkrHTML() {
       ic('plus') +
       ' OKR 만들기</button></div></div>'
     );
-  return h + L.map(okrCardHTML).join('');
+  var live = L.filter((o) => o.st !== 'closed'),
+    avg = L.length ? Math.round((L.reduce((t, o) => t + okrProg(o), 0) / L.length) * 100) : 0,
+    warn = live.filter((o) => okrWarn(o)).length,
+    ckN = live.filter((o) => (P.ck || []).some((k) => k.okr === o.id && k.wk === wk)).length,
+    ckP = live.length ? Math.round((ckN / live.length) * 100) : 0;
+  var tile = (k, v, s, cls) =>
+    '<div class="oktile' +
+    (cls ? ' ' + cls : '') +
+    '"><span>' +
+    k +
+    '</span><b>' +
+    v +
+    '</b><small class="muted">' +
+    s +
+    '</small></div>';
+  h +=
+    '<div class="oktiles">' +
+    tile('전체 목표', L.length + '개', '진행 ' + live.length + ' · 마감 ' + (L.length - live.length)) +
+    tile('평균 달성률', avg + '%', 'KR 진척 평균') +
+    tile('주의 목표', warn + '개', '🔴🟡 또는 체크인 아직', warn ? 'bad' : '') +
+    tile(
+      '이번 주 체크인',
+      on('ck') && cur ? ckP + '%' : '—',
+      on('ck') && cur ? live.length + '개 중 ' + ckN + '개' : cur ? '체크인 꺼짐' : '지난·다음 주기',
+    ) +
+    '</div>';
+  if (!L.length) return h + '<p class="muted stempty">이 주기에 보이는 목표가 없어요.</p>';
+  var ord = { r: 0, y: 1, ck: 2, '': 3 };
+  L = L.slice().sort(function (a, b) {
+    return (
+      (a.st === 'closed') - (b.st === 'closed') ||
+      ord[okrWarn(a)] - ord[okrWarn(b)] ||
+      'co team me'.indexOf(a.lv) - 'co team me'.indexOf(b.lv) ||
+      String(a.title).localeCompare(String(b.title), 'ko')
+    );
+  });
+  return h + '<div class="okgrid">' + L.map(okrMiniHTML).join('') + '</div>';
 }
+/* 대시보드 목표 카드: 단계 · 제목 · 담당 · 달성률 · 신호등 · 마지막 체크인 */
+function okrMiniHTML(o) {
+  var lc = lastCk(o.id),
+    w = okrWarn(o),
+    cf = okrConf(o),
+    cur = o.cyc === cycOf(today(), cfg().unit).id,
+    done = lc && lc.wk === wkOf(today()),
+    mine = o.owner === S.email && on('ck') && o.st !== 'closed' && cur;
+  return (
+    '<div class="ocard okmini' +
+    (w === 'r' ? ' wr' : w ? ' wy' : '') +
+    '" data-act="ppopen" data-v="' +
+    esc(o.id) +
+    '"><div class="ohd"><b class="pill">' +
+    LV[o.lv] +
+    (o.lv === 'team' && o.team ? ' · ' + esc(o.team) : '') +
+    '</b>' +
+    (o.st === 'closed'
+      ? '<b class="pill ok">마감' + (o.score != null ? ' ' + (+o.score).toFixed(1) : '') + '</b>'
+      : cf
+        ? '<span class="okcf" title="신호등">' + CONF[cf] + '</span>'
+        : '') +
+    '<span class="sp"></span><span class="okown">' +
+    pav(o.owner) +
+    '<span>' +
+    esc(sname(o.owner)) +
+    '</span></span></div><p class="oktl">' +
+    esc(o.title) +
+    '</p><div class="ppprog">' +
+    bar(okrProg(o)) +
+    '</div><div class="okft small"><span class="' +
+    (w === 'ck' ? 'warnt' : 'muted') +
+    '">KR ' +
+    (o.krs || []).length +
+    '개 · ' +
+    (lc ? '체크인 ' + md(dk(new Date(msOf(lc.at)))) : '체크인 없음') +
+    (w === 'ck' ? ' · 이번 주 아직' : '') +
+    '</span>' +
+    (mine && !done
+      ? '<span class="sp"></span><button class="btn sm" data-act="ppck" data-v="' + esc(o.id) + '">체크인</button>'
+      : '') +
+    '</div></div>'
+  );
+}
+/* 상세 위쪽 큰 카드 */
 function okrCardHTML(o) {
   var p = okrProg(o),
     par = o.parent && okr(o.parent),
@@ -2435,6 +2563,10 @@ function peopleActs(a, b, id, v) {
       return true;
     case 'ppfcancel':
       P.f = P.ckf = P.evf = P.ooNew = null;
+      render();
+      return true;
+    case 'ppdf':
+      P.df = v;
       render();
       return true;
     case 'ppopen':
