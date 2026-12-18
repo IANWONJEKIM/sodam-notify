@@ -10,8 +10,8 @@
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
-import { S, UN, isAdmin, sname, roleOfEmail, nameOf } from './state.js';
-import { esc, toast, errMsg, pad, dk, pk, today, addD, md, WD } from './util.js';
+import { S, UN, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
+import { esc, toast, errMsg, pad, dk, pk, today, addD, md, mdS, WD } from './util.js';
 import { pav } from './ui/common.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
@@ -705,57 +705,6 @@ function okrMiniHTML(o) {
     '</div></div>'
   );
 }
-/* 상세 위쪽 큰 카드 */
-function okrCardHTML(o) {
-  var p = okrProg(o),
-    par = o.parent && okr(o.parent),
-    lc = lastCk(o.id),
-    wk = wkOf(today()),
-    done = lc && lc.wk === wk,
-    cur = o.cyc === cycOf(today(), cfg().unit).id;
-  var h =
-    '<div class="ocard ppokr" data-act="ppopen" data-v="' +
-    esc(o.id) +
-    '"><div class="ohd"><b class="pill">' +
-    LV[o.lv] +
-    (o.lv === 'team' && o.team ? ' · ' + esc(o.team) : '') +
-    '</b><span class="otl">' +
-    esc(o.title) +
-    '</span>' +
-    (o.st === 'closed' ? '<b class="pill ok">마감 ' + (o.score != null ? (+o.score).toFixed(1) : '') + '</b>' : '') +
-    '</div>' +
-    (par ? '<p class="small muted ppsub">↑ ' + esc(par.title) + '</p>' : '') +
-    '<div class="ppprog">' +
-    bar(p) +
-    '</div>';
-  (o.krs || []).forEach(function (kr) {
-    h +=
-      '<div class="ppkr"><span class="ppkt">' +
-      (kr.conf ? CONF[kr.conf] + ' ' : '') +
-      esc(kr.t) +
-      (kr.auto ? ' <small class="muted">자동</small>' : '') +
-      '</span><span class="ppkv">' +
-      fmtV(kr, krVal(o, kr)) +
-      (kr.k === 'done' ? '' : ' <small class="muted">/ ' + fmtV(kr, kr.g) + '</small>') +
-      '</span>' +
-      bar(krProg(o, kr), 'sm') +
-      '</div>';
-  });
-  if (o.owner === S.email && on('ck') && o.st !== 'closed' && cur)
-    h +=
-      '<div class="row ppckrow"><span class="small ' +
-      (done ? 'muted' : 'warnt') +
-      '">' +
-      (done ? '이번 주 체크인 했어요' : '이번 주 체크인 아직') +
-      (lc ? ' · 마지막 ' + md(dk(new Date(msOf(lc.at)))) : '') +
-      '</span><span class="sp"></span><button class="btn sm' +
-      (done ? ' ghost' : '') +
-      '" data-act="ppck" data-v="' +
-      esc(o.id) +
-      '">체크인</button></div>';
-  return h + '</div>';
-}
-
 /* ── 회사·팀 OKR (트리) ── */
 function treeHTML() {
   var c = curCyc();
@@ -824,13 +773,235 @@ function treeRow(o, lvl) {
 }
 
 /* ── OKR 상세: KR · 체크인 기록 · 댓글·응원 · 마감 ── */
+/* ── OKR 상세 (원제님 2026-12-18, 플로우처럼 한 장): 개요 · 핵심 지표 표 · 주별 추이 · 연결 프로젝트 · 체크인 기록 · 마감 · 응원 ── */
+function kidsOf(o) {
+  return (P.okr || []).filter((x) => x.parent === o.id);
+}
+function okrOverHTML(o) {
+  var c = (function () {
+      for (var i = -8; i <= 4; i++) {
+        var x = cycShift(cycOf(today(), cfg().unit), i);
+        if (x.id === o.cyc) return x;
+      }
+      return null;
+    })(),
+    par = o.parent && okr(o.parent),
+    kids = kidsOf(o),
+    cf = okrConf(o),
+    lc = lastCk(o.id),
+    kAvg = kids.length ? Math.round((kids.reduce((t, x) => t + okrProg(x), 0) / kids.length) * 100) : 0;
+  var row = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+  return (
+    '<div class="ocard okov"><div class="ohd"><b class="pill">' +
+    LV[o.lv] +
+    (o.lv === 'team' && o.team ? ' · ' + esc(o.team) : '') +
+    '</b>' +
+    (o.st === 'closed'
+      ? '<b class="pill ok">마감' + (o.score != null ? ' ' + (+o.score).toFixed(1) : '') + '</b>'
+      : cf
+        ? '<span class="okcf">' + CONF[cf] + '</span>'
+        : '') +
+    '</div><h3 class="okh">' +
+    esc(o.title) +
+    '</h3><div class="ppprog okbig">' +
+    bar(okrProg(o)) +
+    '</div><dl class="okdl">' +
+    row('기간', esc(c ? c.n + ' · ' + md(c.from) + ' ~ ' + md(c.to) : cycName(o.cyc))) +
+    row('담당', '<span class="okown">' + pav(o.owner) + '<span>' + esc(sname(o.owner)) + '</span></span>') +
+    row('마지막 체크인', lc ? md(lc.wk) + ' 주' : '없음') +
+    (par
+      ? row(
+          '상위 목표',
+          '<button class="oklink" data-act="ppopen" data-v="' +
+            esc(par.id) +
+            '">' +
+            esc(par.title) +
+            ' · ' +
+            Math.round(okrProg(par) * 100) +
+            '%</button>',
+        )
+      : '') +
+    (kids.length ? row('하위 목표', kids.length + '개 · 평균 ' + kAvg + '%') : '') +
+    '</dl>' +
+    (kids.length ? '<div class="okkids">' + kids.map((x) => treeRow(x, 0)).join('') + '</div>' : '') +
+    '</div>'
+  );
+}
+/* 핵심 지표 표: KR · 목표 · 실적 · 달성률 · 신호 */
+function krTblHTML(o) {
+  var L = o.krs || [];
+  if (!L.length) return '<p class="small muted">핵심 결과(KR)가 없어요.</p>';
+  return (
+    '<div class="oktw"><table class="oktbl"><thead><tr><th>핵심 결과</th><th class="r">목표</th><th class="r">실적</th><th class="r">달성률</th><th>신호</th></tr></thead><tbody>' +
+    L.map(function (kr) {
+      var p = Math.round(krProg(o, kr) * 100);
+      return (
+        '<tr><td><span class="krt">' +
+        esc(kr.t) +
+        '</span>' +
+        (kr.k !== 'done'
+          ? '<small class="muted">시작 ' + fmtV(kr, kr.s) + (kr.auto ? ' · BOARD 자동' : '') + '</small>'
+          : '') +
+        '</td><td class="r">' +
+        (kr.k === 'done' ? '완료' : fmtV(kr, kr.g)) +
+        '</td><td class="r"><b>' +
+        fmtV(kr, krVal(o, kr)) +
+        '</b></td><td class="r">' +
+        p +
+        '%</td><td class="c">' +
+        (kr.conf ? CONF[kr.conf] : '<span class="muted">-</span>') +
+        '</td></tr>'
+      );
+    }).join('') +
+    '</tbody></table></div>'
+  );
+}
+/* 주별 추이: 체크인 값(주마다 마지막 것)을 잇고, 목표는 점선 · 한 번에 KR 하나 */
+function trendHTML(o) {
+  var L = (o.krs || []).filter((k) => k.k !== 'done');
+  if (!L.length) return '';
+  var kr = L.filter((k) => k.id === P.dkr)[0] || L[0],
+    wk = {};
+  (P.dck || []).forEach(function (c) {
+    var x = (c.vals || []).filter((v) => v.kr === kr.id)[0];
+    if (!x) return;
+    if (!wk[c.wk] || msOf(c.at) > wk[c.wk].at) wk[c.wk] = { v: +x.v || 0, at: msOf(c.at), conf: x.conf };
+  });
+  var pts = Object.keys(wk)
+    .sort()
+    .map((k) => ({ k: k, v: wk[k].v }));
+  var h =
+    '<section><p class="lbl">주별 추이</p>' +
+    (L.length > 1
+      ? '<div class="ppchips">' +
+        L.map(
+          (k) =>
+            '<button class="chip" data-act="ppdkr" data-v="' +
+            esc(k.id) +
+            '" aria-pressed="' +
+            (k.id === kr.id) +
+            '">' +
+            esc(k.t.length > 14 ? k.t.slice(0, 14) + '…' : k.t) +
+            '</button>',
+        ).join('') +
+        '</div>'
+      : '');
+  if (!pts.length) return h + '<p class="small muted">체크인을 하면 주마다 값이 쌓여 그래프가 그려져요.</p></section>';
+  var W = narrow() ? 330 : 600,
+    H = 170,
+    pl = 8,
+    pr = 56,
+    pt = 14,
+    pb = 26,
+    g = +kr.g || 0,
+    s = +kr.s || 0,
+    vs = pts.map((p) => p.v).concat([g, s]),
+    lo = Math.min.apply(null, vs),
+    hi = Math.max.apply(null, vs);
+  if (hi === lo) hi = lo + 1;
+  var pad = (hi - lo) * 0.08;
+  lo -= pad;
+  hi += pad;
+  var X = (i) => pl + (pts.length === 1 ? (W - pl - pr) / 2 : (i * (W - pl - pr)) / (pts.length - 1)),
+    Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb),
+    fv = (v) => fmtV(kr, v),
+    last = pts[pts.length - 1];
+  var svg =
+    '<svg class="oktr" viewBox="0 0 ' +
+    W +
+    ' ' +
+    H +
+    '" width="' +
+    W +
+    '" height="' +
+    H +
+    '" role="img" aria-label="' +
+    esc(kr.t) +
+    ' 주별 추이"><line class="ax" x1="' +
+    pl +
+    '" x2="' +
+    (W - pr) +
+    '" y1="' +
+    (H - pb) +
+    '" y2="' +
+    (H - pb) +
+    '"/><line class="gl" x1="' +
+    pl +
+    '" x2="' +
+    (W - pr) +
+    '" y1="' +
+    Y(g) +
+    '" y2="' +
+    Y(g) +
+    '"/><text class="gt" x="' +
+    (W - pr + 4) +
+    '" y="' +
+    (Y(g) + 4) +
+    '">목표 ' +
+    esc(fv(g)) +
+    '</text>' +
+    (pts.length > 1
+      ? '<polyline points="' + pts.map((p, i) => X(i).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ') + '"/>'
+      : '') +
+    pts
+      .map(
+        (p, i) =>
+          '<g><circle class="hit" cx="' +
+          X(i) +
+          '" cy="' +
+          Y(p.v) +
+          '" r="14"/><circle class="pt" cx="' +
+          X(i) +
+          '" cy="' +
+          Y(p.v) +
+          '" r="4.5"/><title>' +
+          md(p.k) +
+          ' 주 · ' +
+          esc(fv(p.v)) +
+          '</title></g>',
+      )
+      .join('') +
+    '<text class="lv" x="' +
+    (X(pts.length - 1) + 8) +
+    '" y="' +
+    (Y(last.v) - 8) +
+    '">' +
+    esc(fv(last.v)) +
+    '</text>' +
+    pts
+      .map((p, i) =>
+        pts.length <= 6 || i === 0 || i === pts.length - 1 || i % Math.ceil(pts.length / 5) === 0
+          ? '<text class="xl" x="' +
+            X(i) +
+            '" y="' +
+            (H - 8) +
+            '" text-anchor="' +
+            (i === 0 && pts.length > 1 ? 'start' : 'middle') +
+            '">' +
+            mdS(p.k) +
+            '</text>'
+          : '',
+      )
+      .join('') +
+    '</svg>';
+  return h + '<div class="oktrw">' + svg + '</div></section>';
+}
 function okrDetailHTML(o) {
   if (P.dId !== o.id) listenDetail(o);
   var ed = canEdit(o),
+    cur = o.cyc === cycOf(today(), cfg().unit).id,
+    lc0 = lastCk(o.id),
     h =
       '<div class="row"><button class="btn sm ghost" data-act="ppclose">' +
       ic('back') +
       ' 목록</button><span class="sp"></span>' +
+      (o.owner === S.email && on('ck') && o.st !== 'closed' && cur
+        ? '<button class="btn sm' +
+          (lc0 && lc0.wk === wkOf(today()) ? ' ghost' : '') +
+          '" data-act="ppck" data-v="' +
+          esc(o.id) +
+          '">체크인</button>'
+        : '') +
       (ed && o.st !== 'closed'
         ? '<button class="btn sm ghost" data-act="ppokred" data-v="' +
           esc(o.id) +
@@ -839,20 +1010,15 @@ function okrDetailHTML(o) {
           ' 고치기</button>'
         : '') +
       '</div>';
-  h += okrCardHTML(o).replace(' data-act="ppopen" data-v="' + esc(o.id) + '"', '');
+  h += okrOverHTML(o) + '<section><p class="lbl">핵심 지표</p>' + krTblHTML(o) + '</section>' + trendHTML(o);
   var pjs = (o.krs || [])
     .filter((k) => k.pj && S.channels.some((x) => x.id === k.pj))
     .map(function (k) {
       var x = S.channels.filter((y) => y.id === k.pj)[0];
       return '<button class="btn sm ghost" data-act="ppproj" data-v="' + esc(x.id) + '">▦ ' + esc(x.name) + '</button>';
     });
-  h +=
-    '<p class="small muted">담당 ' +
-    esc(sname(o.owner)) +
-    ' · ' +
-    esc(cycName(o.cyc)) +
-    '</p>' +
-    (pjs.length ? '<div class="row">' + pjs.join('') + '</div>' : '');
+  if (pjs.length)
+    h += '<section><p class="lbl">연결된 프로젝트</p><div class="row">' + pjs.join('') + '</div></section>';
   /* 체크인 기록 */
   var L = P.dck || [];
   h += '<section><p class="lbl">체크인 기록 ' + L.length + '</p>';
@@ -2563,6 +2729,10 @@ function peopleActs(a, b, id, v) {
       return true;
     case 'ppfcancel':
       P.f = P.ckf = P.evf = P.ooNew = null;
+      render();
+      return true;
+    case 'ppdkr':
+      P.dkr = v;
       render();
       return true;
     case 'ppdf':

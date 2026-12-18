@@ -8950,3 +8950,120 @@ button.pptrow:hover,
     grid-template-columns: 1fr;
   }
 }
+/* OKR 상세 (원제님 2026-12-18): 개요 · 핵심 지표 표 · 주별 추이 */
+.okov .okh {
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+.okbig .ppbar {
+  height: 10px;
+}
+.okdl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 16px;
+  margin: 4px 0 0;
+}
+.okdl dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.okdl dd {
+  margin: 0;
+  font-size: 13.5px;
+  min-width: 0;
+}
+.oklink {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-text);
+  text-align: left;
+  cursor: pointer;
+  min-height: 32px;
+}
+.okkids {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.oktw {
+  overflow-x: auto;
+}
+.oktbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.oktbl th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.oktbl td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.oktbl .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.oktbl .c {
+  text-align: center;
+}
+.oktbl .krt {
+  display: block;
+  font-weight: 600;
+}
+.oktrw {
+  overflow-x: auto;
+}
+.oktr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.oktr .ax {
+  stroke: var(--line);
+}
+.oktr .gl {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+.oktr polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.oktr .pt {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.oktr .hit {
+  fill: transparent;
+}
+.oktr text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.oktr .lv {
+  fill: var(--ink);
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .oktbl {
+    font-size: 12.5px;
+  }
+  .oktbl th,
+  .oktbl td {
+    padding: 6px 4px;
+  }
+}
