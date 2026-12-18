@@ -1115,6 +1115,27 @@ describe('👥 PEOPLE: OKR · 직원 카드 · 근태 · 평가 · 면담 · 칭
     await assertFails(setDoc(doc(as(P.b), 'okr', 'm1', 'cm', 'x'), { uid: P.b.uid, text: '굿' }));
     await assertSucceeds(setDoc(doc(as(P.boss), 'okr', 'm1', 'cm', 'x'), { uid: P.boss.uid, text: '굿' }));
   });
+  it('OKR 참여자(2026-12-18): 개인 OKR·체크인·댓글을 봐요 · 고치기·체크인은 못 해요 · 기록은 담당자만', async () => {
+    await assertSucceeds(setDoc(doc(as(P.a), 'okr', 'm1'), okrMe(P.a, { pp: [P.b.email] })));
+    await assertSucceeds(getDoc(doc(as(P.b), 'okr', 'm1')));
+    await assertFails(updateDoc(doc(as(P.b), 'okr', 'm1'), { title: 'x' }));
+    await assertFails(updateDoc(doc(as(P.a), 'okr', 'm1'), { pp: 'x' }));
+    const ck = (x = {}) => ({ okr: 'm1', owner: P.a.email, vis: 'me', by: P.a.uid, wk: '2026-12-14', vals: [], ...x });
+    await assertFails(setDoc(doc(as(P.a), 'okrck', 'k0'), ck()));
+    await assertSucceeds(setDoc(doc(as(P.a), 'okrck', 'k1'), ck({ pp: [P.b.email] })));
+    await assertFails(setDoc(doc(as(P.b), 'okrck', 'k2'), ck({ pp: [P.b.email], by: P.b.uid })));
+    await assertSucceeds(getDoc(doc(as(P.b), 'okrck', 'k1')));
+    await assertSucceeds(setDoc(doc(as(P.b), 'okr', 'm1', 'cm', 'x'), { uid: P.b.uid, text: '굿' }));
+    await assertSucceeds(setDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l1'), { uid: P.a.uid, t: 'kr', text: '목표 40 → 45' }));
+    await assertFails(setDoc(doc(as(P.b), 'okr', 'm1', 'log', 'l2'), { uid: P.b.uid, t: 'kr', text: 'x' }));
+    await assertFails(setDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l3'), { uid: P.b.uid, t: 'kr', text: 'x' }));
+    await assertSucceeds(getDoc(doc(as(P.b), 'okr', 'm1', 'log', 'l1')));
+    await assertFails(updateDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l1'), { text: 'y' }));
+    /* 참여자가 아닌 사람은 못 봐요 */
+    await assertSucceeds(updateDoc(doc(as(P.a), 'okr', 'm1'), { pp: [] }));
+    await assertFails(getDoc(doc(as(P.b), 'okr', 'm1')));
+    await assertFails(getDoc(doc(as(P.b), 'okr', 'm1', 'log', 'l1')));
+  });
   it('직원 카드·관리자 메모·서류: 본인은 생일·비상 연락만, 관리자 메모는 관리자만', async () => {
     await assertSucceeds(setDoc(doc(as(P.boss), 'hr', P.a.email), { hire: '2026-01-01', ctype: 'part' }));
     await assertSucceeds(getDoc(doc(as(P.a), 'hr', P.a.email)));

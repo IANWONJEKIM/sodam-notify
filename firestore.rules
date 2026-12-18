@@ -156,16 +156,18 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
-    function okrSee(d) { return isAdmin() || (isStaff() && (d.get('vis', 'me') == 'all' || d.get('owner', '') == em())); }
+    // 참여자(pp, Gmail 20명까지 · 원제님 2026-12-18)도 봐요 · 고치기·체크인은 담당자만
+    function okrSee(d) { return isAdmin() || (isStaff() && (d.get('vis', 'me') == 'all' || d.get('owner', '') == em() || em() in d.get('pp', []))); }
+    function okrPp(d) { return !('pp' in d) || (d.pp is list && d.pp.size() <= 20); }
     function okrDoc(id) { return get(/databases/$(database)/documents/okr/$(id)).data; }
     match /okr/{id} {
       allow read: if okrSee(resource.data);
       // 직원은 개인 OKR 만 만들어요 (담당 = 나, 나만 보기)
-      allow create: if isAdmin() || (isStaff() && request.resource.data.lv == 'me' && request.resource.data.vis == 'me'
-        && request.resource.data.owner == em() && request.resource.data.by == request.auth.uid);
+      allow create: if okrPp(request.resource.data) && (isAdmin() || (isStaff() && request.resource.data.lv == 'me' && request.resource.data.vis == 'me'
+        && request.resource.data.owner == em() && request.resource.data.by == request.auth.uid));
       // 담당자는 값·체크인·마감을 고쳐요 (담당·단계·보기 범위는 못 바꿔요)
-      allow update: if isAdmin() || (isStaff() && resource.data.owner == em() && request.resource.data.owner == em()
-        && request.resource.data.lv == resource.data.lv && request.resource.data.vis == resource.data.vis);
+      allow update: if okrPp(request.resource.data) && (isAdmin() || (isStaff() && resource.data.owner == em() && request.resource.data.owner == em()
+        && request.resource.data.lv == resource.data.lv && request.resource.data.vis == resource.data.vis));
       allow delete: if isAdmin() || (isStaff() && resource.data.owner == em() && resource.data.lv == 'me');
       // 댓글·응원: 그 OKR 을 볼 수 있는 사람만 · 내 이름으로만
       match /cm/{x} {
@@ -174,13 +176,21 @@ service cloud.firestore {
           && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
         allow delete: if isAdmin() || (isStaff() && resource.data.uid == request.auth.uid);
       }
+      // 기록(KR 고침·마감·다시 열기): 볼 수 있는 사람이 읽고, 담당자·관리자만 내 이름으로 남겨요 · 고치기 없음
+      match /log/{x} {
+        allow read: if okrSee(okrDoc(id));
+        allow create: if isStaff() && (isAdmin() || okrDoc(id).owner == em()) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
+        allow delete: if isAdmin();
+      }
     }
     function ckNewOk(d) {
       let o = okrDoc(d.okr);
-      return isStaff() && d.by == request.auth.uid && (isAdmin() || o.owner == em()) && d.owner == o.owner && d.vis == o.vis;
+      return isStaff() && d.by == request.auth.uid && (isAdmin() || o.owner == em()) && d.owner == o.owner && d.vis == o.vis
+        && d.get('pp', []) == o.get('pp', []);
     }
     match /okrck/{id} {
-      allow read: if isAdmin() || (isStaff() && (resource.data.vis == 'all' || resource.data.owner == em()));
+      allow read: if isAdmin() || (isStaff() && (resource.data.vis == 'all' || resource.data.owner == em() || em() in resource.data.get('pp', [])));
       allow create: if ckNewOk(request.resource.data);
       allow delete: if isAdmin();
     }

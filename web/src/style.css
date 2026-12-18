@@ -9127,3 +9127,48 @@ button.pptrow:hover,
     grid-template-columns: 1fr;
   }
 }
+/* OKR 참여자 · 기록 (원제님 2026-12-18) */
+.okpp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.okpp .chip {
+  min-height: 40px;
+}
+.okpps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.oklog {
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+  gap: 6px;
+}
+.okli {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+.okli .pill {
+  flex: 0 0 auto;
+}
+.oklt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.okli small {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .okli {
+    flex-wrap: wrap;
+  }
+}

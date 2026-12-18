@@ -4,7 +4,8 @@
    - people/cfg {off{기능:true}, unit q|m|h(OKR 주기), ckDay(0~6), ckTime 'HH:MM', inT, outT(출퇴근 기준), onT[], offT[](입·퇴사 체크리스트 양식), lastCk}
    - okr/{id} {lv co|team|me, team, owner(Gmail), vis all|me, cyc, title, parent, krs[{id,t,k num|pct|won|done,s,g,c,conf g|y|r,auto ''|sales|orders|aov,pj}], st on|closed, score, retro{good,bad,next}, by, at}
      · okr/{id}/cm/{x} {uid, text, emo, at} 댓글·응원
-   - okrck/{id} {okr, owner, vis, cyc, wk(그 주 월요일), vals[{kr,v,conf}], note, block, by, at} 주간 체크인
+     · pp[Gmail 20명까지] 참여자(2026-12-18): 개인 OKR·체크인·댓글도 봄, 고치기·체크인은 담당만 · okr/{id}/log/{x} {uid, t new|edit|close|reopen, text, at} 기록(담당·관리자만 남김)
+   - okrck/{id} {okr, owner, vis, pp(OKR 참여자 복사), cyc, wk(그 주 월요일), vals[{kr,v,conf}], note, block, by, at} 주간 체크인
    - hr/{email} {hire, ctype full|contract|part, cfrom, cto, days, birth, emerg{n,rel,p}, al(연차 조정), hcExp(보건증 만료)} · hr/{email}/docs/{id} {k, n, p, u, exp, by, at} · hrx/{email} {memo} 관리자만
    - att/{email}_{날짜} {email, date, in, out, fix, memo, by} 출퇴근
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
@@ -203,10 +204,11 @@ function startPeople() {
     );
   else {
     var A = [],
-      B = [];
+      B = [],
+      Cp = [];
     var mix = function () {
       var seen = {};
-      P.okr = A.concat(B).filter(function (o) {
+      P.okr = A.concat(B, Cp).filter(function (o) {
         return seen[o.id] ? false : (seen[o.id] = true);
       });
       soon();
@@ -224,6 +226,15 @@ function startPeople() {
         .where('owner', '==', me)
         .onSnapshot(function (s) {
           B = snap(s);
+          mix();
+        }, noop),
+    );
+    /* 참여자로 들어간 OKR (원제님 2026-12-18) */
+    CU.push(
+      dcol('okr')
+        .where('pp', 'array-contains', me)
+        .onSnapshot(function (s) {
+          Cp = snap(s);
           mix();
         }, noop),
     );
@@ -810,6 +821,14 @@ function okrOverHTML(o) {
     row('기간', esc(c ? c.n + ' · ' + md(c.from) + ' ~ ' + md(c.to) : cycName(o.cyc))) +
     row('담당', '<span class="okown">' + pav(o.owner) + '<span>' + esc(sname(o.owner)) + '</span></span>') +
     row('마지막 체크인', lc ? md(lc.wk) + ' 주' : '없음') +
+    ((o.pp || []).length
+      ? row(
+          '참여자 ' + o.pp.length,
+          '<span class="okpps">' +
+            o.pp.map((e) => '<span class="okown">' + pav(e) + '<span>' + esc(sname(e)) + '</span></span>').join('') +
+            '</span>',
+        )
+      : '') +
     (par
       ? row(
           '상위 목표',
@@ -1171,8 +1190,90 @@ function reportHTML(o) {
   });
   return h + '</section>';
 }
+/* ── 기록 (원제님 2026-12-18): 만듦 · 고침(KR 목표·제목·참여자…) · 체크인 · 마감·다시 열기 — 시간순 ── */
+var LOGT = { new: '만듦', edit: '고침', close: '마감', reopen: '다시 열기', ck: '체크인' };
+function okrLog(id, t, text) {
+  dcol('okr/' + id + '/log')
+    .add({ uid: S.u.uid, t: t, text: String(text).slice(0, 300), at: FV.serverTimestamp() })
+    .catch(noop);
+}
+/* 고친 것 한 줄로: 제목 · 상위 목표 · 참여자 · KR 더함·뺌·목표·시작·이름 */
+function okrDiff(a, b) {
+  var out = [];
+  if (a.title !== b.title) out.push('목표 이름 → ' + b.title);
+  if ((a.parent || '') !== (b.parent || '')) out.push('상위 목표 ' + (b.parent ? '잇기' : '끊기'));
+  if (a.owner !== b.owner) out.push('담당 → ' + sname(b.owner));
+  var pa = a.pp || [],
+    pb = b.pp || [],
+    pin = pb.filter((e) => pa.indexOf(e) < 0),
+    pout = pa.filter((e) => pb.indexOf(e) < 0);
+  if (pin.length) out.push('참여자 +' + pin.map(sname).join(', '));
+  if (pout.length) out.push('참여자 −' + pout.map(sname).join(', '));
+  var ka = {};
+  (a.krs || []).forEach((k) => (ka[k.id] = k));
+  (b.krs || []).forEach(function (k) {
+    var x = ka[k.id];
+    delete ka[k.id];
+    if (!x) return out.push('KR 더함: ' + k.t);
+    if (x.t !== k.t) out.push('KR 이름 ' + x.t + ' → ' + k.t);
+    if (k.k !== 'done' && +x.g !== +k.g) out.push(k.t + ' 목표 ' + fmtV(k, x.g) + ' → ' + fmtV(k, k.g));
+    if (k.k !== 'done' && +x.s !== +k.s) out.push(k.t + ' 시작 ' + fmtV(k, x.s) + ' → ' + fmtV(k, k.s));
+    if ((x.pj || '') !== (k.pj || '')) out.push(k.t + ' 프로젝트 ' + (k.pj ? '잇기' : '끊기'));
+  });
+  Object.keys(ka).forEach((id) => out.push('KR 뺌: ' + ka[id].t));
+  return out.join(' · ');
+}
+function logHTML(o) {
+  var L = (P.dlog || []).map((x) => ({ at: msOf(x.at), t: x.t, who: nameOf(x.uid), text: x.text }));
+  if (!L.some((x) => x.t === 'new') && o.at) L.push({ at: msOf(o.at), t: 'new', who: '', text: 'OKR 을 만들었어요' });
+  (P.dck || []).forEach(function (c) {
+    L.push({
+      at: msOf(c.at),
+      t: 'ck',
+      who: sname(c.owner),
+      text:
+        md(c.wk) +
+        ' 주 · ' +
+        (c.vals || [])
+          .map(function (x) {
+            var kr = (o.krs || []).filter((k) => k.id === x.kr)[0];
+            return kr ? kr.t + ' ' + fmtV(kr, x.v) : '';
+          })
+          .filter(Boolean)
+          .join(' · '),
+    });
+  });
+  L.sort((a, b) => b.at - a.at);
+  if (!L.length) return '';
+  var more = P.dlogAll ? L.length : 10;
+  return (
+    '<section><p class="lbl">기록 ' +
+    L.length +
+    '</p><div class="oklog">' +
+    L.slice(0, more)
+      .map(
+        (x) =>
+          '<div class="okli"><b class="pill' +
+          (x.t === 'ck' ? ' info' : x.t === 'close' ? ' ok' : '') +
+          '">' +
+          LOGT[x.t] +
+          '</b><span class="oklt">' +
+          esc(x.text || '') +
+          '</span><small class="muted">' +
+          (x.who ? esc(x.who) + ' · ' : '') +
+          (x.at ? md(dk(new Date(x.at))) : '') +
+          '</small></div>',
+      )
+      .join('') +
+    '</div>' +
+    (L.length > more
+      ? '<button class="btn sm ghost" data-act="pplogall">' + (L.length - more) + '개 더 보기</button>'
+      : '') +
+    '</section>'
+  );
+}
 function okrDetailHTML(o) {
-  if (P.dId !== o.id) listenDetail(o);
+  if (P.dId !== o.id + '|' + S.email) listenDetail(o);
   var ed = canEdit(o),
     cur = o.cyc === cycOf(today(), cfg().unit).id,
     lc0 = lastCk(o.id),
@@ -1197,6 +1298,7 @@ function okrDetailHTML(o) {
       '</div>';
   h += okrOverHTML(o) + '<section><p class="lbl">핵심 지표</p>' + krTblHTML(o) + '</section>' + trendHTML(o);
   h += linkHTML(o) + reportHTML(o);
+  h += logHTML(o);
   /* 체크인 기록 */
   var L = P.dck || [];
   h += '<section><p class="lbl">체크인 기록 ' + L.length + '</p>';
@@ -1299,7 +1401,7 @@ function okrDetailHTML(o) {
 }
 function listenDetail(o) {
   stopDetail();
-  P.dId = o.id;
+  P.dId = o.id + '|' + S.email; /* 계정을 바꾸면 다시 구독 */
   P.dck = null;
   P.dcm = null;
   P.dtk = {};
@@ -1322,7 +1424,22 @@ function listenDetail(o) {
     );
   });
   var q = dcol('okrck').where('okr', '==', o.id);
-  q = o.vis === 'all' ? q.where('vis', '==', 'all') : isAdmin() ? q : q.where('owner', '==', S.email);
+  q =
+    o.vis === 'all'
+      ? q.where('vis', '==', 'all')
+      : isAdmin()
+        ? q
+        : o.owner === S.email
+          ? q.where('owner', '==', S.email)
+          : q.where('pp', 'array-contains', S.email);
+  P.dlog = null;
+  P.dlogAll = false;
+  DU.push(
+    dcol('okr/' + o.id + '/log').onSnapshot(function (s) {
+      P.dlog = snap(s);
+      soon();
+    }, noop),
+  );
   DU.push(
     q.onSnapshot(function (s) {
       P.dck = snap(s).sort((a, b) => msOf(b.at) - msOf(a.at));
@@ -1404,6 +1521,25 @@ function okrFormHTML() {
         )
         .join('') +
       '</select></label>';
+  /* 참여자: 같이 보는 사람 (개인 OKR 도 보여요 · 고치기·체크인은 담당만) */
+  var pp = f.pp || [],
+    own = adm ? f.owner || S.email : S.email;
+  h +=
+    '<p class="lbl">참여자 <span class="muted">· 같이 보고 응원해요 (고치기·체크인은 담당만)</span></p><div class="chips okpp">' +
+    staffList()
+      .filter((e) => e !== own)
+      .map(
+        (e) =>
+          '<button class="chip" data-act="pppp" data-v="' +
+          esc(e) +
+          '" aria-pressed="' +
+          (pp.indexOf(e) >= 0) +
+          '">' +
+          esc(sname(e)) +
+          '</button>',
+      )
+      .join('') +
+    '</div>';
   h += '<p class="lbl">핵심 결과 (KR)</p>';
   (f.krs || []).forEach(function (kr, i) {
     h +=
@@ -1518,12 +1654,13 @@ function okrSave() {
     parent: f.lv === 'co' ? '' : f.parent || '',
     krs: krs,
   };
-  var p = f.id
-    ? dref('okr/' + f.id).update(d)
-    : dcol('okr')
-        .doc()
-        .set(Object.assign(d, { st: 'on', by: S.u.uid, at: FV.serverTimestamp() }));
+  d.pp = (f.pp || []).filter((e) => e !== d.owner).slice(0, 20);
+  var old = f.id && okr(f.id),
+    nref = f.id ? dref('okr/' + f.id) : dcol('okr').doc();
+  var p = f.id ? nref.update(d) : nref.set(Object.assign(d, { st: 'on', by: S.u.uid, at: FV.serverTimestamp() }));
   p.then(function () {
+    var why = old ? okrDiff(old, d) : 'OKR 을 만들었어요';
+    if (why) okrLog(nref.id, old ? 'edit' : 'new', why);
     toast('저장했어요');
     P.f = null;
     render();
@@ -1599,6 +1736,7 @@ function ckSave(id) {
     okr: id,
     owner: o.owner,
     vis: o.vis,
+    pp: o.pp || [],
     cyc: o.cyc,
     wk: wkOf(today()),
     vals: vals,
@@ -2928,6 +3066,18 @@ function peopleActs(a, b, id, v) {
       P.f = P.ckf = P.evf = P.ooNew = null;
       render();
       return true;
+    case 'pppp': {
+      readForm();
+      var pl = (P.f.pp = P.f.pp || []),
+        pi = pl.indexOf(v);
+      pi >= 0 ? pl.splice(pi, 1) : pl.length < 20 && pl.push(v);
+      render();
+      return true;
+    }
+    case 'pplogall':
+      P.dlogAll = true;
+      render();
+      return true;
     case 'ppdkr':
       P.dkr = v;
       render();
@@ -2975,13 +3125,20 @@ function peopleActs(a, b, id, v) {
             next: (g('pp-rn').value || '').trim().slice(0, 500),
           },
         })
-        .then(() => toast('마감했어요'), fail);
+        .then(function () {
+          toast('마감했어요');
+          okrLog(
+            v,
+            'close',
+            '점수 ' + (sc === '' || sc == null ? (Math.round(okrProg(o2) * 10) / 10).toFixed(1) : (+sc).toFixed(1)),
+          );
+        }, fail);
       return true;
     }
     case 'ppreopen':
       dref('okr/' + v)
         .update({ st: 'on' })
-        .catch(fail);
+        .then(() => okrLog(v, 'reopen', '마감을 풀었어요'), fail);
       return true;
     case 'ppokrdel':
       if (!two(v)) return true;
