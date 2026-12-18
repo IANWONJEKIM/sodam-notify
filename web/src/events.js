@@ -378,6 +378,14 @@ document.addEventListener('click', function (ev) {
   if (a === 'pinrelogin') return pinRelogin();
   if (a === 'open') return openConv({ k: b.getAttribute('data-k'), id: id });
   if (a === 'back') {
+    /* 프로젝트 화면 ‹ = 프로젝트 페이지로 (원제님 2026-12-18 · PC도) */
+    if (S.view && S.view.k === 'c' && (chan(S.view.id) || {}).kind === 'proj') {
+      stopConv();
+      S.view = { k: 'pjs', t: 'list' };
+      S.pane = 'conv';
+      render();
+      return;
+    }
     S.pane = 'list';
     if (narrow()) S.view = S.view && S.view.k !== 'c' && S.view.k !== 'd' ? null : S.view;
     render();

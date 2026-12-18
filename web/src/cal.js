@@ -13,7 +13,9 @@ import { renderOverlay } from './ui/overlay.js';
 import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
 import { stOf, numMap } from './tasks.js';
 import { pjSpan, onDayOf as pjDays, barsHTML } from './ui/pjviews.js';
-import { S, UN, isAdmin, narrow, chan, joined, sname } from './state.js';
+import { S, UN, isAdmin, narrow, chan, joined, sname, vis as chVis, gone } from './state.js';
+import { ucount, cntHTML } from './unread.js';
+import { pav } from './ui/common.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { setPref } from './people.js';
@@ -301,7 +303,7 @@ function loadProj() {
             C.ptask[c.id] = C.pall[c.id].filter(function (t) {
               return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
             });
-            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'alltk')) render();
+            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'pjs')) render();
           }, noop),
       );
     });
@@ -1537,9 +1539,8 @@ function allTkHTML() {
   var chip = (act, v, on, label) =>
     '<button class="chip" data-act="' + act + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>';
   var h =
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
-    ic('back') +
-    '</button><h2>전체 업무</h2></div><div class="page tdpage"><div class="atf"><div class="chips">' +
+    pjTop('tk') +
+    '<div class="page tdpage"><div class="atf"><div class="chips">' +
     chip('atf', 'me', f === 'me', '내 담당') +
     chip('atf', 'all', f === 'all', '전체') +
     chip('atd', '1', !!C.atd, '완료 포함') +
@@ -1568,6 +1569,114 @@ function allTkHTML() {
   G.filter((x) => x[1].length).forEach(function (x) {
     h += '<p class="lbl">' + esc(x[0]) + ' ' + x[1].length + '</p>' + x[1].map((t) => allTkRow(t, NO)).join('');
   });
+  return h + '</div>';
+}
+/* ── 📁 프로젝트 페이지 (원제님 2026-12-18, 플로우 프로젝트 홈처럼) ──
+   홈 목록 캘린더 아래 '프로젝트' → [프로젝트 | 전체 업무] · 카드 = 색 · 이름 · 기간 · 진척(업무 완료/전체) · 내 업무 · 멤버 · 안 읽음
+   사이드바엔 프로젝트 칸이 없어요 (DM·채널과 따로 운영) · 프로젝트 화면 ‹ = 이 페이지로 */
+function pjTop(t) {
+  var all = S.channels.filter((c) => c.kind === 'proj' && joined(c) && chVis(c));
+  return (
+    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>프로젝트</h2><span class="sp"></span>' +
+    (isAdmin() ? '<button class="btn sm" data-act="cset" data-v="proj">' + ic('plus') + ' 프로젝트</button>' : '') +
+    '</div><div class="pjtabs" role="tablist"><button role="tab" data-act="pjhome" data-v="list" aria-selected="' +
+    (t === 'list') +
+    '">프로젝트 <small>' +
+    all.filter((c) => c.done !== true).length +
+    '</small></button><button role="tab" data-act="pjhome" data-v="tk" aria-selected="' +
+    (t === 'tk') +
+    '">전체 업무</button></div>'
+  );
+}
+function pjCard(c) {
+  var T = C.pall[c.id],
+    n = T ? T.length : 0,
+    d = T ? T.filter((t) => stOf(t) === 'done').length : 0,
+    td = today(),
+    mine = T ? T.filter((t) => stOf(t) !== 'done' && (t.who || []).indexOf(S.email) >= 0) : [],
+    late = T ? T.filter((t) => stOf(t) !== 'done' && t.due && t.due < td).length : 0,
+    u = ucount('c_' + c.id, c, db.collection('channels').doc(c.id)),
+    mem = (c.mem || []).filter((e) => !gone(e)),
+    p = n ? Math.round((d / n) * 100) : 0,
+    left = c.end && !c.done ? Math.round((pk(c.end) - pk(td)) / 86400000) : null;
+  return (
+    '<button class="pjcard' +
+    (c.done ? ' done' : '') +
+    (u ? ' un' : '') +
+    '" style="--c:' +
+    (c.done ? 'var(--muted)' : pjCol(c.id)) +
+    '" data-act="open" data-k="c" data-id="' +
+    esc(c.id) +
+    '"><span class="pjch"><b class="pjnm">' +
+    esc(c.name) +
+    '</b>' +
+    cntHTML(u) +
+    '</span><span class="pjper small muted">' +
+    (c.start || c.end ? (c.start ? md(c.start) : '') + ' ~ ' + (c.end ? md(c.end) : '') : '기간 없음') +
+    (left != null
+      ? ' · ' + (left < 0 ? '<b class="late">' + -left + '일 지남</b>' : left === 0 ? '오늘 끝' : 'D-' + left)
+      : '') +
+    (c.done ? ' · 완료' : '') +
+    '</span>' +
+    (c.done
+      ? ''
+      : '<span class="pjpg"><span class="ppbar"><i style="width:' +
+        p +
+        '%"></i></span><b class="pppct">' +
+        p +
+        '%</b></span><span class="pjst small"><span>업무 ' +
+        d +
+        '/' +
+        n +
+        '</span>' +
+        (mine.length ? '<span class="mine">내 업무 ' + mine.length + '</span>' : '') +
+        (late ? '<span class="late">지남 ' + late + '</span>' : '') +
+        '</span>') +
+    '<span class="pjmem">' +
+    mem
+      .slice(0, 5)
+      .map((e) => pav(e))
+      .join('') +
+    (mem.length > 5 ? '<small class="muted">+' + (mem.length - 5) + '</small>' : '') +
+    '</span></button>'
+  );
+}
+function pjHomeHTML() {
+  startCal();
+  if (S.view.t === 'tk') return allTkHTML();
+  var all = S.channels.filter((c) => c.kind === 'proj' && joined(c) && chVis(c)),
+    lm = (c) => (c.lastAt && c.lastAt.toMillis ? c.lastAt.toMillis() : +c.lastAt || 0),
+    /* 최근에 대화가 있었던 프로젝트부터 */
+    on = all
+      .filter((c) => c.done !== true)
+      .sort((a, b) => lm(b) - lm(a) || (a.name || '').localeCompare(b.name || '', 'ko')),
+    dn = all.filter((c) => c.done === true).sort((a, b) => (b.end || '').localeCompare(a.end || ''));
+  var h = pjTop('list') + '<div class="page pjhome">';
+  if (!all.length)
+    return (
+      h +
+      '<p class="small muted tdempty">' +
+      (isAdmin()
+        ? '참여한 프로젝트가 없어요. 오른쪽 위 + 프로젝트 로 만들어요.'
+        : '참여한 프로젝트가 없어요. 관리자가 초대하면 여기 보여요.') +
+      '</p></div>'
+    );
+  h += '<p class="lbl">진행 중 ' + on.length + '</p>';
+  h += on.length
+    ? '<div class="pjgrid">' + on.map(pjCard).join('') + '</div>'
+    : '<p class="small muted">진행 중인 프로젝트가 없어요.</p>';
+  if (dn.length)
+    h +=
+      '<button class="tg pjdone" data-act="showdone" aria-expanded="' +
+      !!S.showDone +
+      '">' +
+      (S.showDone ? '▾' : '▸') +
+      ' 완료된 프로젝트 ' +
+      dn.length +
+      '</button>' +
+      (S.showDone ? '<div class="pjgrid">' + dn.map(pjCard).join('') + '</div>' : '');
   return h + '</div>';
 }
 function todoHTML() {
@@ -1779,8 +1888,8 @@ function brkSet(k, map) {
 
 /* ── 클릭 ── */
 function calActs(a, b, id, v) {
-  if (a === 'alltkopen') {
-    S.view = { k: 'alltk' };
+  if (a === 'pjhome' || a === 'alltkopen') {
+    S.view = { k: 'pjs', t: a === 'alltkopen' || v === 'tk' ? 'tk' : 'list' };
     S.pane = 'conv';
     S.calDay = false;
     render();
@@ -2596,4 +2705,4 @@ document.addEventListener('change', function (ev) {
   C.atg = ev.target.value;
   render();
 });
-export { calHTML, calDayHTML, todoHTML, allTkHTML, calActs, calVisSheet, gcalHTML };
+export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calActs, calVisSheet, gcalHTML };

@@ -1,5 +1,5 @@
 /* 사이드바 · 가운데 화면 */
-import { calHTML, todoHTML, allTkHTML } from '../cal.js';
+import { calHTML, todoHTML, pjHomeHTML } from '../cal.js';
 import { menuPanelHTML } from './sidemenu.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
@@ -82,6 +82,28 @@ function meHTML() {
     '</span></span><span class="mechev">⋯</span></button>'
   );
 }
+/* 📁 프로젝트 (원제님 2026-12-18): 홈 목록 캘린더 아래 · 누르면 프로젝트 페이지 · 안 읽은 프로젝트 수 */
+function pjSideHTML() {
+  var L = S.channels.filter((c) => c.kind === 'proj' && joined(c) && vis(c));
+  if (!L.length && !isAdmin()) return '';
+  var sd = side(),
+    n = L.filter(
+      (c) =>
+        c.done !== true &&
+        sd.mute.indexOf('c_' + c.id) < 0 &&
+        !(S.view && S.view.k === 'c' && S.view.id === c.id) &&
+        ucount('c_' + c.id, c, db.collection('channels').doc(c.id)),
+    ).length,
+    on = S.view && (S.view.k === 'pjs' || (S.view.k === 'c' && (chan(S.view.id) || {}).kind === 'proj'));
+  return (
+    '<button class="si' +
+    (on ? ' on' : '') +
+    (n ? ' un' : '') +
+    '" data-act="pjhome"><span class="hash">📁</span><span class="nm">프로젝트</span>' +
+    cntHTML(n) +
+    '</button>'
+  );
+}
 /* 묶음별 지금 순서 (순서 바꾸기·끌어 놓기에서 써요) */
 var GK = {};
 /* 왼쪽 목록: 홈(즐겨찾기·내 섹션·채널·프로젝트·DM) / 활동.
@@ -101,15 +123,10 @@ function sideHTML() {
       '<div class="slist"><button class="si' +
       (S.view && S.view.k === 'cal' ? ' on' : '') +
       '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>' +
+      pjSideHTML() +
       '<button class="si' +
       (S.view && S.view.k === 'todo' ? ' on' : '') +
       '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>' +
-      /* 📋 전체 업무 (원제님 2026-12-17): 참여한 프로젝트가 있을 때만 */
-      (S.channels.some((c) => c.kind === 'proj' && c.done !== true && joined(c))
-        ? '<button class="si' +
-          (S.view && S.view.k === 'alltk' ? ' on' : '') +
-          '" data-act="alltkopen"><span class="hash">📋</span><span class="nm">전체 업무</span></button>'
-        : '') +
       /* 👥 직원 PEOPLE (원제님 2026-12-08: 탭 대신 To Do List 아래) */
       '<button class="si' +
       (S.view && S.view.k === 'people' ? ' on' : '') +
@@ -121,7 +138,8 @@ function sideHTML() {
     }),
     INFO = {};
   V.forEach(function (c) {
-    INFO['c_' + c.id] = { t: c.kind === 'proj' ? 'pj' : 'ch', c: c };
+    /* 프로젝트는 사이드바에 두지 않아요 → 홈 목록 '프로젝트' 페이지 (원제님 2026-12-18) */
+    if (c.kind !== 'proj') INFO['c_' + c.id] = { t: 'ch', c: c };
   });
   S.dms.forEach(function (d) {
     var on = S.view && S.view.k === 'd' && S.view.id === d.id;
@@ -259,28 +277,6 @@ function sideHTML() {
       .replace(' draggable="true"', '');
   }
   /* '채널 찾아보기' 줄은 뺐어요 (원제님 2026-12-02 · 처음 들어오면 공개 채널에 모두 자동으로 들어가요) */
-  var P = rest('pj'),
-    PD = P.filter(function (k) {
-      return INFO[k].c.done;
-    });
-  if (P.length || isAdmin()) {
-    h += group(
-      'pj',
-      '프로젝트',
-      P.filter(function (k) {
-        return !INFO[k].c.done || S.showDone || (S.view && S.view.id === INFO[k].c.id);
-      }),
-      isAdmin()
-        ? '<button data-act="cset" data-v="proj" title="프로젝트 만들기" aria-label="프로젝트 만들기">+</button>'
-        : '',
-      '<p class="shint">+ 를 눌러 프로젝트를 만들어요</p>',
-    );
-    if (PD.length)
-      h +=
-        '<div class="sh"><button class="tg" data-act="showdone">' +
-        (S.showDone ? '완료된 프로젝트 숨기기' : '완료된 프로젝트 ' + PD.length + '개 보기') +
-        '</button></div>';
-  }
   /* DM은 원래 최근 대화 순 (직접 순서를 바꾸면 그 순서) */
   h += group(
     'dm',
@@ -336,7 +332,7 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
   if (v.k === 'todo') return todoHTML();
-  if (v.k === 'alltk') return allTkHTML();
+  if (v.k === 'pjs') return pjHomeHTML();
   if (v.k === 'people') return peopleHomeHTML();
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,
@@ -402,7 +398,13 @@ function mainHTML() {
         '</button>'
       : '');
   var h =
-    '<div class="top"><button class="back" data-act="back" aria-label="목록으로">' +
+    '<div class="top"><button class="back' +
+    (v.tab ? ' pjback' : '') +
+    '" data-act="back" aria-label="' +
+    (v.tab ? '프로젝트 목록으로' : '목록으로') +
+    '" title="' +
+    (v.tab ? '프로젝트 목록' : '') +
+    '">' +
     ic('back') +
     '</button><h2>' +
     convTitle(v) +
