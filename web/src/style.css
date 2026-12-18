@@ -9067,3 +9067,63 @@ button.pptrow:hover,
     padding: 6px 4px;
   }
 }
+/* OKR 연결 업무 · 주간 보고 (원제님 2026-12-18) */
+.oklk .lkrow,
+.okcols .lkrow {
+  width: 100%;
+}
+.okmn {
+  margin: 4px 0 0;
+}
+.okrep {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  margin-bottom: 8px;
+}
+.okrep summary {
+  padding: 10px 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  font-weight: 700;
+  cursor: pointer;
+}
+.okrepb {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.okrepb p {
+  margin: 0;
+}
+.oktbl .up {
+  color: var(--ok);
+}
+.oktbl .down {
+  color: var(--bad);
+}
+.okcols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.okcols > div > b {
+  font-size: 13px;
+}
+.okppl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.okppl > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .okcols {
+    grid-template-columns: 1fr;
+  }
+}

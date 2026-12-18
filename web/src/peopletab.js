@@ -13,6 +13,7 @@
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
 import { esc, toast, errMsg, pad, dk, pk, today, addD, md, mdS, WD } from './util.js';
 import { pav } from './ui/common.js';
+import { stOf } from './tasks.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
@@ -986,6 +987,190 @@ function trendHTML(o) {
     '</svg>';
   return h + '<div class="oktrw">' + svg + '</div></section>';
 }
+/* ── 연결된 프로젝트·업무 + 자동 주간 보고 (원제님 2026-12-18, 숫자만 · AI 없음) ──
+   KR.pj 로 연결한 프로젝트의 업무를 상세를 여는 동안만 구독 (P.dtk{cid:[업무]}, 참여하지 않은 프로젝트는 규칙이 막아 비어 있어요) */
+var TKN = { req: '요청', prog: '진행', fb: '피드백', done: '완료', hold: '보류' };
+function linkPj(o) {
+  var seen = {};
+  return (o.krs || [])
+    .map((k) => k.pj)
+    .filter((id) => id && !seen[id] && (seen[id] = 1) && S.channels.some((c) => c.id === id))
+    .map((id) => S.channels.filter((c) => c.id === id)[0]);
+}
+function tkRow(t) {
+  var st = stOf(t),
+    late = t.due && st !== 'done' && t.due < today();
+  return (
+    '<button class="lkrow pjrow' +
+    (st === 'done' ? ' pjd' : '') +
+    '" data-act="gotask" data-v="' +
+    esc(t.cid + '/' + t.id) +
+    '"><span class="pjtx"><b>' +
+    (t.no ? '<small class="tkno">#' + t.no + '</small>' : '') +
+    esc(t.title || '') +
+    '</b><small class="muted">' +
+    [
+      '<span class="st st-' + st + '">' + TKN[st] + '</span>',
+      t.due ? (late ? '<span class="late">지남 ' + md(t.due) + '</span>' : '~' + md(t.due)) : '',
+      esc((t.who || []).map(sname).join(', ')),
+    ]
+      .filter(Boolean)
+      .join(' · ') +
+    '</small></span></button>'
+  );
+}
+function linkHTML(o) {
+  var L = linkPj(o);
+  if (!L.length) return '';
+  var w0 = wkOf(today()),
+    w1 = addD(w0, 6);
+  return (
+    '<section><p class="lbl">연결된 프로젝트·업무</p>' +
+    L.map(function (c) {
+      var T = (P.dtk || {})[c.id];
+      if (!T)
+        return (
+          '<div class="ocard oklk"><div class="ohd"><b>▦ ' +
+          esc(c.name) +
+          '</b><span class="sp"></span><button class="btn sm ghost" data-act="ppproj" data-v="' +
+          esc(c.id) +
+          '">열기</button></div><p class="small muted" style="margin:0">' +
+          ((c.mem || []).indexOf(S.email) >= 0 ? '불러오는 중…' : '참여하지 않은 프로젝트라 업무는 안 보여요.') +
+          '</p></div>'
+        );
+      var d = T.filter((t) => stOf(t) === 'done').length,
+        wk = T.filter((t) => stOf(t) !== 'done' && t.due && t.due <= w1).sort((a, b) => a.due.localeCompare(b.due));
+      return (
+        '<div class="ocard oklk"><div class="ohd"><b>▦ ' +
+        esc(c.name) +
+        '</b><span class="sp"></span><button class="btn sm ghost" data-act="ppproj" data-v="' +
+        esc(c.id) +
+        '">열기</button></div><div class="ppprog">' +
+        bar(T.length ? d / T.length : 0) +
+        '<small class="muted">업무 ' +
+        d +
+        '/' +
+        T.length +
+        '</small></div>' +
+        (wk.length
+          ? '<p class="small muted okmn">이번 주까지 마감 · 지난 것 포함 ' +
+            wk.length +
+            '</p>' +
+            wk.slice(0, 8).map(tkRow).join('')
+          : '<p class="small muted okmn">이번 주까지 마감인 업무가 없어요.</p>') +
+        '</div>'
+      );
+    }).join('') +
+    '</section>'
+  );
+}
+/* 주간 보고: 체크인한 주마다 자동 · KR 지난 체크인 → 이번 값(▲▼) · 연결 업무(전주 완료·금주 진행·차주 예정) · 담당자별 · 막힌 점·메모
+   업무 칸은 지금 업무 상태로 계산해요(예전 주의 그때 상태는 남지 않아요) */
+function reportHTML(o) {
+  var byWk = {};
+  (P.dck || []).forEach(function (c) {
+    if (!byWk[c.wk] || msOf(c.at) > msOf(byWk[c.wk].at)) byWk[c.wk] = c;
+  });
+  var W = Object.keys(byWk).sort().reverse();
+  if (!W.length) return '';
+  var T = [];
+  linkPj(o).forEach((c) => ((P.dtk || {})[c.id] || []).forEach((t) => T.push(t)));
+  var h = '<section><p class="lbl">주간 보고 <span class="muted">· 체크인하면 자동으로 만들어져요</span></p>';
+  W.slice(0, 8).forEach(function (wk, i) {
+    var ck = byWk[wk],
+      prev = byWk[W[i + 1]],
+      nx = addD(wk, 7),
+      pw = addD(wk, -7);
+    var krs = (o.krs || [])
+      .map(function (kr) {
+        var x = (ck.vals || []).filter((v) => v.kr === kr.id)[0];
+        if (!x) return '';
+        var y = prev && (prev.vals || []).filter((v) => v.kr === kr.id)[0],
+          dv = y && kr.k !== 'done' ? (+x.v || 0) - (+y.v || 0) : null;
+        return (
+          '<tr><td>' +
+          (x.conf ? CONF[x.conf] + ' ' : '') +
+          esc(kr.t) +
+          '</td><td class="r muted">' +
+          (y ? fmtV(kr, y.v) : '-') +
+          '</td><td class="r"><b>' +
+          fmtV(kr, x.v) +
+          '</b></td><td class="r ' +
+          (dv > 0 ? 'up' : dv < 0 ? 'down' : 'muted') +
+          '">' +
+          (dv == null ? '' : dv > 0 ? '▲ ' + fmtV(kr, dv) : dv < 0 ? '▼ ' + fmtV(kr, -dv) : '-') +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    var dIn = (t, a, b) => {
+        var k = t.doneAt ? dk(new Date(msOf(t.doneAt))) : '';
+        return stOf(t) === 'done' && k >= a && k < b;
+      },
+      done = T.filter((t) => dIn(t, pw, wk)),
+      prog = T.filter((t) => stOf(t) === 'prog' || stOf(t) === 'fb' || dIn(t, wk, nx)),
+      next = T.filter(
+        (t) =>
+          stOf(t) !== 'done' &&
+          ((t.start && t.start >= nx && t.start < addD(nx, 7)) || (t.due && t.due >= nx && t.due < addD(nx, 7))),
+      ),
+      ppl = {};
+    T.forEach(function (t) {
+      var s = stOf(t),
+        k = s === 'done' ? 0 : s === 'prog' || s === 'fb' ? 1 : 2;
+      (t.who || []).forEach((e) => ((ppl[e] = ppl[e] || [0, 0, 0])[k] += 1));
+    });
+    var col = (nm, L) =>
+      '<div><b>' +
+      nm +
+      ' ' +
+      L.length +
+      '</b>' +
+      (L.length ? L.slice(0, 6).map(tkRow).join('') : '<p class="small muted">없음</p>') +
+      '</div>';
+    h +=
+      '<details class="okrep"' +
+      (i === 0 ? ' open' : '') +
+      '><summary>' +
+      md(wk) +
+      ' 주' +
+      (ck.block ? ' <span class="warnt small">· 막힌 점 있음</span>' : '') +
+      '</summary><div class="okrepb">' +
+      (krs
+        ? '<div class="oktw"><table class="oktbl"><thead><tr><th>핵심 결과</th><th class="r">지난 체크인</th><th class="r">이번</th><th class="r">변화</th></tr></thead><tbody>' +
+          krs +
+          '</tbody></table></div>'
+        : '') +
+      (T.length
+        ? '<div class="okcols">' +
+          col('전주 완료', done) +
+          col('금주 진행', prog) +
+          col('차주 예정', next) +
+          '</div><p class="small muted okmn">담당자별 (지금) · 완료 · 진행 · 대기</p><div class="okppl">' +
+          Object.keys(ppl)
+            .sort((a, b) => sname(a).localeCompare(sname(b), 'ko'))
+            .map(
+              (e) =>
+                '<span>' +
+                pav(e) +
+                esc(sname(e)) +
+                ' <b>' +
+                ppl[e][0] +
+                '</b> · ' +
+                ppl[e][1] +
+                ' · <span class="muted">' +
+                ppl[e][2] +
+                '</span></span>',
+            )
+            .join('') +
+          '</div>'
+        : '') +
+      (ck.block ? '<p class="small warnt">막힌 점: ' + esc(ck.block) + '</p>' : '') +
+      (ck.note ? '<p class="small">메모: ' + esc(ck.note) + '</p>' : '') +
+      '</div></details>';
+  });
+  return h + '</section>';
+}
 function okrDetailHTML(o) {
   if (P.dId !== o.id) listenDetail(o);
   var ed = canEdit(o),
@@ -1011,14 +1196,7 @@ function okrDetailHTML(o) {
         : '') +
       '</div>';
   h += okrOverHTML(o) + '<section><p class="lbl">핵심 지표</p>' + krTblHTML(o) + '</section>' + trendHTML(o);
-  var pjs = (o.krs || [])
-    .filter((k) => k.pj && S.channels.some((x) => x.id === k.pj))
-    .map(function (k) {
-      var x = S.channels.filter((y) => y.id === k.pj)[0];
-      return '<button class="btn sm ghost" data-act="ppproj" data-v="' + esc(x.id) + '">▦ ' + esc(x.name) + '</button>';
-    });
-  if (pjs.length)
-    h += '<section><p class="lbl">연결된 프로젝트</p><div class="row">' + pjs.join('') + '</div></section>';
+  h += linkHTML(o) + reportHTML(o);
   /* 체크인 기록 */
   var L = P.dck || [];
   h += '<section><p class="lbl">체크인 기록 ' + L.length + '</p>';
@@ -1124,6 +1302,25 @@ function listenDetail(o) {
   P.dId = o.id;
   P.dck = null;
   P.dcm = null;
+  P.dtk = {};
+  linkPj(o).forEach(function (c) {
+    if ((c.mem || []).indexOf(S.email) < 0) return;
+    DU.push(
+      db
+        .collection('channels')
+        .doc(c.id)
+        .collection('tasks')
+        .onSnapshot(function (s) {
+          P.dtk[c.id] = s.docs.map(function (x) {
+            var t = x.data();
+            t.id = x.id;
+            t.cid = c.id;
+            return t;
+          });
+          soon();
+        }, noop),
+    );
+  });
   var q = dcol('okrck').where('okr', '==', o.id);
   q = o.vis === 'all' ? q.where('vis', '==', 'all') : isAdmin() ? q : q.where('owner', '==', S.email);
   DU.push(
