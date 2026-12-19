@@ -19,6 +19,7 @@ import { filesPanelHTML } from './files.js';
 import { POP } from '../pop.js';
 import { placeSettle } from '../settle.js';
 import { addHandles } from '../resize.js';
+import { screenMotion } from '../motion.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -69,6 +70,7 @@ function render() {
     restoreDirty();
     restoreComposer(keep);
     renderOverlay();
+    screenMotion(true);
     return;
   }
   var sc = keepScroll(),
@@ -117,6 +119,7 @@ function render() {
   if (S.cv) renderCanvas();
   renderAllPend();
   renderOverlay();
+  screenMotion(false);
   var n = 0;
   S.channels.forEach(function (c) {
     if (vis(c) && joined(c) && !isMuted('c_' + c.id))

@@ -23,6 +23,7 @@ import { phoneUI } from '../pop.js';
 import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
+import { newIn } from '../motion.js';
 
 /* 🔔 업무 알림 표 카드 (원제님 2026-12-17, 서버 functions/bizrules.js card · al: l 왼쪽 r 오른쪽 n 빨간 숫자 h 줄 안 바꿈)
    {t, kv[{k,v}]} = 항목|내용 · {t, th[], al, rows[{c[], hot}], more, ft} = 목록 표 */
@@ -461,6 +462,8 @@ function renderMsgs() {
   }
   doJump(el, false);
   jumpBtn();
+  /* 새로 온 메시지만 살짝 떠오르게 (motion.js) */
+  newIn(el, '.m[data-id]:not([data-rid])', 'data-id', 'm:' + (S.view ? S.view.k + S.view.id : ''));
   if (S.thread) renderThread();
 }
 /* '안 읽은 메시지 ↑' 버튼: 구분선이 화면 위로 지나가 있으면 보여요 */
@@ -528,6 +531,7 @@ function renderThread() {
   else if (S.menuKeep || hold) el.scrollTop = ot;
   fitMenu(el);
   doJump(el, true);
+  newIn(el, '.m[data-rid]', 'data-rid', 'r:' + S.thread);
 }
 /* 메뉴가 화면 아래로 넘치면 위로 열어요 (채팅을 밀어 올리지 않게) */
 function fitMenu(el) {

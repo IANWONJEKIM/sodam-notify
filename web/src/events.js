@@ -17,6 +17,7 @@ import { ntActs } from './ui/notify.js';
 import { auth, db, FV } from './firebase.js';
 import { toast, errMsg, today } from './util.js';
 import { off, isAdmin, chan, narrow, roProj, S } from './state.js';
+import { mark } from './motion.js';
 import { cjoin, cleave } from './chmem.js';
 import { browseList } from './ui/layout.js';
 import { login, pinRelogin } from './auth.js';
@@ -594,7 +595,11 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'tkst') return tkSt(id, v);
   if (a === 'tkpri') return tkUp(id, { pri: v });
-  if (a === 'sbck') return subToggle(id, v);
+  if (a === 'sbck') {
+    var sx = ((S.subs && S.subs[id]) || []).filter((q) => q.id === v)[0];
+    if (sx && !sx.done) mark('sb' + v); /* 끝냄 체크 '톡' (motion.js) */
+    return subToggle(id, v);
+  }
   if (a === 'sbdel') return subDel(id, v);
   if (a === 'sbadd') return addSub(id);
   if (a === 'tkwho') {

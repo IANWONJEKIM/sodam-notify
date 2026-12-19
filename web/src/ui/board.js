@@ -7,6 +7,7 @@ import { tk, stOf, progOf, numMap } from '../tasks.js';
 import { ganttHTML, pjMonthHTML, onDayOf } from './pjviews.js';
 import { av, fmt, pav, compHTML } from '../ui/common.js';
 import { filesHTML } from './files.js';
+import { newIn, popStyle } from '../motion.js';
 
 var STL = {},
   PRL = {};
@@ -354,7 +355,9 @@ function subsHTML(t, inList) {
       '<div class="sb' +
       (inList ? '' : ' ed') +
       (x.done ? ' done' : '') +
-      '"><button class="sbck" data-act="sbck" data-id="' +
+      '"><button class="sbck' +
+      popStyle('sb' + x.id) +
+      '" data-act="sbck" data-id="' +
       esc(t.id) +
       '" data-v="' +
       esc(x.id) +
@@ -587,7 +590,9 @@ function renderCmts() {
     ? S.tcm
         .map(function (x) {
           return (
-            '<div class="cm">' +
+            '<div class="cm" data-cid="' +
+            esc(x.id) +
+            '">' +
             av(x.uid, 1) +
             '<div><div class="hd"><b>' +
             esc(nameOf(x.uid)) +
@@ -612,6 +617,7 @@ function renderCmts() {
         })
         .join('')
     : '<p class="small muted tkcm0">아직 댓글이 없어요. 진행 상황·질문을 남겨요.</p>';
+  newIn(el, '.cm', 'data-cid', 'c:' + S.task);
   if (near && S.cmScroll) {
     box.scrollTop = box.scrollHeight;
   }

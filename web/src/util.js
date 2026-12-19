@@ -72,10 +72,18 @@ function toast(m) {
     document.body.appendChild(t);
   }
   t.textContent = m;
-  t.hidden = false;
+  /* 아래에서 살짝 올라왔다가 내려가며 사라져요 (style.css .toast.on) */
+  if (t.hidden || !t.classList.contains('on')) {
+    t.hidden = false;
+    void t.offsetWidth;
+  }
+  t.classList.add('on');
   clearTimeout(tt);
   tt = setTimeout(function () {
-    t.hidden = true;
+    t.classList.remove('on');
+    tt = setTimeout(function () {
+      t.hidden = true;
+    }, 220);
   }, 2800);
 }
 function errMsg(e) {

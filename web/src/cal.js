@@ -14,6 +14,7 @@ import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
 import { stOf, numMap } from './tasks.js';
 import { pjSpan, onDayOf as pjDays, barsHTML } from './ui/pjviews.js';
 import { S, UN, isAdmin, narrow, chan, joined, sname, vis as chVis, gone } from './state.js';
+import { mark, popStyle } from './motion.js';
 import { ucount, cntHTML } from './unread.js';
 import { pav } from './ui/common.js';
 import { dref, dcol } from './store.js';
@@ -1762,7 +1763,9 @@ function todoRow(x) {
     (x.done ? ' done' : '') +
     '">' +
     dueCell(x) +
-    '<button class="sbck" data-act="tdck" data-v="' +
+    '<button class="sbck' +
+    popStyle('td' + x.id) +
+    '" data-act="tdck" data-v="' +
     esc(x.id) +
     '" role="checkbox" aria-checked="' +
     !!x.done +
@@ -2270,6 +2273,7 @@ function calActs(a, b, id, v) {
   if (a === 'tdck') {
     var x = (C.todo || []).filter((q) => q.id === v)[0];
     if (!x) return true;
+    if (!x.done) mark('td' + v);
     db.collection('users')
       .doc(S.u.uid)
       .collection('todo')

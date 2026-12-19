@@ -13,6 +13,7 @@ import { itemMenuHTML, secMenuHTML, secNewHTML } from './sidemenu.js';
 import { qsHTML, qsListHTML } from '../search.js';
 import { wfSheetHTML } from '../wf.js';
 import { phoneUI } from '../pop.js';
+import { calm } from '../motion.js';
 
 /* PC: 채널·DM·섹션 ⋯ 메뉴는 아래에서 올라오지 않고 누른 자리에 펼쳐져요 (원제님 2026-12-08 · 휴대폰은 그대로 아래 메뉴)
    마지막으로 누른 곳(버튼이면 그 버튼 아래, 오른쪽 클릭이면 마우스 자리)을 기억해 둬요 */
@@ -50,12 +51,24 @@ function ovEl() {
   }
   return o;
 }
+/* 떠오르기·사라지기 (motion.js 원칙): 처음 열 때만 .enter, 닫을 땐 .out 으로 잠깐 내려가며 사라진 뒤 비워요 */
+var OUT = 0,
+  OPENT = 0;
+function ovOpen(o, cls) {
+  var was = o.classList.contains('on') && !o.classList.contains('out');
+  clearTimeout(OUT);
+  if (!was) OPENT = Date.now();
+  /* 여는 중(0.26초 안)에 다시 그려도 움직임이 처음부터 다시 돌지 않게 지난 시간만큼 앞당겨요 */
+  var d = Date.now() - OPENT;
+  o.className = cls + (d < 260 && !calm() ? ' enter' : '');
+  o.style.setProperty('--od', -d + 'ms');
+}
 function renderOverlay() {
   var o = ovEl(),
     h = '';
   if (S.ep) {
     /* 이모지 창: 떠 있으면 검색칸은 두고 목록만 바꿔요 */
-    o.className = 'ov on';
+    ovOpen(o, 'ov on');
     var g = o.querySelector('#ep-grid');
     if (g && o.querySelector('#ep-q')) g.innerHTML = gridHTML();
     else o.innerHTML = pickerHTML();
@@ -72,7 +85,7 @@ function renderOverlay() {
   /* 빠른 이동: 떠 있으면 목록만 바꿔요 */
   if (S.qs) {
     var ql = o.querySelector('#qs-l');
-    o.className = 'ov on';
+    ovOpen(o, 'ov on');
     if (ql && o.querySelector('#qs-q')) ql.innerHTML = qsListHTML();
     else o.innerHTML = qsHTML();
     return;
@@ -95,7 +108,22 @@ function renderOverlay() {
     !!h && !phoneUI() && !S.secnew && !!(S.sim || S.secm || S.rxw) && !S.delc && !S.lvc && !S.fwd && !S.stp && !S.mem;
   if (pop && !S.anc) S.anc = LASTPT || { x: 240, y: 120 };
   if (!S.sim && !S.secm && !S.rxw) S.anc = null;
-  o.className = h ? 'ov on' + (S.fwd ? ' fw' : '') + (pop ? ' popm' : '') : 'ov';
+  if (!h) {
+    /* 닫기: 떠 있던 것을 잠깐 사라지게 한 뒤 비워요 (그동안 누름은 통과) */
+    if (o.classList.contains('on') && !o.classList.contains('out') && !calm() && o.innerHTML) {
+      o.classList.add('out');
+      clearTimeout(OUT);
+      OUT = setTimeout(function () {
+        o.className = 'ov';
+        o.innerHTML = '';
+      }, 170);
+    } else if (!o.classList.contains('out')) {
+      o.className = 'ov';
+      o.innerHTML = '';
+    }
+    return;
+  }
+  ovOpen(o, 'ov on' + (S.fwd ? ' fw' : '') + (pop ? ' popm' : ''));
   /* 전달 창이 이미 떠 있으면 입력칸은 그대로 두고 목록만 바꿔요 (한글 입력이 끊기지 않게) */
   if (S.fwd && o.querySelector('#fw-q')) {
     var l = o.querySelector('#fw-list');
