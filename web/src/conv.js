@@ -28,6 +28,8 @@ function stopConv() {
   S.tasks = [];
   stopSubs();
   S.tkx = null;
+  S.tknew = false;
+  S.tked = null;
   S.tks = '';
   S.pins = [];
   S.menu = null;

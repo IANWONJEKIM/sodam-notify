@@ -1,12 +1,12 @@
 /* 프로젝트 업무 (데이터) · Flow 참고: 업무(큰 틀) → 세부업무
-   channels/{cid}/tasks/{tid} {title, memo, who[Gmail], start, due(YYYY-MM-DD), st, pri, subN, subD, doneAt, by, at, cc}
+   channels/{cid}/tasks/{tid} {title, memo(내용 4000자, 원제님 2026-12-19 다시 씀), who[Gmail], start, due(YYYY-MM-DD), st, pri, subN, subD, doneAt, by, at, cc}
      st: req 요청 · prog 진행 · fb 피드백 · done 완료 · hold 보류 (예전 todo→요청, doing→진행으로 보여요)
      pri: low 낮음 · mid 보통 · high 높음 · urg 긴급
    └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
      subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
 import { db, FV } from './firebase.js';
 import { toast, errMsg, ST5, PRI, ms } from './util.js';
-import { convRef, soon, S, LS } from './state.js';
+import { convRef, soon, narrow, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
 import { render } from './ui/render.js';
@@ -67,7 +67,9 @@ function listenTasks() {
           o.id = d.id;
           return o;
         });
-        if (S.task && !tk(S.task)) closeThread(true);
+        /* 방금 만든 업무는 서버에 들어가기 전이라 잠깐 목록에 없어요 */
+        if (S.task && !tk(S.task) && S.task !== S.tkPend) closeThread(true);
+        if (S.tkPend && tk(S.tkPend)) S.tkPend = null;
         soon();
       },
       function (e) {
@@ -117,7 +119,7 @@ function keepSubs() {
   if (S.task) listenSubs(S.task);
   if (S.tkx) listenSubs(S.tkx);
 }
-function openTask(id) {
+function openTask(id, here) {
   if (LS.TUN) {
     LS.TUN();
     LS.TUN = null;
@@ -129,8 +131,20 @@ function openTask(id) {
   S.thread = null;
   S.prof = null;
   S.task = id;
+  S.tked = null;
+  S.tkdel = null;
   S.tcm = [];
-  S.pane = 'thread';
+  if (narrow()) S.pane = 'thread';
+  else {
+    /* PC: 목록 안에서 펼쳐요 (원제님 2026-12-19) · 다른 곳(간트·캘린더·전체 업무·알림)에서 열면 목록으로 와서 그 업무를 보이게 */
+    S.tkAnim = id;
+    S.tkScroll = id;
+    if (!here) {
+      S.pjv = 'list';
+      S.tkf = 'all';
+      S.tks = '';
+    }
+  }
   keepSubs();
   var v = S.view;
   LS.TCUN = tkRef(id)
@@ -162,14 +176,19 @@ function tkUp(id, d) {
 }
 function tkAdd() {
   var t = document.getElementById('tk-title'),
-    title = ((t && t.value) || '').trim();
-  if (!title) return toast('업무 이름을 적어 주세요.');
+    m = document.getElementById('tk-memo'),
+    title = ((t && t.value) || '').trim(),
+    memo = ((m && m.value) || '').trim();
+  if (!title) {
+    if (t) t.focus();
+    return toast('업무 제목을 적어 주세요.');
+  }
   var ref = convRef().collection('tasks').doc(),
     cref = convRef(),
     base0 = nextBase(S.tasks),
     d0 = {
       title: title.slice(0, 200),
-      memo: '',
+      memo: memo.slice(0, 4000),
       who: [],
       start: '',
       due: '',
@@ -197,7 +216,13 @@ function tkAdd() {
       toast('추가하지 못했어요 · ' + errMsg(e));
     });
   t.value = '';
-  t.focus();
+  if (m) m.value = '';
+  S.tknew = false;
+  /* PC: 만든 업무를 바로 펼쳐서 댓글로 이어가요 */
+  if (!narrow()) {
+    S.tkPend = ref.id;
+    openTask(ref.id, true);
+  } else render();
   return ref.id;
 }
 function tkSt(id, st) {

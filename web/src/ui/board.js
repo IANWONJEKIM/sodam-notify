@@ -1,5 +1,5 @@
-/* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 상세
-   PC: 목록 줄(펼치면 세부업무) + 오른쪽 칸에 상세 · 휴대폰: 카드 목록 → 누르면 상세 한 화면 */
+/* 프로젝트 업무 보드 (Flow 참고) · 업무 목록 + 업무 카드(글 = 제목·내용 + 속성 + 세부업무 + 댓글)
+   PC: 업무 줄을 누르면 그 자리에서 아래로 펼쳐요(원제님 2026-12-19, 오른쪽 칸 안 씀) · 휴대폰: 누르면 카드 한 화면 */
 import { ic } from './icons.js';
 import { esc, num, ms, hm, dayLabel, today, md, mdS, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, gone, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
@@ -90,8 +90,14 @@ function filtered() {
     });
 }
 function chip(act, v, on, label) {
+  return '<button data-act="' + act + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>';
+}
+/* 새 업무 쓰기: 제목 + 내용 (플로우 글처럼) */
+function newFormHTML() {
   return (
-    '<button class="chip" data-act="' + act + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>'
+    '<div class="tknew"><input class="inp" id="tk-title" placeholder="업무 제목" maxlength="200" aria-label="업무 제목"><textarea class="inp" id="tk-memo" rows="4" maxlength="4000" placeholder="내용 (선택) · 할 일·배경·링크를 적어요" aria-label="업무 내용"></textarea><div class="row"><span class="small muted">' +
+    (narrow() ? '' : 'Ctrl+Enter 등록 · Esc 닫기') +
+    '</span><span class="sp"></span><button class="btn sm ghost" data-act="tknew">취소</button><button class="btn sm" data-act="tkadd">등록</button></div></div>'
   );
 }
 
@@ -128,12 +134,12 @@ function viewBar() {
       .join('') +
     '</div>' +
     (v === 'list'
-      ? '<label class="tkgl">묶기 <select class="inp" id="tkg" aria-label="목록 묶기">' +
+      ? '<label class="tkgl"><select class="inp" id="tkg" aria-label="목록 묶기">' +
         [
-          ['', '안 묶음'],
-          ['st', '상태'],
-          ['who', '담당자'],
-          ['pri', '우선순위'],
+          ['', '묶지 않기'],
+          ['st', '상태별'],
+          ['who', '담당자별'],
+          ['pri', '우선순위별'],
         ]
           .map(function (x) {
             return '<option value="' + x[0] + '"' + (tkg() === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
@@ -234,29 +240,34 @@ function boardHTML() {
   var ro = roProj();
   var h =
     '<div class="page wide bdpage">' +
+    (ro ? '<div class="robar">✅ 완료된 프로젝트예요 · 업무는 읽기만 할 수 있어요</div>' : '') +
     (ro
-      ? '<div class="robar">✅ 완료된 프로젝트예요 · 업무는 읽기만 할 수 있어요</div>'
-      : '<div class="bdadd"><input class="inp" id="tk-title" placeholder="새 업무 (Enter로 추가)" maxlength="200" aria-label="새 업무"><button class="btn" data-act="tkadd">' +
-        ic('plus') +
-        ' 업무 추가</button></div>');
+      ? ''
+      : S.tknew
+        ? newFormHTML()
+        : '<button class="tkcompose" data-act="tknew">' +
+          ic('edit') +
+          '<span>새 업무 작성하기</span><small>제목 · 내용</small></button>');
+  /* 거르기·보기를 한 줄에 (원제님 2026-12-19: 칩 두 줄 + 보기 줄이 무거웠음) */
   h +=
-    '<div class="bdf"><div class="chips">' +
-    chip('tkf', 'all', f === 'all', '전체 ' + all.length) +
-    chip('tkf', 'me', f === 'me', '내 담당 ' + mine) +
-    chip('tkf', 'soon', f === 'soon', '마감 임박 ' + nsoon) +
-    '</div><div class="chips">' +
+    '<div class="bdbar"><div class="seg bdfs" role="group" aria-label="업무 거르기">' +
+    chip('tkf', 'all', f === 'all', '전체 <small>' + all.length + '</small>') +
+    chip('tkf', 'me', f === 'me', '내 담당 <small>' + mine + '</small>') +
+    chip('tkf', 'soon', f === 'soon', '마감 임박 <small>' + nsoon + '</small>') +
+    '</div><select class="inp bdsel" id="tks" aria-label="상태"><option value="">상태 전체</option>' +
     ST5.map(function (st) {
       var n = all.filter(function (t) {
         return stOf(t) === st[0];
       }).length;
-      return chip('tks', st[0], s === st[0], st[1] + (n ? ' ' + n : ''));
+      return '<option value="' + st[0] + '"' + (s === st[0] ? ' selected' : '') + '>' + st[1] + ' ' + n + '</option>';
     }).join('') +
-    '</div></div>' +
-    (all.length ? viewBar() : '');
+    '</select>' +
+    (all.length ? viewBar() : '') +
+    '</div>';
   if (!all.length)
     return (
       h +
-      '<div class="bdempty"><b>아직 업무가 없어요</b><p class="small muted">위 칸에 큰 업무를 적고, 업무를 눌러 담당자·기간·세부업무를 정해요.</p></div></div>'
+      '<div class="bdempty"><b>아직 업무가 없어요</b><p class="small muted">‘업무 작성’에서 제목과 내용을 적고, 업무를 눌러 담당자·기간·세부업무·댓글로 함께 진행해요.</p></div></div>'
     );
   if (!L.length) return h + '<p class="small muted bdempty">조건에 맞는 업무가 없어요.</p></div>';
   if (pjv() === 'gantt')
@@ -270,23 +281,34 @@ function boardHTML() {
 }
 function rowHTML(t) {
   var st = stOf(t),
-    open = S.tkx === t.id,
-    sel = S.task === t.id;
+    nw = narrow(),
+    sel = S.task === t.id,
+    open = nw ? S.tkx === t.id : sel;
   var h =
-    '<div class="bdr' +
+    '<div class="bdi' +
+    (open && !nw ? ' open' : '') +
+    '"><div class="bdr' +
     (sel ? ' sel' : '') +
     (st === 'done' ? ' done' : '') +
-    '"><button class="bdx" data-act="tkx" data-id="' +
+    '"' +
+    (nw ? '' : ' data-act="tkopen" data-id="' + esc(t.id) + '"') +
+    '>' +
+    (nw
+      ? '<button class="bdx" data-act="tkx" data-id="' +
+        esc(t.id) +
+        '" aria-expanded="' +
+        open +
+        '" aria-label="세부업무 ' +
+        (open ? '접기' : '펼치기') +
+        '">' +
+        ic('chev', open ? 'rot' : '') +
+        '</button>'
+      : '<span class="bdx" aria-hidden="true">' + ic('chev', open ? 'rot' : '') + '</span>') +
+    '<button class="bdt" data-act="tkopen" data-id="' +
     esc(t.id) +
-    '" aria-expanded="' +
-    open +
-    '" aria-label="세부업무 ' +
-    (open ? '접기' : '펼치기') +
-    '">' +
-    ic('chev', open ? 'rot' : '') +
-    '</button><button class="bdt" data-act="tkopen" data-id="' +
-    esc(t.id) +
-    '">' +
+    '"' +
+    (nw ? '' : ' aria-expanded="' + open + '"') +
+    '>' +
     noTag(t) +
     '<span class="tt">' +
     esc(t.title) +
@@ -299,8 +321,25 @@ function rowHTML(t) {
     progBar(t) +
     dueTag(t) +
     '</div>';
-  if (open) h += '<div class="bdsub">' + subsHTML(t, true) + '</div>';
-  return h;
+  if (open && nw) h += '<div class="bdsub">' + subsHTML(t, true) + '</div>';
+  /* PC: 그 자리에서 아래로 펼친 업무 카드 (처음 열 때만 펼치는 움직임) */
+  if (open && !nw)
+    h += '<div class="tkin' + (S.tkAnim === t.id ? ' anim' : '') + '"><div>' + cardHTML(t, true) + '</div></div>';
+  return h + '</div>';
+}
+/* 그린 뒤: 펼친 카드가 화면 밖이면 보이게 · 펼치는 움직임은 한 번만 */
+function tkAfter() {
+  var el = document.querySelector('.bdi.open');
+  if (!el) return;
+  if (el.querySelector('.tkin.anim')) S.tkAnim = null;
+  if (!S.tkScroll) return;
+  S.tkScroll = null;
+  var p = el.closest('.page');
+  if (!p) return;
+  var pr = p.getBoundingClientRect(),
+    r = el.getBoundingClientRect();
+  if (r.top < pr.top || r.top > pr.bottom - 160)
+    p.scrollTo({ top: p.scrollTop + r.top - pr.top - 8, behavior: 'smooth' });
 }
 /* 세부업무 목록 (목록에서 펼칠 때·상세에서 같이 써요) */
 function subsHTML(t, inList) {
@@ -354,6 +393,7 @@ function subsHTML(t, inList) {
             .join('') +
           '</select><input class="inp sbd' +
           (l ? ' late' : '') +
+          (x.due ? '' : ' nod') +
           '" type="date" data-id="' +
           esc(t.id) +
           '" data-v="' +
@@ -381,31 +421,62 @@ function subsHTML(t, inList) {
           return '<option value="' + esc(e) + '">' + esc(sname(e)) + '</option>';
         })
         .join('') +
-      '</select><input class="inp" id="sb-new-due" type="date" aria-label="마감일"><button class="btn sm" data-act="sbadd" data-id="' +
+      '</select><input class="inp nod" id="sb-new-due" type="date" aria-label="마감일"><button class="btn sm" data-act="sbadd" data-id="' +
       esc(t.id) +
       '">추가</button></div>';
   return h;
 }
-function taskHTML() {
-  var t = tk(S.task);
-  if (!t || !S.view) return '';
-  var c = chan(S.view.id);
-  var st = stOf(t),
+/* 업무 카드 한 장: 글(쓴 사람·제목·내용) → 상태·우선순위·담당·기간 → 세부업무 → 댓글
+   inline = PC 목록 안에 펼친 것(댓글 입력칸도 카드 안) · 아니면 휴대폰 한 화면(입력칸은 맨 아래) */
+function cardHTML(t, inline) {
+  var c = chan(S.view.id),
+    st = stOf(t),
     ro = roProj(),
-    canDel = !ro && (isAdmin() || t.by === S.u.uid);
+    canDel = !ro && (isAdmin() || t.by === S.u.uid),
+    edit = !ro && S.tked === t.id;
   var h =
-    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
-    ic('back') +
-    '</button><h2>업무' +
-    (numMap(S.tasks)[t.id] ? ' <span class="muted">#' + numMap(S.tasks)[t.id] + '</span>' : '') +
-    '</h2><button class="btn sm ghost" data-act="tclose" style="' +
-    (narrow() ? 'display:none' : '') +
-    '">닫기</button></div><div class="msgs" id="tkd"><div class="tkd">' +
-    (ro ? '<fieldset class="rofs" disabled>' : '');
-  h +=
-    '<textarea class="inp tdt" id="td-title" rows="1" maxlength="200" aria-label="업무 이름">' +
-    esc(t.title) +
-    '</textarea>';
+    '<div class="tkd' +
+    (inline ? ' inl' : '') +
+    '"><div class="tkpost"><div class="tkmeta">' +
+    av(t.by, 1) +
+    '<b>' +
+    esc(nameOf(t.by)) +
+    '</b><span class="muted">' +
+    dayLabel(t.at) +
+    '</span><span class="sp"></span>' +
+    (!ro && !edit
+      ? '<button class="btn sm ghost" data-act="tked" data-id="' + esc(t.id) + '">' + ic('edit') + ' 수정</button>'
+      : '') +
+    (canDel && !edit
+      ? '<button class="btn sm ' +
+        (S.tkdel === t.id ? 'danger' : 'ghost') +
+        '" data-act="tkdel" data-id="' +
+        esc(t.id) +
+        '">' +
+        (S.tkdel === t.id ? '정말 지우기' : ic('trash')) +
+        '</button>'
+      : '') +
+    '</div>';
+  if (edit)
+    h +=
+      '<input class="inp tdt" id="td-title" maxlength="200" value="' +
+      esc(t.title) +
+      '" aria-label="업무 제목"><textarea class="inp tdm" id="td-memo" rows="5" maxlength="4000" placeholder="내용 (선택)" aria-label="업무 내용">' +
+      esc(t.memo || '') +
+      '</textarea><div class="row tkedb"><span class="small muted">' +
+      (narrow() ? '' : 'Ctrl+Enter 저장 · Esc 취소') +
+      '</span><span class="sp"></span><button class="btn sm ghost" data-act="tkedx">취소</button><button class="btn sm" data-act="tkeds" data-id="' +
+      esc(t.id) +
+      '">저장</button></div>';
+  else
+    h +=
+      (inline ? '' : '<h3 class="tkh">' + esc(t.title) + '</h3>') +
+      (t.memo
+        ? '<div class="tkbody">' + fmt(t.memo) + '</div>'
+        : '<p class="tkbody muted small">' +
+          (ro ? '내용이 없어요.' : '내용이 없어요 · ‘수정’을 눌러 적어요.') +
+          '</p>');
+  h += '</div>' + (ro ? '<fieldset class="rofs" disabled>' : '');
   h += '<dl class="tkv"><dt>상태</dt><dd class="chips">';
   h += ST5.map(function (s2) {
     return (
@@ -446,24 +517,29 @@ function taskHTML() {
       }),
     )
     .map(function (e) {
+      var on = (t.who || []).indexOf(e) >= 0;
       return (
-        '<button class="chip" data-act="tkwho" data-id="' +
+        '<button class="chip who" data-act="tkwho" data-id="' +
         esc(t.id) +
         '" data-v="' +
         esc(e) +
         '" aria-pressed="' +
-        ((t.who || []).indexOf(e) >= 0) +
+        on +
         '">' +
+        (on ? pav(e) : '') +
         esc(sname(e)) +
         '</button>'
       );
     })
     .join('');
   h +=
-    '</dd><dt>기간</dt><dd class="tdates"><input class="inp" id="td-start" type="date" value="' +
+    '</dd><dt>기간</dt><dd class="tdates"><input class="inp' +
+    (t.start ? '' : ' nod') +
+    '" id="td-start" type="date" value="' +
     esc(t.start || '') +
     '" aria-label="시작일"><span class="muted">~</span><input class="inp' +
     (late(t.due, st === 'done') ? ' late' : '') +
+    (t.due ? '' : ' nod') +
     '" id="td-due" type="date" value="' +
     esc(t.due || '') +
     '" aria-label="마감일"></dd><dt>진척</dt><dd>' +
@@ -475,32 +551,29 @@ function taskHTML() {
     '</p><div class="sbl">' +
     subsHTML(t, false) +
     '</div></div>';
-  /* 설명 칸은 뺌(원제님 2026-12-07: 아래 댓글에 적기) · 예전에 적어 둔 설명만 읽기로 보여 줘요 */
-  if (t.memo)
-    h +=
-      '<div class="tsec"><p class="lbl">설명</p><p class="small" style="white-space:pre-wrap;margin:0">' +
-      esc(t.memo) +
-      '</p></div>';
   if (ro) h += '</fieldset>';
-  h +=
-    '<div class="row small muted">' +
-    esc(nameOf(t.by)) +
-    ' · ' +
-    dayLabel(t.at) +
-    ' 만듦<span class="sp"></span>' +
-    (canDel
-      ? '<button class="btn sm ' +
-        (S.tkdel === t.id ? 'danger' : 'ghost') +
-        '" data-act="tkdel" data-id="' +
-        esc(t.id) +
-        '">' +
-        (S.tkdel === t.id ? '정말 지우기' : '업무 지우기') +
-        '</button>'
-      : '') +
-    '</div>';
   return (
     h +
-    '</div><p class="lbl" style="margin:0 16px 4px">댓글</p><div id="tkcm"></div></div>' +
+    '<div class="tsec tkcms"><p class="lbl">댓글 ' +
+    (t.cc ? num(t.cc) : '') +
+    '</p><div id="tkcm"></div>' +
+    (inline ? compHTML('tkc', '댓글 달기 · @이름으로 부르기') : '') +
+    '</div></div>'
+  );
+}
+/* 휴대폰: 업무 카드 한 화면 */
+function taskHTML() {
+  var t = tk(S.task);
+  if (!t || !S.view) return '';
+  var no = numMap(S.tasks)[t.id];
+  return (
+    '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
+    ic('back') +
+    '</button><h2>업무' +
+    (no ? ' <span class="muted">#' + no + '</span>' : '') +
+    '</h2></div><div class="msgs" id="tkd">' +
+    cardHTML(t, false) +
+    '</div>' +
     compHTML('tkc', '댓글 달기')
   );
 }
@@ -538,10 +611,10 @@ function renderCmts() {
           );
         })
         .join('')
-    : '<p class="small muted" style="margin:0 16px 10px">아직 댓글이 없어요.</p>';
+    : '<p class="small muted tkcm0">아직 댓글이 없어요. 진행 상황·질문을 남겨요.</p>';
   if (near && S.cmScroll) {
     box.scrollTop = box.scrollHeight;
   }
 }
 
-export { boardHTML, taskHTML, renderCmts };
+export { boardHTML, taskHTML, renderCmts, tkAfter };

@@ -119,6 +119,11 @@ document.addEventListener('input', function (ev) {
   }
 });
 document.addEventListener('change', function (ev) {
+  if (ev.target.id !== 'tks') return;
+  S.tks = ev.target.value;
+  render();
+});
+document.addEventListener('change', function (ev) {
   if (ev.target.id !== 'tkg') return;
   S.tkg = ev.target.value;
   try {
@@ -131,12 +136,6 @@ document.addEventListener('change', function (ev) {
     id = S.task;
   if (!id || !tk(id)) return;
   var x = tk(id);
-  if (t.id === 'td-title') {
-    var v = t.value.trim();
-    if (v && v !== x.title) tkUp(id, { title: v.slice(0, 200) });
-    else t.value = x.title;
-  }
-  if (t.id === 'td-memo' && t.value !== (x.memo || '')) tkUp(id, { memo: t.value.slice(0, 2000) });
   if (t.id === 'td-due' && t.value !== (x.due || '')) tkUp(id, { due: t.value });
   if (t.id === 'td-start' && t.value !== (x.start || '')) tkUp(id, { start: t.value });
 });
@@ -202,14 +201,29 @@ document.addEventListener('keydown', function (ev) {
     addSub(t.getAttribute('data-id'));
     return;
   }
-  if (t.id === 'tk-title' && ev.key === 'Enter' && !ev.isComposing) {
+  /* 업무 쓰기·고치기: 제목에서 Enter = 내용으로 · Ctrl/⌘+Enter = 등록·저장 · Esc = 닫기 */
+  if (
+    (t.id === 'tk-title' || t.id === 'td-title') &&
+    ev.key === 'Enter' &&
+    !ev.isComposing &&
+    !(ev.ctrlKey || ev.metaKey)
+  ) {
     ev.preventDefault();
-    tkAdd();
+    var nx = document.getElementById(t.id === 'tk-title' ? 'tk-memo' : 'td-memo');
+    if (nx) nx.focus();
     return;
   }
-  if (t.id === 'td-title' && ev.key === 'Enter' && !ev.isComposing) {
+  if (/^(tk|td)-(title|memo)$/.test(t.id) && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing) {
     ev.preventDefault();
-    t.blur();
+    if (t.id[1] === 'k') tkAdd();
+    else tkEdSave(S.tked);
+    return;
+  }
+  if (/^(tk|td)-(title|memo)$/.test(t.id) && ev.key === 'Escape') {
+    ev.preventDefault();
+    if (t.id[1] === 'k') S.tknew = false;
+    else S.tked = null;
+    render();
     return;
   }
   if (t.classList && t.classList.contains('tk') && (ev.key === 'Enter' || ev.key === ' ') && t === ev.target) {
@@ -536,13 +550,42 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'tkadd') return tkAdd();
   if (a === 'tkopen') {
+    /* PC: 펼친 업무를 다시 누르면 접어요 (접히는 움직임 뒤에) */
     if (S.task === id && !narrow()) {
-      closeThread();
-      keepSubs();
+      if (S.tked === id && !confirm('고치던 내용이 사라져요. 접을까요?')) return;
+      var tin = document.querySelector('.tkin');
+      if (tin) tin.classList.add('out');
+      setTimeout(
+        function () {
+          if (S.task !== id) return;
+          closeThread();
+          keepSubs();
+        },
+        tin ? 170 : 0,
+      );
       return;
     }
-    return openTask(id);
+    return openTask(id, !!(b && b.closest && b.closest('.bdl')));
   }
+  if (a === 'tknew') {
+    S.tknew = !S.tknew;
+    render();
+    if (S.tknew) focusSoon('tk-title');
+    return;
+  }
+  if (a === 'tked') {
+    S.tked = id;
+    S.tkdel = null;
+    render();
+    focusSoon('td-memo', true);
+    return;
+  }
+  if (a === 'tkedx') {
+    S.tked = null;
+    render();
+    return;
+  }
+  if (a === 'tkeds') return tkEdSave(id);
   if (a === 'tkx') {
     S.tkx = S.tkx === id ? null : id;
     keepSubs();
@@ -582,7 +625,7 @@ document.addEventListener('click', function (ev) {
       .delete()
       .then(
         function () {
-          toast('할 일을 지웠어요');
+          toast('업무를 지웠어요');
         },
         function (e) {
           toast(errMsg(e));
@@ -1533,3 +1576,34 @@ document.addEventListener('dblclick', function (ev) {
   if (sel) sel.removeAllRanges();
   openThread(m.getAttribute('data-id'));
 });
+
+/* 업무 글 고치기 저장 (제목·내용) */
+function tkEdSave(id) {
+  var x = id && tk(id),
+    ti = document.getElementById('td-title'),
+    me = document.getElementById('td-memo');
+  if (!x || !ti) return;
+  var title = ti.value.trim(),
+    memo = me ? me.value.trim().slice(0, 4000) : x.memo || '';
+  if (!title) {
+    ti.focus();
+    return toast('업무 제목을 적어 주세요.');
+  }
+  var up = {};
+  if (title !== x.title) up.title = title.slice(0, 200);
+  if (memo !== (x.memo || '')) up.memo = memo;
+  S.tked = null;
+  if (Object.keys(up).length) tkUp(id, up);
+  render();
+}
+/* 그린 뒤 칸에 커서 (휴대폰은 키보드가 갑자기 뜨지 않게 end 만) */
+function focusSoon(eid, end) {
+  function go() {
+    var e = document.getElementById(eid);
+    if (!e || phoneUI() || document.activeElement === e) return;
+    e.focus();
+    if (end && e.setSelectionRange) e.setSelectionRange(e.value.length, e.value.length);
+  }
+  go(); /* 바로 (그리기는 이미 끝남) · 혹시 다시 그려지면 한 번 더 */
+  setTimeout(go, 30);
+}

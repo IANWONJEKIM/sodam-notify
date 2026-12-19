@@ -6,7 +6,7 @@ import { unread, UC } from '../unread.js';
 import { grow } from '../ui/common.js';
 import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
 import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML, spHTML } from '../ui/layout.js';
-import { taskHTML, renderCmts } from '../ui/board.js';
+import { taskHTML, renderCmts, tkAfter } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
 import { renderOverlay } from '../ui/overlay.js';
 import { profHTML } from './profile.js';
@@ -75,7 +75,7 @@ function render() {
     side = sideHTML(),
     side2 = S.thread
       ? threadHTML()
-      : S.task
+      : S.task && narrow()
         ? taskHTML()
         : S.prof
           ? profHTML(S.prof)
@@ -112,6 +112,7 @@ function render() {
   restoreDirty();
   restoreComposer(keep);
   sc();
+  tkAfter();
   ganttToday();
   if (S.cv) renderCanvas();
   renderAllPend();
@@ -196,7 +197,17 @@ function keepScroll() {
 }
 function vkey() {
   var v = S.view;
-  return [S.tab, v && v.k, v && v.id, v && v.tab, S.thread, S.task, S.cf && S.cf._t, S.cv && S.cvEdit].join('|');
+  /* PC 업무는 목록 안에서 펼쳐요 → 같은 화면(스크롤 자리·적던 칸 그대로) */
+  return [
+    S.tab,
+    v && v.k,
+    v && v.id,
+    v && v.tab,
+    S.thread,
+    narrow() ? S.task : '',
+    S.cf && S.cf._t,
+    S.cv && S.cvEdit,
+  ].join('|');
 }
 /* ── 어느 화면이든 적던 칸 지키기 (원제님 2026-12-05: DP 기록 등에서 적고 스크롤하면 사라짐) ──
    데이터가 바뀌어 화면을 다시 그리면 입력칸이 새로 만들어져 적던 값이 지워졌어요.
@@ -281,6 +292,7 @@ var CK = [
   'eta',
   'tkc',
   'tk-title',
+  'tk-memo',
   'tk-who',
   'tk-due',
   'td-title',
