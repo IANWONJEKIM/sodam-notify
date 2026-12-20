@@ -7,7 +7,7 @@
    - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
-import { S, UN, isAdmin, narrow } from './state.js';
+import { S, UN, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, pk, addD, today, md, nn } from './util.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
@@ -674,7 +674,7 @@ function vmdSide() {
   startVmd();
   var on = S.tpane !== 'list' || !narrow(),
     openReq = (V.req || []).filter((r) => r.st !== 'done').length,
-    L = MENU.concat(isAdmin() ? [['set', 'edit', '설정']] : []);
+    L = MENU.concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
   return L.map(function (m) {
     var n = m[0] === 'todo' ? vmdBadge() : m[0] === 'req' ? openReq : 0;
     return (
@@ -1035,7 +1035,6 @@ function reqHTML() {
   );
 }
 function setHTML() {
-  if (!isAdmin()) return '<p class="muted">관리자만 볼 수 있어요.</p>';
   var c = cfg(),
     h =
       '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">DP 기록에서 고르는 구역이에요. 등급은 데이터로 매겨요.</p>';
@@ -1701,7 +1700,7 @@ document.addEventListener('change', function (ev) {
     keepF();
     render();
   }
-  if (t.hasAttribute && t.hasAttribute('data-vrule') && isAdmin()) {
+  if (t.hasAttribute && t.hasAttribute('data-vrule')) {
     var k = t.getAttribute('data-vrule'),
       v = +t.value,
       rule = Object.assign({}, cfg().rule);

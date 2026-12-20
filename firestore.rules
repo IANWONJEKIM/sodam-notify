@@ -138,9 +138,11 @@ service cloud.firestore {
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;
       allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid);
     }
+    // VMD 설정(구역·제외·규칙) — 직원 누구나 고침(원제님 2026-12-20), 지우기는 관리자만
     match /vmd/{doc} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
     }
     // BOARD: 월 KPI 목표·설정(정기 휴무·공휴일) — 직원 읽기, 관리자 쓰기
     match /kpi/{mon} {

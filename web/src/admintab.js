@@ -40,7 +40,6 @@ var GROUPS = [
     [
       ['ev', '매장 일정', 'clock'],
       ['kpi', 'KPI 설정', 'chart'],
-      ['vmdset', 'VMD 설정', 'edit'],
       ['settle', '정산', 'doc'],
     ],
   ],
@@ -144,18 +143,13 @@ function todoHTML() {
     '</div></div>'
   );
 }
-/* KPI·VMD 설정은 그 탭 데이터가 있어야 해서 그 자리에 두고, 여기선 바로 가기 */
+/* KPI 설정은 BOARD 데이터가 있어야 해서 그 자리에 두고, 여기선 바로 가기 */
 function jumpHTML(k) {
   var T = {
     kpi: [
       'KPI 설정',
       '월 목표·목표 수준·영업 설정(정기 휴무·임시 공휴일)은 BOARD → KPI 화면에서 매출 기록과 같이 봐요.',
       'BOARD KPI 설정 열기',
-    ],
-    vmdset: [
-      'VMD 설정',
-      '구역 목록·VMD 제외 상품·오늘 할 일 규칙은 VMD 탭에서 재고·DP 기록과 같이 봐요.',
-      'VMD 설정 열기',
     ],
   }[k];
   return (
@@ -198,7 +192,7 @@ function adminTabHTML() {
   if (k === 'todo') return hd('처리할 것') + todoHTML();
   if (k === 'okr') return hd('OKR') + okrCfgHTML();
   if (k === 'feat') return hd('기능 켜고 끄기') + featHTML();
-  if (k === 'kpi' || k === 'vmdset') return hd(NAME[k]) + jumpHTML(k);
+  if (k === 'kpi') return hd(NAME[k]) + jumpHTML(k);
   return hd(NAME[k]) + adminHTML();
 }
 function hex(buf) {
@@ -259,7 +253,6 @@ function admGo(v) {
   else if (v === 'req') stockGo('order');
   else if (v === 'rcv') stockGo('rcv');
   else if (v === 'dp') vmdGo('req');
-  else if (v === 'vmdset') vmdGo('set');
   else if (v === 'kpi') boardGo('kpi', true);
   render();
   var pg = document.querySelector('.main .page, .stmain');
