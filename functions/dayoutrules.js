@@ -1,6 +1,7 @@
-/* 📤 일별 매출 → 구글 시트 (원제님 2026-12-05) — 규칙만 (다른 모듈을 쓰지 않아요 · CI 는 functions 패키지를 안 깔아요)
+/* 📤 일별 매출 → 구글 시트 (원제님 2026-12-05) — 규칙만 (다른 규칙 파일 calrules 만 써요 · CI 는 functions 패키지를 안 깔아요)
    한 줄에 하루: 날짜 | 소담상회 결제 건수 | 소담상회 할인 포함 매출 | 소담이츠 결제 건수 | 소담이츠 매출
    상회 = sales/{날짜} (BOARD 와 같은 값) · 이츠 = pos/eats/days/{날짜} (토스 API) · 테스트 tests/dayout.test.js */
+import { addDay } from './calrules.js';
 export const DAYOUT_TAB = '일별 매출';
 export const DAYOUT_HEAD = [
   '날짜',
@@ -21,11 +22,6 @@ export function writeOk(id, srcIds) {
   return NO_WRITE.indexOf(id) < 0 && (srcIds || []).indexOf(id) < 0;
 }
 const gross = (p) => Math.round(p.gross || (p.sales || 0) + (p.disc || 0));
-function addDay(d, n) {
-  const t = new Date(d + 'T00:00:00Z');
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
-}
 /* sang·eats: {날짜: 하루 요약} → 시트 줄 (첫 기록 날부터 to 까지 날마다 · 기록 없는 날은 0) */
 export function dayoutRows(sang, eats, to) {
   const ds = Object.keys(sang || {})

@@ -140,7 +140,7 @@ async function syncTable(key, c) {
   return t.n;
 }
 /* 저장해 둔 표 읽기 */
-export async function readTable(key) {
+async function readTable(key) {
   const m = (await dref('tables/' + key).get()).data();
   if (!m) return null;
   let rows = [];

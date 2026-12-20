@@ -3,10 +3,10 @@
                end 마감 시각 ms(0 = 없음), done 끝남, n 참여한 사람 수, who{항목 번호: [uid]}(익명이 아니면), by 만든 사람}
    누가 뭘 골랐는지는 서버만 보는 polls/{mid}/v/{uid} 에 · 내가 고른 것은 users/{uid}/pollv/{mid} (나만 읽음) */
 export const MAX_OPT = 10; /* 만들 때 */
-export const MAX_ALL = 20; /* 참여자가 더한 것까지 */
+const MAX_ALL = 20; /* 참여자가 더한 것까지 */
 export const MAX_Q = 200;
 export const MAX_T = 80;
-export const MAX_END = 30 * 864e5; /* 마감은 30일 안 */
+const MAX_END = 30 * 864e5; /* 마감은 30일 안 */
 
 function clean(s, n) {
   return String(s == null ? '' : s)

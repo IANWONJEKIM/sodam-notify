@@ -15,6 +15,7 @@ import { esc } from './util.js';
 import { stockGo } from './stock.js';
 import { vmdGo } from './vmd.js';
 import { boardGo } from './board.js';
+import { pinBoxHTML, pinWire, pinRead } from './pinbox.js';
 
 var PIN_H = '2eb184eee1f370f8fee1534fb1e9a83d26f4e8ff13110c1e9ce2da8e9b695a59'; /* sha256('sodam-admin:' + PIN) */
 var KEY = 'sodam_admin_ok';
@@ -166,10 +167,9 @@ function jumpHTML(k) {
 }
 function pinHTML() {
   return (
-    '<div class="top"><h2>관리자</h2></div><div class="page"><div class="card admpin"><h3>관리자 PIN</h3>' +
-    '<p class="small muted" style="margin:0">관리 화면은 PIN 4자리를 넣어야 열려요.</p>' +
-    '<div class="row"><input class="inp" id="adm-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN 4자리" aria-label="관리자 PIN">' +
-    '<button class="btn" data-act="admpin">열기</button></div><p class="small bad" id="adm-pin-err" role="alert"></p></div></div>'
+    '<div class="top"><h2>관리자</h2></div><div class="page">' +
+    pinBoxHTML('adm-pin', '관리자 PIN', '관리 화면은 PIN 4자리를 넣어야 열려요.', '관리자 PIN', 'admpin') +
+    '</div>'
   );
 }
 /* 관리자 탭 본문 */
@@ -203,13 +203,11 @@ function hex(buf) {
     .join('');
 }
 function tryPin() {
-  var e = document.getElementById('adm-pin'),
-    err = document.getElementById('adm-pin-err'),
-    v = e ? e.value.trim() : '';
-  if (!/^\d{4}$/.test(v)) {
-    if (err) err.textContent = '숫자 4자리를 넣어 주세요';
-    return;
-  }
+  var p = pinRead('adm-pin');
+  if (!p) return;
+  var e = p.e,
+    err = p.err,
+    v = p.v;
   crypto.subtle.digest('SHA-256', new TextEncoder().encode('sodam-admin:' + v)).then(function (b) {
     if (hex(b) !== PIN_H) {
       if (err) err.textContent = 'PIN 이 맞지 않아요';
@@ -258,12 +256,7 @@ function admGo(v) {
   var pg = document.querySelector('.main .page, .stmain');
   if (pg) pg.scrollTop = 0;
 }
-document.addEventListener('keydown', function (ev) {
-  if (ev.target && ev.target.id === 'adm-pin' && ev.key === 'Enter' && !ev.isComposing) tryPin();
-});
-/* 4자리를 다 넣으면 바로 확인 */
-document.addEventListener('input', function (ev) {
-  if (ev.target && ev.target.id === 'adm-pin' && /^\d{4}$/.test(ev.target.value)) tryPin();
-});
+/* Enter · 4자리를 다 넣으면 바로 확인 */
+pinWire('adm-pin', tryPin);
 
 export { adminTabHTML, adminSide, KEYS as ADMIN_KEYS };

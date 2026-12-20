@@ -35,6 +35,10 @@ function pad(n) {
 function ms(t) {
   return t && t.toMillis ? t.toMillis() : typeof t === 'number' ? t : Date.now();
 }
+/* 시각(ms·Firestore 시각) → ms, 없으면 0 (ms() 는 없으면 지금) */
+function msOf(v) {
+  return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
+}
 function hm(t) {
   var d = new Date(ms(t)),
     h = d.getHours();
@@ -116,6 +120,14 @@ function dk(d) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 /* 'YYYY-MM-DD' → Date (그날 0시) */
+/* 오늘부터 그날까지 며칠 (지난날은 음수) */
+function ddiff(k) {
+  return Math.round((pk(k) - pk(today())) / 86400000);
+}
+/* 그달 마지막 날 'YYYY-MM' → 'YYYY-MM-DD' */
+function mEnd(ym) {
+  return dk(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0));
+}
 function pk(k) {
   var p = String(k).split('-');
   return new Date(+p[0], +p[1] - 1, +p[2]);
@@ -174,6 +186,9 @@ export {
   num,
   pad,
   ms,
+  msOf,
+  ddiff,
+  mEnd,
   hm,
   dayKey,
   dayLabel,

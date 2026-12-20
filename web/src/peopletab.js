@@ -12,7 +12,7 @@
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
-import { esc, toast, errMsg, pad, dk, pk, today, addD, md, mdS, WD } from './util.js';
+import { esc, toast, errMsg, pad, dk, pk, today, addD, md, mdS, WD, msOf, ddiff } from './util.js';
 import { pav } from './ui/common.js';
 import { stOf } from './tasks.js';
 import { dref, dcol } from './store.js';
@@ -46,17 +46,11 @@ var CONF = { g: '🟢', y: '🟡', r: '🔴' };
 var DOCK = ['근로계약서', '보건증', '통장 사본', '신분증 사본', '기타'];
 
 /* ── 날짜 ── */
-function ddiff(k) {
-  return Math.round((pk(k) - pk(today())) / 86400000);
-}
 function wkOf(k) {
   var d = pk(k),
     w = (d.getDay() + 6) % 7;
   d.setDate(d.getDate() - w);
   return dk(d);
-}
-function msOf(v) {
-  return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
 }
 /* OKR 주기: q 분기(기본) · m 월 · h 반기 → {id, n, from, to} */
 function cycOf(k, unit) {

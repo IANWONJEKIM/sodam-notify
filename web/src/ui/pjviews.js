@@ -254,4 +254,4 @@ function pjMonthHTML(L, ym, sel, nw) {
   return h + '</div>';
 }
 
-export { pjSpan, laneRow, onDayOf, barsHTML, ganttHTML, pjMonthHTML };
+export { pjSpan, onDayOf, barsHTML, ganttHTML, pjMonthHTML };

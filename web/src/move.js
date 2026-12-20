@@ -10,7 +10,7 @@ import { db } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { who, isOrderer } from './order.js';
-import { invItems } from './stock.js';
+import { invItems, pickHTML } from './stock.js';
 import { lossView, rcvGo } from './rcv.js';
 
 var M = { v: 'loss', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
@@ -269,39 +269,7 @@ function formHTML() {
   return h + '<span class="sp"></span><button class="btn" data-act="mvsave">저장</button></div></div>';
 }
 function pickRes(q) {
-  q = String(q || '').trim();
-  if (!q) return '';
-  var dq = q.replace(/\s+/g, ''),
-    ws = q.toLowerCase().split(/\s+/);
-  var L = (invItems() || []).filter(function (it) {
-    if (/^\d{3,}$/.test(dq))
-      return String(it.b || '')
-        .split(/[,\s]+/)
-        .some((b) => b.slice(-dq.length) === dq);
-    var t = (it.n + ' ' + (it.br || '')).toLowerCase();
-    return ws.every((w) => t.indexOf(w) >= 0);
-  });
-  return (
-    '<div class="opres">' +
-    L.slice(0, 8)
-      .map(
-        (it) =>
-          '<button class="str" data-act="mvpick" data-v="' +
-          esc(it.key) +
-          '"><span class="stn"><b>' +
-          esc(it.n) +
-          '</b><small>' +
-          esc(it.br || '') +
-          '</small></span><span class="stqn">' +
-          it.q +
-          '</span><span class="sts">' +
-          ic('plus') +
-          '</span></button>',
-      )
-      .join('') +
-    (L.length ? '' : '<p class="small muted">찾는 상품이 없어요. 아래에서 직접 적어 주세요.</p>') +
-    '</div>'
-  );
+  return pickHTML(q, 'mvpick', { empty: '찾는 상품이 없어요. 아래에서 직접 적어 주세요.' });
 }
 
 /* 다시 그리기 전에 적던 값 붙잡기 */

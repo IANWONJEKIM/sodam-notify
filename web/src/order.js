@@ -12,7 +12,7 @@ import { dcol } from './store.js';
 import { db, FV } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
-import { invItems, findItem, isStop } from './stock.js';
+import { invItems, findItem, pickHTML } from './stock.js';
 
 var O = { v: 'req', f: 'open', form: null }; /* 발주 화면 상태 */
 var ON = false,
@@ -646,49 +646,9 @@ function newFormHTML(f) {
     '>요청 보내기</button></div></div>';
   return h;
 }
+/* 판매 중단은 발주에서 빼요 (원제님 2026-12-10) */
 function pickRes(q) {
-  q = String(q || '').trim();
-  if (!q) return '';
-  var dq = q.replace(/\s+/g, ''),
-    ws = q.toLowerCase().split(/\s+/).filter(Boolean);
-  var M = (invItems() || []).filter(function (it) {
-    if (/^\d{3,}$/.test(dq))
-      return String(it.b || '')
-        .split(/[,\s]+/)
-        .some((b) => b.slice(-dq.length) === dq);
-    var t = (it.n + ' ' + (it.br || '')).toLowerCase();
-    return ws.every((w) => t.indexOf(w) >= 0);
-  });
-  /* 판매 중단은 발주에서 빼요 (원제님 2026-12-10) */
-  var L = M.filter((it) => !isStop(it)),
-    nStop = M.length - L.length;
-  var stopNote = nStop ? '<p class="small muted">판매 중단 상품 ' + nStop + '개는 뺐어요.</p>' : '';
-  if (!L.length) return '<p class="small muted">맞는 상품이 없어요.</p>' + stopNote;
-  return (
-    stopNote +
-    '<div class="opres">' +
-    L.slice(0, 8)
-      .map(
-        (it) =>
-          '<button class="str" data-act="opick" data-v="' +
-          esc(it.key) +
-          '"><span class="stn"><b>' +
-          esc(it.n) +
-          '</b><small>' +
-          esc(it.br || '') +
-          '</small></span><span class="stpr">' +
-          priceTxt(it.p) +
-          '</span><span class="stqn' +
-          (it.q <= 0 ? ' zero' : '') +
-          '">' +
-          it.q +
-          '</span><span class="sts">' +
-          ic('plus') +
-          '</span></button>',
-      )
-      .join('') +
-    '</div>'
-  );
+  return pickHTML(q, 'opick', { price: true, noStop: true });
 }
 
 /* ── 엑셀 발주서 올리기 ── */

@@ -417,7 +417,6 @@ function adminAct(a, b) {
     render();
     return;
   }
-  if (a === 'cfsave') return csetSave();
   if (a === 'cdel') {
     if (S.cdel !== id) {
       S.cdel = id;

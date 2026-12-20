@@ -10,6 +10,7 @@ import { dataPath } from './store.js';
 import { nameOf } from './state.js';
 import { render } from './ui/render.js';
 import { esc } from './util.js';
+import { pinBoxHTML, pinWire, pinRead } from './pinbox.js';
 
 var OPEN = { until: 0, sub: null, uid: '' };
 var FRAME = null;
@@ -332,10 +333,15 @@ window.__settleAPI = function (win) {
 /* ── 화면: PIN 또는 정산 칸 ── */
 function pinHTML() {
   return (
-    '<div class="page"><div class="card admpin"><h3>정산 PIN</h3>' +
-    '<p class="small muted" style="margin:0">정산은 업체 계좌·정산 금액이 있어서 PIN 4자리를 넣어야 열려요. 한 번 열면 12시간 동안 다시 묻지 않아요.</p>' +
-    '<div class="row"><input class="inp" id="st-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN 4자리" aria-label="정산 PIN">' +
-    '<button class="btn" data-act="stpin">열기</button></div><p class="small bad" id="st-pin-err" role="alert"></p></div></div>'
+    '<div class="page">' +
+    pinBoxHTML(
+      'st-pin',
+      '정산 PIN',
+      '정산은 업체 계좌·정산 금액이 있어서 PIN 4자리를 넣어야 열려요. 한 번 열면 12시간 동안 다시 묻지 않아요.',
+      '정산 PIN',
+      'stpin',
+    ) +
+    '</div>'
   );
 }
 function settleHTML() {
@@ -377,13 +383,11 @@ window.addEventListener('resize', function () {
   placeSettle();
 });
 function tryPin() {
-  var e = document.getElementById('st-pin'),
-    err = document.getElementById('st-pin-err'),
-    v = e ? e.value.trim() : '';
-  if (!/^\d{4}$/.test(v)) {
-    if (err) err.textContent = '숫자 4자리를 넣어 주세요';
-    return;
-  }
+  var p = pinRead('st-pin');
+  if (!p) return;
+  var e = p.e,
+    err = p.err,
+    v = p.v;
   if (e) e.disabled = true;
   fns
     .httpsCallable('settleUnlock')({ pin: v })
@@ -421,11 +425,6 @@ document.addEventListener('click', function (ev) {
     .httpsCallable('settleUnlock')({ lock: true })
     .catch(function () {});
 });
-document.addEventListener('keydown', function (ev) {
-  if (ev.target && ev.target.id === 'st-pin' && ev.key === 'Enter' && !ev.isComposing) tryPin();
-});
-document.addEventListener('input', function (ev) {
-  if (ev.target && ev.target.id === 'st-pin' && /^\d{4}$/.test(ev.target.value)) tryPin();
-});
+pinWire('st-pin', tryPin);
 
 export { settleHTML, placeSettle, lockBtn };

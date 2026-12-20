@@ -5,7 +5,7 @@
    └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
      subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
 import { db, FV } from './firebase.js';
-import { toast, errMsg, ST5, PRI, ms } from './util.js';
+import { toast, errMsg, ms } from './util.js';
 import { convRef, soon, narrow, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
@@ -299,8 +299,6 @@ function subDel(tid, sid) {
 }
 
 export {
-  ST5,
-  PRI,
   stOf,
   progOf,
   numMap,

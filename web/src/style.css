@@ -9916,6 +9916,7 @@ button.pptrow:hover,
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 .pvn {
   position: relative;
@@ -9946,9 +9947,6 @@ button.pptrow:hover,
   margin-right: 4px;
   line-height: 1;
   font-size: 13px;
-}
-.pvt {
-  line-height: 1.35;
 }
 .pvr:disabled {
   cursor: default;

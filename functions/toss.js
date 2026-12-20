@@ -154,7 +154,7 @@ export async function oldListDue() {
 }
 
 /* 그날 다시 계산 → pos/{store}/days/{날짜} (+ 상회이고 API 로 바꿨으면 sales/{날짜} 도) */
-export async function recompute(store, days) {
+async function recompute(store, days) {
   if (!days.length) return 0;
   const cfg = store === 'sang' ? (await dref('pos/cfg').get()).data() || {} : {};
   const mirror = store === 'sang' && cfg.src === 'api';

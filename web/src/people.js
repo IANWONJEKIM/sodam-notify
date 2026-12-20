@@ -6,7 +6,7 @@
    - prefs {theme, fs, enter, nt} 설정 (계정에 저장 → 다른 기기도 같게) */
 import { db, FV } from './firebase.js';
 import { esc, ms, toast, errMsg } from './util.js';
-import { nameOf, S } from './state.js';
+import { S } from './state.js';
 
 /* ── 상태 ── */
 var ST_PRESET = [
@@ -224,5 +224,4 @@ export {
   teamsOf,
   rankOf,
   lastSeenLabel,
-  nameOf,
 };

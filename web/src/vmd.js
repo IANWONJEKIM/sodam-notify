@@ -8,7 +8,7 @@
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
 import { S, UN, narrow } from './state.js';
-import { esc, safeUrl, toast, errMsg, dk, pk, addD, today, md, nn } from './util.js';
+import { esc, safeUrl, toast, errMsg, dk, pk, addD, today, md, nn, ddiff } from './util.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './ui/render.js';
@@ -72,9 +72,6 @@ var DPRS = [
 var MAXPH = 3;
 
 /* ── 날짜 ── */
-function ddiff(k) {
-  return Math.round((pk(k) - pk(today())) / 86400000);
-}
 function wonK(v) {
   v = Math.round(v || 0);
   return v >= 10000 ? Math.round(v / 1000) / 10 + '만원' : v.toLocaleString('ko-KR') + '원';

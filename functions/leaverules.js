@@ -50,7 +50,7 @@ export function monQuota(cfg, lv, hire, ym) {
   return n + num(lv && lv.adj && lv.adj[ym], 0);
 }
 /* 쓴 날: 그 사람의 lt 신청 중 날짜가 [from, to] 이고 반려 안 된 것 (except = 고치는 중인 신청 id) */
-export function lvUsed(offs, email, lt, from, to) {
+function lvUsed(offs, email, lt, from, to) {
   return (offs || [])
     .filter((o) => o.email === email && o.lt === lt && o.st !== 'no' && o.date >= from && o.date <= to)
     .reduce((s, o) => s + lvCost(o), 0);

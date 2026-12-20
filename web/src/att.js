@@ -7,7 +7,7 @@
      → 관리자가 승인하면 그 날 기록(att)을 고쳐요(fix 표시) · 알림은 서버 onAttFix·onAttFixDecided
    데이터: att/{email}_{날짜} {email, date, in, out, dIn, dOut(거리 m), fix, by} · people/cfg {grace, amT, pmT, geo} */
 import { S, UN, sname, isAdmin } from './state.js';
-import { esc, toast, errMsg, pad, dk, pk, today, addD, md } from './util.js';
+import { esc, toast, errMsg, pad, today, addD, md, msOf, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
 import { firebase, fns } from './firebase.js';
 import { render } from './ui/render.js';
@@ -31,9 +31,6 @@ function snap(s) {
     return o;
   });
 }
-function msOf(v) {
-  return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
-}
 function hmOf(ms) {
   if (!ms) return '';
   var d = new Date(ms);
@@ -47,12 +44,6 @@ function minsOf(a) {
   var i = msOf(a && a.in),
     o = msOf(a && a.out);
   return i && o && o > i ? (o - i) / 60000 : 0;
-}
-function mEnd(ym) {
-  var d = pk(ym + '-01');
-  d.setMonth(d.getMonth() + 1);
-  d.setDate(0);
-  return dk(d);
 }
 function soon() {
   if (S.tab === 'admin' || (S.view && S.view.k === 'people')) render();

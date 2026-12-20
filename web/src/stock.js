@@ -228,6 +228,44 @@ function hit(it, q) {
     .filter(Boolean)
     .every((w) => t.indexOf(w) >= 0);
 }
+/* 🔎 상품 찾기 결과 한 곳 (검수 2026-12-20: 상품 목록·발주·입고/검수·로스/이동이 같은 규칙 hit 을 써요)
+   act = 누르면 할 동작 · o.price 판매가 칸 · o.noStop 판매 중단 빼기(발주) · o.empty 없을 때 글 */
+function pickHTML(q, act, o) {
+  o = o || {};
+  q = String(q || '').trim();
+  if (!q) return '';
+  var M = (invItems() || []).filter((it) => hit(it, q)),
+    L = o.noStop ? M.filter((it) => !isStop(it)) : M,
+    nStop = M.length - L.length;
+  return (
+    (nStop ? '<p class="small muted">판매 중단 상품 ' + nStop + '개는 뺐어요.</p>' : '') +
+    '<div class="opres">' +
+    L.slice(0, 8)
+      .map(
+        (it) =>
+          '<button class="str" data-act="' +
+          act +
+          '" data-v="' +
+          esc(it.key) +
+          '"><span class="stn"><b>' +
+          esc(it.n) +
+          '</b><small>' +
+          esc(it.br || '') +
+          '</small></span>' +
+          (o.price ? '<span class="stpr">' + (+it.p > 0 ? won(+it.p) + '원' : '—') + '</span>' : '') +
+          '<span class="stqn' +
+          (o.price && it.q <= 0 ? ' zero' : '') +
+          '">' +
+          it.q +
+          '</span><span class="sts">' +
+          ic('plus') +
+          '</span></button>',
+      )
+      .join('') +
+    (L.length ? '' : '<p class="small muted">' + (o.empty || '맞는 상품이 없어요.') + '</p>') +
+    '</div>'
+  );
+}
 function listOf() {
   var L = (K.items || []).map((it) => ({ it: it, c: calc(it) })),
     cnt = {};
@@ -876,6 +914,7 @@ export {
   stockOpened,
   startStock,
   invItems,
+  pickHTML,
   invVer,
   findItem,
   stockGo,

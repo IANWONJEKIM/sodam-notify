@@ -17,7 +17,7 @@ import { db, FV, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { poAll, who, chPill, isOrderer, poDel } from './order.js';
-import { invItems } from './stock.js';
+import { invItems, pickHTML } from './stock.js';
 import { upStockPhotos, upProg } from './files.js';
 
 var R = { v: 'chk', isf: 'open' };
@@ -1038,39 +1038,7 @@ function keepF() {
   });
 }
 function pickRes(q) {
-  q = String(q || '').trim();
-  if (!q) return '';
-  var dq = q.replace(/\s+/g, ''),
-    ws = q.toLowerCase().split(/\s+/);
-  var L = (invItems() || []).filter(function (it) {
-    if (/^\d{3,}$/.test(dq))
-      return String(it.b || '')
-        .split(/[,\s]+/)
-        .some((b) => b.slice(-dq.length) === dq);
-    var t = (it.n + ' ' + (it.br || '')).toLowerCase();
-    return ws.every((w) => t.indexOf(w) >= 0);
-  });
-  return (
-    '<div class="opres">' +
-    L.slice(0, 8)
-      .map(
-        (it) =>
-          '<button class="str" data-act="rppick" data-v="' +
-          esc(it.key) +
-          '"><span class="stn"><b>' +
-          esc(it.n) +
-          '</b><small>' +
-          esc(it.br || '') +
-          '</small></span><span class="stqn">' +
-          it.q +
-          '</span><span class="sts">' +
-          ic('plus') +
-          '</span></button>',
-      )
-      .join('') +
-    (L.length ? '' : '<p class="small muted">맞는 상품이 없어요.</p>') +
-    '</div>'
-  );
+  return pickHTML(q, 'rppick');
 }
 /* 사진 올리기: 다시 그려도 사라지지 않게 body에 하나 */
 function pickPhotos() {

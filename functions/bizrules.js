@@ -1,6 +1,7 @@
 /* 🔔 업무 알림 규칙 (원제님 2026-12-03) — 서버(functions/biz.js)와 관리 화면(web/src/bizn.js)이 같이 써요.
-   다른 모듈을 쓰지 않아요 (CI 는 functions 패키지를 깔지 않아요). 테스트 tests/biz.test.js
+   다른 규칙 파일(calrules)만 써요 (CI 는 functions 패키지를 깔지 않아요). 테스트 tests/biz.test.js
    설정: bizn/cfg {ch: {종류: 채널 id}} — 비워 둔 종류는 보내지 않아요. */
+import { addDay } from './calrules.js';
 
 /* [열쇠, 이름, 묶음] · 매일 = 오전 11시에 한 번 */
 export const BIZ = [
@@ -30,10 +31,8 @@ function dayDiff(a, b) {
   const p = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   return Math.round((p(b) - p(a)) / 86400000);
 }
-export function addDay(d, n) {
-  const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n));
-  return x.toISOString().slice(0, 10);
-}
+/* 날짜 더하기는 calrules 한 곳 (검수 2026-12-20) */
+export { addDay };
 /* 이름 몇 개 + '외 n개' */
 export function names(L, n = 8) {
   const a = L.slice(0, n).join(', ');
@@ -109,7 +108,7 @@ export function dailyText(k, d) {
 /* ── 표 카드 (원제님 2026-12-17: 글 대신 표로) ──
    메시지 card = {t 제목, kv[{k,v}] 항목|내용 표, th[] 칸 이름, al 칸 맞춤('l' 왼쪽 'r' 오른쪽 'n' 빨간 숫자 'h' 줄 안 바꿈), rows[{c[], hot}], more 남은 줄 수, ft 아래 한 줄}
    (Firestore 는 목록 안 목록이 안 돼서 줄은 {c:[...]}) · 글(text)은 휴대폰 알림·검색·예전 앱용으로 그대로 */
-export const CARD_ROWS = 20;
+const CARD_ROWS = 20;
 export function kvCard(t, pairs) {
   const kv = pairs
     .filter((p) => p && p[1] != null && String(p[1]).trim() !== '')

@@ -10,7 +10,7 @@
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
-import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk } from './util.js';
+import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
@@ -344,9 +344,6 @@ function datesIn(f, t) {
     k = addD(k, 1);
   }
   return out;
-}
-function mEnd(mon) {
-  return dk(new Date(+mon.slice(0, 4), +mon.slice(5), 0));
 }
 function openDays(mon) {
   var cl = closedSet();
