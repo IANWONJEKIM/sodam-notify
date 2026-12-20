@@ -5,6 +5,7 @@
    - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
    데이터 위치는 store.js dataPath() 한 곳에서 */
 import { onActs } from './acts.js';
+import { xid, invCalc, invList, hit } from '../../functions/opsrules.js';
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
@@ -178,57 +179,9 @@ function salesOf(k) {
   return salesBy()[k] || {};
 }
 function calc(it) {
-  var by = salesOf(it.nn),
-    t = today(),
-    s7 = 0,
-    s30 = 0,
-    days = [];
-  for (var i = 29; i >= 0; i--) {
-    var k = addD(t, -i),
-      q = by[k] || 0;
-    days.push([k, q]);
-    s30 += q;
-    if (i < 7) s7 += q;
-  }
-  /* '남은 날'(재고 ÷ 하루 판매)은 매장에 필요 없어서 뺐어요 (원제님 2026-12-03) */
-  var x = xOf(it.key) || {},
-    exp = (x.exp || [])
-      .map((e) => e.d)
-      .filter(Boolean)
-      .sort()[0],
-    expD = exp ? Math.round((pk(exp) - pk(t)) / 86400000) : null;
-  var st = '';
-  /* 판매 중단(원제님 2026-12-04): 품절·재고 부족으로 세지 않아요 */
-  if (x.stop) st = 'stop';
-  else if (it.m && it.q <= 0) st = 'out';
-  else if (x.min && it.q < x.min) st = 'min'; /* 최소 재고 '미만'일 때 (원제님 2026-12-03) */
-  return { s7: s7, s30: s30, min: x.min || 0, exp: exp, expD: expD, st: st, days: days, stop: !!x.stop };
+  return invCalc(it, xOf(it.key), salesOf(it.nn), today());
 }
-function pass(it, c, f) {
-  if (f === 'all') return true;
-  if (f === 'live') return !c.stop;
-  /* 상태 칸과 같은 기준: 품절이면 '최소 재고 미만'에 넣지 않아요 — 매일 11시 '재고 부족' 알림과 같은 숫자 (검수 C8) */
-  if (f === 'out') return c.st === 'out';
-  if (f === 'min') return c.st === 'min';
-  if (f === 'exp') return c.expD !== null;
-  if (f === 'stop') return c.stop;
-  return true;
-}
-function hit(it, q) {
-  q = String(q || '').trim();
-  if (!q) return true;
-  var dq = q.replace(/\s+/g, '');
-  if (/^\d{3,}$/.test(dq))
-    return String(it.b || '')
-      .split(/[,\s]+/)
-      .some((b) => b.slice(-dq.length) === dq || (dq.length >= 8 && b === dq));
-  var t = (it.n + ' ' + (it.br || '') + ' ' + (it.v || '') + ' ' + (it.c || '')).toLowerCase();
-  return q
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => t.indexOf(w) >= 0);
-}
+
 /* 🔎 상품 찾기 결과 한 곳 (검수 2026-12-20: 상품 목록·발주·입고/검수·로스/이동이 같은 규칙 hit 을 써요)
    act = 누르면 할 동작 · o.price 판매가 칸 · o.noStop 판매 중단 빼기(발주) · o.empty 없을 때 글 */
 function pickHTML(q, act, o) {
@@ -268,25 +221,10 @@ function pickHTML(q, act, o) {
   );
 }
 function listOf() {
-  var L = (K.items || []).map((it) => ({ it: it, c: calc(it) })),
-    cnt = {};
-  FILTERS.forEach((f) => (cnt[f[0]] = 0));
-  var base = L.filter((x) => (!K.cat || x.it.c === K.cat) && (!K.brand || x.it.br === K.brand) && hit(x.it, K.q));
-  base.forEach(function (x) {
-    FILTERS.forEach(function (f) {
-      if (pass(x.it, x.c, f[0])) cnt[f[0]]++;
-    });
-  });
-  var out = base.filter((x) => pass(x.it, x.c, K.f));
-  out.sort(function (a, b) {
-    var nmc = a.it.n.localeCompare(b.it.n, 'ko');
-    if (K.f === 'exp') return a.c.expD - b.c.expD || nmc; /* 유통기한: 가까운 날(지난 것) 먼저 */
-    if (K.sort === 'sd') return b.c.s7 - a.c.s7 || b.c.s30 - a.c.s30 || nmc;
-    if (K.sort === 'sa') return a.c.s7 - b.c.s7 || a.c.s30 - b.c.s30 || nmc;
-    if (K.sort === 'qd') return b.it.q - a.it.q || nmc;
-    return a.it.q - b.it.q || b.c.s7 - a.c.s7 || nmc;
-  });
-  return { out: out, cnt: cnt };
+  return invList(
+    (K.items || []).map((it) => ({ it: it, c: calc(it) })),
+    { cat: K.cat, brand: K.brand, q: K.q, f: K.f, sort: K.sort },
+  );
 }
 
 /* ── 그리기 ── */
@@ -628,9 +566,7 @@ function detailHTML() {
 
 /* ── 저장 ── */
 /* 문서 id: '/' 는 쓸 수 없어서 '_' 로 (읽을 때도 같은 이름으로 찾아요) */
-function xid(key) {
-  return String(key).replace(/\//g, '_');
-}
+
 function xOf(key) {
   return K.x[xid(key)];
 }

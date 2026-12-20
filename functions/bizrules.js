@@ -1,7 +1,9 @@
 /* 🔔 업무 알림 규칙 (원제님 2026-12-03) — 서버(functions/biz.js)와 관리 화면(web/src/bizn.js)이 같이 써요.
-   다른 규칙 파일(calrules)만 써요 (CI 는 functions 패키지를 깔지 않아요). 테스트 tests/biz.test.js
+   다른 규칙 파일(calrules·opsrules)만 써요 (CI 는 functions 패키지를 깔지 않아요). 테스트 tests/biz.test.js
    설정: bizn/cfg {ch: {종류: 채널 id}} — 비워 둔 종류는 보내지 않아요. */
 import { addDay } from './calrules.js';
+import { xid, stockSt } from './opsrules.js';
+export { xid };
 
 /* [열쇠, 이름, 묶음] · 매일 = 오전 11시에 한 번 */
 export const BIZ = [
@@ -39,11 +41,8 @@ export function names(L, n = 8) {
   return L.length > n ? a + ' 외 ' + (L.length - n) + '개' : a;
 }
 
-/* 재고 목록 + 상품별 설정(stockx) → 품절·재고 부족·유통기한 (STOCK 화면과 같은 기준)
+/* 재고 목록 + 상품별 설정(stockx) → 품절·재고 부족·유통기한 (상품 목록 화면과 같은 기준 = opsrules.stockSt)
    items: [{id, n, q, m}] · xs: {xid: {min, exp[{d}]}} · today 'YYYY-MM-DD' */
-export function xid(key) {
-  return String(key).replace(/\//g, '_');
-}
 /* 상품이 전부 판매 중단인 브랜드 (VMD 성과 알림에서 빼요 · 원제님 2026-12-10) · 재고 목록에 없는 브랜드는 모름 → 안 뺌 */
 export function stoppedBrands(items, xs) {
   const live = {},
@@ -69,11 +68,12 @@ export function stockAlerts(items, xs, today) {
     const key = it.id || 'n_' + it.n,
       x = (xs || {})[xid(key)] || {},
       q = +it.q || 0;
-    /* 판매 중단한 상품은 품절·재고 부족으로 알리지 않아요 */
-    if (!x.stop && it.m && q <= 0) {
+    /* 판매 중단한 상품은 품절·재고 부족으로 알리지 않아요 (상품 목록과 같은 함수 opsrules.stockSt) */
+    const st = stockSt(it.m, q, x);
+    if (st === 'out') {
       out.push(it.n);
       outL.push({ n: it.n, br: it.br || '', q });
-    } else if (!x.stop && x.min && q < x.min) {
+    } else if (st === 'min') {
       low.push(it.n + ' ' + q + '/' + x.min);
       lowL.push({ n: it.n, br: it.br || '', q, min: +x.min });
     }

@@ -19,6 +19,20 @@ import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './sto
 import { ppPage, ckDue, startPeople } from './peopletab.js';
 import { xlsExport, xlsPanel } from './boardxls.js';
 import { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI } from './boardkpi.js';
+import * as BR from '../../functions/boardrules.js';
+import {
+  div,
+  quant as q,
+  mean,
+  datesIn,
+  monBack,
+  grossOf,
+  prodRows,
+  catRows,
+  totS,
+  totQ,
+  WX_FROM,
+} from '../../functions/boardrules.js';
 
 var B = {
   xopt: { sales: 1, prod: 1, brand: 1 },
@@ -48,78 +62,9 @@ var SANG = {},
 var VER = 0,
   RC = {},
   RCV = -1;
-var KR_HOLI = {};
-[
-  /* 2025 (매출 기록이 2025-09-30부터 있어서 KPI 표본·요일 비중에 필요) */
-  '2025-01-01',
-  '2025-01-27',
-  '2025-01-28',
-  '2025-01-29',
-  '2025-01-30',
-  '2025-03-01',
-  '2025-03-03',
-  '2025-05-05',
-  '2025-05-06',
-  '2025-06-03',
-  '2025-06-06',
-  '2025-08-15',
-  '2025-10-03',
-  '2025-10-05',
-  '2025-10-06',
-  '2025-10-07',
-  '2025-10-08',
-  '2025-10-09',
-  '2025-12-25',
-  '2026-01-01',
-  '2026-02-16',
-  '2026-02-17',
-  '2026-02-18',
-  '2026-03-01',
-  '2026-03-02',
-  '2026-05-05',
-  '2026-05-24',
-  '2026-05-25',
-  '2026-06-03',
-  '2026-06-06',
-  '2026-08-15',
-  '2026-08-17',
-  '2026-09-24',
-  '2026-09-25',
-  '2026-09-26',
-  '2026-10-03',
-  '2026-10-05',
-  '2026-10-09',
-  '2026-12-25',
-  '2027-01-01',
-  '2027-02-06',
-  '2027-02-07',
-  '2027-02-08',
-  '2027-02-09',
-  '2027-03-01',
-  '2027-05-01',
-  '2027-05-03',
-  '2027-05-05',
-  '2027-05-13',
-  '2027-06-06',
-  '2027-07-17',
-  '2027-07-19',
-  '2027-08-15',
-  '2027-08-16',
-  '2027-09-14',
-  '2027-09-15',
-  '2027-09-16',
-  '2027-10-03',
-  '2027-10-04',
-  '2027-10-09',
-  '2027-10-11',
-  '2027-12-25',
-  '2027-12-27',
-].forEach((d) => (KR_HOLI[d] = 1));
 
 /* ── 작은 도구 ── */
-function dDiff(a, b) {
-  return Math.round((pk(b) - pk(a)) / 864e5);
-}
+
 function TODAY() {
   return dk(new Date());
 }
@@ -141,20 +86,7 @@ function num(n, dg) {
     ? '—'
     : (+n).toLocaleString('ko-KR', { maximumFractionDigits: dg || 0, minimumFractionDigits: dg || 0 });
 }
-function div(a, b) {
-  return b ? a / b : null;
-}
-function q(arr, p) {
-  if (!arr.length) return null;
-  var a = arr.slice().sort((x, y) => x - y),
-    i = (a.length - 1) * p,
-    lo = Math.floor(i),
-    hi = Math.ceil(i);
-  return a[lo] + (a[hi] - a[lo]) * (i - lo);
-}
-function mean(a) {
-  return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-}
+
 function dmax(a) {
   var m = 0;
   a.forEach((v) => v > m && (m = v));
@@ -317,103 +249,38 @@ function startBoard() {
 }
 
 /* ── 평일 / 주말·공휴일 ── */
-function isHol(d) {
-  return !!KR_HOLI[d] || (SET.hol || []).indexOf(d) >= 0;
-}
 function isWE(d) {
-  var w = pk(d).getDay();
-  return w === 0 || w === 6 || isHol(d);
+  return BR.isWE(d, SET.hol);
 }
+
 function dtype(d) {
-  return isWE(d) ? 'we' : 'wd';
+  return BR.dtype(d, SET.hol);
 }
 var DTN = { wd: '평일', we: '주말·공휴일' };
 function bkt(d) {
-  var w = pk(d).getDay();
-  return w >= 1 && w <= 5 && isHol(d) ? 'H' : String(w);
+  return BR.bkt(d, SET.hol);
 }
 function closedSet() {
   var s = {};
   (SET.closed || []).forEach((w) => (s[w] = 1));
   return s;
 }
-function datesIn(f, t) {
-  var out = [],
-    k = f;
-  while (k <= t) {
-    out.push(k);
-    k = addD(k, 1);
-  }
-  return out;
-}
+
 function openDays(mon) {
-  var cl = closedSet();
-  return datesIn(mon + '-01', mEnd(mon)).filter((k) => !cl[pk(k).getDay()]);
+  return BR.openDays(mon, SET.closed);
 }
 
 /* ── 날씨: 비(영업시간 1mm·3시간 이상) > 추위(체감최고 2° 이하) > 보통 · 하루 목표 보정은 12월부터 ── */
-var WX_FROM = '2026-12',
-  WX_RAIN_MM = 1,
-  WX_RAIN_H = 3,
-  WX_COLD = 2,
-  WX_K = 3,
-  WX_MINN = 5;
+
 function wxCls(d) {
-  var w = WX && WX[d];
-  if (!w || w.bmm == null) return null;
-  if (w.bmm >= WX_RAIN_MM || (w.bh != null && w.bh >= WX_RAIN_H)) return 'rain';
-  if (w.fmax != null && w.fmax <= WX_COLD) return 'cold';
-  return 'ok';
+  return BR.wxCls(WX && WX[d]);
 }
 var WXI = { rain: '☔', cold: '🥶', ok: '' };
 function wxFactors(mon) {
-  return cache('W|' + mon, function () {
-    var d0 = mon + '-01',
-      w0 = monBack(d0, 14),
-      G = { WD: { ok: [], rain: [], cold: [], all: 0 }, WE: { ok: [], rain: [], cold: [], all: 0 } };
-    Object.keys(POS)
-      .sort()
-      .forEach(function (d) {
-        /* 최근 14달만 (불러온 양에 따라 목표가 바뀌지 않게, 검수 A4) */
-        if (d >= d0 || d < w0 || !(POS[d].sales > 0)) return;
-        var c = wxCls(d);
-        if (!c) return;
-        var g = dtype(d) === 'we' ? 'WE' : 'WD';
-        G[g][c].push(POS[d].sales);
-        G[g].all++;
-      });
-    var out = { g: {}, n: 0 };
-    ['WD', 'WE'].forEach(function (g) {
-      var b = q(G[g].ok, 0.5);
-      G[g].r = {};
-      ['rain', 'cold'].forEach((c) => (G[g].r[c] = b ? G[g][c].map((v) => v / b) : []));
-    });
-    ['WD', 'WE'].forEach(function (g) {
-      var o = { f: { ok: 1 }, p: {} },
-        tot = G[g].all;
-      ['rain', 'cold'].forEach(function (c) {
-        var own = G[g].r[c],
-          pool = G.WD.r[c].concat(G.WE.r[c]),
-          arr = own.length >= WX_MINN ? own : pool.length >= 3 ? pool : null;
-        var f = arr ? (arr.length * q(arr, 0.5) + WX_K) / (arr.length + WX_K) : 1;
-        o.f[c] = Math.max(0.5, Math.min(1, f));
-      });
-      ['ok', 'rain', 'cold'].forEach((c) => (o.p[c] = tot ? G[g][c].length / tot : c === 'ok' ? 1 : 0));
-      o.E = o.p.ok + o.p.rain * o.f.rain + o.p.cold * o.f.cold || 1;
-      o.n = tot;
-      out.g[g] = o;
-      out.n += tot;
-    });
-    return out;
-  });
+  return cache('W|' + mon, () => BR.wxFactors(POS, WX, mon, SET.hol));
 }
 function wxMul(d) {
-  if (d.slice(0, 7) < WX_FROM) return 1;
-  var c = wxCls(d);
-  if (!c) return 1;
-  var o = wxFactors(d.slice(0, 7)).g[dtype(d) === 'we' ? 'WE' : 'WD'];
-  if (!o || !o.n) return 1;
-  return o.f[c] / o.E;
+  return BR.wxMul(d, WX, SET.hol, wxFactors);
 }
 function wxTag(d) {
   var w = WX && WX[d],
@@ -449,33 +316,12 @@ function wxNote(mon) {
 }
 
 /* ── 집계 ── */
-function addMap(a, b) {
-  for (var k in b) {
-    if (Array.isArray(b[k])) {
-      var x = a[k] || (a[k] = b[k].map((v) => (typeof v === 'number' ? 0 : v)));
-      b[k].forEach((v, i) => typeof v === 'number' && (x[i] += v));
-    } else a[k] = (a[k] || 0) + b[k];
-  }
-}
+
 /* 통합 = 상회 + 이츠를 날마다 더함 (VER 이 바뀔 때만 다시) */
 var ALL = {},
   ALLV = -1;
 function mergeDay(a, b) {
-  if (!a || !b) return a || b;
-  var o = { d: a.d || b.d, hours: {}, cats: {}, prods: {}, discT: {}, internal: { n: 0, q: 0, v: 0 } };
-  ['sales', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach(
-    (k) => (o[k] = (a[k] || 0) + (b[k] || 0)),
-  );
-  o.gross = grossOf(a) + grossOf(b);
-  [a, b].forEach(function (p) {
-    ['hours', 'cats', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
-    addMap(o.prods, normProds(p.prods || {}));
-    ['n', 'q', 'v'].forEach((k) => (o.internal[k] += (p.internal || {})[k] || 0));
-  });
-  o.size = [0, 1, 2, 3, 4].map((i) => ((a.size || [])[i] || 0) + ((b.size || [])[i] || 0));
-  o.aovb = [0, 1, 2, 3, 4, 5].map((i) => ((a.aovb || [])[i] || 0) + ((b.aovb || [])[i] || 0));
-  o.maxOrder = Math.max(a.maxOrder || 0, b.maxOrder || 0);
-  return o;
+  return BR.mergeDay(a, b, normProds);
 }
 function allDays() {
   if (ALLV === VER) return ALL;
@@ -509,99 +355,16 @@ function withStore(k, f) {
   }
 }
 function agg(f, t, only) {
-  return cache('A|' + f + '|' + t + '|' + (only || ''), function () {
-    var T = {
-        sales: 0,
-        gross: 0,
-        disc: 0,
-        orders: 0,
-        qty: 0,
-        cancelN: 0,
-        cancelAmt: 0,
-        multi: 0,
-        hours: {},
-        cats: {},
-        prods: {},
-        discT: {},
-        internal: { n: 0, q: 0, v: 0 },
-        size: [0, 0, 0, 0, 0],
-        aovb: [0, 0, 0, 0, 0, 0],
-        posDays: 0,
-        vis: 0,
-        visDays: 0,
-        cDays: 0,
-        cSales: 0,
-        cOrders: 0,
-        jVis: 0,
-        jSales: 0,
-        jOrders: 0,
-        days: [],
-        wd: {},
-        hw: {},
-      },
-      td = TODAY();
-    datesIn(f, t).forEach(function (d) {
-      if (only && dtype(d) !== only) return;
-      var p = POS[d],
-        s = SH[d],
-        w = pk(d).getDay();
-      if (p) {
-        T.posDays++;
-        ['sales', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach((k) => (T[k] += p[k] || 0));
-        T.gross += grossOf(p);
-        addMap(T.hours, p.hours || {});
-        addMap(T.cats, p.cats || {});
-        addMap(T.prods, normProds(fixProds(p.prods || {}))); /* 옛 이름 매출은 지금 이름으로 (stock.js nameMap) */
-        addMap(T.discT, p.discT || {});
-        ['n', 'q', 'v'].forEach((k) => (T.internal[k] += (p.internal || {})[k] || 0));
-        (p.size || []).forEach((v, i) => (T.size[i] += v));
-        (p.aovb || []).forEach((v, i) => (T.aovb[i] += v));
-        /* 하루 평균에는 마감된 날만 (오늘은 영업 중) */
-        if (d < td) {
-          T.cDays++;
-          T.cSales += p.sales;
-          T.cOrders += p.orders;
-          var W = T.wd[w] || (T.wd[w] = { n: 0, sales: 0, orders: 0 });
-          W.n++;
-          W.sales += p.sales;
-          W.orders += p.orders;
-          Object.keys(p.hours || {}).forEach(function (h) {
-            var c = T.hw[w + '|' + h] || (T.hw[w + '|' + h] = [0, 0]);
-            c[0] += p.hours[h][0];
-            c[1] += p.hours[h][1];
-          });
-        }
-      }
-      if (s) {
-        if (s.vis) {
-          T.vis += s.vis;
-          T.visDays++;
-        }
-        if (p && s.vis) {
-          T.jVis += s.vis;
-          T.jSales += p.sales;
-          T.jOrders += p.orders;
-        }
-      }
-      if (p || s) T.days.push(d);
-    });
-    T.aov = div(T.sales, T.orders);
-    T.daily = div(T.cSales, T.cDays);
-    T.conv = div(T.jOrders, T.jVis);
-    T.visD = div(T.vis, T.visDays);
-    T.discRate = div(T.disc, T.gross);
-    T.cancelRate = div(T.cancelN, T.orders + T.cancelN);
-    T.ordersD = div(T.cOrders, T.cDays);
-    return T;
-  });
+  return cache('A|' + f + '|' + t + '|' + (only || ''), () =>
+    BR.aggDays(datesIn(f, t), POS, SH, TODAY(), {
+      only: only ? (d) => dtype(d) === only : null,
+      prods: (p) => normProds(fixProds(p)) /* 옛 이름 매출은 지금 이름으로 (stock.js nameMap) */,
+    }),
+  );
 }
 /* 이 화면에 필요한 가장 이른 날 (검수 A4, 원제님 2026-12-11)
    기본 = 14달 전 1일 (KPI 자동 목표: 직전 3달 + 작년 같은 달 · 지난달 고정) · '전체'·검산 = 처음부터('') */
-function monBack(ym1, n) {
-  var d = pk(ym1);
-  d.setMonth(d.getMonth() - n);
-  return dk(d);
-}
+
 function salesFrom() {
   var td = TODAY(),
     need = monBack(td.slice(0, 8) + '01', 14);
@@ -628,70 +391,15 @@ var PRE = [
   ['cus', '기간 선택'],
 ];
 /* 할인 포함 매출(할인 전 금액, 원제님 2026-12-04 보고용) · 예전 기록에 gross 가 없으면 매출 + 할인액 */
-function grossOf(p) {
-  return p.gross || (p.sales || 0) + (p.disc || 0);
-}
+
 function period() {
   return periodOf(B.pre, B.cf, B.ct);
 }
 function periodOf(pre, cf, ct) {
-  var td = TODAY(),
-    f,
-    t,
-    lbl;
-  if (pre === 'today') {
-    f = t = td;
-    lbl = '오늘';
-  } else if (pre === 'yday') {
-    f = t = addD(td, -1);
-    lbl = '어제';
-  } else if (pre === 'cus') {
-    f = cf || td.slice(0, 8) + '01';
-    t = ct || td;
-    if (t > td) t = td;
-    if (f > t) f = t;
-    lbl = md(f) + ' ~ ' + md(t);
-  } else if (pre === 'last') {
-    var d = pk(td.slice(0, 8) + '01');
-    d.setDate(0);
-    t = dk(d);
-    f = t.slice(0, 8) + '01';
-    lbl = '지난 달';
-  } else if (pre === '7') {
-    t = td;
-    f = addD(t, -6);
-    lbl = '최근 7일';
-  } else if (pre === '28') {
-    t = td;
-    f = addD(t, -27);
-    lbl = '최근 4주';
-  } else if (pre === 'all') {
-    f = firstDay() || td;
-    t = td;
-    lbl = '전체';
-  } else {
-    f = td.slice(0, 8) + '01';
-    t = td;
-    lbl = '이번 달';
-  }
-  return { f: f, t: t, lbl: lbl };
+  return BR.periodOf(pre, cf, ct, TODAY(), pre === 'all' ? firstDay() : '', md);
 }
 function prevOf(P) {
-  if (B.pre === 'month') {
-    var d = pk(P.f);
-    d.setMonth(d.getMonth() - 1);
-    var f = dk(d),
-      t = addD(f, dDiff(P.f, P.t)),
-      lp = addD(P.f, -1);
-    return { f: f, t: t > lp ? lp : t, lbl: '지난 달 같은 기간' };
-  }
-  if (B.pre === 'last') {
-    var d2 = pk(P.f);
-    d2.setMonth(d2.getMonth() - 1);
-    return { f: dk(d2), t: addD(P.f, -1), lbl: '그 전 달' };
-  }
-  var n = dDiff(P.f, P.t) + 1;
-  return { f: addD(P.f, -n), t: addD(P.f, -1), lbl: n === 1 ? '전날' : '직전 ' + n + '일' };
+  return BR.prevOf(B.pre, P);
 }
 
 /* ── 그리기 도구 ── */
@@ -1773,37 +1481,14 @@ function ptblHTML(all, max) {
   );
 }
 function normProds(p) {
-  var M = priceMap(),
-    o = {};
-  for (var n in p) {
-    var a = p[n],
-      q = +a[1] || 0;
-    o[n] = [+a[0] || 0, q, a[2] || '', a[3] != null ? +a[3] || 0 : (M[nn(n)] || 0) * q];
-  }
-  return o;
+  return BR.normProds(p, priceMap(), nn);
 }
 /* 상품 줄: q 수량 · s 판매가 · pay 결제 금액(참고) */
-function prodRows(T) {
-  return Object.keys(T.prods)
-    .map((n) => ({ n: n, s: T.prods[n][3], q: T.prods[n][1], pay: T.prods[n][0], c: T.prods[n][2] || '' }))
-    .filter((p) => p.q > 0 || p.s > 0);
-}
+
 /* 카테고리 줄 (상품에서 모아요 · 수량·판매가) */
-function catRows(T) {
-  var C = {};
-  Object.keys(T.prods).forEach(function (n) {
-    var p = T.prods[n],
-      k = p[2] || '미분류',
-      o = C[k] || (C[k] = { c: k, q: 0, s: 0 });
-    o.q += p[1];
-    o.s += p[3];
-  });
-  return C;
-}
+
 /* 상품 판매가 합계 = 할인 포함 매출 (0원 주문 포함, 하루 요약 pv 4 · 검산 · 원제님 2026-12-10) */
-function totS(T) {
-  return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][3] || 0), 0);
-}
+
 function sumLine(T) {
   var s = Math.round(totS(T)),
     x = s - Math.round(T.gross);
@@ -1817,9 +1502,7 @@ function sumLine(T) {
     '</p>'
   );
 }
-function totQ(T) {
-  return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][1] || 0), 0);
-}
+
 /* 안 팔린 상품을 0으로 채울 목록 = 소담상회 재고 목록 (이츠만 볼 땐 빼요 · 이츠 상품 목록이 따로 없어서) */
 function invZero() {
   /* BOARD = 숫자 히스토리라 판매 중단 상품도 그대로 (원제님 2026-12-10: OPS·VMD 는 지금 매장 현황, BOARD 는 전부) */
@@ -1941,24 +1624,7 @@ function sortSel(id, cur) {
 /* 브랜드 — 판매 수량 기준 (원제님 2026-12-08: 전액 할인도 판매 · 금액은 판매가 = 정가 × 수량 · 하루 평균은 뺌) */
 var UNK = '· 상품 DB에 없음';
 function brAgg(T) {
-  var BM = brandMap(),
-    Bx = {};
-  Object.keys(T.prods).forEach(function (n) {
-    var p = T.prods[n],
-      k = BM[nn(n)] || UNK,
-      o = Bx[k] || (Bx[k] = { k: k, s: 0, q: 0, np: 0, cats: {}, ps: [] });
-    o.s += p[3];
-    o.q += p[1];
-    if (p[1] > 0) o.np++;
-    o.cats[p[2]] = (o.cats[p[2]] || 0) + p[1];
-    o.ps.push({ n: n, s: p[3], q: p[1] });
-  });
-  Object.keys(Bx).forEach(function (k) {
-    var o = Bx[k];
-    o.cat = Object.keys(o.cats).sort((a, b) => o.cats[b] - o.cats[a])[0] || '';
-    o.ps.sort((a, b) => b.q - a.q || b.s - a.s);
-  });
-  return Bx;
+  return BR.brAgg(T, brandMap(), nn, UNK);
 }
 /* 브랜드 화면·엑셀이 같이 쓰는 계산: L 팔린 브랜드(+안 팔린 브랜드 0개), 위 숫자, 오른·떨어진 브랜드 */
 function brandData(P) {

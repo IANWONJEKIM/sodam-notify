@@ -9,12 +9,10 @@ import {
   pct,
   num,
   div,
-  mean,
   noop,
   cache,
   dtype,
   DTN,
-  bkt,
   closedSet,
   datesIn,
   mEnd,
@@ -41,8 +39,10 @@ import {
   LD,
 } from './board.js';
 import { isAdmin } from './state.js';
-import { esc, toast, errMsg, pad, pk, addD, md, WD, dk } from './util.js';
+import { esc, toast, errMsg, pk, md, WD, dk } from './util.js';
 import { dref } from './store.js';
+import * as BR from '../../functions/boardrules.js';
+import { LV, KMIN, lvIdx, prevMon, nextMon, kOpts, kBase, levelStep } from '../../functions/boardrules.js';
 /* ── KPI ── */
 var KDEF = [
   { k: 'salesM', nm: '월 매출', u: '원', dir: 1, month: true },
@@ -82,17 +82,7 @@ var KDEF = [
   { k: 'disc', nm: '할인율 (상한)', u: '%', dir: -1, pctv: true, val: (p) => div(p.disc, p.gross) },
   { k: 'cancel', nm: '취소율 (상한)', u: '%', dir: -1, pctv: true, val: (p) => div(p.cancelN, p.orders + p.cancelN) },
 ];
-var LV = [
-  ['keep', '유지', 1],
-  ['grow', '성장', 1.1],
-  ['chal', '도전', 1.2],
-  ['adv', '모험', 1.5],
-];
-var KMIN = 14;
-function lvIdx(k) {
-  for (var i = 0; i < LV.length; i++) if (LV[i][0] === k) return i;
-  return 0;
-}
+
 function kfmt(def, v) {
   if (v == null || !isFinite(v)) return '—';
   if (def.pctv) return pct(v, 2);
@@ -100,48 +90,12 @@ function kfmt(def, v) {
   return num(v, def.dg || 0) + def.u;
 }
 function kSample(mon) {
-  var a = pk(mon + '-01');
-  a.setMonth(a.getMonth() - 3);
-  var from = dk(a),
-    to = addD(mon + '-01', -1),
-    ly = +mon.slice(0, 4) - 1 + mon.slice(4),
-    lyTo = mEnd(ly);
-  var days = Object.keys(POS)
-    .filter((d) => POS[d] && POS[d].sales > 0 && ((d >= from && d <= to) || (d >= ly + '-01' && d <= lyTo)))
-    .sort();
-  return { from: from, to: to, ly: ly, lyN: days.filter((d) => d.slice(0, 7) === ly).length, days: days };
+  return BR.kSample(POS, mon);
 }
 function monthLevel(mon) {
-  return cache('L|' + mon, function () {
-    var Sm = kSample(mon),
-      by = {},
-      all = [];
-    Sm.days.forEach(function (d) {
-      var b = bkt(d);
-      (by[b] = by[b] || []).push(POS[d].sales);
-      all.push(POS[d].sales);
-    });
-    var mu = mean(all) || 1;
-    var f = function (d) {
-      var b = bkt(d),
-        a = by[b] || [];
-      if (a.length) return mean(a);
-      if (b === 'H') {
-        var we = (by['0'] || []).concat(by['6'] || []);
-        if (we.length) return mean(we);
-      }
-      return mu;
-    };
-    f.by = by;
-    return f;
-  });
+  return cache('L|' + mon, () => BR.monthLevel(POS, mon, SET.hol));
 }
-function rnd(def, v) {
-  if (v == null || !isFinite(v)) return null;
-  if (def.pctv) return Math.round(v * 1e4) / 1e4;
-  if (def.u === '원') return v >= 1e4 ? Math.floor(v / 1e4) * 1e4 : Math.floor(v / 100) * 100;
-  return Math.round(v * 10) / 10;
-}
+
 function recommend(def, mon) {
   return cache('R|' + def.k + '|' + mon, function () {
     var Sm = kSample(mon),
@@ -156,8 +110,7 @@ function recommend(def, mon) {
           KMIN +
           '일). 직접 넣을 수 있어요.',
       };
-    var mk = (base) =>
-      LV.map((l) => ({ k: l[0], t: l[1], f: l[2], v: rnd(def, def.dir > 0 ? base * l[2] : base / l[2]) }));
+    var mk = (base) => kOpts(def, base);
     if (def.month) {
       var lv = monthLevel(mon),
         od = openDays(mon),
@@ -187,28 +140,7 @@ function recommend(def, mon) {
     });
     if (!vals.length)
       return { opts: [], why: win + '에 ' + (def.ty ? DTN[def.ty] + ' ' : '') + '데이터가 없어요. 직접 넣어 주세요.' };
-    var A = { orders: 0, disc: 0, gross: 0, cancelN: 0, vis: 0, vo: 0 };
-    nd.forEach(function (d) {
-      var p = POS[d],
-        sh = SH[d];
-      A.orders += p.orders || 0;
-      A.disc += p.disc || 0;
-      A.gross += p.gross || 0;
-      A.cancelN += p.cancelN || 0;
-      if (sh && sh.vis) {
-        A.vis += sh.vis;
-        A.vo += p.orders || 0;
-      }
-    });
-    var g = def.grp || def.k,
-      base2 =
-        g === 'conv'
-          ? div(A.vo, A.vis)
-          : g === 'disc'
-            ? div(A.disc, A.gross)
-            : g === 'cancel'
-              ? div(A.cancelN, A.orders + A.cancelN)
-              : mean(vals);
+    var base2 = kBase(def, nd, POS, SH, vals);
     return {
       opts: mk(base2),
       base: base2,
@@ -224,15 +156,7 @@ function recommend(def, mon) {
     };
   });
 }
-function prevMon(mon) {
-  var y = +mon.slice(0, 4),
-    m = +mon.slice(5) - 1;
-  if (m < 1) {
-    y--;
-    m = 12;
-  }
-  return y + '-' + pad(m);
-}
+
 function ruleLevel(mon) {
   return cache('RL|' + mon + '|' + JSON.stringify(KPI[prevMon(mon)] || {}), function () {
     var pm = prevMon(mon);
@@ -242,7 +166,7 @@ function ruleLevel(mon) {
     if (!P.hitN) return { lv: 'keep', why: +pm.slice(5) + '월에는 하루 목표가 없어서 유지로 시작해요.' };
     var r = P.hit / P.hitN,
       pl = lvIdx((KPI[pm] && KPI[pm].auto) || (pm < '2026-09' ? 'keep' : ruleLevel(pm).lv)),
-      nl = r >= 0.7 ? Math.min(LV.length - 1, pl + 1) : r >= 0.5 ? pl : Math.max(0, pl - 1);
+      nl = levelStep(pl, r);
     return {
       lv: LV[nl][0],
       why:
@@ -283,22 +207,14 @@ function kpiT(mon) {
   });
 }
 function dayTarget(d, k) {
-  var mon = d.slice(0, 7),
-    K = kpiT(mon).v;
-  if (closedSet()[pk(d).getDay()]) return null;
-  var ty = dtype(d) === 'we' ? 'WE' : 'WD',
-    wm = k === 'sales' || k === 'orders' ? wxMul(d) : 1;
-  if (k === 'sales') {
-    if (K.salesM) {
-      var lv = monthLevel(mon),
-        sum = 0;
-      openDays(mon).forEach((x) => (sum += lv(x)));
-      return sum ? Math.floor((K.salesM * lv(d) * wm) / sum / 1e4) * 1e4 : null;
-    }
-    return K['sales' + ty] != null ? Math.floor((K['sales' + ty] * wm) / 1e4) * 1e4 : null;
-  }
-  if (k === 'orders' && K[k + ty] != null) return Math.round(K[k + ty] * wm * 10) / 10;
-  return K[k + ty] != null ? K[k + ty] : null;
+  var mon = d.slice(0, 7);
+  return BR.dayTargetOf(kpiT(mon).v, d, k, {
+    closed: SET.closed,
+    hol: SET.hol,
+    wm: () => wxMul(d),
+    lv: () => monthLevel(mon),
+    od: () => openDays(mon),
+  });
 }
 function dayT(d) {
   var mon = d.slice(0, 7),
@@ -316,38 +232,7 @@ function dayA(d) {
   return { s: p.sales, o: p.orders, v: s && s.vis ? s.vis : 0 };
 }
 function achSum(ds) {
-  var R = { sT: 0, sA: 0, sN: 0, oT: 0, oA: 0, oN: 0, cTV: 0, cV: 0, cO: 0, hit: 0, hitN: 0, data: 0, tAny: false },
-    td = TODAY();
-  ds.forEach(function (d) {
-    if (d >= td) return;
-    var t = dayT(d),
-      a = dayA(d);
-    if (a) R.data++;
-    if (t.s != null) R.tAny = true;
-    if (t.s != null && a) {
-      R.sT += t.s;
-      R.sN++;
-      R.sA += a.s;
-      R.hitN++;
-      if (a.s >= t.s) R.hit++;
-    }
-    if (t.o != null && a) {
-      R.oT += t.o;
-      R.oA += a.o;
-      R.oN++;
-    }
-    if (t.c != null && a && a.v) {
-      R.cTV += t.c * a.v;
-      R.cV += a.v;
-      R.cO += a.o;
-    }
-  });
-  R.sR = R.sT && R.hitN ? R.sA / R.sT : null;
-  R.oR = R.oT ? R.oA / R.oT : null;
-  R.cT = R.cV ? R.cTV / R.cV : null;
-  R.cA = R.cV ? R.cO / R.cV : null;
-  R.cR = R.cT ? R.cA / R.cT : null;
-  return R;
+  return BR.achSum(ds, TODAY(), dayT, dayA);
 }
 /* 관리자가 열면: 이번 달 자동 수준을 정해 저장 · 지난달 하루 목표를 고정 */
 var FROZE = {};
@@ -388,15 +273,6 @@ function freezeKPI() {
       )
       .catch(noop);
   }
-}
-function nextMon(m) {
-  var y = +m.slice(0, 4),
-    mm = +m.slice(5) + 1;
-  if (mm > 12) {
-    y++;
-    mm = 1;
-  }
-  return y + '-' + pad(mm);
 }
 
 function kpiProgHTML() {
