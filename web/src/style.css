@@ -9747,3 +9747,85 @@ button.pptrow:hover,
   margin-top: 6px;
   animation: mvNew 0.22s var(--ease-out);
 }
+/* 관리자 탭 묶음 이름 · 처리할 것 (원제님 2026-12-20) */
+.admgrp {
+  margin: 12px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--side-muted, rgba(255, 255, 255, 0.5));
+}
+.tchipbar .admgrp {
+  display: none;
+}
+.admtodo {
+  gap: 0;
+}
+.admtr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.15s;
+}
+.admtr:hover {
+  background: var(--soft);
+}
+.admtr .admtn {
+  font-weight: 600;
+}
+.admtr .small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admtc {
+  margin-left: auto;
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.admtr.zero .admtc {
+  background: var(--soft);
+  color: var(--muted);
+}
+.admtr.zero .admtn {
+  font-weight: 400;
+  color: var(--muted);
+}
+.admtg svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.admcfg {
+  margin-top: 12px;
+}
+.admcfg > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--muted);
+}
+.admcfg[open] > .card {
+  animation: mvNew 0.22s var(--ease-out);
+}
+@media (max-width: 640px) {
+  .admtr .small {
+    display: none;
+  }
+}

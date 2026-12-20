@@ -573,7 +573,7 @@ function attCfgHTML(pc) {
     g = c0.geo,
     set = typeof g.lat === 'number';
   return (
-    '<div class="card"><h3>근태</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간(캘린더 → 관리 → 근무 명단·근무 배치)으로 따져요. 연장·야간은 표시하지 않아요.</p>' +
+    '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간(관리자 탭 → 근무 → 근무 명단·근무 배치)으로 따져요. 연장·야간은 표시하지 않아요.</p>' +
     '<label class="row small">지각 유예 <input class="inp" type="number" id="pa-grace" min="0" max="60" value="' +
     c0.grace +
     '" style="width:80px"> 분</label><label class="row small">오전 반차 출근 <input class="inp" type="time" id="pa-am" value="' +
@@ -864,4 +864,9 @@ function attReset() {
   A.who = null;
   A.fixOpen = null;
 }
-export { attHTML, attCfgHTML, attActs, attReset };
+/* 관리자 탭 '처리할 것': 기다리는 고치기 요청 수 */
+function attWaitN() {
+  startAtt(isAdmin());
+  return (A.fix || []).filter((f) => f.st === 'wait').length;
+}
+export { attHTML, attCfgHTML, attActs, attReset, attWaitN };

@@ -960,8 +960,9 @@ function boardSide() {
     .join('');
 }
 /* 알림(#people)에서: BOARD → OKR */
-function boardGo(v) {
+function boardGo(v, kset) {
   B.v = v;
+  B.kset = !!kset;
   S.tab = 'board';
   S.tpane = 'conv';
 }

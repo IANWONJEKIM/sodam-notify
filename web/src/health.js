@@ -67,4 +67,13 @@ function healthHTML() {
     '</details>'
   );
 }
-export { healthHTML };
+/* 관리자 탭 '처리할 것': 확인할 서버 작업 수 */
+function healthBad() {
+  startHealth();
+  var J = S.health,
+    now = Date.now();
+  if (!J) return 0;
+  /* 실패 중인 것만 (기록이 아직 없는 새 작업은 빼요) */
+  return Object.keys(JOB_NAMES).filter((k) => healthState(J[k], now) === 'err').length;
+}
+export { healthHTML, healthBad };

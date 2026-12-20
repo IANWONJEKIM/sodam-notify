@@ -21,6 +21,7 @@ import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { DEF, lvOn, lvBal, lvType } from '../../functions/leaverules.js';
+import { boardGo } from './board.js';
 import { attHTML, attCfgHTML, attActs, attReset } from './att.js';
 
 var FV = firebase.firestore.FieldValue;
@@ -486,7 +487,7 @@ function wrap(h) {
   return '<div class="stwrap"><div class="stmain ord pp">' + h + '</div></div>';
 }
 /* 본문: {t 제목, btn 오른쪽 위 버튼, h 내용} — 머리(뒤로 버튼 등)는 부르는 쪽이 그려요 */
-function ppPage(mode) {
+function ppPage(mode, nochip, extra) {
   P.mode = mode;
   startPeople();
   var v = curV(),
@@ -509,7 +510,7 @@ function ppPage(mode) {
   else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
   else if (v === 'me') body = personHTML(S.email);
   else if (v === 'leave') body = leaveAdmHTML();
-  return { t: nm, btn: topBtn(v), h: wrap(chipsHTML(v) + body) };
+  return { t: nm, btn: topBtn(v), h: wrap((nochip ? '' : chipsHTML(v)) + body + (extra || '')) };
 }
 /* 홈 → PEOPLE (To Do List 아래 줄을 누르면) */
 function peopleHomeHTML() {
@@ -2391,7 +2392,7 @@ function leaveHTML(email, adm) {
         '</b><span class="small muted">이번 달 월차</span></div><div><b>' +
         b.mon.u +
         '</b><span class="small muted">쓴 월차</span></div></div><p class="small muted" style="margin:0">달이 바뀌면 새로 생겨요(안 쓴 날은 넘어가지 않아요) · 휴무 신청 때 월차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
-        (adm ? ' · 개수는 인력 관리 → 연차·월차에서' : '') +
+        (adm ? ' · 개수는 관리자 탭 → 연차·월차에서' : '') +
         '</p>'
       );
     return (
@@ -2405,7 +2406,7 @@ function leaveHTML(email, adm) {
       b.ann.u +
       '</b><span class="small muted">쓴 연차</span></div>' +
       '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
-      (adm ? ' · 개수는 인력 관리 → 연차·월차에서' : '') +
+      (adm ? ' · 개수는 관리자 탭 → 연차·월차에서' : '') +
       '</p>'
     );
   }
@@ -2742,9 +2743,40 @@ function clHTML(email) {
 }
 
 /* ── 관리자 탭 → PEOPLE 설정 ── */
-function peopleCfgHTML() {
+/* 관리자 탭의 PEOPLE 칸 (원제님 2026-12-20 관리자 기능 한곳에): 칩 대신 관리자 탭 왼쪽 메뉴로 · 설정은 그 칸 아래에 */
+var ADM_T = { card: '직원 카드', att: '근태', eval: '평가', oo: '1:1 면담', leave: '연차·월차' };
+function ppAdmin(v) {
+  P.mode = 'admin';
+  P.vm = P.vm || {};
+  P.vm.admin = v;
   startPeople();
-  var c = cfg();
+  if (P.cfg && !menu().some((m) => m[0] === v))
+    return {
+      t: ADM_T[v],
+      btn: '',
+      h: wrap('<p class="muted stempty">이 기능은 꺼져 있어요. 관리자 탭 → 기능 켜고 끄기에서 켜요.</p>'),
+    };
+  var extra = '';
+  if (P.cfg && v === 'att' && !P.who)
+    extra =
+      '<details class="admcfg" data-k="att"' +
+      ((S.admOpen || {}).att ? ' open' : '') +
+      '><summary>근태 설정</summary>' +
+      attCfgHTML(P.cfg) +
+      '</details>';
+  if (P.cfg && v === 'card' && !P.who && on('cl'))
+    extra =
+      '<details class="admcfg" data-k="cl"' +
+      ((S.admOpen || {}).cl ? ' open' : '') +
+      '><summary>입사·퇴사 체크리스트 양식</summary>' +
+      clCfgHTML() +
+      '</details>';
+  var r = ppPage('admin', true, extra);
+  r.t = ADM_T[v] || r.t;
+  return r;
+}
+function featHTML() {
+  startPeople();
   return (
     '<div class="page"><div class="card"><h3>👥 PEOPLE 기능 켜고 끄기</h3><p class="small muted" style="margin:0">끈 기능은 메뉴에서 사라져요. 적어 둔 기록은 그대로 남고, 다시 켜면 보여요.</p>' +
     FEAT.map(
@@ -2757,7 +2789,14 @@ function peopleCfgHTML() {
         f[1] +
         '</label>',
     ).join('') +
-    '</div><div class="card"><h3>OKR</h3><label class="row small">주기 <select class="inp" id="pc-unit">' +
+    '</div></div>'
+  );
+}
+function okrCfgHTML() {
+  startPeople();
+  var c = cfg();
+  return (
+    '<div class="page"><div class="card"><h3>OKR 설정</h3><label class="row small">주기 <select class="inp" id="pc-unit">' +
     [
       ['q', '분기'],
       ['m', '월'],
@@ -2771,13 +2810,17 @@ function peopleCfgHTML() {
     ) +
     '</select><input class="inp" type="time" id="pc-cktime" value="' +
     esc(c.ckTime) +
-    '"></label><p class="small muted" style="margin:0">그 시각에 이번 주 체크인을 안 한 OKR 담당자에게 알림이 가요.</p></div>' +
-    attCfgHTML(P.cfg) +
-    '<div class="card"><h3>체크리스트 양식</h3><label>입사 (한 줄에 하나) <textarea class="inp" id="pc-on" rows="5">' +
+    '"></label><p class="small muted" style="margin:0">그 시각에 이번 주 체크인을 안 한 OKR 담당자에게 알림이 가요.</p><div class="row"><button class="btn ghost" data-act="ppckgo">체크인 현황 보기</button><span class="sp"></span><button class="btn" data-act="ppcfgsave">저장</button></div></div></div>'
+  );
+}
+function clCfgHTML() {
+  var c = cfg();
+  return (
+    '<div class="card"><label>입사 (한 줄에 하나) <textarea class="inp" id="pc-on" rows="5">' +
     esc(c.onT.join('\n')) +
     '</textarea></label><label>퇴사 (한 줄에 하나) <textarea class="inp" id="pc-off" rows="4">' +
     esc(c.offT.join('\n')) +
-    '</textarea></label><div class="row"><span class="sp"></span><button class="btn" data-act="ppcfgsave">저장</button></div></div></div>'
+    '</textarea></label><div class="row"><span class="sp"></span><button class="btn" data-act="ppcfgsave">저장</button></div></div>'
   );
 }
 function cfgSet(d) {
@@ -3199,6 +3242,13 @@ function peopleActs(a, b, id, v) {
       cfgSet({ off: off });
       return true;
     }
+    case 'ppckgo':
+      /* OKR 체크인 현황 = BOARD → OKR → 체크인 현황 */
+      P.vm = P.vm || {};
+      P.vm.board = 'ck';
+      boardGo('okr');
+      render();
+      return true;
     case 'ppcfgsave': {
       var lines = (x) =>
         (g(x).value || '')
@@ -3207,13 +3257,16 @@ function peopleActs(a, b, id, v) {
           .filter(Boolean)
           .slice(0, 30)
           .map((s) => s.slice(0, 60));
-      cfgSet({
-        unit: g('pc-unit').value,
-        ckDay: +g('pc-ckday').value,
-        ckTime: g('pc-cktime').value || '17:00',
-        onT: lines('pc-on'),
-        offT: lines('pc-off'),
-      }).then(() => toast('저장했어요'));
+      /* 화면에 있는 칸만 (OKR 설정 · 체크리스트 양식이 다른 칸에 있어요) */
+      var d0 = {};
+      if (g('pc-unit'))
+        Object.assign(d0, {
+          unit: g('pc-unit').value,
+          ckDay: +g('pc-ckday').value,
+          ckTime: g('pc-cktime').value || '17:00',
+        });
+      if (g('pc-on')) Object.assign(d0, { onT: lines('pc-on'), offT: lines('pc-off') });
+      cfgSet(d0).then(() => toast('저장했어요'));
       return true;
     }
   }
@@ -3298,7 +3351,7 @@ function attGo(adm) {
   attReset();
   if (adm && isAdmin()) {
     S.tab = 'admin';
-    S.admt = 'hr';
+    S.admt = 'att';
     P.vm.admin = 'att';
     return;
   }
@@ -3308,7 +3361,7 @@ function attGo(adm) {
   S.view = { k: 'people' };
   S.pane = 'conv';
 }
-export { ppPage, peopleHomeHTML, peopleActs, peopleCfgHTML, startPeople, ckDue, attGo };
+export { ppPage, peopleHomeHTML, peopleActs, startPeople, ckDue, attGo, ppAdmin, featHTML, okrCfgHTML };
 /* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
 document.addEventListener('change', function (ev) {
   if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;

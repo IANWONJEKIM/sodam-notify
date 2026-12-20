@@ -182,7 +182,7 @@ function startCal() {
   C.mode = C.mode === 'crew' ? 'crew' : 'month';
   C.wk = C.wk || weekStart(today());
   var soon = function () {
-    if (S.view && (S.view.k === 'cal' || S.view.k === 'todo')) render();
+    if ((S.view && (S.view.k === 'cal' || S.view.k === 'todo')) || S.tab === 'admin') render();
   };
   CU.push(
     dref('cal/crew').onSnapshot(function (d) {
@@ -274,7 +274,7 @@ function watchMonth(ym) {
     CU.push(
       (MUN[m] = dref('shifts/' + m).onSnapshot(function (d) {
         C.sh[m] = (d.exists && d.data().d) || {};
-        if (S.view && S.view.k === 'cal') render();
+        if ((S.view && S.view.k === 'cal') || S.tab === 'admin') render();
       }, noop)),
     );
   });
@@ -305,7 +305,8 @@ function loadProj() {
             C.ptask[c.id] = C.pall[c.id].filter(function (t) {
               return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
             });
-            if (S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'pjs')) render();
+            if ((S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'pjs')) || S.tab === 'admin')
+              render();
           }, noop),
       );
     });
@@ -920,6 +921,44 @@ function adminHTML() {
   else if (tab === 'ev') h += evAdmHTML();
   else h += '<div class="page">' + rosterLinkHTML() + crewHTML() + '</div>';
   return h;
+}
+/* 관리자 탭 → 근무 · 매장 일정 (원제님 2026-12-20 관리자 기능 한곳에): 예전 '캘린더 관리' 화면을 그대로 써요 */
+var WTABS = [
+  ['shift', '근무 배치'],
+  ['brk', '휴게조'],
+  ['crew', '근무 명단'],
+];
+function calAdmPage(k) {
+  startCal();
+  watchMonth(C.ym);
+  if (k === 'ev') return { t: '매장 일정', h: evAdmHTML() };
+  if (!WTABS.some((x) => x[0] === C.atab)) C.atab = 'shift';
+  var tab = C.atab,
+    wait = calWaitN();
+  var h =
+    '<div class="atabs">' +
+    WTABS.map(function (x) {
+      return (
+        '<button class="chip" data-act="atab" data-v="' +
+        x[0] +
+        '" aria-pressed="' +
+        (tab === x[0]) +
+        '">' +
+        x[1] +
+        (x[0] === 'shift' && wait ? ' <b class="cnt">' + wait + '</b>' : '') +
+        '</button>'
+      );
+    }).join('') +
+    '</div>';
+  if (tab === 'shift') h += shiftAdmHTML();
+  else if (tab === 'brk') h += brkAdmHTML();
+  else h += '<div class="page">' + rosterLinkHTML() + crewHTML() + '</div>';
+  return { t: '근무', h: h };
+}
+/* 휴무 승인 기다리는 수 ('처리할 것') */
+function calWaitN() {
+  startCal();
+  return (C.off || []).filter((o) => o.st === 'wait').length;
 }
 /* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고) — 근무 배치에서 사람을 고르면 보여요 (원제님 2026-12-04) */
 function crewDaysIn(id, ym) {
@@ -2051,6 +2090,16 @@ function calActs(a, b, id, v) {
     render();
     return true;
   }
+  if (a === 'calmode' && v === 'admin') {
+    /* 캘린더 관리 = 관리자 탭 → 근무 (원제님 2026-12-20) */
+    S.tab = 'admin';
+    S.admt = 'work';
+    S.view = null;
+    S.calDay = false;
+    S.tpane = 'conv';
+    render();
+    return true;
+  }
   if (a === 'calmode') {
     C.mode = v;
     if (v === 'off') C.offPick = {};
@@ -2882,4 +2931,4 @@ document.addEventListener('change', function (ev) {
   C.atg = ev.target.value;
   render();
 });
-export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calActs, calVisSheet, gcalHTML };
+export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calActs, calVisSheet, gcalHTML, calAdmPage, calWaitN };

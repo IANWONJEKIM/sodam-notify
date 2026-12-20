@@ -40,6 +40,7 @@ import { renderCmts } from './ui/board.js';
 import { render } from './ui/render.js';
 import { pjSplit } from './resize.js';
 import { adminAct, openCset, csBack, csetSave } from './admin.js';
+import { ADMIN_KEYS } from './admintab.js';
 import { mpUpdate, mpPick, MP } from './mention.js';
 import { renderOverlay } from './ui/overlay.js';
 import {
@@ -435,7 +436,7 @@ document.addEventListener('click', function (ev) {
     S.tpane = 'conv';
     S.view = null;
     /* 어느 칸으로 열지 (예전 'ch' 이동도 채널 칸으로) */
-    if (['staff', 'ch', 'auto', 'data'].indexOf(v) >= 0) S.admt = v;
+    if (ADMIN_KEYS.indexOf(v) >= 0) S.admt = v;
     render();
     return;
   }

@@ -1709,4 +1709,10 @@ document.addEventListener('change', function (ev) {
     saveCfg({ rule: rule });
   }
 });
-export { vmdHTML, vmdSide, vmdActs };
+function vmdGo(v) {
+  S.tab = 'vmd';
+  V.v = v;
+  V.f = null;
+  S.tpane = 'conv';
+}
+export { vmdHTML, vmdSide, vmdActs, vmdGo };

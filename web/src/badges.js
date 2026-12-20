@@ -54,4 +54,7 @@ function startBadges() {
 function toolBadges() {
   return { stock: B.req + B.rcv + B.work, vmd: B.dp };
 }
-export { startBadges, toolBadges };
+function badgeN() {
+  return Object.assign({}, B);
+}
+export { startBadges, toolBadges, badgeN };

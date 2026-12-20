@@ -76,7 +76,7 @@ function adminHTML() {
   var h =
     '<div class="page">' +
     tabs +
-    '<div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 근무표·휴무 신청을 쓰려면 캘린더 → 관리 → 근무 명단에서 이 Gmail을 연결해 주세요. 팀이 MD 면 발주 담당이에요.</p>' +
+    '<div class="card"><h3>직원 등록</h3><p class="small muted" style="margin:0">등록한 Gmail로 구글 로그인하면 들어올 수 있어요. 근무표·휴무 신청을 쓰려면 관리자 탭 → 근무 → 근무 명단에서 이 Gmail을 연결해 주세요. 팀이 MD 면 발주 담당이에요.</p>' +
     '<div class="row sfrow"><input class="inp" id="sf-name" placeholder="이름" maxlength="20" value="' +
     esc(f.name || '') +
     '"><input class="inp" id="sf-email" type="email" placeholder="Gmail 주소" value="' +
