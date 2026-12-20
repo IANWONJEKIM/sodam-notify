@@ -1,9 +1,10 @@
 /* 설정의 '알림' 칸 · 💤 표시 · 알림 잠깐 끄기 · DM '그래도 알리기'
    규칙은 functions/decide.js (서버와 같은 것)를 그대로 써요 */
+import { onActs } from '../acts.js';
 import { esc, toast } from '../util.js';
 import { nameOf, dmOthers, S } from '../state.js';
 import { setPref } from '../people.js';
-import { render } from './render.js';
+import { render } from '../redraw.js';
 import { ntOf, ntState, spanMin, spanOk, MIN_HOURS } from '../../../functions/decide.js';
 import { pushState, enablePush, disablePush } from '../push.js';
 
@@ -258,4 +259,5 @@ function urgBarHTML(d) {
   );
 }
 
-export { ntCardHTML, ntActs, zzBadge, urgBarHTML };
+onActs('notify', 30, ntActs);
+export { ntCardHTML, zzBadge, urgBarHTML };

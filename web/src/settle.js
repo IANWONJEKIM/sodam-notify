@@ -8,7 +8,7 @@ import { S } from './state.js';
 import { db, fns } from './firebase.js';
 import { dataPath } from './store.js';
 import { nameOf } from './state.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { esc } from './util.js';
 import { pinBoxHTML, pinWire, pinRead } from './pinbox.js';
 

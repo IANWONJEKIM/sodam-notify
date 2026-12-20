@@ -14,7 +14,7 @@ import { S } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { poAll, who, chPill, isOrderer, poDel } from './order.js';
 import { invItems, pickHTML } from './stock.js';

@@ -2,7 +2,7 @@
    '이럴 땐 → 이렇게' 다섯 줄 정도로 짧게 · 자세한 사용법은 나중에 노션 링크(GUIDE)로 */
 import { esc } from './util.js';
 import { S } from './state.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 /* 자세한 사용법(노션) 주소가 생기면 여기에 넣어요: { home: 'https://…', stock: '…' } 또는 { all: '…' } */
 var GUIDE = {};

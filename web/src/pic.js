@@ -5,7 +5,7 @@
 import { S } from './state.js';
 import { db, FV, stor } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var SIZE = 512;
 var busy = false;

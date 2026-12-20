@@ -6,7 +6,7 @@
 import { fns } from './firebase.js';
 import { esc, toast, today, md, nn, addD } from './util.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { invItems, namesAl, startStock } from './stock.js';
 
 var P = { sales: null, loading: false, busy: '', more: false };

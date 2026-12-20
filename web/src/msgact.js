@@ -7,7 +7,7 @@ import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convKey, convRef, chan, dm, dmName, joined, S, LS } from './state.js';
 import { openConv, openThread } from './conv.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 /* 지금 보고 있는 메시지(또는 스레드 답글) 찾기 */
 function findMsg(id, rid) {

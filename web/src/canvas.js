@@ -1,13 +1,14 @@
 /* 캔버스: 채널·DM마다 같이 쓰는 문서
    한 줄(블록) = 문서 하나 → 동시에 고쳐도 다른 줄을 덮어쓰지 않아요
    convRef/canvas/{bid} {t, text, ord, done, doneBy, doneAt, by, at} */
+import { onActs } from './acts.js';
 import { FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convRef, narrow, S, LS } from './state.js';
 import { closeThread } from './conv.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { renderCanvas } from './ui/canvas.js';
-import { grow } from './ui/common.js';
+import { grow } from './ui/compose.js';
 
 var CV_T = ['h1', 'h2', 'p', 'li', 'ck', 'hr'];
 
@@ -238,7 +239,8 @@ document.addEventListener('focusout', function (ev) {
   }, 0);
 });
 
-export { stopCanvas, canvasActs };
+onActs('canvas', 10, canvasActs);
+export { stopCanvas };
 document.addEventListener('input', function (ev) {
   if (ev.target && ev.target.id === 'cve') grow(ev.target);
 });

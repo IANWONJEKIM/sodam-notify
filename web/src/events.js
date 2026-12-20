@@ -1,20 +1,12 @@
 /* 입력 · 클릭 */
-import { calActs } from './cal.js';
+import { runActs } from './acts.js';
 import { pickPic, removePic } from './pic.js';
 import { popOut, phoneUI, POP } from './pop.js';
 import { go, addAccount, afterLogout } from './accounts.js';
 import { disablePush } from './push.js';
 import { pinEnsure } from './pin.js';
-import { stockActs, stockOpened } from './stock.js';
-import { vmdActs } from './vmd.js';
-import { peopleActs as ppActs } from './peopletab.js';
-import { boardActs } from './board.js';
-import { wfActs } from './wf.js';
-import { pollActs } from './poll.js';
-import { hookActs } from './hooks.js';
-import { connActs } from './conn.js';
-import { schedActs, lpSendFired } from './sched.js';
-import { ntActs } from './ui/notify.js';
+import { stockOpened } from './stock.js';
+import { lpSendFired } from './sched.js';
 import { auth, db, FV } from './firebase.js';
 import { toast, errMsg, today } from './util.js';
 import { off, isAdmin, chan, narrow, roProj, S } from './state.js';
@@ -35,15 +27,14 @@ import {
 } from './conv.js';
 import { tk, tkRef, openTask, tkUp, tkAdd, tkSt, keepSubs, subAdd, subToggle, subUp, subDel } from './tasks.js';
 import { send, react, delMsg, saveEdit } from './messages.js';
-import { grow, applyFmt, insertAt } from './ui/common.js';
+import { grow, applyFmt, insertAt } from './ui/compose.js';
 import { renderMsgs, renderThread, jumpBtn } from './ui/messages.js';
 import { renderCmts } from './ui/board.js';
-import { render } from './ui/render.js';
+import { render, renderOverlay } from './redraw.js';
 import { pjSplit } from './resize.js';
 import { adminAct, openCset, csBack, csetSave } from './admin.js';
 import { ADMIN_KEYS } from './admintab.js';
 import { mpUpdate, mpPick, MP } from './mention.js';
-import { renderOverlay } from './ui/overlay.js';
 import {
   findMsg,
   togglePin,
@@ -74,9 +65,7 @@ import {
 } from './side.js';
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
-import { canvasActs } from './canvas.js';
 import { busy, queueSend, hasPend, addFiles, removePend, openPicker } from './files.js';
-import { filesActs } from './ui/files.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
    (휴대폰: 보내기를 눌러도 키보드가 내려가지 않아 바로 이어서 보낼 수 있어요) */
@@ -668,19 +657,8 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'mpick') return mpPick(v);
   if (a === 'thread') return openThread(id);
-  if (canvasActs(a, b, id, v, ev)) return;
-  if (filesActs(a, b, id, v, ev)) return;
-  if (ntActs(a, b, id, v)) return;
-  if (schedActs(a, b, id, v)) return;
-  if (connActs(a, b, id, v)) return;
-  if (calActs(a, b, id, v)) return;
-  if (stockActs(a, b, id, v)) return;
-  if (vmdActs(a, b, id, v)) return;
-  if (ppActs(a, b, id, v)) return;
-  if (boardActs(a, b, id, v)) return;
-  if (wfActs(a, b, id, v)) return;
-  if (pollActs(a, b, id, v)) return;
-  if (hookActs(a, b, id, v)) return;
+  /* 기능 파일이 등록한 버튼 동작 (acts.js · 순서대로) */
+  if (runActs(a, b, id, v, ev)) return;
   if (a === 'tback') {
     S.tpane = 'list';
     render();

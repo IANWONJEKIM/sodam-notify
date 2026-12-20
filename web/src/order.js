@@ -10,7 +10,7 @@ import { S, isAdmin, nameOf } from './state.js';
 import { esc, toast, errMsg, pad, dk, today, md, nn, n0, won } from './util.js';
 import { dcol } from './store.js';
 import { db, FV } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { invItems, findItem, pickHTML } from './stock.js';
 

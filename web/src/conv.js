@@ -7,7 +7,7 @@ import { pjSplit } from './resize.js';
 import { unread } from './unread.js';
 import { listenTasks, stopSubs } from './tasks.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { listenPins, stopPins } from './msgact.js';
 import { seenThread } from './threads.js';
 import { stopCanvas } from './canvas.js';

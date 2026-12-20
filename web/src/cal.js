@@ -8,8 +8,8 @@
      반차는 근무에서 안 빠지고(휴게조도 그대로) 날짜 상세에만 표시 · 근무 일수 0.5일
    - users/{uid}/cal/{id} {title, s, t1, memo, rem 분}  내 일정 · users/{uid}/todo/{id} {title, due, dueT, done, doneAt, memo, rem, link}
    - 알림: 내 일정·할 일은 리마인더(users/{uid}/rem/ev_·td_)로 · 휴무 신청·결과는 서버가 */
+import { onActs } from './acts.js';
 import { db, firebase, FV, fns } from './firebase.js';
-import { renderOverlay } from './ui/overlay.js';
 import { esc, toast, errMsg, dk, pk, today, md, WD, addD } from './util.js';
 import { stOf, numMap } from './tasks.js';
 import { pjSpan, onDayOf as pjDays, barsHTML } from './ui/pjviews.js';
@@ -18,7 +18,7 @@ import { mark, popStyle } from './motion.js';
 import { ucount, cntHTML } from './unread.js';
 import { pav } from './ui/common.js';
 import { dref, dcol } from './store.js';
-import { render } from './ui/render.js';
+import { render, renderOverlay } from './redraw.js';
 import { setPref } from './people.js';
 import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
@@ -2931,4 +2931,5 @@ document.addEventListener('change', function (ev) {
   C.atg = ev.target.value;
   render();
 });
-export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calActs, calVisSheet, gcalHTML, calAdmPage, calWaitN };
+onActs('cal', 60, calActs);
+export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calVisSheet, gcalHTML, calAdmPage, calWaitN };

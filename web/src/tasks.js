@@ -9,7 +9,7 @@ import { toast, errMsg, ms } from './util.js';
 import { convRef, soon, narrow, S, LS } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 function stOf(t) {
   var s = (t && t.st) || 'req';

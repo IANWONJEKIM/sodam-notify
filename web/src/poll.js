@@ -2,12 +2,13 @@
    만들기 = 입력창 🗳 버튼 · /투표 → 가운데 창(S.pmk) → 서버 poll {op:'make'}
    카드 = 메시지 poll 칸 · 고르기(S.pvsel, 이 기기에서만) → [투표하기] → 결과 막대 · [다시 투표하기]
    내가 고른 것 = users/{uid}/pollv/{mid} (나만 읽음, S.pv) · 누가 골랐는지 창(S.pvw, 익명이 아니면) */
+import { onActs } from './acts.js';
+import { renderOverlay } from './redraw.js';
 import { S, UN, nameOf, chan, dm, goneUid, gone, userOfEmail } from './state.js';
 import { db, fns } from './firebase.js';
 import { esc, toast, errMsg, md, hm } from './util.js';
 import { av } from './ui/common.js';
 import { renderMsgs, renderThread } from './ui/messages.js';
-import { renderOverlay } from './ui/overlay.js';
 import { isOpen, MAX_OPT, MAX_Q, MAX_T } from '../../functions/pollrules.js';
 
 /* 상태 (모듈이 서로 물려 있어 처음 쓸 때 만들어요) · pv 내가 고른 것 {mid: [번호]} · pvsel 고르는 중 · pvre 다시 투표하는 중 · pvsee 투표 전에 결과 보기 */
@@ -548,4 +549,5 @@ document.addEventListener('keydown', function (ev) {
   if (b) b.click();
 });
 
-export { startPoll, pollCardHTML, pollSheetHTML, pollActs };
+onActs('poll', 120, pollActs);
+export { startPoll, pollCardHTML, pollSheetHTML };

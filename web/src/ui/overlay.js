@@ -1,4 +1,5 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
+import { setOverlay } from '../redraw.js';
 import { calVisSheet, gcalHTML } from '../cal.js';
 import { tpHTML } from '../sched.js';
 import { ic } from './icons.js';
@@ -294,4 +295,4 @@ function delHTML() {
   );
 }
 
-export { renderOverlay };
+setOverlay(renderOverlay);

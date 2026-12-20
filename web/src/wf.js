@@ -1,12 +1,12 @@
 /* ⚡ 워크플로 (3단계) — 관리 화면에서 만들고(관리자), 채널 머리 ⚡ 에서 바로가기로 시작(직원)
    데이터·실행 규칙은 functions/wf.js 맨 위 설명 그대로. 앱은 wf/{id} 를 쓰고(관리자) 바로가기는 서버 wfRun 을 불러요. */
+import { onActs } from './acts.js';
 import { S, UN, narrow, chan, userOfEmail, nameOf } from './state.js';
 import { fns } from './firebase.js';
 import { dcol } from './store.js';
 import { esc, toast, errMsg, EMO } from './util.js';
 import { ic } from './ui/icons.js';
-import { render } from './ui/render.js';
-import { renderOverlay } from './ui/overlay.js';
+import { render, renderOverlay } from './redraw.js';
 import { startHooks, ensureWfHook, hookOfWf, howHTML } from './hooks.js';
 
 var ON = false;
@@ -756,4 +756,5 @@ function wfActs(a, b, id, v) {
   return true;
 }
 
-export { wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML, wfActs };
+onActs('wf', 110, wfActs);
+export { wfAdminHTML, wfEditHTML, wfBtnHTML, wfSheetHTML };

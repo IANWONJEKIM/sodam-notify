@@ -4,7 +4,7 @@
    전체 목록을 받지 않고 상태로 거른 문서만 구독해요 (읽기 비용) */
 import { S, UN, isAdmin } from './state.js';
 import { dcol } from './store.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var B = { req: 0, rcv: 0, work: 0, dp: 0 };
 var T = null;

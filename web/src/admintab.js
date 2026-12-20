@@ -2,7 +2,7 @@
    들어갈 때 관리자 PIN(4자리)을 물어요. 이 탭(브라우저 탭)에서 한 번 통과하면 닫을 때까지 다시 묻지 않아요.
    ※ 가벼운 잠금이에요: 진짜 권한은 서버 규칙(staff.admin)이 지켜요. PIN 은 앱 코드에 해시로만 둬요. */
 import { S, isAdmin } from './state.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { adminHTML } from './admin.js';
 import { ic } from './ui/icons.js';
 import { mainHTML } from './ui/layout.js';

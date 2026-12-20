@@ -10,7 +10,7 @@ import { S, UN, sname, isAdmin } from './state.js';
 import { esc, toast, errMsg, pad, today, addD, md, msOf, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
 import { firebase, fns } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { onDayOf } from '../../functions/calrules.js';
 import { planOf, judge, missOf, DEF, kstMin, hmToMs } from '../../functions/attrules.js';

@@ -4,7 +4,7 @@
 import { S, UN, isAdmin } from './state.js';
 import { dref } from './store.js';
 import { esc, toast, errMsg } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { BIZ } from '../../functions/bizrules.js';
 
 var ON = false;

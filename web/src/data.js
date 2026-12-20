@@ -12,7 +12,7 @@ import { readHash, jump } from './msgact.js';
 import { POP } from './pop.js';
 import { listenThreads, threadsFromActs } from './threads.js';
 import { startPresence, stopPresence } from './people.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 function start() {
   /* 계정을 바꿔 들어와도 앞 사람 목록이 남지 않게 */

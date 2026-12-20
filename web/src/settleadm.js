@@ -4,7 +4,7 @@ import { S, UN, isAdmin } from './state.js';
 import { db, fns } from './firebase.js';
 import { dataPath } from './store.js';
 import { esc, toast } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var ON = false,
   META = { pin: null, mail: null },

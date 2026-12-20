@@ -3,7 +3,7 @@
 import { fns } from './firebase.js';
 import { esc, toast, hm, dayLabel } from './util.js';
 import { S } from './state.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var loading = false;
 function rerender() {

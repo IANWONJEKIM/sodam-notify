@@ -23,7 +23,8 @@ import {
   S,
 } from '../state.js';
 import { ucount, cntHTML } from '../unread.js';
-import { av, pav, gav, compHTML } from '../ui/common.js';
+import { av, pav, gav } from '../ui/common.js';
+import { compHTML } from '../ui/compose.js';
 import { boardHTML } from '../ui/board.js';
 import { pjSplit } from '../resize.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';

@@ -8,11 +8,12 @@
      · 하루 목표 매출 = 월 목표 × (그 요일 평소 매출 ÷ 그 달 영업일 평소 매출 합) × 날씨 보정(12월부터)
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
+import { onActs } from './acts.js';
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
@@ -2392,7 +2393,8 @@ document.addEventListener('change', function (ev) {
 });
 /* 링크(#board)로 들어올 때 */
 
-export { boardHTML, boardSide, boardActs, boardGo };
+onActs('board', 100, boardActs);
+export { boardHTML, boardSide, boardGo };
 /* boardxls.js(엑셀)·boardkpi.js(KPI)가 같은 계산을 쓰게 */
 export {
   B,

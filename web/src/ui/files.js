@@ -1,9 +1,10 @@
 /* 사진·파일 보여 주기 · 크게 보기 · 대화의 사진·파일 모아보기 */
+import { onActs } from '../acts.js';
 import { ic } from './icons.js';
 import { esc, safeUrl, num, toast, errMsg, dayLabel, hm, ms } from '../util.js';
 import { nameOf, convRef, convKey, narrow, S } from '../state.js';
 import { closeThread } from '../conv.js';
-import { render } from './render.js';
+import { render } from '../redraw.js';
 import { sizeLabel, fileTag, localUrl } from '../files.js';
 import { msgRef } from '../messages.js';
 
@@ -520,4 +521,5 @@ function filesActs(a, b, id, v) {
   return false;
 }
 
-export { lpHTML, filesHTML, filesPanelHTML, filesActs };
+onActs('files', 20, filesActs);
+export { lpHTML, filesHTML, filesPanelHTML };

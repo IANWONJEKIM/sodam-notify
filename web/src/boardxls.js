@@ -22,7 +22,7 @@ import {
   brandData,
 } from './board.js';
 import { esc, toast, pad, pk, nn, md, WD, dk } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { invItems } from './stock.js';
 var XLS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',

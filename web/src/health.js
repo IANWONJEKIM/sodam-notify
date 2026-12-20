@@ -4,7 +4,7 @@
 import { S, UN, isAdmin } from './state.js';
 import { dref } from './store.js';
 import { esc } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { JOB_NAMES, healthState } from '../../functions/healthrules.js';
 
 var ON = false;

@@ -1,7 +1,8 @@
 /* @멘션 고르기 */
 import { esc } from './util.js';
 import { nameOf, chan, roleOf, goneUid, S } from './state.js';
-import { av, grow } from './ui/common.js';
+import { av } from './ui/common.js';
+import { grow } from './ui/compose.js';
 import { slashList, find } from './slash.js';
 
 var MP = { id: null, q: '', sel: 0, list: [] };

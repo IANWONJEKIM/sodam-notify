@@ -2,6 +2,7 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './style.css';
 import './firebase.js';
+import './ui/render.js'; // 화면 그리기 (render 신호를 맡아요 · redraw.js)
 import './auth.js'; // 로그인 상태를 보고 화면을 시작해요
 import './conv.js'; // 화면으로 돌아오면 읽음 처리
 import './events.js'; // 입력 · 클릭 · 스크롤 · 화면 크기

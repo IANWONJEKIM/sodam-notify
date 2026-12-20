@@ -1,10 +1,11 @@
 /* 관리 → 데이터 연동 (시트 공유 방식) · 관리자만
    시트를 서버 이메일에 '보기 권한'으로 공유 → 링크 붙여 넣기 → 연결 확인 → 5분마다 자동으로 가져와요 */
+import { onActs } from './acts.js';
 import { fns } from './firebase.js';
 import { esc, toast, hm, dayLabel } from './util.js';
 import { S } from './state.js';
 import { dcol } from './store.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { tossHTML, tossActs } from './toss.js';
 import { plugHTML, plugActs } from './stockplug.js';
 import { dayoutHTML, dayoutActs } from './dayout.js';
@@ -378,4 +379,5 @@ function connActs(a, b, id, v) {
   }
   return false;
 }
-export { connHTML, connActs };
+onActs('conn', 50, connActs);
+export { connHTML };

@@ -1,7 +1,7 @@
 /* 상태 · 공통 도우미 */
 import { db } from './firebase.js';
 import { OWNER } from './util.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var S = {
   u: null,

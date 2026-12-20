@@ -1,14 +1,15 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
+import { setRenderer, renderOverlay } from '../redraw.js';
+import './overlay.js'; // 떠 있는 창 그리기 (renderOverlay 신호를 맡아요)
 import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
 import { vis, joined, narrow, typingIn, redoLater, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
-import { grow } from '../ui/common.js';
+import { grow } from '../ui/compose.js';
 import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
 import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML, spHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts, tkAfter } from '../ui/board.js';
 import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
-import { renderOverlay } from '../ui/overlay.js';
 import { profHTML } from './profile.js';
 import { applyPrefs } from '../people.js';
 import { keepSf, keepCf } from '../admin.js';
@@ -373,4 +374,4 @@ function restoreComposer(o) {
   });
 }
 
-export { render };
+setRenderer(render);

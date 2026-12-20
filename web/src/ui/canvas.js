@@ -2,7 +2,8 @@
 import { ic } from './icons.js';
 import { esc, ms, hm, dayLabel } from '../util.js';
 import { nameOf, narrow, chan, dm, dmName, typingIn, redoLater, S } from '../state.js';
-import { fmt, grow } from './common.js';
+import { fmt } from './common.js';
+import { grow } from './compose.js';
 
 var TL = { h1: '큰 제목', h2: '작은 제목', p: '글', li: '목록', ck: '체크', hr: '구분선' },
   TI = { h1: 'H1', h2: 'H2', p: '¶', li: '•', ck: '☑', hr: '—' },

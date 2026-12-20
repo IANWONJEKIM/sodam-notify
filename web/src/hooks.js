@@ -1,11 +1,12 @@
 /* 🔗 들어오는 웹훅 (3단계) — 관리 화면에서 주소를 만들면, 다른 서비스(Apps Script 등)가 그 주소로 채널에 글을 올려요
    hooks/{열쇠} {name, kind 'ch'(채널에 글)|'wf'(워크플로 시작), cid, wf, on, by, at, cnt, lastAt} · 관리자만 (열쇠가 곧 비밀)
    서버: functions/index.js 의 hook · 규칙 functions/hookrules.js */
+import { onActs } from './acts.js';
 import { S, UN, isAdmin, chan } from './state.js';
 import { dcol } from './store.js';
 import { esc, toast, errMsg } from './util.js';
 import { ic } from './ui/icons.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 var ON = false;
 var EMU = import.meta.env.VITE_EMU === '1';
@@ -272,4 +273,5 @@ document.addEventListener('change', function (ev) {
   if (t.id === 'hf-cid') (S.hf || (S.hf = {})).cid = t.value;
 });
 
-export { hooksAdminHTML, hookActs, startHooks, ensureWfHook, hookOfWf, howHTML };
+onActs('hooks', 130, hookActs);
+export { hooksAdminHTML, startHooks, ensureWfHook, hookOfWf, howHTML };

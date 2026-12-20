@@ -11,6 +11,7 @@
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
+import { onActs } from './acts.js';
 import { S, UN, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
 import { esc, toast, errMsg, pad, dk, pk, today, addD, md, mdS, WD, msOf, ddiff } from './util.js';
 import { pav } from './ui/common.js';
@@ -18,7 +19,7 @@ import { stOf } from './tasks.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { db, firebase, stor } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { DEF, lvOn, lvBal, lvType } from '../../functions/leaverules.js';
 import { boardGo } from './board.js';
@@ -3355,7 +3356,8 @@ function attGo(adm) {
   S.view = { k: 'people' };
   S.pane = 'conv';
 }
-export { ppPage, peopleHomeHTML, peopleActs, startPeople, ckDue, attGo, ppAdmin, featHTML, okrCfgHTML };
+onActs('people', 90, peopleActs);
+export { ppPage, peopleHomeHTML, startPeople, ckDue, attGo, ppAdmin, featHTML, okrCfgHTML };
 /* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
 document.addEventListener('change', function (ev) {
   if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;

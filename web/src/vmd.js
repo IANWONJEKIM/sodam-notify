@@ -7,11 +7,12 @@
    - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
+import { onActs } from './acts.js';
 import { S, UN, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, pk, addD, today, md, nn, ddiff } from './util.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
 import { invItems, invVer, fixProds, startStock, isStop } from './stock.js';
@@ -1711,4 +1712,5 @@ function vmdGo(v) {
   V.f = null;
   S.tpane = 'conv';
 }
-export { vmdHTML, vmdSide, vmdActs, vmdGo };
+onActs('vmd', 80, vmdActs);
+export { vmdHTML, vmdSide, vmdGo };

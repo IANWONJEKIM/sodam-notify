@@ -20,7 +20,8 @@ import {
   S,
 } from '../state.js';
 import { phoneUI } from '../pop.js';
-import { av, fmt, compHTML } from '../ui/common.js';
+import { av, fmt } from '../ui/common.js';
+import { compHTML } from '../ui/compose.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
 import { newIn } from '../motion.js';

@@ -7,7 +7,7 @@ import { S } from './state.js';
 import { esc, toast, errMsg, today, md, dk } from './util.js';
 import { dcol } from './store.js';
 import { db } from './firebase.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { who, isOrderer } from './order.js';
 import { invItems, pickHTML } from './stock.js';

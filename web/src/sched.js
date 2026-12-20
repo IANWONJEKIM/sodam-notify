@@ -3,15 +3,15 @@
    - users/{uid}/sched/{id} {k, cid, th, text, men, files, at, st:'wait', made}
    - users/{uid}/rem/{id}   {k, cid, mid, rid, text, from, at, st:'wait', made}
    PC: 보내기 옆 ▾ · 휴대폰: 보내기 길게 누르기 · 메시지 메뉴 '나중에 알려줘' */
+import { onActs } from './acts.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg, esc } from './util.js';
 import { S, UN } from './state.js';
 import { mentions, send } from './messages.js';
 import { busy, takeFiles, hasPend } from './files.js';
 import { findMsg } from './msgact.js';
-import { render } from './ui/render.js';
-import { renderOverlay } from './ui/overlay.js';
-import { grow } from './ui/common.js';
+import { render, renderOverlay } from './redraw.js';
+import { grow } from './ui/compose.js';
 
 function col(n) {
   return db.collection('users').doc(S.u.uid).collection(n);
@@ -389,4 +389,5 @@ function schedBarHTML(w) {
   return n ? '<button class="schbar" data-act="schlist">⏰ 이 대화에 예약 메시지 ' + n + '개 · 보기</button>' : '';
 }
 
-export { listenSched, schedActs, tpHTML, schedListHTML, schedBarHTML, lpSendFired };
+onActs('sched', 40, schedActs);
+export { listenSched, tpHTML, schedListHTML, schedBarHTML, lpSendFired };

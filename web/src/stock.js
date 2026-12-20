@@ -4,13 +4,14 @@
    - 판매: sales/{날짜}.prods{상품명: [금액, 수량, 카테고리]} 최근 30일
    - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
    데이터 위치는 store.js dataPath() 한 곳에서 */
+import { onActs } from './acts.js';
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
 import { esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
 import { S, UN, narrow, isAdmin } from './state.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesVer } from './salesdb.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
 import { moveHTML, moveActs, startMove, moveGo } from './move.js';
@@ -908,9 +909,9 @@ function fixProds(p) {
   });
   return o;
 }
+onActs('stock', 70, stockActs);
 export {
   stockHTML,
-  stockActs,
   stockOpened,
   startStock,
   invItems,

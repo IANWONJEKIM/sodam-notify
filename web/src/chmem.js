@@ -3,7 +3,7 @@ import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { chan, joined, narrow, S } from './state.js';
 import { stopConv, openConv } from './conv.js';
-import { render } from './ui/render.js';
+import { render } from './redraw.js';
 
 function cjoin(id) {
   var c = chan(id);
