@@ -1762,7 +1762,9 @@ function pjHomeHTML() {
       (isAdmin()
         ? '참여한 프로젝트가 없어요. 오른쪽 위 + 프로젝트 로 만들어요.'
         : '참여한 프로젝트가 없어요. 관리자가 초대하면 여기 보여요.') +
-      '</p></div>'
+      '</p>' +
+      pjOtherHTML() +
+      '</div>'
     );
   h += '<p class="lbl">진행 중 ' + on.length + '</p>';
   h += on.length
@@ -1778,7 +1780,41 @@ function pjHomeHTML() {
       dn.length +
       '</button>' +
       (S.showDone ? '<div class="pjgrid">' + dn.map(pjCard).join('') + '</div>' : '');
-  return h + '</div>';
+  return h + pjOtherHTML() + '</div>';
+}
+/* 관리자: 내가 멤버가 아닌 프로젝트 (예전 관리자 탭 '채널 · 프로젝트'에서 옮김 · 원제님 2026-12-20)
+   비공개라 내용은 못 보고 이름·멤버 수만 → 설정(멤버·완료·지우기) */
+function pjOtherHTML() {
+  if (!isAdmin()) return '';
+  var L = S.channels
+    .filter((c) => c.kind === 'proj' && !joined(c))
+    .sort((a, b) => !!a.done - !!b.done || (a.name || '').localeCompare(b.name || '', 'ko'));
+  if (!L.length) return '';
+  return (
+    '<button class="tg pjdone" data-act="pjother" aria-expanded="' +
+    !!C.pjOther +
+    '">' +
+    (C.pjOther ? '▾' : '▸') +
+    ' 참여하지 않은 프로젝트 ' +
+    L.length +
+    '</button>' +
+    (C.pjOther
+      ? '<div class="pjoth">' +
+        L.map(function (c) {
+          return (
+            '<div class="srow"><div class="who"><b>' +
+            esc(c.name) +
+            (c.done ? ' <span class="pill">완료</span>' : '') +
+            '</b><span class="small muted">멤버 ' +
+            (c.mem || []).length +
+            '명</span></div><button class="btn sm ghost" data-act="cset" data-id="' +
+            esc(c.id) +
+            '">설정</button></div>'
+          );
+        }).join('') +
+        '<p class="small muted" style="margin:0">비공개라 내용은 멤버만 봐요. 설정에서 나를 멤버로 넣으면 들어갈 수 있어요.</p></div>'
+      : '')
+  );
 }
 function todoHTML() {
   startCal();
@@ -2068,6 +2104,11 @@ function calActs(a, b, id, v) {
   if (a === 'apick') {
     C.aPick = C.aPick === v ? '' : v;
     C.aType = '';
+    render();
+    return true;
+  }
+  if (a === 'pjother') {
+    C.pjOther = !C.pjOther;
     render();
     return true;
   }

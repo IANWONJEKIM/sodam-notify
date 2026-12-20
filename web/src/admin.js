@@ -174,8 +174,10 @@ function adminHTML() {
 }
 function chAdminHTML() {
   return (
-    '<div class="card" id="chadm"><h3>채널 · 프로젝트</h3><div class="row"><button class="btn" data-act="cset" data-v="pub"># 채널</button><button class="btn" data-act="cset" data-v="priv">🔒 비공개 채널</button><button class="btn" data-act="cset" data-v="proj">▦ 프로젝트</button></div>' +
+    '<div class="card" id="chadm"><h3>채널</h3><div class="row"><button class="btn" data-act="cset" data-v="pub"># 채널</button><button class="btn" data-act="cset" data-v="priv">🔒 비공개 채널</button></div>' +
+    /* 프로젝트는 📁 프로젝트 페이지에서만 (원제님 2026-12-20) */
     S.channels
+      .filter((c) => c.kind !== 'proj')
       .map(function (c) {
         return (
           '<div class="srow"><div class="who"><b>' +
@@ -199,7 +201,7 @@ function chAdminHTML() {
         );
       })
       .join('') +
-    '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요.</p></div>'
+    '<p class="small muted" style="margin:0">지우면 목록에서 사라져요. 안의 메시지는 남아 있어서 필요하면 되살릴 수 있어요. 프로젝트는 홈 → 📁 프로젝트에서 만들고 관리해요.</p></div>'
   );
 }
 /* 퇴사·복직 때 같이 정리 (원제님 2026-12-11 검수 C1·C13)
@@ -423,6 +425,7 @@ function adminAct(a, b) {
       return;
     }
     S.cdel = null;
+    var wasProj = (chan(id) || {}).kind === 'proj';
     db.collection('channels')
       .doc(id)
       .delete()
@@ -430,7 +433,7 @@ function adminAct(a, b) {
         function () {
           if (S.view && (S.view.id === id || S.view.k === 'cset')) {
             stopConv();
-            S.view = { k: 'admin' };
+            S.view = wasProj && S.tab !== 'admin' ? { k: 'pjs', t: 'list' } : { k: 'admin' };
           }
           toast('지웠어요');
           render();
@@ -706,6 +709,11 @@ function csBack() {
   S.cdel = null;
   var c = f && f.id && chan(f.id);
   if (c && vis(c)) return openConv({ k: 'c', id: c.id });
+  /* 참여하지 않은 프로젝트(프로젝트 페이지에서 연 설정) → 프로젝트 페이지로 */
+  if (f && f.kind === 'proj') {
+    S.view = { k: 'pjs', t: 'list' };
+    return render();
+  }
   if (isAdmin() && f && f.id) {
     S.view = { k: 'admin' };
     return render();

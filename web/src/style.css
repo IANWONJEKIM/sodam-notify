@@ -9739,3 +9739,11 @@ button.pptrow:hover,
 .tyrow .inp[type='time'] {
   width: 140px;
 }
+/* 관리자: 참여하지 않은 프로젝트 (프로젝트 페이지 맨 아래) */
+.pjoth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  animation: mvNew 0.22s var(--ease-out);
+}
