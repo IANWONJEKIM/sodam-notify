@@ -114,6 +114,9 @@ function compHTML(id, ph) {
     '" aria-label="사진·파일 올리기" title="사진·파일">' +
     ic('clip') +
     '</button>' +
+    (id === 'ta'
+      ? '<button class="cbt" data-act="pollnew" aria-label="투표 만들기" title="투표">' + ic('poll') + '</button>'
+      : '') +
     '<textarea id="' +
     id +
     '" rows="1" placeholder="' +

@@ -45,6 +45,7 @@ import {
 import { runWf, runSchedWfs, wfsOf, newReacts, once } from './wf.js';
 import { hookKey, readBody, rateNext } from './hookrules.js';
 import { workDays, buildIcs, feedKey, addDay, rosterDays, onDayOf } from './calrules.js';
+import { pollCall, pollDue } from './poll.js';
 import { geoCheck, kstDay, kstMin, planOf, missOf, DEF as ATT_DEF } from './attrules.js';
 import { rosterHtml } from './rosterpage.js';
 import { randomBytes } from 'crypto';
@@ -493,6 +494,7 @@ async function runDue(now, tk) {
     ['old', () => oldListDue()],
     ['people', () => peopleDue(now)],
     ['att', () => attMissDue(now)],
+    ['poll', () => pollDue(now, POLL_X)],
     ['dayout', () => dayoutDue(now)],
   ]);
   if (n) logger.info('예약·리마인더·워크플로 처리', { n });
@@ -1577,6 +1579,16 @@ function attDayTxt(k) {
   const d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
   return +p[1] + '/' + +p[2] + ' (' + '일월화수목금토'[d.getUTCDay()] + ')';
 }
+/* 🗳 투표 (poll.js): 대화 멤버 중 지금 직원인 사람(uid) */
+async function convUids(k, conv) {
+  const users = k === 'c' ? await usersByEmail(conv.mem || []) : await usersByUid(conv.m || []);
+  return Object.keys(await activeStaff(users));
+}
+const POLL_X = { canSee, convUids, sendTo, APP };
+export const poll = onCall(async (req) => {
+  if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  return pollCall(req, POLL_X);
+});
 export const attPunch = onCall(async (req) => {
   if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 할 수 있어요');
   const em = String(req.auth.token.email).toLowerCase(),

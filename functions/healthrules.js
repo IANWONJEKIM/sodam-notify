@@ -16,6 +16,7 @@ export const JOB_NAMES = {
   old: '예전 날 판매가 채우기',
   people: 'OKR 체크인 알림',
   att: '출퇴근 누락 알림',
+  poll: '투표 마감',
   dayout: '일별 매출 시트 쓰기',
   sheets: '구글 시트 가져오기',
 };

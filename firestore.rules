@@ -225,6 +225,14 @@ service cloud.firestore {
         && onlyKeys(['out']) && request.resource.data.out == request.time);
       allow delete: if isAdmin();
     }
+    // 🗳 투표 표 (원제님 2026-12-20): 누가 뭘 골랐는지는 서버만 · 관리자도 못 봐요 (익명 투표)
+    // 투표 메시지의 poll 칸도 앱이 못 만들고 못 바꿔요 (msgNewOk·ownMsgOk 에 poll 이 없음) → 서버 poll 호출로만
+    match /polls/{pid} {
+      allow read, write: if false;
+      match /v/{vuid} {
+        allow read, write: if false;
+      }
+    }
     // 출퇴근 고치기 요청 (원제님 2026-12-20): 본인이 대기로 보내고 대기 중엔 지움 · 승인·반려는 관리자 (기록 고치기도 관리자)
     match /attfix/{id} {
       allow read: if isAdmin() || (isStaff() && resource.data.email == em());
@@ -495,6 +503,10 @@ service cloud.firestore {
       // 나중에 보기(저장): 본인만
       match /saved/{key} {
         allow read, write: if isStaff() && request.auth.uid == uid;
+      }
+      // 🗳 내가 투표에서 고른 것 (원제님 2026-12-20): 나만 읽어요 · 쓰기는 서버(poll)만
+      match /pollv/{mid} {
+        allow read: if isStaff() && request.auth.uid == uid;
       }
       // 내가 참여한 스레드 목록: 본인만
       match /threads/{key} {

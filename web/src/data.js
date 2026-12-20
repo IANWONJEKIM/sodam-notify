@@ -1,5 +1,6 @@
 /* 데이터 구독 */
 import { listenSched } from './sched.js';
+import { startPoll } from './poll.js';
 import { startBadges } from './badges.js';
 import { refreshPush } from './push.js';
 import { auth, db, FV } from './firebase.js';
@@ -190,6 +191,7 @@ function start() {
   listenThreads(UN);
   /* 접속 중 표시: 앱을 열어 둔 동안 5분마다 기록 */
   startPresence();
+  startPoll();
   UN.push(stopPresence);
   /* 나중에 보기 · 내 활동 (본인 것만) */
   var me = db.collection('users').doc(S.u.uid);

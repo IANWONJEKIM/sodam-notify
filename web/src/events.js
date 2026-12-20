@@ -10,6 +10,7 @@ import { vmdActs } from './vmd.js';
 import { peopleActs as ppActs } from './peopletab.js';
 import { boardActs } from './board.js';
 import { wfActs } from './wf.js';
+import { pollActs } from './poll.js';
 import { hookActs } from './hooks.js';
 import { connActs } from './conn.js';
 import { schedActs, lpSendFired } from './sched.js';
@@ -678,6 +679,7 @@ document.addEventListener('click', function (ev) {
   if (ppActs(a, b, id, v)) return;
   if (boardActs(a, b, id, v)) return;
   if (wfActs(a, b, id, v)) return;
+  if (pollActs(a, b, id, v)) return;
   if (hookActs(a, b, id, v)) return;
   if (a === 'tback') {
     S.tpane = 'list';
@@ -1192,7 +1194,7 @@ document.addEventListener('keydown', function (ev) {
   if (tg.id === 'ta' && ev.key === 'ArrowUp' && !tg.value && !MP.id && !ev.isComposing) {
     for (var i = S.msgs.length - 1; i >= 0; i--) {
       var mm = S.msgs[i];
-      if (mm.uid === S.u.uid && !mm.del && !mm.fwd) {
+      if (mm.uid === S.u.uid && !mm.del && !mm.fwd && !mm.poll) {
         ev.preventDefault();
         S.edit = mm.id;
         renderMsgs();

@@ -12,6 +12,7 @@ import { stSheetHTML, meMenuHTML } from './profile.js';
 import { itemMenuHTML, secMenuHTML, secNewHTML } from './sidemenu.js';
 import { qsHTML, qsListHTML } from '../search.js';
 import { wfSheetHTML } from '../wf.js';
+import { pollSheetHTML } from '../poll.js';
 import { phoneUI } from '../pop.js';
 import { calm } from '../motion.js';
 
@@ -80,6 +81,9 @@ function renderOverlay() {
   if ((S.secnew && o.querySelector('#sec-new')) || (S.secm && !S.secm_redraw && o.querySelector('#sec-name'))) return;
   /* 워크플로 양식: 적던 답이 지워지지 않게, 떠 있으면 다시 그리지 않아요 */
   if (S.wff && o.querySelector('#wff-err')) return;
+  /* 투표 만들기: 떠 있으면 다시 그리지 않아요 (버튼을 누를 땐 poll.js 가 적던 값을 챙기고 redraw 를 켠 뒤) */
+  if (S.pmk && !S.pmk.redraw && o.querySelector('#pmk-q')) return;
+  if (S.pmk) S.pmk.redraw = false;
   S.secm_redraw = false;
   if (S.stp) S.stp.redraw = false;
   /* 빠른 이동: 떠 있으면 목록만 바꿔요 */
@@ -102,12 +106,21 @@ function renderOverlay() {
   else if (S.calVis) h = calVisSheet();
   else if (S.gcal) h = gcalHTML();
   else if (S.wfp || S.wff) h = wfSheetHTML();
+  else if (S.pmk || S.pvw) h = pollSheetHTML();
   else if (S.rxw) h = rxwHTML();
   else if (S.sheet) h = sheetHTML();
   var pop =
-    !!h && !phoneUI() && !S.secnew && !!(S.sim || S.secm || S.rxw) && !S.delc && !S.lvc && !S.fwd && !S.stp && !S.mem;
+    !!h &&
+    !phoneUI() &&
+    !S.secnew &&
+    !!(S.sim || S.secm || S.rxw || S.pvw) &&
+    !S.delc &&
+    !S.lvc &&
+    !S.fwd &&
+    !S.stp &&
+    !S.mem;
   if (pop && !S.anc) S.anc = LASTPT || { x: 240, y: 120 };
-  if (!S.sim && !S.secm && !S.rxw) S.anc = null;
+  if (!S.sim && !S.secm && !S.rxw && !S.pvw) S.anc = null;
   if (!h) {
     /* 닫기: 떠 있던 것을 잠깐 사라지게 한 뒤 비워요 (그동안 누름은 통과) */
     if (o.classList.contains('on') && !o.classList.contains('out') && !calm() && o.innerHTML) {

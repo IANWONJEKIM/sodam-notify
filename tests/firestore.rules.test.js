@@ -1038,6 +1038,43 @@ describe('서버 상태 sys/health (2026-12-11)', () => {
   });
 });
 
+describe('🗳 투표 (2026-12-20)', () => {
+  it('투표 표(polls)는 관리자도 못 봐요 · 내가 고른 것은 나만 · 투표 메시지는 앱이 못 만들고 못 바꿔요', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      const poll = {
+        q: '점심',
+        o: [
+          { t: '김밥', n: 1 },
+          { t: '라면', n: 0 },
+        ],
+        anon: true,
+        n: 1,
+        by: P.a.uid,
+      };
+      await setDoc(doc(f, 'channels', 'pub', 'msgs', 'pv'), { uid: P.a.uid, text: '🗳 투표 · 점심', poll });
+      await setDoc(doc(f, 'polls', 'pv'), { k: 'c', cid: 'pub', by: P.a.uid, anon: true });
+      await setDoc(doc(f, 'polls', 'pv', 'v', P.b.uid), { o: [0] });
+      await setDoc(doc(f, 'users', P.b.uid, 'pollv', 'pv'), { o: [0] });
+    });
+    await assertFails(getDoc(doc(as(P.owner), 'polls', 'pv')));
+    await assertFails(getDoc(doc(as(P.owner), 'polls', 'pv', 'v', P.b.uid)));
+    await assertFails(getDocs(collection(as(P.boss), 'polls', 'pv', 'v')));
+    await assertFails(setDoc(doc(as(P.b), 'polls', 'pv', 'v', P.b.uid), { o: [1] }));
+    await assertSucceeds(getDoc(doc(as(P.b), 'users', P.b.uid, 'pollv', 'pv')));
+    await assertFails(getDoc(doc(as(P.a), 'users', P.b.uid, 'pollv', 'pv')));
+    await assertFails(getDoc(doc(as(P.owner), 'users', P.b.uid, 'pollv', 'pv')));
+    await assertFails(setDoc(doc(as(P.b), 'users', P.b.uid, 'pollv', 'pv'), { o: [1] }));
+    // 메시지: 직접 poll 을 붙여 만들거나, 만든 사람이 표를 고치거나, 남이 반응처럼 고치지 못해요
+    await assertFails(
+      setDoc(doc(as(P.a), 'channels', 'pub', 'msgs', 'px'), { uid: P.a.uid, text: '가짜', at: 1, poll: { q: 'x' } }),
+    );
+    await assertFails(updateDoc(doc(as(P.a), 'channels', 'pub', 'msgs', 'pv'), { 'poll.n': 9 }));
+    await assertFails(updateDoc(doc(as(P.b), 'channels', 'pub', 'msgs', 'pv'), { 'poll.n': 9 }));
+    await assertSucceeds(getDoc(doc(as(P.b), 'channels', 'pub', 'msgs', 'pv')));
+  });
+});
+
 describe('구글 캘린더 가져오기 (2026-12-03)', () => {
   it('비공개 주소(gcal)는 본인·관리자도 앱에서 못 읽고 못 써요 · 가져온 일정은 본인만', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

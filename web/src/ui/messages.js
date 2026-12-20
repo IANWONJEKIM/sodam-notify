@@ -24,6 +24,7 @@ import { av, fmt, compHTML } from '../ui/common.js';
 import { convTitle } from '../ui/layout.js';
 import { isSaved } from '../msgact.js';
 import { newIn } from '../motion.js';
+import { pollCardHTML } from '../poll.js';
 
 /* 🔔 업무 알림 표 카드 (원제님 2026-12-17, 서버 functions/bizrules.js card · al: l 왼쪽 r 오른쪽 n 빨간 숫자 h 줄 안 바꿈)
    {t, kv[{k,v}]} = 항목|내용 · {t, th[], al, rows[{c[], hot}], more, ft} = 목록 표 */
@@ -169,9 +170,11 @@ function msgHTML(x, prev, rid, root) {
       ? '<div class="tx del">삭제된 메시지예요</div>'
       : x.card
         ? bizCardHTML(x.card, rnh)
-        : (x.text || !x.fwd
-            ? '<div class="tx">' + fmt(x.text) + (x.ed ? ' <span class="ed">(수정됨)</span>' : '') + rnh + '</div>'
-            : '') + (x.fwd ? fwdHTML(x.fwd) + (x.text ? '' : '<div class="tx">' + rnh + '</div>') : '');
+        : x.poll
+          ? pollCardHTML(x, rnh)
+          : (x.text || !x.fwd
+              ? '<div class="tx">' + fmt(x.text) + (x.ed ? ' <span class="ed">(수정됨)</span>' : '') + rnh + '</div>'
+              : '') + (x.fwd ? fwdHTML(x.fwd) + (x.text ? '' : '<div class="tx">' + rnh + '</div>') : '');
     if (!x.del && x.files) h += filesHTML(x.files, x.id);
     if (!x.del && x.lp && x.lp.length && !x.lpOff) h += lpHTML(x.lp, x.uid === S.u.uid ? ids : '');
   }
@@ -318,7 +321,7 @@ function menuItems(x, rid, ids) {
     it('link', ic('link'), '링크 복사') +
     (rxList(x).length ? it('rxwho', ic('smile'), '반응한 사람 보기') : '') +
     (x.text ? it('copy', ic('copy'), '글 복사') : '') +
-    (mine && !x.fwd && !ro ? it('edit', ic('edit'), '고치기') : '') +
+    (mine && !x.fwd && !x.poll && !ro ? it('edit', ic('edit'), '고치기') : '') +
     (!ro && (mine || (isAdmin() && S.view.k === 'c')) ? it('del', ic('trash'), '지우기', 'bad') : '')
   );
 }
