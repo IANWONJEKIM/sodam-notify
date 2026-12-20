@@ -1,0 +1,76 @@
+import { describe, it, expect } from 'vitest';
+import { typeOf, planOf, judge, missOf, distM, geoCheck, okHM, hmToMs, kstMin, kstDay } from '../functions/attrules.js';
+
+const T = [
+  { id: '종일', from: '10:30', to: '19:30' },
+  { id: '오픈', from: '10:30', to: '15:00' },
+];
+/* 2026-12-20 한국 시각 h:m → ms */
+const at = (h, m, k) => hmToMs(k || '2026-12-20', String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
+
+describe('출퇴근 규칙', () => {
+  it('한국 시각', () => {
+    expect(kstMin(at(10, 31))).toBe(631);
+    expect(kstDay(at(0, 10))).toBe('2026-12-20');
+    expect(kstDay(at(23, 59))).toBe('2026-12-20');
+  });
+  it('근무 종류: 배치 값 → 명단 기본 → 첫 종류 · 예전 "근무"는 기본', () => {
+    expect(typeOf({}, '오픈', T)).toBe('오픈');
+    expect(typeOf({ dt: '오픈' }, '근무', T)).toBe('오픈');
+    expect(typeOf({}, '근무', T)).toBe('종일');
+    expect(typeOf({ dt: '없는 종류' }, '', T)).toBe('종일');
+    expect(typeOf({}, '', [])).toBe('');
+  });
+  it('근무 계획: 근무 아님·종일 휴무는 없음 · 반차·Off Early는 시각을 옮겨요', () => {
+    expect(planOf({}, '', false, T, null)).toBe(null);
+    expect(planOf({}, '', true, T, { kind: '' })).toBe(null);
+    expect(planOf({}, '', true, T, null)).toEqual({ t: '종일', from: '10:30', to: '19:30', kind: '' });
+    expect(planOf({}, '오픈', true, T, null).to).toBe('15:00');
+    expect(planOf({}, '', true, T, { kind: 'am' }).from).toBe('15:00');
+    expect(planOf({}, '', true, T, { kind: 'pm' }).to).toBe('15:00');
+    expect(planOf({}, '', true, T, { kind: 'early' }).to).toBe('17:30');
+    expect(planOf({}, '', true, T, { kind: 'am' }, { amT: '14:00' }).from).toBe('14:00');
+    expect(planOf({}, '', true, [{ id: 'x' }], null).from).toBe('');
+  });
+  it('지각·조퇴: 유예 5분 · 일찍 퇴근', () => {
+    const p = planOf({}, '', true, T, null);
+    expect(judge({ in: at(10, 35) }, p).late).toBe(0);
+    expect(judge({ in: at(10, 36) }, p).late).toBe(6);
+    expect(judge({ in: at(10, 40) }, p, 0).late).toBe(10);
+    expect(judge({ in: at(10, 20), out: at(19, 0) }, p).early).toBe(30);
+    expect(judge({ in: at(10, 20), out: at(19, 40) }, p).early).toBe(0);
+    expect(judge({ in: at(11, 0) }, null)).toEqual({ late: 0, early: 0 });
+    expect(judge({ in: at(10, 0), out: at(0, 30, '2026-12-21') }, p).early).toBe(0);
+  });
+  it('누락: 지난 근무일만', () => {
+    const p = planOf({}, '', true, T, null);
+    expect(missOf(p, null, '2026-12-19', '2026-12-20')).toBe('in');
+    expect(missOf(p, { in: 1 }, '2026-12-19', '2026-12-20')).toBe('out');
+    expect(missOf(p, { in: 1, out: 2 }, '2026-12-19', '2026-12-20')).toBe('');
+    expect(missOf(p, null, '2026-12-20', '2026-12-20')).toBe('');
+    expect(missOf(null, null, '2026-12-19', '2026-12-20')).toBe('');
+  });
+  it('거리·GPS 확인', () => {
+    const shop = { lat: 37.5446, lng: 127.0559 };
+    expect(distM(shop, shop)).toBe(0);
+    expect(distM(shop, { lat: 37.5455, lng: 127.0559 })).toBeGreaterThan(95);
+    expect(distM(shop, { lat: 37.5455, lng: 127.0559 })).toBeLessThan(105);
+    const geo = Object.assign({ on: true, r: 100 }, shop);
+    expect(geoCheck({ on: false }, null).ok).toBe(true);
+    expect(geoCheck({ on: true }, shop).why).toBe('unset');
+    expect(geoCheck(geo, null).why).toBe('nopos');
+    expect(geoCheck(geo, Object.assign({ acc: 500 }, shop)).why).toBe('acc');
+    expect(geoCheck(geo, Object.assign({ acc: 30 }, shop))).toEqual({ ok: true, d: 0, why: '' });
+    const far = geoCheck(geo, { lat: 37.548, lng: 127.0559, acc: 20 });
+    expect(far.ok).toBe(false);
+    expect(far.why).toBe('far');
+    expect(far.d).toBeGreaterThan(300);
+  });
+  it('고치기 시각', () => {
+    expect(okHM('09:05')).toBe(true);
+    expect(okHM('')).toBe(true);
+    expect(okHM('24:00')).toBe(false);
+    expect(okHM('9:05')).toBe(false);
+    expect(kstMin(hmToMs('2026-12-20', '19:30'))).toBe(1170);
+  });
+});

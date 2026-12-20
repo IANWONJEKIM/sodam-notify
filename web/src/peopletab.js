@@ -21,6 +21,7 @@ import { db, firebase, stor } from './firebase.js';
 import { render } from './ui/render.js';
 import { ic } from './ui/icons.js';
 import { DEF, lvOn, lvBal, lvType } from '../../functions/leaverules.js';
+import { attHTML, attCfgHTML, attActs, attReset } from './att.js';
 
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
@@ -53,17 +54,8 @@ function wkOf(k) {
   d.setDate(d.getDate() - w);
   return dk(d);
 }
-function hmOf(ms) {
-  if (!ms) return '';
-  var d = new Date(ms);
-  return pad(d.getHours()) + ':' + pad(d.getMinutes());
-}
 function msOf(v) {
   return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
-}
-function hrsTxt(m) {
-  m = Math.round(m);
-  return Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '');
 }
 /* OKR 주기: q 분기(기본) · m 월 · h 반기 → {id, n, from, to} */
 function cycOf(k, unit) {
@@ -270,14 +262,6 @@ function startPeople() {
         soon();
       }, noop),
     );
-  /* 출퇴근: 최근 3달 */
-  var from = addD(today(), -95);
-  CU.push(
-    (adm ? dcol('att').where('date', '>=', from) : dcol('att').where('email', '==', me)).onSnapshot(function (s) {
-      P.att = snap(s);
-      soon();
-    }, noop),
-  );
   CU.push(
     dcol('evc').onSnapshot(function (s) {
       P.evc = snap(s).sort(function (a, b) {
@@ -521,7 +505,7 @@ function ppPage(mode) {
   else if (v === 'eval') body = evalHTML();
   else if (v === 'oo') body = ooHTML();
   else if (v === 'kudo') body = kudoHTML();
-  else if (v === 'att') body = attHTML();
+  else if (v === 'att') body = attHTML(hrAdm(), P.cfg);
   else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
   else if (v === 'me') body = personHTML(S.email);
   else if (v === 'leave') body = leaveAdmHTML();
@@ -2337,169 +2321,6 @@ function kudoHTML() {
 }
 
 /* ── 근태: 출퇴근 버튼 · 이번 달 기록 · 지각(기준보다 늦게)·연장(기준보다 30분 넘게) ── */
-function attOf(email, ym) {
-  return (P.att || [])
-    .filter((a) => a.email === email && (!ym || a.date.slice(0, 7) === ym))
-    .sort((a, b) => b.date.localeCompare(a.date));
-}
-function minsOf(a) {
-  var i = msOf(a.in),
-    o = msOf(a.out);
-  return i && o && o > i ? (o - i) / 60000 : 0;
-}
-function tmin(hm) {
-  var p = String(hm || '0:0').split(':');
-  return +p[0] * 60 + +p[1];
-}
-function lateOf(a) {
-  var i = msOf(a.in);
-  if (!i) return false;
-  var d = new Date(i);
-  return d.getHours() * 60 + d.getMinutes() > tmin(cfg().inT);
-}
-function overOf(a) {
-  var o = msOf(a.out);
-  if (!o) return false;
-  var d = new Date(o);
-  return d.getHours() * 60 + d.getMinutes() > tmin(cfg().outT) + 30;
-}
-function ymNow() {
-  return P.ym || today().slice(0, 7);
-}
-function ymBar() {
-  var ym = ymNow();
-  return (
-    '<div class="ppcyc"><button class="btn sm ghost" data-act="ppym" data-v="-1" aria-label="이전 달">‹</button><b>' +
-    +ym.slice(0, 4) +
-    '년 ' +
-    +ym.slice(5) +
-    '월</b><button class="btn sm ghost" data-act="ppym" data-v="1" aria-label="다음 달">›</button></div>'
-  );
-}
-function attRows(L, edit) {
-  if (!L.length) return '<p class="small muted">기록이 없어요.</p>';
-  return L.map(function (a) {
-    var m = minsOf(a);
-    return (
-      '<div class="ppatt"><b>' +
-      md(a.date) +
-      '</b>' +
-      (edit
-        ? '<input class="inp" type="time" data-att="' +
-          esc(a.id) +
-          '" data-k="in" value="' +
-          hmOf(msOf(a.in)) +
-          '" aria-label="출근"><span>~</span><input class="inp" type="time" data-att="' +
-          esc(a.id) +
-          '" data-k="out" value="' +
-          hmOf(msOf(a.out)) +
-          '" aria-label="퇴근">'
-        : '<span>' + (hmOf(msOf(a.in)) || '-') + ' ~ ' + (hmOf(msOf(a.out)) || '-') + '</span>') +
-      '<span class="small muted">' +
-      (m ? hrsTxt(m) : '') +
-      '</span>' +
-      (lateOf(a) ? '<b class="pill warn">지각</b>' : '') +
-      (overOf(a) ? '<b class="pill info">연장</b>' : '') +
-      (a.fix ? '<small class="muted">고침</small>' : '') +
-      '</div>'
-    );
-  }).join('');
-}
-function attHTML() {
-  var ym = ymNow();
-  if (hrAdm()) {
-    var h =
-      ymBar() +
-      '<div class="row"><span class="small muted">출근 기준 ' +
-      cfg().inT +
-      ' · 퇴근 기준 ' +
-      cfg().outT +
-      '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppcsv">' +
-      ic('download') +
-      ' 엑셀(CSV)</button></div>';
-    if (P.attWho)
-      return (
-        h +
-        '<div class="row"><button class="btn sm ghost" data-act="ppattwho" data-v="">' +
-        ic('back') +
-        ' 모두</button><b>' +
-        esc(sname(P.attWho)) +
-        '</b></div><p class="small muted">시각을 고치면 바로 저장돼요.</p>' +
-        attRows(attOf(P.attWho, ym), true)
-      );
-    h += '<div class="pplist">';
-    staffList().forEach(function (e) {
-      var L = attOf(e, ym),
-        m = L.reduce((t, a) => t + minsOf(a), 0),
-        late = L.filter(lateOf).length;
-      h +=
-        '<button class="pprow2" data-act="ppattwho" data-v="' +
-        esc(e) +
-        '"><b>' +
-        esc(sname(e)) +
-        '</b><span class="sp"></span><span class="small">' +
-        L.length +
-        '일 · ' +
-        hrsTxt(m) +
-        '</span>' +
-        (late ? '<b class="pill warn">지각 ' + late + '</b>' : '') +
-        '</button>';
-    });
-    return h + '</div>';
-  }
-  var t = today(),
-    me = (P.att || []).filter((a) => a.email === S.email && a.date === t)[0],
-    L = attOf(S.email, ym),
-    tot = L.reduce((s, a) => s + minsOf(a), 0);
-  var h2 =
-    '<div class="card ppclock"><b>' +
-    md(t) +
-    '</b><span class="small muted">' +
-    (me ? '출근 ' + hmOf(msOf(me.in)) + (me.out ? ' · 퇴근 ' + hmOf(msOf(me.out)) : '') : '아직 출근 전') +
-    '</span>' +
-    (!me
-      ? '<button class="btn big" data-act="ppin">출근</button>'
-      : !me.out
-        ? '<button class="btn big" data-act="ppout">퇴근</button>'
-        : '<span class="pill ok">오늘 근무 끝 · ' + hrsTxt(minsOf(me)) + '</span>') +
-    '</div>' +
-    ymBar() +
-    '<p class="small muted">' +
-    L.length +
-    '일 · ' +
-    hrsTxt(tot) +
-    ' · 잘못 찍었으면 관리자에게 말해 주세요</p>' +
-    attRows(L, false);
-  return h2;
-}
-function attCsv() {
-  var ym = ymNow(),
-    rows = [['이름', '날짜', '출근', '퇴근', '근무(분)', '지각', '연장']];
-  staffList().forEach(function (e) {
-    attOf(e, ym)
-      .slice()
-      .reverse()
-      .forEach(function (a) {
-        rows.push([
-          sname(e),
-          a.date,
-          hmOf(msOf(a.in)),
-          hmOf(msOf(a.out)),
-          Math.round(minsOf(a)),
-          lateOf(a) ? 'O' : '',
-          overOf(a) ? 'O' : '',
-        ]);
-      });
-  });
-  var csv = '﻿' + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = '근무시간_' + ym + '.csv';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
 /* ── 연차: 입사일로 법정 연차(1년 미만 = 다 채운 달마다 1일, 최대 11 · 1년 이상 = 15일 + 2년마다 1일, 최대 25)
    쓴 날 = 이번 연차 기간(입사 기념일부터)의 승인된 휴무(종일 1 · 반차 0.5) · 관리자 조정 al 더함 ── */
 function leaveOf(email) {
@@ -2951,11 +2772,7 @@ function peopleCfgHTML() {
     '</select><input class="inp" type="time" id="pc-cktime" value="' +
     esc(c.ckTime) +
     '"></label><p class="small muted" style="margin:0">그 시각에 이번 주 체크인을 안 한 OKR 담당자에게 알림이 가요.</p></div>' +
-    '<div class="card"><h3>근태</h3><label class="row small">출근 기준 <input class="inp" type="time" id="pc-in" value="' +
-    esc(c.inT) +
-    '"></label><label class="row small">퇴근 기준 <input class="inp" type="time" id="pc-out" value="' +
-    esc(c.outT) +
-    '"></label><p class="small muted" style="margin:0">기준보다 늦게 출근하면 지각, 퇴근 기준보다 30분 넘게 있으면 연장으로 표시해요.</p></div>' +
+    attCfgHTML(P.cfg) +
     '<div class="card"><h3>체크리스트 양식</h3><label>입사 (한 줄에 하나) <textarea class="inp" id="pc-on" rows="5">' +
     esc(c.onT.join('\n')) +
     '</textarea></label><label>퇴사 (한 줄에 하나) <textarea class="inp" id="pc-off" rows="4">' +
@@ -2995,6 +2812,7 @@ function two(id) {
 }
 function peopleActs(a, b, id, v) {
   if (String(a).indexOf('pp') !== 0) return false;
+  if (String(a).indexOf('ppat') === 0) return attActs(a, v, P.cfg || {});
   var g = (x) => document.getElementById(x);
   switch (a) {
     case 'pphome':
@@ -3328,31 +3146,6 @@ function peopleActs(a, b, id, v) {
         .delete()
         .catch(fail);
       return true;
-    /* 근태 */
-    case 'ppin':
-      dref('att/' + S.email + '_' + today())
-        .set({ email: S.email, date: today(), in: FV.serverTimestamp(), by: S.u.uid })
-        .then(() => toast('출근했어요 · 오늘도 화이팅'), fail);
-      return true;
-    case 'ppout':
-      dref('att/' + S.email + '_' + today())
-        .update({ out: FV.serverTimestamp() })
-        .then(() => toast('퇴근했어요 · 수고했어요'), fail);
-      return true;
-    case 'ppym': {
-      var p3 = ymNow().split('-'),
-        d = new Date(+p3[0], +p3[1] - 1 + +v, 1);
-      P.ym = d.getFullYear() + '-' + pad(d.getMonth() + 1);
-      render();
-      return true;
-    }
-    case 'ppattwho':
-      P.attWho = v || null;
-      render();
-      return true;
-    case 'ppcsv':
-      attCsv();
-      return true;
     /* 직원 카드 */
     case 'ppwho':
       P.who = v || null;
@@ -3418,8 +3211,6 @@ function peopleActs(a, b, id, v) {
         unit: g('pc-unit').value,
         ckDay: +g('pc-ckday').value,
         ckTime: g('pc-cktime').value || '17:00',
-        inT: g('pc-in').value || '11:00',
-        outT: g('pc-out').value || '20:00',
         onT: lines('pc-on'),
         offT: lines('pc-off'),
       }).then(() => toast('저장했어요'));
@@ -3501,21 +3292,23 @@ document.addEventListener('change', function (ev) {
     .set({ lv: o }, { merge: true })
     .then(() => toast('저장했어요'), fail);
 });
-/* 관리자 근태 시각 고치기: 입력칸을 바꾸면 바로 */
-document.addEventListener('change', function (ev) {
-  var t = ev.target;
-  if (!t || !t.getAttribute || !t.getAttribute('data-att') || !hrAdm()) return;
-  var id = t.getAttribute('data-att'),
-    a = (P.att || []).filter((x) => x.id === id)[0];
-  if (!a) return;
-  var p = a.date.split('-'),
-    hm = (t.value || '').split(':'),
-    v = t.value ? new Date(+p[0], +p[1] - 1, +p[2], +hm[0], +hm[1]).getTime() : null;
-  dref('att/' + id)
-    .update({ [t.getAttribute('data-k')]: v ? firebase.firestore.Timestamp.fromMillis(v) : FV.delete(), fix: S.u.uid })
-    .then(() => toast('고쳤어요'), fail);
-});
-export { ppPage, peopleHomeHTML, peopleActs, peopleCfgHTML, startPeople, ckDue };
+/* 알림으로 들어올 때: #att = 홈 → PEOPLE → 내 근태 · #att/adm = 관리자 탭 → 인력 관리 → 근태 */
+function attGo(adm) {
+  P.vm = P.vm || {};
+  attReset();
+  if (adm && isAdmin()) {
+    S.tab = 'admin';
+    S.admt = 'hr';
+    P.vm.admin = 'att';
+    return;
+  }
+  S.tab = 'home';
+  P.mode = 'home';
+  P.vm.home = 'att';
+  S.view = { k: 'people' };
+  S.pane = 'conv';
+}
+export { ppPage, peopleHomeHTML, peopleActs, peopleCfgHTML, startPeople, ckDue, attGo };
 /* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
 document.addEventListener('change', function (ev) {
   if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;

@@ -24,6 +24,7 @@ import { ic } from './ui/icons.js';
 import { jump, findMsg } from './msgact.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 import { fixedOn, onDayOf, dayIds, rkOf, byRank } from '../../functions/calrules.js';
+import { typeOf } from '../../functions/attrules.js';
 import { LT, lvOn, lvBal, lvCheck, lvType } from '../../functions/leaverules.js';
 
 var HOL = {
@@ -945,7 +946,7 @@ function shiftAdmHTML() {
         +C.ym.slice(5) +
         '월 근무 <b class="adays">' +
         crewDaysIn(p, C.ym) +
-        '일</b> · 근무일을 눌러서 넣고 빼요 · 고정 근무 요일은 "근무 명단"에서'
+        '일</b> · 종류를 고르고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
       : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 오른쪽(휴대폰은 아래)에 보여요') +
     '</p><div class="pickrow">' +
     crew
@@ -961,7 +962,8 @@ function shiftAdmHTML() {
         );
       })
       .join('') +
-    '</div>';
+    '</div>' +
+    (p ? tyPickHTML(p) : '');
   h +=
     '<div class="page calpage"><div class="calmain">' +
     gridHTML(function (k) {
@@ -990,7 +992,10 @@ function shiftAdmHTML() {
         act: 'ashift',
         cls: on ? ' pk-on' : '',
         pressed: on,
-        body: (on ? '<span class="pkck">' + ic('check') + '</span>' : '') + cnt + offs,
+        body:
+          (on ? '<span class="pkck">' + ic('check') + '</span>' + tyTag(c, (dayData(k).a || {})[p], true) : '') +
+          cnt +
+          offs,
       };
     }) +
     '</div>' +
@@ -1241,6 +1246,24 @@ function crewHTML() {
       '>B</option><option value="3"' +
       (c.fix == 3 ? ' selected' : '') +
       '>C</option></select></label>' +
+      (types().length > 1
+        ? '<label class="small">기본 근무<select class="inp" data-crew="' +
+          esc(c.id) +
+          '" data-f="dt">' +
+          types()
+            .map(
+              (t, i) =>
+                '<option value="' +
+                (i ? esc(t.id) : '') +
+                '"' +
+                (typeOf(c, '', types()) === t.id ? ' selected' : '') +
+                '>' +
+                esc(t.id) +
+                '</option>',
+            )
+            .join('') +
+          '</select></label>'
+        : '') +
       daysHTML(c) +
       '<button class="btn sm ghost" data-act="crewgone" data-v="' +
       esc(c.id) +
@@ -1257,7 +1280,79 @@ function crewHTML() {
       gone.map((c) => esc(c.name) + '(' + c.gone + ')').join(', ') +
       ' — 지난 근무 기록은 남아요</p>';
   h += '</div>';
-  return h;
+  return h + typesHTML();
+}
+/* 근무 종류 (원제님 2026-12-20): 이름 · 시작 · 끝 → 출퇴근 지각·조퇴 기준 (functions/attrules.js) */
+function typesHTML() {
+  var T = types();
+  return (
+    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">출퇴근의 지각·조퇴 기준 시간이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 이름을 바꾸면 그 이름으로 넣어 둔 근무는 그 사람의 기본 종류로 보여요.</p>' +
+    T.map(function (t, i) {
+      return (
+        '<div class="row tyrow"><input class="inp" data-ty="' +
+        i +
+        '" data-f="id" value="' +
+        esc(t.id) +
+        '" maxlength="10" aria-label="이름"><input class="inp" type="time" data-ty="' +
+        i +
+        '" data-f="from" value="' +
+        esc(t.from || '') +
+        '" aria-label="시작"><span>~</span><input class="inp" type="time" data-ty="' +
+        i +
+        '" data-f="to" value="' +
+        esc(t.to || '') +
+        '" aria-label="끝">' +
+        (T.length > 1
+          ? '<button class="btn sm ghost" data-act="tydel" data-v="' +
+            i +
+            '">' +
+            (C.tyDel === String(i) ? '정말 지우기' : '지우기') +
+            '</button>'
+          : '') +
+        '</div>'
+      );
+    }).join('') +
+    (T.length < 8 ? '<div class="row"><button class="btn sm" data-act="tyadd">종류 더하기</button></div>' : '') +
+    '</div>'
+  );
+}
+/* 그 사람이 근무 배치에서 고른 종류 (처음엔 기본 종류) */
+function aType(id) {
+  var T = types(),
+    c = crewById(id);
+  return C.aType && T.some((t) => t.id === C.aType) ? C.aType : typeOf(c, '', T);
+}
+function tyPickHTML(p) {
+  var T = types();
+  if (T.length < 2) return '';
+  var cur = aType(p);
+  return (
+    '<div class="pickrow typick"><span class="small muted">근무 종류</span>' +
+    T.map(function (t) {
+      return (
+        '<button class="chip" data-act="atype" data-v="' +
+        esc(t.id) +
+        '" aria-pressed="' +
+        (cur === t.id) +
+        '">' +
+        esc(t.id) +
+        ' <small>' +
+        esc(t.from || '') +
+        '~' +
+        esc(t.to || '') +
+        '</small></button>'
+      );
+    }).join('') +
+    '</div>'
+  );
+}
+/* 기본 종류가 아니면 이름 옆에 작게 (예: 오픈) */
+function tyTag(c, v, grid) {
+  var T = types();
+  if (T.length < 2 || !c) return '';
+  var t = typeOf(c, v, T);
+  if (t === T[0].id) return '';
+  return '<small class="' + (grid ? 'pkty' : 'pty') + '">' + esc(t) + '</small>';
 }
 
 /* ── 날짜 상세 (PC 오른쪽 칸 · 휴대폰 한 화면): 보기만 · 고치는 건 '관리'에서 ── */
@@ -1303,7 +1398,12 @@ function calDayHTML() {
   else {
     var nm = function (x) {
       return (
-        '<span class="pn' + (me && x.id === me.id ? ' cme' : '') + '">' + esc((x.c && x.c.name) || '?') + '</span>'
+        '<span class="pn' +
+        (me && x.id === me.id ? ' cme' : '') +
+        '">' +
+        esc((x.c && x.c.name) || '?') +
+        tyTag(x.c, x.t) +
+        '</span>'
       );
     };
     if (w.length) {
@@ -1967,14 +2067,46 @@ function calActs(a, b, id, v) {
   }
   if (a === 'apick') {
     C.aPick = C.aPick === v ? '' : v;
+    C.aType = '';
+    render();
+    return true;
+  }
+  if (a === 'atype') {
+    C.aType = v;
     render();
     return true;
   }
   if (a === 'ashift') {
+    /* 근무 종류 (원제님 2026-12-20): 같은 종류면 빼고 · 다른 종류면 바꾸고 · 없으면 고른 종류로 넣어요
+       고정 근무 요일 + 기본 종류 = 값 없음(규칙대로) · 고정 요일을 빼면 'x' */
     if (!C.aPick) return true;
-    var on = onDay(C.aPick, v),
-      fx = fixedOn(crewById(C.aPick), v);
-    shiftSet(v, C.aPick, on ? (fx ? 'x' : '') : fx ? '' : '근무');
+    var ac0 = crewById(C.aPick),
+      on = onDay(C.aPick, v),
+      fx = fixedOn(ac0, v),
+      cur = (dayData(v).a || {})[C.aPick],
+      want = aType(C.aPick),
+      def = typeOf(ac0, '', types());
+    if (on && typeOf(ac0, cur, types()) === want) shiftSet(v, C.aPick, fx ? 'x' : '');
+    else shiftSet(v, C.aPick, fx && want === def ? '' : want);
+    return true;
+  }
+  if (a === 'tyadd' && isAdmin()) {
+    var T2 = types().map((x) => Object.assign({}, x));
+    var nn2 = '근무 ' + (T2.length + 1);
+    T2.push({ id: nn2, from: '12:00', to: '21:00' });
+    dref('cal/cfg').set({ types: T2 }, { merge: true }).catch(fail);
+    return true;
+  }
+  if (a === 'tydel' && isAdmin()) {
+    var T3 = types().filter((x, i) => i !== +v);
+    if (!T3.length) return true;
+    if (C.tyDel !== v) {
+      C.tyDel = v;
+      render();
+      return true;
+    }
+    C.tyDel = null;
+    dref('cal/cfg').set({ types: T3 }, { merge: true }).catch(fail);
     return true;
   }
   if (a === 'bday') {

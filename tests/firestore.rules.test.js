@@ -1126,7 +1126,9 @@ describe('👥 PEOPLE: OKR · 직원 카드 · 근태 · 평가 · 면담 · 칭
     await assertFails(setDoc(doc(as(P.b), 'okrck', 'k2'), ck({ pp: [P.b.email], by: P.b.uid })));
     await assertSucceeds(getDoc(doc(as(P.b), 'okrck', 'k1')));
     await assertSucceeds(setDoc(doc(as(P.b), 'okr', 'm1', 'cm', 'x'), { uid: P.b.uid, text: '굿' }));
-    await assertSucceeds(setDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l1'), { uid: P.a.uid, t: 'kr', text: '목표 40 → 45' }));
+    await assertSucceeds(
+      setDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l1'), { uid: P.a.uid, t: 'kr', text: '목표 40 → 45' }),
+    );
     await assertFails(setDoc(doc(as(P.b), 'okr', 'm1', 'log', 'l2'), { uid: P.b.uid, t: 'kr', text: 'x' }));
     await assertFails(setDoc(doc(as(P.a), 'okr', 'm1', 'log', 'l3'), { uid: P.b.uid, t: 'kr', text: 'x' }));
     await assertSucceeds(getDoc(doc(as(P.b), 'okr', 'm1', 'log', 'l1')));
@@ -1162,6 +1164,43 @@ describe('👥 PEOPLE: OKR · 직원 카드 · 근태 · 평가 · 면담 · 칭
     await assertSucceeds(updateDoc(doc(as(P.a), 'att', id), { out: serverTimestamp() }));
     await assertFails(updateDoc(doc(as(P.a), 'att', id), { out: serverTimestamp() }));
     await assertSucceeds(updateDoc(doc(as(P.boss), 'att', id), { out: 5, fix: P.boss.uid }));
+  });
+  it('출퇴근: GPS 확인을 켜면 직원은 직접 못 찍어요 (서버만) · 관리자는 고쳐요', async () => {
+    const id = P.a.email + '_2026-12-09';
+    await assertSucceeds(setDoc(doc(as(P.boss), 'people', 'cfg'), { geo: { on: true, lat: 37.5, lng: 127, r: 100 } }));
+    await assertFails(
+      setDoc(doc(as(P.a), 'att', id), { email: P.a.email, date: '2026-12-09', in: serverTimestamp(), by: P.a.uid }),
+    );
+    await assertSucceeds(
+      setDoc(doc(as(P.boss), 'att', id), { email: P.a.email, date: '2026-12-09', in: 1, by: P.boss.uid }),
+    );
+    await assertFails(updateDoc(doc(as(P.a), 'att', id), { out: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(as(P.boss), 'people', 'cfg'), { geo: { on: false } }));
+    await assertSucceeds(updateDoc(doc(as(P.a), 'att', id), { out: serverTimestamp() }));
+  });
+  it('출퇴근 고치기 요청: 본인이 대기로 · 남은 못 봐요 · 승인은 관리자 · 대기 중엔 지움', async () => {
+    const ok = {
+      email: P.a.email,
+      date: '2026-12-08',
+      in: '',
+      out: '19:30',
+      why: '퇴근 깜빡',
+      st: 'wait',
+      by: P.a.uid,
+      at: 1,
+    };
+    await assertSucceeds(setDoc(doc(as(P.a), 'attfix', 'f1'), ok));
+    await assertFails(setDoc(doc(as(P.a), 'attfix', 'f2'), Object.assign({}, ok, { st: 'ok' })));
+    await assertFails(setDoc(doc(as(P.b), 'attfix', 'f3'), Object.assign({}, ok, { by: P.b.uid })));
+    await assertFails(setDoc(doc(as(P.a), 'attfix', 'f4'), Object.assign({}, ok, { out: '19:30:00' })));
+    await assertFails(setDoc(doc(as(P.a), 'attfix', 'f5'), Object.assign({}, ok, { x: 1 })));
+    await assertFails(getDoc(doc(as(P.b), 'attfix', 'f1')));
+    await assertSucceeds(getDoc(doc(as(P.a), 'attfix', 'f1')));
+    await assertFails(updateDoc(doc(as(P.a), 'attfix', 'f1'), { st: 'ok' }));
+    await assertSucceeds(updateDoc(doc(as(P.boss), 'attfix', 'f1'), { st: 'ok', dec: P.boss.uid, decAt: 2 }));
+    await assertFails(deleteDoc(doc(as(P.a), 'attfix', 'f1')));
+    await assertSucceeds(setDoc(doc(as(P.a), 'attfix', 'f6'), ok));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'attfix', 'f6')));
   });
   it('평가: 자기 평가는 그 단계에서만 · 평가자 평가는 공유해야 본인이 봐요', async () => {
     await assertSucceeds(setDoc(doc(as(P.boss), 'evc', 'e1'), { name: '하반기', st: 'self', items: [] }));
