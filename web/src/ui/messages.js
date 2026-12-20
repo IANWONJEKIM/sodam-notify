@@ -77,7 +77,7 @@ function bizCardHTML(c, rnh) {
     h += '<div class="bzf">' + (c.more ? '외 ' + c.more + '개' + (c.ft ? ' · ' : '') : '') + esc(c.ft || '') + '</div>';
   return h + '</div>';
 }
-import { listen as listenMore } from '../conv.js';
+import { listenMsgs as listenMore } from '../conv.js';
 
 function msgHTML(x, prev, rid, root) {
   /* 알림 줄 (그룹 DM 나가기 등) */

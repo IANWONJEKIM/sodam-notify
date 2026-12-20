@@ -1,10 +1,11 @@
 /* 📝 평가 (검수 3단계 2026-12-20, peopletab.js 에서 나눔) */
+import { listen } from './listen.js';
 import { S, sname, roleOfEmail } from './state.js';
 import { esc, toast, today, md } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { P, hrAdm, FV, fail, stopDetail, DU, soon, noop, cycName, bar, okrProg, staffList } from './ppcore.js';
+import { P, hrAdm, FV, fail, stopDetail, soon, noop, cycName, bar, okrProg, staffList } from './ppcore.js';
 /* ── 평가 ── 관리자: 주기·항목 → 자기 평가 → 평가자(관리자) → 결과 공유 → 끝 · 직원: 자기 평가 · 공유된 결과 */
 var EVST = { self: '자기 평가', mgr: '평가자 평가', share: '결과 공유', done: '끝' };
 function evalHTML() {
@@ -104,39 +105,48 @@ function evListen(c) {
   P.evSelf = {};
   P.evMgr = {};
   if (hrAdm()) {
-    DU.push(
-      dcol('evc/' + c.id + '/self').onSnapshot(function (s) {
+    listen(
+      'ppd:evself',
+      dcol('evc/' + c.id + '/self'),
+      function (s) {
         P.evSelf = {};
         s.docs.forEach((d) => (P.evSelf[d.id] = d.data()));
         soon();
-      }, noop),
+      },
+      noop,
     );
-    DU.push(
-      dcol('evc/' + c.id + '/mgr').onSnapshot(function (s) {
+    listen(
+      'ppd:evmgr',
+      dcol('evc/' + c.id + '/mgr'),
+      function (s) {
         P.evMgr = {};
         s.docs.forEach((d) => (P.evMgr[d.id] = d.data()));
         soon();
-      }, noop),
+      },
+      noop,
     );
   } else {
-    DU.push(
-      dref('evc/' + c.id + '/self/' + S.email).onSnapshot(function (d) {
+    listen(
+      'ppd:evself',
+      dref('evc/' + c.id + '/self/' + S.email),
+      function (d) {
         P.evSelf = {};
         if (d.exists) P.evSelf[S.email] = d.data();
         soon();
-      }, noop),
+      },
+      noop,
     );
-    DU.push(
-      dref('evc/' + c.id + '/mgr/' + S.email).onSnapshot(
-        function (d) {
-          P.evMgr = {};
-          if (d.exists) P.evMgr[S.email] = d.data();
-          soon();
-        },
-        function () {
-          P.evMgr = {}; /* 공유 전에는 못 읽어요 */
-        },
-      ),
+    listen(
+      'ppd:evmgr',
+      dref('evc/' + c.id + '/mgr/' + S.email),
+      function (d) {
+        P.evMgr = {};
+        if (d.exists) P.evMgr[S.email] = d.data();
+        soon();
+      },
+      function () {
+        P.evMgr = {}; /* 공유 전에는 못 읽어요 */
+      },
     );
   }
 }

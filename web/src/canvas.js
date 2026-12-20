@@ -1,10 +1,11 @@
 /* 캔버스: 채널·DM마다 같이 쓰는 문서
    한 줄(블록) = 문서 하나 → 동시에 고쳐도 다른 줄을 덮어쓰지 않아요
    convRef/canvas/{bid} {t, text, ord, done, doneBy, doneAt, by, at} */
+import { listen, unlisten } from './listen.js';
 import { onActs } from './acts.js';
 import { FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { convRef, narrow, S, LS } from './state.js';
+import { convRef, narrow, S } from './state.js';
 import { closeThread } from './conv.js';
 import { render } from './redraw.js';
 import { renderCanvas } from './ui/canvas.js';
@@ -16,10 +17,7 @@ function cvCol() {
   return convRef(S.view).collection('canvas');
 }
 function stopCanvas() {
-  if (LS.CVUN) {
-    LS.CVUN();
-    LS.CVUN = null;
-  }
+  unlisten('conv:canvas');
   S.cv = false;
   S.cvb = [];
   S.cvEdit = null;
@@ -35,23 +33,23 @@ function openCanvas() {
   S.cvLoaded = false;
   S.pane = narrow() ? 'thread' : S.pane;
   var v = S.view;
-  LS.CVUN = cvCol()
-    .orderBy('ord')
-    .onSnapshot(
-      function (s) {
-        if (S.view !== v || !S.cv) return;
-        S.cvb = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        S.cvLoaded = true;
-        renderCanvas();
-      },
-      function (e) {
-        toast('캔버스를 불러오지 못했어요 · ' + errMsg(e));
-      },
-    );
+  listen(
+    'conv:canvas',
+    cvCol().orderBy('ord'),
+    function (s) {
+      if (S.view !== v || !S.cv) return;
+      S.cvb = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      S.cvLoaded = true;
+      renderCanvas();
+    },
+    function (e) {
+      toast('캔버스를 불러오지 못했어요 · ' + errMsg(e));
+    },
+  );
   render();
 }
 function idx(id) {

@@ -1,6 +1,7 @@
 /* 🔗 들어오는 웹훅 (3단계) — 관리 화면에서 주소를 만들면, 다른 서비스(Apps Script 등)가 그 주소로 채널에 글을 올려요
    hooks/{열쇠} {name, kind 'ch'(채널에 글)|'wf'(워크플로 시작), cid, wf, on, by, at, cnt, lastAt} · 관리자만 (열쇠가 곧 비밀)
    서버: functions/index.js 의 hook · 규칙 functions/hookrules.js */
+import { listen, unlisten } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, chan } from './state.js';
 import { dcol } from './store.js';
@@ -18,7 +19,9 @@ function hookUrl(k) {
 function startHooks() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var un = dcol('hooks').onSnapshot(
+  listen(
+    'adm:hooks',
+    dcol('hooks'),
     function (s) {
       S.hooks = s.docs.map(function (d) {
         var o = d.data();
@@ -37,7 +40,7 @@ function startHooks() {
     function () {},
   );
   UN.push(function () {
-    un();
+    unlisten('adm:hooks');
     ON = false;
     S.hooks = [];
   });

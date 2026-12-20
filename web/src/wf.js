@@ -1,5 +1,6 @@
 /* ⚡ 워크플로 (3단계) — 관리 화면에서 만들고(관리자), 채널 머리 ⚡ 에서 바로가기로 시작(직원)
    데이터·실행 규칙은 functions/wf.js 맨 위 설명 그대로. 앱은 wf/{id} 를 쓰고(관리자) 바로가기는 서버 wfRun 을 불러요. */
+import { listen, unlisten } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, narrow, chan, userOfEmail, nameOf } from './state.js';
 import { fns } from './firebase.js';
@@ -41,7 +42,9 @@ var DUE = [
 function startWf() {
   if (ON || !S.u) return;
   ON = true;
-  var un = dcol('wf').onSnapshot(
+  listen(
+    'app:wf',
+    dcol('wf'),
     function (s) {
       S.wfs = s.docs.map(function (d) {
         var o = d.data();
@@ -53,7 +56,7 @@ function startWf() {
     function () {},
   );
   UN.push(function () {
-    un();
+    unlisten('app:wf');
     ON = false;
     S.wfs = [];
   });

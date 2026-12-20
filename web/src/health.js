@@ -1,6 +1,7 @@
 /* 🩺 서버 상태 (원제님 2026-12-11 검수 A3) — 관리자 탭 → 자동화 맨 위 한 칸
    sys/health {jobs:{이름:{ok, err, errAt, fails}}} 관리자만 읽기 · 쓰는 건 서버(index.js runJobs)
    계산은 서버와 같은 functions/healthrules.js */
+import { listen, unlisten } from './listen.js';
 import { S, UN, isAdmin } from './state.js';
 import { dref } from './store.js';
 import { esc } from './util.js';
@@ -11,7 +12,9 @@ var ON = false;
 function startHealth() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var un = dref('sys/health').onSnapshot(
+  listen(
+    'adm:health',
+    dref('sys/health'),
     function (d) {
       S.health = (d.exists && d.data().jobs) || {};
       if (S.tab === 'admin') render();
@@ -19,7 +22,7 @@ function startHealth() {
     function () {},
   );
   UN.push(function () {
-    un();
+    unlisten('adm:health');
     ON = false;
     S.health = null;
   });

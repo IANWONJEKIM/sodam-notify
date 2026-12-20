@@ -1,6 +1,7 @@
 /* 🔔 업무 알림 설정 (원제님 2026-12-03) — 관리자 탭 → 자동화. 종류마다 글을 올릴 채널을 골라요.
    bizn/cfg {ch:{종류:채널id}, by, at} 관리자만 · 글은 서버(functions/biz.js)가 'SODAM STORE' 이름으로 표 카드를 올려요.
    종류·글 규칙은 functions/bizrules.js (서버와 같은 것) */
+import { listen, unlisten } from './listen.js';
 import { S, UN, isAdmin } from './state.js';
 import { dref } from './store.js';
 import { esc, toast, errMsg } from './util.js';
@@ -11,7 +12,9 @@ var ON = false;
 function startBiz() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var un = dref('bizn/cfg').onSnapshot(
+  listen(
+    'adm:bizn',
+    dref('bizn/cfg'),
     function (d) {
       var ch = (d.exists && d.data().ch) || {},
         sig = JSON.stringify(ch);
@@ -23,7 +26,7 @@ function startBiz() {
     function () {},
   );
   UN.push(function () {
-    un();
+    unlisten('adm:bizn');
     ON = false;
     S.biz = null;
     S.bizSig = '';

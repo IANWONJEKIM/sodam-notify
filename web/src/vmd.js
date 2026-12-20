@@ -7,6 +7,7 @@
    - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
+import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { ZMIN, wonK, pct, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
 import { S, UN, narrow } from './state.js';
@@ -25,8 +26,7 @@ function vItems() {
 import { upStockPhotos, upProg } from './files.js';
 
 var V = { v: 'todo', pf: 'all' };
-var ON = false,
-  CU = [];
+var ON = false;
 var ZDEF = {
   '1F': [
     'FANCY',
@@ -87,49 +87,47 @@ function startVmd() {
   ON = true;
   startStock();
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('vmd:');
     ON = false;
     V.logs = V.req = V.cfg = null;
   });
-  CU.push(
-    dcol('dplog')
-      .orderBy('at', 'desc')
-      .limit(1500)
-      .onSnapshot(function (s) {
-        V.logs = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        V.ver = (V.ver || 0) + 1;
-        loadSales();
-        soon();
-      }, noop),
+  listen(
+    'vmd:dplog',
+    dcol('dplog').orderBy('at', 'desc').limit(1500),
+    function (s) {
+      V.logs = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      V.ver = (V.ver || 0) + 1;
+      loadSales();
+      soon();
+    },
+    noop,
   );
-  CU.push(
-    dcol('dpreq')
-      .orderBy('at', 'desc')
-      .limit(300)
-      .onSnapshot(function (s) {
-        V.req = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        soon();
-      }, noop),
+  listen(
+    'vmd:dpreq',
+    dcol('dpreq').orderBy('at', 'desc').limit(300),
+    function (s) {
+      V.req = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      soon();
+    },
+    noop,
   );
-  CU.push(
-    dref('vmd/cfg').onSnapshot(function (d) {
+  listen(
+    'vmd:vmd/cfg',
+    dref('vmd/cfg'),
+    function (d) {
       V.cfg = d.data() || {};
       V.ver = (V.ver || 0) + 1;
       soon();
-    }, noop),
+    },
+    noop,
   );
 }
 function cfg() {

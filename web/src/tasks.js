@@ -4,9 +4,10 @@
      pri: low 낮음 · mid 보통 · high 높음 · urg 긴급
    └ subs/{sid} {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}
      subN·subD(세부업무 수·끝난 수)는 세부업무를 바꿀 때 같은 묶음(트랜잭션)으로 같이 고쳐요 */
+import { listen, unlisten, listening, listenKeys } from './listen.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
-import { convRef, soon, narrow, S, LS } from './state.js';
+import { convRef, soon, narrow, S } from './state.js';
 import { closeThread } from './conv.js';
 import { renderCmts } from './ui/board.js';
 import { render } from './redraw.js';
@@ -53,81 +54,74 @@ function tkRef(id) {
   return convRef().collection('tasks').doc(id);
 }
 function listenTasks() {
-  if (LS.TKUN) LS.TKUN();
   var v = S.view;
   S.tasks = [];
-  LS.TKUN = convRef(v)
-    .collection('tasks')
-    .orderBy('at')
-    .onSnapshot(
-      function (s) {
-        if (S.view !== v) return;
-        S.tasks = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        /* 방금 만든 업무는 서버에 들어가기 전이라 잠깐 목록에 없어요 */
-        if (S.task && !tk(S.task) && S.task !== S.tkPend) closeThread(true);
-        if (S.tkPend && tk(S.tkPend)) S.tkPend = null;
-        soon();
-      },
-      function (e) {
-        toast('업무를 불러오지 못했어요 · ' + errMsg(e));
-      },
-    );
+  listen(
+    'conv:tasks',
+    convRef(v).collection('tasks').orderBy('at'),
+    function (s) {
+      if (S.view !== v) return;
+      S.tasks = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      /* 방금 만든 업무는 서버에 들어가기 전이라 잠깐 목록에 없어요 */
+      if (S.task && !tk(S.task) && S.task !== S.tkPend) closeThread(true);
+      if (S.tkPend && tk(S.tkPend)) S.tkPend = null;
+      soon();
+    },
+    function (e) {
+      toast('업무를 불러오지 못했어요 · ' + errMsg(e));
+    },
+  );
 }
 /* 세부업무 듣기: 펼친 업무·열어 둔 업무만 */
 function listenSubs(tid) {
-  LS.SB = LS.SB || {};
-  if (LS.SB[tid]) return;
+  if (listening('conv:sub:' + tid)) return;
   var v = S.view;
   S.subs = S.subs || {};
-  LS.SB[tid] = tkRef(tid)
-    .collection('subs')
-    .orderBy('ord')
-    .onSnapshot(
-      function (s) {
-        if (S.view !== v) return;
-        S.subs[tid] = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        soon();
-      },
-      function (e) {
-        toast(errMsg(e));
-      },
-    );
+  listen(
+    'conv:sub:' + tid,
+    tkRef(tid).collection('subs').orderBy('ord'),
+    function (s) {
+      if (S.view !== v) return;
+      S.subs[tid] = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      soon();
+    },
+    function (e) {
+      toast(errMsg(e));
+    },
+  );
+}
+/* 듣고 있는 세부업무의 업무 id 들 */
+function subIds() {
+  return listenKeys()
+    .filter((k) => k.indexOf('conv:sub:') === 0)
+    .map((k) => k.slice(9));
 }
 function stopSubs(tid) {
-  LS.SB = LS.SB || {};
-  Object.keys(LS.SB).forEach(function (k) {
+  subIds().forEach(function (k) {
     if (tid && k !== tid) return;
-    LS.SB[k]();
-    delete LS.SB[k];
+    unlisten('conv:sub:' + k);
     if (S.subs) delete S.subs[k];
   });
 }
 /* 지금 보이는 곳(펼친 업무 + 열어 둔 업무)만 남기고 듣기를 멈춰요 */
 function keepSubs() {
-  LS.SB = LS.SB || {};
-  Object.keys(LS.SB).forEach(function (k) {
+  subIds().forEach(function (k) {
     if (k !== S.task && k !== S.tkx) stopSubs(k);
   });
   if (S.task) listenSubs(S.task);
   if (S.tkx) listenSubs(S.tkx);
 }
 function openTask(id, here) {
-  if (LS.TUN) {
-    LS.TUN();
-    LS.TUN = null;
-  }
-  if (LS.TCUN) {
-    LS.TCUN();
-    LS.TCUN = null;
-  }
+  unlisten('conv:thread');
+  unlisten('conv:tcm');
   S.thread = null;
   S.prof = null;
   S.task = id;
@@ -147,23 +141,22 @@ function openTask(id, here) {
   }
   keepSubs();
   var v = S.view;
-  LS.TCUN = tkRef(id)
-    .collection('cmts')
-    .orderBy('at')
-    .onSnapshot(
-      function (s) {
-        if (S.task !== id) return;
-        S.tcm = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        renderCmts();
-      },
-      function (e) {
-        toast(errMsg(e));
-      },
-    );
+  listen(
+    'conv:tcm',
+    tkRef(id).collection('cmts').orderBy('at'),
+    function (s) {
+      if (S.task !== id) return;
+      S.tcm = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      renderCmts();
+    },
+    function (e) {
+      toast(errMsg(e));
+    },
+  );
   if (S.view !== v) return;
   render();
 }

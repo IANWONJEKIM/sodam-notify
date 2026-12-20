@@ -6,21 +6,22 @@
 import { firebase } from './firebase.js';
 import { UN } from './state.js';
 import { dcol } from './store.js';
+import { listen, unlisten, listening } from './listen.js';
 
 var D = {},
   FROM = null,
-  OFF = null,
   VER = 0,
   READY = false,
   L = [];
 
-function listen() {
-  if (OFF) OFF();
-  else UN.push(stopSales);
+function sub() {
+  if (!listening('sales')) UN.push(stopSales);
   var q = dcol('sales');
   if (FROM) q = q.where(firebase.firestore.FieldPath.documentId(), '>=', FROM);
   READY = false;
-  OFF = q.onSnapshot(
+  listen(
+    'sales',
+    q,
     function (s) {
       s.docChanges().forEach(function (c) {
         if (c.type === 'removed') delete D[c.doc.id];
@@ -45,11 +46,10 @@ function needSales(from, cb) {
   if (cb && L.indexOf(cb) < 0) L.push(cb);
   if (FROM !== null && FROM <= from) return;
   FROM = from;
-  listen();
+  sub();
 }
 function stopSales() {
-  if (OFF) OFF();
-  OFF = null;
+  unlisten('sales');
   D = {};
   FROM = null;
   READY = false;

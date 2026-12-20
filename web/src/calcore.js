@@ -1,4 +1,5 @@
 /* 📅 캘린더 공통 (검수 3단계 2026-12-20, cal.js 에서 나눔): 상태 C · 데이터 듣기 · 근무·휴무·연차 계산 · 저장 도우미 */
+import { listen, unlistenAll } from './listen.js';
 import { db, firebase, FV } from './firebase.js';
 import { esc, toast, errMsg, dk, pk, today, WD, addD } from './util.js';
 import { onDayOf as pjDays } from './ui/pjviews.js';
@@ -129,8 +130,7 @@ function hm24(t) {
 /* ── 데이터 듣기 ── */
 var C = {}; /* 캘린더 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
 var ON = false,
-  MUN = {},
-  CU = [];
+  MUN = {};
 var PJS = {}; /* 듣고 있는 프로젝트 업무 */
 function startCal() {
   loadProj();
@@ -138,12 +138,7 @@ function startCal() {
   ON = true;
   /* 로그아웃·계정 바꿀 때 구독을 끊고 처음부터 */
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('cal:');
     ON = false;
     MUN = {};
     PJS = {};
@@ -164,86 +159,108 @@ function startCal() {
   var soon = function () {
     if ((S.view && (S.view.k === 'cal' || S.view.k === 'todo')) || S.tab === 'admin') render();
   };
-  CU.push(
-    dref('cal/crew').onSnapshot(function (d) {
+  listen(
+    'cal:cal/crew',
+    dref('cal/crew'),
+    function (d) {
       C.crew = ((d.exists && d.data().list) || []).slice();
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dref('cal/cfg').onSnapshot(function (d) {
+  listen(
+    'cal:cal/cfg',
+    dref('cal/cfg'),
+    function (d) {
       C.cfg = (d.exists && d.data()) || {};
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dref('cal/events').onSnapshot(function (d) {
+  listen(
+    'cal:cal/events',
+    dref('cal/events'),
+    function (d) {
       C.ev = ((d.exists && d.data().list) || []).slice();
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* 연차·월차 (원제님 2026-12-14): 설정 + 사람별 개수(hr.lv · 관리자는 모두, 직원은 내 것) */
-  CU.push(
-    dref('leave/cfg').onSnapshot(function (d) {
+  listen(
+    'cal:leave/cfg',
+    dref('leave/cfg'),
+    function (d) {
       C.lvc = (d.exists && d.data()) || {};
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    (isAdmin() ? dcol('hr') : dref('hr/' + S.email)).onSnapshot(function (s) {
+  listen(
+    'cal:hr',
+    isAdmin() ? dcol('hr') : dref('hr/' + S.email),
+    function (s) {
       C.hr = {};
       (s.docs || (s.exists ? [s] : [])).forEach(function (d) {
         C.hr[d.id] = d.data();
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* 연차는 1월 1일부터 세서 올해 1월 1일부터 (3달 전이 더 이르면 그때부터) */
   var offFrom = ymAdd(today().slice(0, 7), -3) + '-01',
     jan1 = today().slice(0, 4) + '-01-01';
-  CU.push(
-    dcol('offreq')
-      .where('date', '>=', jan1 < offFrom ? jan1 : offFrom)
-      .onSnapshot(function (s) {
-        C.off = s.docs.map(function (x) {
-          var o = x.data();
-          o.id = x.id;
-          return o;
-        });
-        soon();
-      }, noop),
+  listen(
+    'cal:offreq',
+    dcol('offreq').where('date', '>=', jan1 < offFrom ? jan1 : offFrom),
+    function (s) {
+      C.off = s.docs.map(function (x) {
+        var o = x.data();
+        o.id = x.id;
+        return o;
+      });
+      soon();
+    },
+    noop,
   );
   var me = db.collection('users').doc(S.u.uid);
-  CU.push(
-    me.collection('cal').onSnapshot(function (s) {
+  listen(
+    'cal:cal',
+    me.collection('cal'),
+    function (s) {
       C.mine = s.docs.map(function (x) {
         var o = x.data();
         o.id = x.id;
         return o;
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* 구글 캘린더에서 가져온 내 일정 (서버가 30분마다, 나만 봐요) */
-  CU.push(
-    me
-      .collection('priv')
-      .doc('gcalev')
-      .onSnapshot(function (d) {
-        C.gc = d.exists ? d.data() : null;
-        soon();
-        if (S.gcal) renderOverlay();
-      }, noop),
+  listen(
+    'cal:priv',
+    me.collection('priv').doc('gcalev'),
+    function (d) {
+      C.gc = d.exists ? d.data() : null;
+      soon();
+      if (S.gcal) renderOverlay();
+    },
+    noop,
   );
-  CU.push(
-    me.collection('todo').onSnapshot(function (s) {
+  listen(
+    'cal:todo',
+    me.collection('todo'),
+    function (s) {
       C.todo = s.docs.map(function (x) {
         var o = x.data();
         o.id = x.id;
         return o;
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
   loadProj();
 }
@@ -251,11 +268,15 @@ function noop() {}
 function watchMonth(ym) {
   [ymAdd(ym, -1), ym, ymAdd(ym, 1)].forEach(function (m) {
     if (MUN[m]) return;
-    CU.push(
-      (MUN[m] = dref('shifts/' + m).onSnapshot(function (d) {
+    MUN[m] = 1;
+    listen(
+      'cal:shifts:' + m,
+      dref('shifts/' + m),
+      function (d) {
         C.sh[m] = (d.exists && d.data().d) || {};
         if ((S.view && S.view.k === 'cal') || S.tab === 'admin') render();
-      }, noop)),
+      },
+      noop,
     );
   });
 }
@@ -268,26 +289,25 @@ function loadProj() {
     })
     .forEach(function (c) {
       PJS[c.id] = 1;
-      CU.push(
-        db
-          .collection('channels')
-          .doc(c.id)
-          .collection('tasks')
-          .onSnapshot(function (s) {
-            /* 전체 = 캘린더 '프로젝트'(전체 보기) · 내 담당 + 마감 + 안 끝남 = To Do List */
-            C.pall[c.id] = s.docs.map(function (x) {
-              var o = x.data();
-              o.id = x.id;
-              o.cid = c.id;
-              return o;
-            });
-            C.pver = (C.pver || 0) + 1;
-            C.ptask[c.id] = C.pall[c.id].filter(function (t) {
-              return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
-            });
-            if ((S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'pjs')) || S.tab === 'admin')
-              render();
-          }, noop),
+      listen(
+        'cal:pj:' + c.id,
+        db.collection('channels').doc(c.id).collection('tasks'),
+        function (s) {
+          /* 전체 = 캘린더 '프로젝트'(전체 보기) · 내 담당 + 마감 + 안 끝남 = To Do List */
+          C.pall[c.id] = s.docs.map(function (x) {
+            var o = x.data();
+            o.id = x.id;
+            o.cid = c.id;
+            return o;
+          });
+          C.pver = (C.pver || 0) + 1;
+          C.ptask[c.id] = C.pall[c.id].filter(function (t) {
+            return t.due && t.st !== 'done' && (t.who || []).indexOf(S.email) >= 0;
+          });
+          if ((S.view && (S.view.k === 'cal' || S.view.k === 'todo' || S.view.k === 'pjs')) || S.tab === 'admin')
+            render();
+        },
+        noop,
       );
     });
 }

@@ -3,10 +3,11 @@
    - users/{uid}/sched/{id} {k, cid, th, text, men, files, at, st:'wait', made}
    - users/{uid}/rem/{id}   {k, cid, mid, rid, text, from, at, st:'wait', made}
    PC: 보내기 옆 ▾ · 휴대폰: 보내기 길게 누르기 · 메시지 메뉴 '나중에 알려줘' */
+import { listen } from './listen.js';
 import { onActs } from './acts.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg, esc } from './util.js';
-import { S, UN } from './state.js';
+import { S } from './state.js';
 import { mentions, send } from './messages.js';
 import { busy, takeFiles, hasPend } from './files.js';
 import { findMsg } from './msgact.js';
@@ -20,43 +21,39 @@ function col(n) {
 function listenSched() {
   S.sched = [];
   S.rems = [];
-  UN.push(
-    col('sched')
-      .where('st', 'in', ['wait', 'sending', 'fail'])
-      .onSnapshot(
-        function (s) {
-          S.sched = s.docs
-            .map(function (d) {
-              var o = d.data();
-              o.id = d.id;
-              return o;
-            })
-            .sort(function (a, b) {
-              return a.at - b.at;
-            });
-          render();
-        },
-        function () {},
-      ),
+  listen(
+    'app:sched',
+    col('sched').where('st', 'in', ['wait', 'sending', 'fail']),
+    function (s) {
+      S.sched = s.docs
+        .map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        })
+        .sort(function (a, b) {
+          return a.at - b.at;
+        });
+      render();
+    },
+    function () {},
   );
-  UN.push(
-    col('rem')
-      .where('st', '==', 'wait')
-      .onSnapshot(
-        function (s) {
-          S.rems = s.docs
-            .map(function (d) {
-              var o = d.data();
-              o.id = d.id;
-              return o;
-            })
-            .sort(function (a, b) {
-              return a.at - b.at;
-            });
-          if (S.actf === 'sch') render();
-        },
-        function () {},
-      ),
+  listen(
+    'app:rem',
+    col('rem').where('st', '==', 'wait'),
+    function (s) {
+      S.rems = s.docs
+        .map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        })
+        .sort(function (a, b) {
+          return a.at - b.at;
+        });
+      if (S.actf === 'sch') render();
+    },
+    function () {},
   );
 }
 /* 지금 대화(·스레드)의 예약 수 */

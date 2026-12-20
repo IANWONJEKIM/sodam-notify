@@ -17,7 +17,7 @@ import { login, pinRelogin } from './auth.js';
 import {
   stopConv,
   openConv,
-  listen,
+  listenMsgs,
   markRead,
   openThread,
   closeThread,
@@ -674,7 +674,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'more') {
     S.lim += 60;
     S.keepTop = true;
-    listen();
+    listenMsgs();
     return;
   }
   if (a === 'emo') {
@@ -741,7 +741,7 @@ document.addEventListener(
       S.loadingMore = true;
       S.lim += 60;
       S.keepTop = true;
-      listen();
+      listenMsgs();
       setTimeout(function () {
         S.loadingMore = false;
       }, 800);

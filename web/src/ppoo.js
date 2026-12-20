@@ -1,9 +1,10 @@
 /* 🤝 1:1 면담 · 칭찬 (검수 3단계 2026-12-20, peopletab.js 에서 나눔) */
+import { listen } from './listen.js';
 import { S, isAdmin, sname, nameOf } from './state.js';
 import { esc, dk, today, md, msOf } from './util.js';
 import { dref } from './store.js';
 import { ic } from './ui/icons.js';
-import { P, hrAdm, staffList, stopDetail, DU, soon, noop, fail } from './ppcore.js';
+import { P, hrAdm, staffList, stopDetail, soon, noop, fail } from './ppcore.js';
 /* ── 1:1 면담 ── 함께 보는 의제·메모·다음 할 일 + 관리자만 보는 메모 */
 function ooHTML() {
   var L = (P.oo || []).filter((x) => hrAdm() || x.email === S.email);
@@ -49,11 +50,14 @@ function ooDetailHTML(o) {
     stopDetail();
     P.ooL = o.id;
     P.ooMemo = '';
-    DU.push(
-      dref('oo/' + o.id + '/px/m').onSnapshot(function (d) {
+    listen(
+      'ppd:oo',
+      dref('oo/' + o.id + '/px/m'),
+      function (d) {
         P.ooMemo = (d.data() || {}).memo || '';
         soon();
-      }, noop),
+      },
+      noop,
     );
   }
   var h =

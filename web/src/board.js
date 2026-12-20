@@ -8,6 +8,7 @@
      · 하루 목표 매출 = 월 목표 × (그 요일 평소 매출 ÷ 그 달 영업일 평소 매출 합) × 날씨 보정(12월부터)
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
+import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
@@ -47,8 +48,7 @@ var B = {
   prs: 'qd',
   brc: '',
 };
-var ON = false,
-  CU = [];
+var ON = false;
 /* POS = 지금 그리는 매장의 하루 매출 (평소엔 상회 SANG · 매출·상품 화면에서 이츠·통합을 고르면 그리는 동안만 바꿔 끼움) */
 var SANG = {},
   EATS = {},
@@ -184,12 +184,7 @@ function startBoard() {
   ON = true;
   startStock();
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('board:');
     ON = false;
     SANG = {};
     EATS = {};
@@ -205,32 +200,41 @@ function startBoard() {
   needSales(salesFrom(), onSales);
   if (salesReady(salesFrom())) setTimeout(onSales);
   /* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로) */
-  CU.push(
-    dcol('pos/eats/days').onSnapshot(function (s) {
+  listen(
+    'board:pos/eats/days',
+    dcol('pos/eats/days'),
+    function (s) {
       s.docChanges().forEach(function (c) {
         if (c.type === 'removed') delete EATS[c.doc.id];
         else EATS[c.doc.id] = c.doc.data();
       });
       LD.eats = true;
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dcol('kpi').onSnapshot(function (s) {
+  listen(
+    'board:kpi',
+    dcol('kpi'),
+    function (s) {
       KPI = {};
       s.forEach((d) => (KPI[d.id] = d.data()));
       LD.kpi = true;
       soon();
       freezeKPI();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dref('board/cfg').onSnapshot(function (d) {
+  listen(
+    'board:board/cfg',
+    dref('board/cfg'),
+    function (d) {
       var x = d.data() || {};
       SET = { closed: x.closed || [1], hol: x.hol || [] };
       LD.cfg = true;
       soon();
-    }, noop),
+    },
+    noop,
   );
   Promise.all([loadTable('visit'), loadTable('weather')]).then(
     function (r) {

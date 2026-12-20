@@ -1,5 +1,6 @@
 /* 💰 관리자 탭 → 정산 (원제님 2026-12-04): 정산 PIN 정하기 · 정산 메일(회사 공용 Gmail) 앱 비밀번호 연결
    원문(PIN·비밀번호)은 서버만 읽는 secrets 에 두고, 화면엔 정했는지·끝 4자리만 (st_meta, 관리자 읽기) */
+import { listen, unlistenAll } from './listen.js';
 import { S, UN, isAdmin } from './state.js';
 import { db, fns } from './firebase.js';
 import { dataPath } from './store.js';
@@ -12,8 +13,10 @@ var ON = false,
 function start() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
-  var subs = ['pin', 'mail'].map(function (k) {
-    return db.doc(dataPath('st_meta/' + k)).onSnapshot(
+  ['pin', 'mail'].forEach(function (k) {
+    listen(
+      'adm:st:' + k,
+      db.doc(dataPath('st_meta/' + k)),
       function (d) {
         META[k] = d.exists ? d.data() : null;
         if (S.tab === 'admin') render();
@@ -22,9 +25,7 @@ function start() {
     );
   });
   UN.push(function () {
-    subs.forEach(function (f) {
-      f();
-    });
+    unlistenAll('adm:st:');
     ON = false;
   });
 }

@@ -4,6 +4,7 @@
    · mcp: Google Sheets get_values → 서버 settleSheet(허락된 시트만) · Gmail send_message → 서버 settleMail(공용 Gmail)
    · assets(사업자등록증) → st_assets 문서에 나눠 저장 · downloads → 브라우저 내려받기
    PIN 은 관리자가 관리자 탭 → 정산에서 정해요. 맞으면 12시간 열려요(settleok/{uid}). */
+import { listen, listening } from './listen.js';
 import { S } from './state.js';
 import { db, fns } from './firebase.js';
 import { dataPath } from './store.js';
@@ -23,35 +24,33 @@ function isOpen() {
 }
 /* 내 열림 상태 구독 (계정이 바뀌면 다시) */
 function watchOpen() {
-  if (!S.u || OPEN.uid === S.u.uid) return;
-  if (OPEN.sub) OPEN.sub();
+  if (!S.u || (OPEN.uid === S.u.uid && listening('settle:open'))) return; /* 로그아웃하면 state.off 가 꺼요 → 다시 */
   OPEN.uid = S.u.uid;
   OPEN.until = 0;
-  OPEN.sub = db
-    .collection('settleok')
-    .doc(S.u.uid)
-    .onSnapshot(
-      function (d) {
-        var u = (d.exists && d.data().until) || 0,
-          was = isOpen();
-        OPEN.until = u;
-        if (was !== isOpen()) {
-          if (!isOpen()) dropFrame();
-          render();
-        }
-        /* 열림 시간(12시간)이 끝나면 그 자리에서 잠가요 */
-        clearTimeout(OPEN.t);
-        if (isOpen())
-          OPEN.t = setTimeout(
-            function () {
-              dropFrame();
-              render();
-            },
-            Math.min(u - Date.now() + 500, 2147000000),
-          );
-      },
-      function () {},
-    );
+  listen(
+    'settle:open',
+    db.collection('settleok').doc(S.u.uid),
+    function (d) {
+      var u = (d.exists && d.data().until) || 0,
+        was = isOpen();
+      OPEN.until = u;
+      if (was !== isOpen()) {
+        if (!isOpen()) dropFrame();
+        render();
+      }
+      /* 열림 시간(12시간)이 끝나면 그 자리에서 잠가요 */
+      clearTimeout(OPEN.t);
+      if (isOpen())
+        OPEN.t = setTimeout(
+          function () {
+            dropFrame();
+            render();
+          },
+          Math.min(u - Date.now() + 500, 2147000000),
+        );
+    },
+    function () {},
+  );
 }
 
 /* ── window.claude 대신 (settle.html 이 열릴 때 부릅니다) ── */
@@ -260,6 +259,7 @@ function wdoc(ref) {
     delete: function () {
       return ref.delete();
     },
+    /* 정산 화면(iframe)이 직접 켜고 끄는 구독 다리 — listen.js 를 안 쓰는 단 하나의 예외 (화면을 잠그면 iframe 째 사라져요) */
     onSnapshot: function (cb, er) {
       return ref.onSnapshot(function (s) {
         cb(wsnap(s));

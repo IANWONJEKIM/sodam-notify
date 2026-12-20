@@ -1,4 +1,5 @@
 /* 🎯 OKR (검수 3단계 2026-12-20, peopletab.js 에서 나눔): 대시보드 · 회사·팀 트리 · 상세(연결 업무·주간 보고·기록) · 만들기·고치기 · 체크인 */
+import { listen } from './listen.js';
 import { S, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
 import { esc, toast, dk, today, addD, md, mdS, WD, msOf } from './util.js';
 import { pav } from './ui/common.js';
@@ -32,7 +33,6 @@ import {
   noop,
   canEdit,
   stopDetail,
-  DU,
   soon,
   snap,
   teams,
@@ -875,20 +875,19 @@ function listenDetail(o) {
   P.dtk = {};
   linkPj(o).forEach(function (c) {
     if ((c.mem || []).indexOf(S.email) < 0) return;
-    DU.push(
-      db
-        .collection('channels')
-        .doc(c.id)
-        .collection('tasks')
-        .onSnapshot(function (s) {
-          P.dtk[c.id] = s.docs.map(function (x) {
-            var t = x.data();
-            t.id = x.id;
-            t.cid = c.id;
-            return t;
-          });
-          soon();
-        }, noop),
+    listen(
+      'ppd:pj:' + c.id,
+      db.collection('channels').doc(c.id).collection('tasks'),
+      function (s) {
+        P.dtk[c.id] = s.docs.map(function (x) {
+          var t = x.data();
+          t.id = x.id;
+          t.cid = c.id;
+          return t;
+        });
+        soon();
+      },
+      noop,
     );
   });
   var q = dcol('okrck').where('okr', '==', o.id);
@@ -902,23 +901,32 @@ function listenDetail(o) {
           : q.where('pp', 'array-contains', S.email);
   P.dlog = null;
   P.dlogAll = false;
-  DU.push(
-    dcol('okr/' + o.id + '/log').onSnapshot(function (s) {
+  listen(
+    'ppd:log',
+    dcol('okr/' + o.id + '/log'),
+    function (s) {
       P.dlog = snap(s);
       soon();
-    }, noop),
+    },
+    noop,
   );
-  DU.push(
-    q.onSnapshot(function (s) {
+  listen(
+    'ppd:ck',
+    q,
+    function (s) {
       P.dck = snap(s).sort((a, b) => msOf(b.at) - msOf(a.at));
       soon();
-    }, noop),
+    },
+    noop,
   );
-  DU.push(
-    dcol('okr/' + o.id + '/cm').onSnapshot(function (s) {
+  listen(
+    'ppd:cm',
+    dcol('okr/' + o.id + '/cm'),
+    function (s) {
       P.dcm = snap(s).sort((a, b) => msOf(a.at) - msOf(b.at));
       soon();
-    }, noop),
+    },
+    noop,
   );
 }
 

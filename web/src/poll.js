@@ -2,9 +2,10 @@
    만들기 = 입력창 🗳 버튼 · /투표 → 가운데 창(S.pmk) → 서버 poll {op:'make'}
    카드 = 메시지 poll 칸 · 고르기(S.pvsel, 이 기기에서만) → [투표하기] → 결과 막대 · [다시 투표하기]
    내가 고른 것 = users/{uid}/pollv/{mid} (나만 읽음, S.pv) · 누가 골랐는지 창(S.pvw, 익명이 아니면) */
+import { listen } from './listen.js';
 import { onActs } from './acts.js';
 import { renderOverlay } from './redraw.js';
-import { S, UN, nameOf, chan, dm, goneUid, gone, userOfEmail } from './state.js';
+import { S, nameOf, chan, dm, goneUid, gone, userOfEmail } from './state.js';
 import { db, fns } from './firebase.js';
 import { esc, toast, errMsg, md, hm } from './util.js';
 import { av } from './ui/common.js';
@@ -24,24 +25,18 @@ var BUSY = {},
 function startPoll() {
   st();
   S.pv = {};
-  UN.push(
-    db
-      .collection('users')
-      .doc(S.u.uid)
-      .collection('pollv')
-      .orderBy('at', 'desc')
-      .limit(300)
-      .onSnapshot(
-        function (s) {
-          var o = {};
-          s.forEach(function (d) {
-            o[d.id] = d.data().o || [];
-          });
-          S.pv = o;
-          redraw();
-        },
-        function () {},
-      ),
+  listen(
+    'app:pollv',
+    db.collection('users').doc(S.u.uid).collection('pollv').orderBy('at', 'desc').limit(300),
+    function (s) {
+      var o = {};
+      s.forEach(function (d) {
+        o[d.id] = d.data().o || [];
+      });
+      S.pv = o;
+      redraw();
+    },
+    function () {},
   );
 }
 function redraw() {

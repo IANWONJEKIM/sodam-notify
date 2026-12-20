@@ -1,4 +1,5 @@
 /* 👥 PEOPLE 공통 (검수 3단계 2026-12-20, peopletab.js 에서 나눔): 상태 P · 설정 · 데이터 구독 · 날짜·주기 · OKR 계산 · 공용 도우미 */
+import { listen, unlistenAll } from './listen.js';
 import { S, UN, isAdmin, sname } from './state.js';
 import { esc, toast, errMsg, pad, dk, pk, today, addD, md, msOf } from './util.js';
 import { dref, dcol } from './store.js';
@@ -7,9 +8,7 @@ import { firebase } from './firebase.js';
 import { render } from './redraw.js';
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
-var ON = false,
-  CU = [],
-  DU = []; /* 상세 화면에서만 듣는 구독 */
+var ON = false; /* 구독 열쇠: 늘 pp:… · 상세 화면에서만 ppd:… (stopDetail 이 끔) */
 var FEAT = [
   ['okr', 'OKR (목표·핵심 결과)'],
   ['ck', '주간 체크인 · 알림'],
@@ -134,13 +133,8 @@ function startPeople() {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.concat(DU).forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
-    DU = [];
+    unlistenAll('pp:');
+    unlistenAll('ppd:');
     ON = false;
     P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.cl = null;
     P.sales = null;
@@ -149,26 +143,35 @@ function startPeople() {
   });
   var adm = isAdmin(),
     me = S.email;
-  CU.push(
-    dref('people/cfg').onSnapshot(function (d) {
+  listen(
+    'pp:people/cfg',
+    dref('people/cfg'),
+    function (d) {
       P.cfg = d.data() || {};
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* 연차·월차 설정 (원제님 2026-12-14 · functions/leaverules.js) */
-  CU.push(
-    dref('leave/cfg').onSnapshot(function (d) {
+  listen(
+    'pp:leave/cfg',
+    dref('leave/cfg'),
+    function (d) {
       P.lvc = (d.exists && d.data()) || {};
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* OKR: 관리자는 전부 · 직원은 회사·팀(vis all) + 내 것 */
   if (adm)
-    CU.push(
-      dcol('okr').onSnapshot(function (s) {
+    listen(
+      'pp:okr',
+      dcol('okr'),
+      function (s) {
         P.okr = snap(s);
         soon();
-      }, noop),
+      },
+      noop,
     );
   else {
     var A = [],
@@ -181,125 +184,141 @@ function startPeople() {
       });
       soon();
     };
-    CU.push(
-      dcol('okr')
-        .where('vis', '==', 'all')
-        .onSnapshot(function (s) {
-          A = snap(s);
-          mix();
-        }, noop),
+    listen(
+      'pp:okr:all',
+      dcol('okr').where('vis', '==', 'all'),
+      function (s) {
+        A = snap(s);
+        mix();
+      },
+      noop,
     );
-    CU.push(
-      dcol('okr')
-        .where('owner', '==', me)
-        .onSnapshot(function (s) {
-          B = snap(s);
-          mix();
-        }, noop),
+    listen(
+      'pp:okr:mine',
+      dcol('okr').where('owner', '==', me),
+      function (s) {
+        B = snap(s);
+        mix();
+      },
+      noop,
     );
     /* 참여자로 들어간 OKR (원제님 2026-12-18) */
-    CU.push(
-      dcol('okr')
-        .where('pp', 'array-contains', me)
-        .onSnapshot(function (s) {
-          Cp = snap(s);
-          mix();
-        }, noop),
+    listen(
+      'pp:okr:pp',
+      dcol('okr').where('pp', 'array-contains', me),
+      function (s) {
+        Cp = snap(s);
+        mix();
+      },
+      noop,
     );
   }
   /* 체크인: 관리자는 최근 것 전부 · 직원은 내 것 */
-  CU.push(
-    (adm
-      ? dcol('okrck').where('wk', '>=', addD(wkOf(today()), -7 * 13))
-      : dcol('okrck').where('owner', '==', me)
-    ).onSnapshot(function (s) {
+  listen(
+    'pp:okrck',
+    adm ? dcol('okrck').where('wk', '>=', addD(wkOf(today()), -7 * 13)) : dcol('okrck').where('owner', '==', me),
+    function (s) {
       P.ck = snap(s).sort(function (a, b) {
         return msOf(b.at) - msOf(a.at);
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
   /* 직원 카드: 관리자 전부 · 직원 내 것 */
   if (adm)
-    CU.push(
-      dcol('hr').onSnapshot(function (s) {
+    listen(
+      'pp:hr',
+      dcol('hr'),
+      function (s) {
         P.hr = {};
         s.docs.forEach(function (d) {
           P.hr[d.id] = d.data();
         });
         soon();
-      }, noop),
+      },
+      noop,
     );
   else
-    CU.push(
-      dref('hr/' + me).onSnapshot(function (d) {
+    listen(
+      'pp:hr',
+      dref('hr/' + me),
+      function (d) {
         P.hr = {};
         if (d.exists) P.hr[me] = d.data();
         soon();
-      }, noop),
+      },
+      noop,
     );
-  CU.push(
-    dcol('evc').onSnapshot(function (s) {
+  listen(
+    'pp:evc',
+    dcol('evc'),
+    function (s) {
       P.evc = snap(s).sort(function (a, b) {
         return String(b.from || '').localeCompare(String(a.from || ''));
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    (adm ? dcol('oo') : dcol('oo').where('email', '==', me)).onSnapshot(function (s) {
+  listen(
+    'pp:oo',
+    adm ? dcol('oo') : dcol('oo').where('email', '==', me),
+    function (s) {
       P.oo = snap(s).sort(function (a, b) {
         return String(b.date || '').localeCompare(String(a.date || ''));
       });
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dcol('kudo')
-      .orderBy('at', 'desc')
-      .limit(200)
-      .onSnapshot(function (s) {
-        P.kudo = snap(s);
-        soon();
-      }, noop),
+  listen(
+    'pp:kudo',
+    dcol('kudo').orderBy('at', 'desc').limit(200),
+    function (s) {
+      P.kudo = snap(s);
+      soon();
+    },
+    noop,
   );
   if (adm)
-    CU.push(
-      dcol('cl').onSnapshot(function (s) {
+    listen(
+      'pp:cl',
+      dcol('cl'),
+      function (s) {
         P.cl = {};
         s.docs.forEach(function (d) {
           P.cl[d.id] = d.data();
         });
         soon();
-      }, noop),
+      },
+      noop,
     );
   else
-    CU.push(
-      dref('cl/' + me).onSnapshot(function (d) {
+    listen(
+      'pp:cl',
+      dref('cl/' + me),
+      function (d) {
         P.cl = {};
         if (d.exists) P.cl[me] = d.data();
         soon();
-      }, noop),
+      },
+      noop,
     );
   /* 연차 계산용 휴무 신청 (직원 모두 읽을 수 있어요) */
-  CU.push(
-    /* 연차 기간은 길어야 1년이라 최근 13달만 (검수 A5) · 승인 여부는 받아서 걸러요(색인 없이) */
-    dcol('offreq')
-      .where('date', '>=', addD(today(), -400))
-      .onSnapshot(function (s) {
-        /* 반려만 빼요 (연차·월차는 승인 기다리는 신청도 미리 빼서) */
-        P.offs = snap(s).filter((o) => o.st !== 'no');
-        soon();
-      }, noop),
+  listen(
+    'pp:offreq',
+    dcol('offreq').where('date', '>=', addD(today(), -400)),
+    function (s) {
+      /* 반려만 빼요 (연차·월차는 승인 기다리는 신청도 미리 빼서) */
+      P.offs = snap(s).filter((o) => o.st !== 'no');
+      soon();
+    },
+    noop,
   );
 }
 function stopDetail() {
-  DU.forEach(function (f) {
-    try {
-      f();
-    } catch {}
-  });
-  DU = [];
+  unlistenAll('ppd:');
 }
 /* BOARD 매출(sales/{날짜}) 을 주기 기간만큼 → KR 자동 값 · 앱 공용 매출(salesdb) */
 function loadSales(c) {
@@ -432,7 +451,6 @@ export {
   fmtV,
   krVal,
   canEdit,
-  DU,
   soon,
   snap,
   teams,

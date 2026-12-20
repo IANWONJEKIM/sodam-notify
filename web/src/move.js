@@ -3,6 +3,7 @@
      from 출고지, to 목적지, why 이동 사유, by, at, ub, upAt} · 직원 누구나 기록·고치기, 지우기는 기록한 사람·발주 담당
      한 양식에 상품 여러 줄 → 상품마다 한 건씩 저장. 재고 숫자는 바꾸지 않아요(기록만).
    - 로스: 예전 입고/검수 안 로스 그대로 (rcv.js lossView · 기록 loss/{id}) */
+import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
 import { esc, toast, errMsg, today, md, dk } from './util.js';
 import { dcol } from './store.js';
@@ -14,8 +15,7 @@ import { invItems, pickHTML } from './stock.js';
 import { lossView, rcvGo } from './rcv.js';
 
 var M = { v: 'loss', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
-var ON = false,
-  CU = [];
+var ON = false;
 var PLACES = ['소담상회', '소담이츠', '창고'];
 var PRES = [
   ['m', '이번 달'],
@@ -38,27 +38,22 @@ function startMove(UN) {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('mv:');
     ON = false;
     M.list = null;
   });
-  CU.push(
-    dcol('mv')
-      .orderBy('date', 'desc')
-      .limit(3000)
-      .onSnapshot(function (s) {
-        M.list = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        if (S.tab === 'stock') render();
-      }, noop),
+  listen(
+    'mv:mv',
+    dcol('mv').orderBy('date', 'desc').limit(3000),
+    function (s) {
+      M.list = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      if (S.tab === 'stock') render();
+    },
+    noop,
   );
 }
 

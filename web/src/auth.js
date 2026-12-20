@@ -1,7 +1,8 @@
 /* 로그인 */
+import { unlisten } from './listen.js';
 import { firebase, auth, db, FV } from './firebase.js';
 import { esc, toast, errMsg, OWNER } from './util.js';
-import { off, S, LS } from './state.js';
+import { off, S } from './state.js';
 import { start } from './data.js';
 import { remember, others, sameEmail, go, checkUrlUser, forget } from './accounts.js';
 import { pinGate, needPinSet } from './pin.js';
@@ -66,14 +67,8 @@ auth.getRedirectResult &&
   });
 auth.onAuthStateChanged(function (u) {
   off();
-  if (LS.CUN) {
-    LS.CUN();
-    LS.CUN = null;
-  }
-  if (LS.TUN) {
-    LS.TUN();
-    LS.TUN = null;
-  }
+  unlisten('conv:msgs');
+  unlisten('conv:thread');
   S.u = u;
   S.me = null;
   S.view = null;

@@ -10,6 +10,7 @@
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
+import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
 import { dcol } from './store.js';
@@ -21,8 +22,7 @@ import { invItems, pickHTML } from './stock.js';
 import { upStockPhotos, upProg } from './files.js';
 
 var R = { v: 'chk', isf: 'open' };
-var ON = false,
-  CU = [];
+var ON = false;
 var TASKS = [
   ['reg', '상품 등록'],
   ['pos', 'POS 재고 입력'],
@@ -94,33 +94,28 @@ function startRcv(UN) {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('rcv:');
     ON = false;
     R.iss = R.loss = R.dpr = null;
   });
-  var listen = function (c, key, n) {
-    CU.push(
-      dcol(c)
-        .orderBy('at', 'desc')
-        .limit(n)
-        .onSnapshot(function (s) {
-          R[key] = s.docs.map(function (d) {
-            var o = d.data();
-            o.id = d.id;
-            return o;
-          });
-          soon();
-        }, noop),
+  var watch = function (c, key, n) {
+    listen(
+      'rcv:' + c,
+      dcol(c).orderBy('at', 'desc').limit(n),
+      function (s) {
+        R[key] = s.docs.map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        });
+        soon();
+      },
+      noop,
     );
   };
-  listen('iss', 'iss', 400);
-  listen('loss', 'loss', 300);
-  listen('dpreq', 'dpr', 300);
+  watch('iss', 'iss', 400);
+  watch('loss', 'loss', 300);
+  watch('dpreq', 'dpr', 300);
 }
 function pos() {
   return poAll() || [];

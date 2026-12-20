@@ -1,7 +1,8 @@
 /* 대화 열기 */
+import { listen, unlisten } from './listen.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
-import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S, LS } from './state.js';
+import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S } from './state.js';
 import { phoneUI } from './pop.js';
 import { pjSplit } from './resize.js';
 import { unread } from './unread.js';
@@ -14,14 +15,8 @@ import { stopCanvas } from './canvas.js';
 import { clearPend } from './files.js';
 
 function stopConv() {
-  if (LS.CUN) {
-    LS.CUN();
-    LS.CUN = null;
-  }
-  if (LS.TKUN) {
-    LS.TKUN();
-    LS.TKUN = null;
-  }
+  unlisten('conv:msgs');
+  unlisten('conv:tasks');
   stopPins();
   stopRd();
   clearPend();
@@ -56,7 +51,7 @@ function openConv(v) {
   S.edit = null;
   S.pane = 'conv';
   S.atBottom = true;
-  listen();
+  listenMsgs();
   listenPins();
   listenRd();
   if (v.tab) listenTasks();
@@ -67,32 +62,28 @@ function openConv(v) {
     if (t && !phoneUI()) t.focus();
   }, 50);
 }
-function listen() {
-  if (LS.CUN) LS.CUN();
+function listenMsgs() {
   var v = S.view;
-  LS.CUN = convRef(v)
-    .collection('msgs')
-    .orderBy('at', 'desc')
-    .limit(S.lim)
-    .onSnapshot(
-      { includeMetadataChanges: false },
-      function (s) {
-        if (S.view !== v) return;
-        S.msgs = s.docs
-          .map(function (d) {
-            var o = d.data();
-            o.id = d.id;
-            return o;
-          })
-          .reverse();
-        S.more = s.size >= S.lim;
-        markRead();
-        renderMsgs();
-      },
-      function (e) {
-        toast('메시지를 불러오지 못했어요 · ' + errMsg(e));
-      },
-    );
+  listen(
+    'conv:msgs',
+    convRef(v).collection('msgs').orderBy('at', 'desc').limit(S.lim),
+    function (s) {
+      if (S.view !== v) return;
+      S.msgs = s.docs
+        .map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        })
+        .reverse();
+      S.more = s.size >= S.lim;
+      markRead();
+      renderMsgs();
+    },
+    function (e) {
+      toast('메시지를 불러오지 못했어요 · ' + errMsg(e));
+    },
+  );
 }
 /* 지금 이 대화가 화면에 보이나요? (휴대폰 목록·매장 도구 탭·다른 창이면 '읽음'으로 치지 않아요) */
 function seeing() {
@@ -126,45 +117,36 @@ function listenRd() {
   stopRd();
   var v = S.view;
   S.rd = {};
-  LS.RDUN = convRef(v)
-    .collection('rd')
-    .onSnapshot(
-      function (s) {
-        if (S.view !== v) return;
-        S.rd = {};
-        s.forEach(function (d) {
-          var a = d.data().at;
-          S.rd[d.id] = a ? ms(a) : Date.now();
-        });
-        /* 내 칸이 없거나 마지막 메시지보다 옛날이면 (보고 있는 중이니) 지금으로 */
-        var c = v.k === 'c' ? chan(v.id) : dm(v.id),
-          mine = S.rd[S.u.uid] || 0;
-        if (seeing() && (v.tab !== 'task' || pjSplit()) && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000)))
-          writeRd();
-        renderMsgs();
-      },
-      function () {},
-    );
+  listen(
+    'conv:rd',
+    convRef(v).collection('rd'),
+    function (s) {
+      if (S.view !== v) return;
+      S.rd = {};
+      s.forEach(function (d) {
+        var a = d.data().at;
+        S.rd[d.id] = a ? ms(a) : Date.now();
+      });
+      /* 내 칸이 없거나 마지막 메시지보다 옛날이면 (보고 있는 중이니) 지금으로 */
+      var c = v.k === 'c' ? chan(v.id) : dm(v.id),
+        mine = S.rd[S.u.uid] || 0;
+      if (seeing() && (v.tab !== 'task' || pjSplit()) && (!mine || (c && c.lastAt && ms(c.lastAt) > mine + 1000)))
+        writeRd();
+      renderMsgs();
+    },
+    function () {},
+  );
 }
 function stopRd() {
-  if (LS.RDUN) {
-    LS.RDUN();
-    LS.RDUN = null;
-  }
+  unlisten('conv:rd');
   S.rd = {};
 }
 document.addEventListener('visibilitychange', function () {
   if (!document.hidden) markRead();
 });
 function openThread(mid) {
-  if (LS.TUN) {
-    LS.TUN();
-    LS.TUN = null;
-  }
-  if (LS.TCUN) {
-    LS.TCUN();
-    LS.TCUN = null;
-  }
+  unlisten('conv:thread');
+  unlisten('conv:tcm');
   S.task = null;
   S.prof = null;
   S.thread = mid;
@@ -172,27 +154,24 @@ function openThread(mid) {
   S.replies = [];
   S.pane = 'thread';
   var v = S.view;
-  LS.TUN = convRef(v)
-    .collection('msgs')
-    .doc(mid)
-    .collection('replies')
-    .orderBy('at')
-    .onSnapshot(
-      function (s) {
-        if (S.thread !== mid) return;
-        S.replies = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        /* 열어 둔 채로 새 답글이 와도 '본 것'으로 */
-        if (!document.hidden && S.replies.length) seenThread(v.k, v.id, mid);
-        renderThread();
-      },
-      function (e) {
-        toast(errMsg(e));
-      },
-    );
+  listen(
+    'conv:thread',
+    convRef(v).collection('msgs').doc(mid).collection('replies').orderBy('at'),
+    function (s) {
+      if (S.thread !== mid) return;
+      S.replies = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      /* 열어 둔 채로 새 답글이 와도 '본 것'으로 */
+      if (!document.hidden && S.replies.length) seenThread(v.k, v.id, mid);
+      renderThread();
+    },
+    function (e) {
+      toast(errMsg(e));
+    },
+  );
   render();
   setTimeout(function () {
     var t = document.getElementById('tta');
@@ -200,14 +179,8 @@ function openThread(mid) {
   }, 50);
 }
 function closeThread(silent) {
-  if (LS.TUN) {
-    LS.TUN();
-    LS.TUN = null;
-  }
-  if (LS.TCUN) {
-    LS.TCUN();
-    LS.TCUN = null;
-  }
+  unlisten('conv:thread');
+  unlisten('conv:tcm');
   S.thread = null;
   S.replies = [];
   S.task = null;
@@ -294,4 +267,4 @@ function leaveGroup(id) {
       },
     );
 }
-export { leaveGroup, stopConv, openConv, listen, markRead, openThread, closeThread, openDM, openGroup, GMAX };
+export { leaveGroup, stopConv, openConv, listenMsgs, markRead, openThread, closeThread, openDM, openGroup, GMAX };

@@ -2,6 +2,7 @@
 import { db } from './firebase.js';
 import { OWNER } from './util.js';
 import { render } from './redraw.js';
+import { unlistenAll } from './listen.js';
 
 var S = {
   u: null,
@@ -45,15 +46,8 @@ function off() {
     } catch {}
   });
   UN = [];
+  unlistenAll(); /* 남은 구독도 전부 (listen.js) */
 }
-var LS = {
-  CUN: null,
-  TUN: null,
-  TKUN: null,
-  TCUN: null,
-  PUN: null,
-  CVUN: null,
-}; /* 지금 듣고 있는 구독 해제 함수 (대화·스레드·할 일·댓글) */
 function isAdmin() {
   return S.email === OWNER || !!(S.me && S.me.admin);
 }
@@ -293,5 +287,4 @@ export {
   narrow,
   S,
   UN,
-  LS,
 };

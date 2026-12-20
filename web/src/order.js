@@ -6,6 +6,7 @@
      (엑셀에서 읽은 줄. 검수(got·st)는 다음 단계)
    - 발주 담당 = 관리자 + MD 팀 (규칙이 같은 기준) · 담기(장바구니)는 이 기기에만(localStorage)
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
+import { listen, unlistenAll } from './listen.js';
 import { S, isAdmin, nameOf } from './state.js';
 import { esc, toast, errMsg, pad, dk, today, md, nn, n0, won } from './util.js';
 import { dcol } from './store.js';
@@ -15,8 +16,7 @@ import { ic } from './ui/icons.js';
 import { invItems, findItem, pickHTML } from './stock.js';
 
 var O = { v: 'req', f: 'open', form: null }; /* 발주 화면 상태 */
-var ON = false,
-  CU = [];
+var ON = false;
 var CH = ['소담상회', '소담이츠', '로컬팝업', '기타 행사'];
 var CART_KEY = 'sodam_cart';
 var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
@@ -38,40 +38,35 @@ function startOrder(UN, soon) {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('order:');
     ON = false;
     O.req = O.po = null;
   });
-  CU.push(
-    dcol('oreq')
-      .orderBy('at', 'desc')
-      .limit(400)
-      .onSnapshot(function (s) {
-        O.req = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        soon();
-      }, noop),
+  listen(
+    'order:oreq',
+    dcol('oreq').orderBy('at', 'desc').limit(400),
+    function (s) {
+      O.req = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      soon();
+    },
+    noop,
   );
-  CU.push(
-    dcol('po')
-      .orderBy('at', 'desc')
-      .limit(400)
-      .onSnapshot(function (s) {
-        O.po = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        soon();
-      }, noop),
+  listen(
+    'order:po',
+    dcol('po').orderBy('at', 'desc').limit(400),
+    function (s) {
+      O.po = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      soon();
+    },
+    noop,
   );
 }
 function openReqs() {

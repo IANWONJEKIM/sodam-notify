@@ -4,6 +4,7 @@
    - 판매: sales/{날짜}.prods{상품명: [금액, 수량, 카테고리]} 최근 30일
    - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
    데이터 위치는 store.js dataPath() 한 곳에서 */
+import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { xid, invCalc, invList, hit } from '../../functions/opsrules.js';
 import { fns, firebase } from './firebase.js';
@@ -19,8 +20,7 @@ import { moveHTML, moveActs, startMove, moveGo } from './move.js';
 import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
-var ON = false,
-  CU = [];
+var ON = false;
 var EXP_SOON = 30; /* 유통기한 임박: 30일 안 */
 var PAGE = 150;
 var FILTERS = [
@@ -50,12 +50,7 @@ function startStock() {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('stock:');
     ON = false;
     K = {};
   });
@@ -63,45 +58,53 @@ function startStock() {
   K.x = {};
   K.f = K.f || 'live';
   K.sort = SORTS.some((x) => x[0] === K.sort) ? K.sort : 'qa';
-  CU.push(
-    dref('inv/brands').onSnapshot(function (d) {
+  listen(
+    'stock:inv/brands',
+    dref('inv/brands'),
+    function (d) {
       var x = d.data() || {};
       K.brands = { m: x.m || {}, h: x.h || '' };
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dref('inv/names').onSnapshot(function (d) {
+  listen(
+    'stock:inv/names',
+    dref('inv/names'),
+    function (d) {
       var x = d.data() || {};
       K.names = { al: x.al || {}, v: x.v || '' };
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    /* 캐시에서 먼저 '없음'이 와도 서버 확인 뒤에 한 번 더 받게 (includeMetadataChanges) */
-    dref('inv/meta').onSnapshot(
-      { includeMetadataChanges: true },
-      function (d) {
-        var m = d.data() || {};
-        /* 재고가 아직 없으면(처음 설치·연결 전) '불러오는 중'에서 멈추지 않게 (검수 C9) */
-        /* (서버 새로고침이 읽은 시각만 남긴 문서도: 재고 줄(hash)이 없으면 없음) */
-        if (!m.hash && !d.metadata.fromCache) m = Object.assign({}, m, { n: 0, none: true });
-        K.meta = m;
-        if (m.hash && m.hash !== K.hash) loadRows(m);
-        else soon();
-      },
-      noop,
-    ),
+  listen(
+    'stock:inv/meta',
+    dref('inv/meta'),
+    function (d) {
+      var m = d.data() || {};
+      /* 재고가 아직 없으면(처음 설치·연결 전) '불러오는 중'에서 멈추지 않게 (검수 C9) */
+      /* (서버 새로고침이 읽은 시각만 남긴 문서도: 재고 줄(hash)이 없으면 없음) */
+      if (!m.hash && !d.metadata.fromCache) m = Object.assign({}, m, { n: 0, none: true });
+      K.meta = m;
+      if (m.hash && m.hash !== K.hash) loadRows(m);
+      else soon();
+    },
+    noop,
+    { includeMetadataChanges: true },
   );
-  CU.push(
-    dcol('stockx').onSnapshot(function (s) {
+  listen(
+    'stock:stockx',
+    dcol('stockx'),
+    function (s) {
       K.x = {};
       s.forEach(function (d) {
         K.x[d.id] = d.data();
       });
       K.xv = (K.xv || 0) + 1; /* 판매 중단 등이 바뀌면 VMD 계산도 다시 (invVer) */
       soon();
-    }, noop),
+    },
+    noop,
   );
   needSales(addD(today(), -30), soon);
   startOrder(UN, soon);

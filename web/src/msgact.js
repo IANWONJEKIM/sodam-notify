@@ -1,11 +1,12 @@
 /* 메시지 다루기: 고정 · 나중에 보기 · 전달 · 링크 · 내 활동 기록 */
+import { listen, unlisten } from './listen.js';
 import { openTask } from './tasks.js';
 import { stockGo } from './stock.js';
 import { boardGo } from './board.js';
 import { attGo } from './peopletab.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { convKey, convRef, chan, dm, dmName, joined, S, LS } from './state.js';
+import { convKey, convRef, chan, dm, dmName, joined, S } from './state.js';
 import { openConv, openThread } from './conv.js';
 import { render } from './redraw.js';
 
@@ -47,33 +48,28 @@ function listenPins() {
   stopPins();
   var v = S.view;
   S.pins = [];
-  LS.PUN = convRef(v)
-    .collection('msgs')
-    .orderBy('pinAt', 'desc')
-    .limit(50)
-    .onSnapshot(
-      function (s) {
-        if (S.view !== v && !(S.view && S.view.k === 'pins' && S.view.id === v.id)) return;
-        S.pins = s.docs.map(function (d) {
-          var o = d.data();
-          o.id = d.id;
-          return o;
-        });
-        /* 고정 목록 화면이면 다시 그리고, 대화 화면이면 머리의 📌 개수만 바꿔요 */
-        if (S.view && S.view.k === 'pins') return render();
-        var b = document.querySelector('[data-act="pins"]');
-        if (!b) return;
-        b.hidden = !S.pins.length;
-        b.querySelector('.n').textContent = S.pins.length;
-      },
-      function () {},
-    );
+  listen(
+    'conv:pins',
+    convRef(v).collection('msgs').orderBy('pinAt', 'desc').limit(50),
+    function (s) {
+      if (S.view !== v && !(S.view && S.view.k === 'pins' && S.view.id === v.id)) return;
+      S.pins = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      /* 고정 목록 화면이면 다시 그리고, 대화 화면이면 머리의 📌 개수만 바꿔요 */
+      if (S.view && S.view.k === 'pins') return render();
+      var b = document.querySelector('[data-act="pins"]');
+      if (!b) return;
+      b.hidden = !S.pins.length;
+      b.querySelector('.n').textContent = S.pins.length;
+    },
+    function () {},
+  );
 }
 function stopPins() {
-  if (LS.PUN) {
-    LS.PUN();
-    LS.PUN = null;
-  }
+  unlisten('conv:pins');
 }
 
 /* ── 나중에 보기 (나만 보는 목록) ── */

@@ -1,4 +1,5 @@
 /* 데이터 구독 */
+import { listen } from './listen.js';
 import { listenSched } from './sched.js';
 import { startPoll } from './poll.js';
 import { startBadges } from './badges.js';
@@ -30,27 +31,23 @@ function start() {
   setTimeout(refreshPush, 3000);
   listenSched();
   startBadges();
-  UN.push(
-    db.collection('staff').onSnapshot(function (s) {
-      S.staff = {};
-      s.forEach(function (d) {
-        S.staff[d.id] = d.data();
-      });
-      S.me = S.staff[S.email] || S.me;
-      if (S.me && S.me.active === false) return auth.signOut();
-      soon();
-    }),
-  );
-  UN.push(
-    db.collection('users').onSnapshot(function (s) {
-      S.users = {};
-      s.forEach(function (d) {
-        S.users[d.id] = d.data();
-      });
-      autoJoin();
-      soon();
-    }),
-  );
+  listen('app:staff', db.collection('staff'), function (s) {
+    S.staff = {};
+    s.forEach(function (d) {
+      S.staff[d.id] = d.data();
+    });
+    S.me = S.staff[S.email] || S.me;
+    if (S.me && S.me.active === false) return auth.signOut();
+    soon();
+  });
+  listen('app:users', db.collection('users'), function (s) {
+    S.users = {};
+    s.forEach(function (d) {
+      S.users[d.id] = d.data();
+    });
+    autoJoin();
+    soon();
+  });
   /* 기기 저장본 → 서버 확인 순서로 두 번 와요 (서버 것이 같아도 알 수 있게) */
   var MD = { includeMetadataChanges: true };
   var CH = {},
@@ -124,69 +121,60 @@ function start() {
     soon();
   }
   if (isAdmin())
-    UN.push(
-      db.collection('channels').onSnapshot(
-        MD,
-        function (s) {
-          chMerge('a', s);
-        },
-        function (e) {
-          toast(errMsg(e));
-        },
-      ),
+    listen(
+      'app:ch:all',
+      db.collection('channels'),
+      function (s) {
+        chMerge('a', s);
+      },
+      function (e) {
+        toast(errMsg(e));
+      },
+      MD,
     );
   else {
-    UN.push(
-      db
-        .collection('channels')
-        .where('priv', '==', false)
-        .onSnapshot(
-          MD,
-          function (s) {
-            chMerge('p', s);
-          },
-          function (e) {
-            toast(errMsg(e));
-          },
-        ),
+    listen(
+      'app:ch:pub',
+      db.collection('channels').where('priv', '==', false),
+      function (s) {
+        chMerge('p', s);
+      },
+      function (e) {
+        toast(errMsg(e));
+      },
+      MD,
     );
-    UN.push(
-      db
-        .collection('channels')
-        .where('mem', 'array-contains', S.email)
-        .onSnapshot(
-          MD,
-          function (s) {
-            chMerge('m', s);
-          },
-          function (e) {
-            toast(errMsg(e));
-          },
-        ),
+    listen(
+      'app:ch:mem',
+      db.collection('channels').where('mem', 'array-contains', S.email),
+      function (s) {
+        chMerge('m', s);
+      },
+      function (e) {
+        toast(errMsg(e));
+      },
+      MD,
     );
   }
-  UN.push(
-    db
-      .collection('dms')
-      .where('m', 'array-contains', S.u.uid)
-      .onSnapshot(
-        MD,
-        function (s) {
-          S.dms = s.docs
-            .map(function (d) {
-              var o = d.data();
-              o.id = d.id;
-              return o;
-            })
-            .sort(function (a, b) {
-              return ms(b.lastAt) - ms(a.lastAt);
-            });
-          if (!s.metadata.fromCache) S.loaded.dm = true;
-          if (S.pendJump) jump(S.pendJump);
-          soon();
-        },
-        function () {},
-      ),
+  listen(
+    'app:dms',
+    db.collection('dms').where('m', 'array-contains', S.u.uid),
+    function (s) {
+      S.dms = s.docs
+        .map(function (d) {
+          var o = d.data();
+          o.id = d.id;
+          return o;
+        })
+        .sort(function (a, b) {
+          return ms(b.lastAt) - ms(a.lastAt);
+        });
+      if (!s.metadata.fromCache) S.loaded.dm = true;
+      if (S.pendJump) jump(S.pendJump);
+      soon();
+    },
+    function () {},
+    MD,
   );
   listenThreads(UN);
   /* 접속 중 표시: 앱을 열어 둔 동안 5분마다 기록 */
@@ -195,56 +183,42 @@ function start() {
   UN.push(stopPresence);
   /* 나중에 보기 · 내 활동 (본인 것만) */
   var me = db.collection('users').doc(S.u.uid);
-  UN.push(
-    me
-      .collection('saved')
-      .orderBy('at', 'desc')
-      .limit(200)
-      .onSnapshot(
-        function (s) {
-          S.saved = s.docs.map(function (d) {
-            var o = d.data();
-            o.id = d.id;
-            return o;
-          });
-          soon();
-        },
-        function () {},
-      ),
+  listen(
+    'app:saved',
+    me.collection('saved').orderBy('at', 'desc').limit(200),
+    function (s) {
+      S.saved = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      soon();
+    },
+    function () {},
   );
-  UN.push(
-    me
-      .collection('act')
-      .orderBy('at', 'desc')
-      .limit(60)
-      .onSnapshot(
-        function (s) {
-          S.acts = s.docs.map(function (d) {
-            var o = d.data();
-            o.id = d.id;
-            return o;
-          });
-          threadsFromActs();
-          soon();
-        },
-        function () {},
-      ),
+  listen(
+    'app:act',
+    me.collection('act').orderBy('at', 'desc').limit(60),
+    function (s) {
+      S.acts = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      threadsFromActs();
+      soon();
+    },
+    function () {},
   );
-  UN.push(
-    db
-      .collection('users')
-      .doc(S.u.uid)
-      .collection('reads')
-      .onSnapshot(function (s) {
-        S.reads = {};
-        s.forEach(function (d) {
-          S.reads[d.id] = d.data({
-            serverTimestamps: 'estimate',
-          }); /* 저장 중에도 시각이 비지 않게 (활동 숫자 깜빡임) */
-        });
-        soon();
-      }),
-  );
+  listen('app:reads', db.collection('users').doc(S.u.uid).collection('reads'), function (s) {
+    S.reads = {};
+    s.forEach(function (d) {
+      S.reads[d.id] = d.data({
+        serverTimestamps: 'estimate',
+      }); /* 저장 중에도 시각이 비지 않게 (활동 숫자 깜빡임) */
+    });
+    soon();
+  });
   render();
 }
 

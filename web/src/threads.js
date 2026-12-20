@@ -2,11 +2,17 @@
    - 목록은 내 칸(users/{나}/threads/{c_채널_메시지})에만 둬요 (비공개 채널·DM이 다른 사람에게 새지 않게)
    - 넣는 때: 내가 답글을 달 때 · 내 글에 답글이 달렸다는 활동 · 스레드에서 나를 불렀다는 활동
    - 새 답글 여부는 원래 메시지(lastReplyAt)를 직접 들어서 봐요 */
+import { listen, unlisten, unlistenAll, listening, listenKeys } from './listen.js';
 import { db, FV } from './firebase.js';
 import { ms } from './util.js';
 import { soon, S } from './state.js';
 
-var RUN = {}; /* 원래 메시지 구독: key → 해제 함수 */
+/* 원래 메시지 구독 열쇠 = app:root:{스레드 키} */
+function rootKeys() {
+  return listenKeys()
+    .filter((k) => k.indexOf('app:root:') === 0)
+    .map((k) => k.slice(9));
+}
 function tkey(k, cid, mid) {
   return (k === 'c' ? 'c_' : 'd_') + cid + '_' + mid;
 }
@@ -17,27 +23,21 @@ function tref(key) {
 function listenThreads(UN) {
   S.threads = [];
   S.troots = {};
-  UN.push(
-    db
-      .collection('users')
-      .doc(S.u.uid)
-      .collection('threads')
-      .orderBy('at', 'desc')
-      .limit(40)
-      .onSnapshot(
-        function (s) {
-          S.threads = s.docs.map(function (d) {
-            var o = d.data();
-            o.id = d.id;
-            return o;
-          });
-          S.loaded.th = true;
-          syncRoots();
-          threadsFromActs();
-          soon();
-        },
-        function () {},
-      ),
+  listen(
+    'app:threads',
+    db.collection('users').doc(S.u.uid).collection('threads').orderBy('at', 'desc').limit(40),
+    function (s) {
+      S.threads = s.docs.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      });
+      S.loaded.th = true;
+      syncRoots();
+      threadsFromActs();
+      soon();
+    },
+    function () {},
   );
   UN.push(stopRoots);
 }
@@ -47,39 +47,36 @@ function syncRoots() {
   S.threads.forEach(function (t) {
     want[t.id] = t;
   });
-  Object.keys(RUN).forEach(function (k) {
+  rootKeys().forEach(function (k) {
     if (!want[k]) {
-      RUN[k]();
-      delete RUN[k];
+      unlisten('app:root:' + k);
       delete S.troots[k];
     }
   });
   Object.keys(want).forEach(function (k) {
-    if (RUN[k]) return;
+    if (listening('app:root:' + k)) return;
     var t = want[k];
-    RUN[k] = db
-      .collection(t.k === 'c' ? 'channels' : 'dms')
-      .doc(t.cid)
-      .collection('msgs')
-      .doc(t.mid)
-      .onSnapshot(
-        function (d) {
-          S.troots[k] = d.exists ? d.data() : { gone: true };
-          soon();
-        },
-        function () {
-          /* 이제 볼 수 없는 대화 (채널에서 나감 등) */
-          S.troots[k] = { gone: true };
-          soon();
-        },
-      );
+    listen(
+      'app:root:' + k,
+      db
+        .collection(t.k === 'c' ? 'channels' : 'dms')
+        .doc(t.cid)
+        .collection('msgs')
+        .doc(t.mid),
+      function (d) {
+        S.troots[k] = d.exists ? d.data() : { gone: true };
+        soon();
+      },
+      function () {
+        /* 이제 볼 수 없는 대화 (채널에서 나감 등) */
+        S.troots[k] = { gone: true };
+        soon();
+      },
+    );
   });
 }
 function stopRoots() {
-  Object.keys(RUN).forEach(function (k) {
-    RUN[k]();
-  });
-  RUN = {};
+  unlistenAll('app:root:');
 }
 /* 내가 답글을 달면: 목록에 넣고 '본 시각'도 지금으로 */
 function touchThread(k, cid, mid) {

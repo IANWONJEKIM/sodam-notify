@@ -1,5 +1,6 @@
 /* 관리 → 데이터 연동 (시트 공유 방식) · 관리자만
    시트를 서버 이메일에 '보기 권한'으로 공유 → 링크 붙여 넣기 → 연결 확인 → 5분마다 자동으로 가져와요 */
+import { listen, listening } from './listen.js';
 import { onActs } from './acts.js';
 import { fns } from './firebase.js';
 import { esc, toast, hm, dayLabel } from './util.js';
@@ -84,12 +85,13 @@ function apiHTML(k, c) {
     '</div>'
   );
 }
-var UN = null;
 
 function startConn() {
-  if (UN) return;
+  if (listening('adm:conn')) return; /* 로그아웃하면 state.off 가 꺼서 다시 켜져요 */
   S.conn = S.conn || {};
-  UN = dcol('conn').onSnapshot(
+  listen(
+    'adm:conn',
+    dcol('conn'),
     function (s) {
       S.conn = {};
       s.forEach(function (d) {

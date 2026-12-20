@@ -6,6 +6,7 @@
    - 고치기 요청 attfix/{id} {email, date, in, out('HH:MM'|''), why, st wait|ok|no, by, at, dec, decAt, decMemo}
      → 관리자가 승인하면 그 날 기록(att)을 고쳐요(fix 표시) · 알림은 서버 onAttFix·onAttFixDecided
    데이터: att/{email}_{날짜} {email, date, in, out, dIn, dOut(거리 m), fix, by} · people/cfg {grace, amT, pmT, geo} */
+import { listen, unlistenAll } from './listen.js';
 import { S, UN, sname, isAdmin } from './state.js';
 import { esc, toast, errMsg, pad, today, addD, md, msOf, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
@@ -18,7 +19,6 @@ import { planOf, judge, missOf, DEF, kstMin, hmToMs } from '../../functions/attr
 var FV = firebase.firestore.FieldValue;
 var A = {};
 var ON = false,
-  CU = [],
   MUN = {};
 function noop() {}
 function fail(e) {
@@ -54,62 +54,70 @@ function startAtt(adm) {
   if (ON) return;
   ON = true;
   UN.push(function () {
-    CU.forEach(function (f) {
-      try {
-        f();
-      } catch {}
-    });
-    CU = [];
+    unlistenAll('att:');
     MUN = {};
     ON = false;
     A = {};
   });
   var from = addD(today(), -100);
-  CU.push(
-    dref('cal/crew').onSnapshot(function (d) {
+  listen(
+    'att:cal/crew',
+    dref('cal/crew'),
+    function (d) {
       A.crew = (d.exists && d.data().list) || [];
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dref('cal/cfg').onSnapshot(function (d) {
+  listen(
+    'att:cal/cfg',
+    dref('cal/cfg'),
+    function (d) {
       A.types = ((d.exists && d.data()) || {}).types || [];
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    dcol('offreq')
-      .where('date', '>=', from)
-      .onSnapshot(function (s) {
-        A.off = snap(s).filter((o) => o.st === 'ok');
-        soon();
-      }, noop),
+  listen(
+    'att:offreq',
+    dcol('offreq').where('date', '>=', from),
+    function (s) {
+      A.off = snap(s).filter((o) => o.st === 'ok');
+      soon();
+    },
+    noop,
   );
-  CU.push(
-    (adm ? dcol('att').where('date', '>=', from) : dcol('att').where('email', '==', S.email)).onSnapshot(function (s) {
+  listen(
+    'att:att',
+    adm ? dcol('att').where('date', '>=', from) : dcol('att').where('email', '==', S.email),
+    function (s) {
       A.att = snap(s);
       soon();
-    }, noop),
+    },
+    noop,
   );
-  CU.push(
-    (adm ? dcol('attfix').where('date', '>=', from) : dcol('attfix').where('email', '==', S.email)).onSnapshot(
-      function (s) {
-        A.fix = snap(s);
-        soon();
-      },
-      noop,
-    ),
+  listen(
+    'att:attfix',
+    adm ? dcol('attfix').where('date', '>=', from) : dcol('attfix').where('email', '==', S.email),
+    function (s) {
+      A.fix = snap(s);
+      soon();
+    },
+    noop,
   );
 }
 function watchSh(ym) {
   if (MUN[ym]) return;
   MUN[ym] = 1;
-  CU.push(
-    dref('shifts/' + ym).onSnapshot(function (d) {
+  listen(
+    'att:shifts:' + ym,
+    dref('shifts/' + ym),
+    function (d) {
       A.sh = A.sh || {};
       A.sh[ym] = (d.exists && d.data().d) || {};
       soon();
-    }, noop),
+    },
+    noop,
   );
 }
 function ymNow() {
