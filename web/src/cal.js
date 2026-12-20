@@ -274,7 +274,7 @@ function addHTML() {
   return (
     '<div class="top"><button class="back" data-act="calmode" data-v="month" aria-label="캘린더로">' +
     ic('back') +
-    '</button><h2>일정 더하기</h2>' +
+    '</button><h2>일정 추가</h2>' +
     toMonthBtn() +
     '</div><div class="page"><div class="card addcard">' +
     '<label class="fld">내용<input class="inp" id="my-title" maxlength="80" placeholder="예: 치과" value="' +
@@ -431,14 +431,14 @@ function calDayHTML() {
       (e.rem ? ' <small class="muted">🔔' + alarmLabel(e.rem) + '</small>' : '') +
       '</span><button class="btn sm ghost" data-act="mydel" data-v="' +
       esc(e.id) +
-      '">지우기</button></div>';
+      '">삭제</button></div>';
   });
   h +=
     '<button class="btn sm ghost" data-act="caladd" data-v="' +
     k +
     '">' +
     ic('plus') +
-    ' 이날 일정 더하기</button></section>';
+    ' 이날 일정 추가</button></section>';
   /* 프로젝트 업무 (보기 체크 '프로젝트'가 켜져 있을 때 · 범위도 같게) */
   var VV = vis(),
     pl = VV.pj ? pjOn(k, VV) : [];
@@ -478,7 +478,7 @@ function calDayHTML() {
       '</section>';
   var gl = gcOn(k);
   if (gl.length) {
-    h += '<section><p class="lbl">구글 캘린더 <span class="muted">(나만 보여요 · 구글에서 고쳐요)</span></p>';
+    h += '<section><p class="lbl">구글 캘린더 <span class="muted">(나만 보여요 · 구글에서 수정해요)</span></p>';
     gl.forEach(function (e) {
       h +=
         '<div class="myev gcev"><span>' +
@@ -493,7 +493,7 @@ function calDayHTML() {
     h += '</section>';
   }
   if (adm)
-    h += '<button class="btn sm ghost" data-act="admday" data-v="' + k + '">이날 근무·휴게조 고치기 (관리)</button>';
+    h += '<button class="btn sm ghost" data-act="admday" data-v="' + k + '">이날 근무·휴게조 수정 (관리)</button>';
   return h + '</div>';
 }
 
@@ -721,7 +721,8 @@ function calActs(a, b, id, v) {
     return (
       gcalCall('off').then(
         () =>
-          !(S.gcal && S.gcal.err) && toast('구글 캘린더 연결을 끊었어요. 구글 캘린더에서도 그 캘린더를 지워 주세요'),
+          !(S.gcal && S.gcal.err) &&
+          toast('구글 캘린더 연결을 해제했어요. 구글 캘린더에서도 그 캘린더를 삭제해 주세요'),
       ),
       true
     );
@@ -744,7 +745,7 @@ function calActs(a, b, id, v) {
     if (C.rl && C.rl.key && !C.rl.sure) return ((C.rl.sure = true), render(), true);
     return (rlCall('new'), true);
   }
-  if (a === 'rloff') return (rlCall('off').then(() => !(C.rl && C.rl.err) && toast('보고용 링크를 끊었어요')), true);
+  if (a === 'rloff') return (rlCall('off').then(() => !(C.rl && C.rl.err) && toast('보고용 링크를 해제했어요')), true);
   if (a === 'gcalcopy') {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(
       () => toast('주소를 복사했어요'),
@@ -860,7 +861,7 @@ function calActs(a, b, id, v) {
       .doc(v)
       .delete()
       .then(function () {
-        toast('휴무 신청을 지웠어요');
+        toast('휴무 신청을 삭제했어요');
       }, fail);
     return true;
   }
@@ -890,7 +891,7 @@ function calActs(a, b, id, v) {
       .set(o2)
       .then(function () {
         setRem('ev_' + eid, '📅 ' + o2.title, o2.s, o2.t1, o2.rem);
-        toast(md(o2.s) + (o2.e ? '~' + md(o2.e) : '') + ' 일정을 더했어요');
+        toast(md(o2.s) + (o2.e ? '~' + md(o2.e) : '') + ' 일정을 추가했어요');
       }, fail);
     C.ym = o2.s.slice(0, 7);
     C.sel = o2.s;

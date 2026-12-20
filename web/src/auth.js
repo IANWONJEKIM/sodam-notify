@@ -35,7 +35,7 @@ function gate(msg, showLogin, showOut) {
     (showOut ? '<button class="btn ghost" data-act="logout">다른 계정으로 로그인</button>' : '') +
     /* 에뮬레이터(시험용)에서만: 시험 계정으로 바로 들어가기 · 진짜 사이트 빌드에는 안 나와요 */
     (import.meta.env.VITE_EMU === '1' && (showLogin || showOut)
-      ? '<div class="emuas"><p class="small muted" style="margin:0">시험용 (가짜 데이터)</p>' +
+      ? '<div class="emuas"><p class="small muted" style="margin:0">테스트용 (가짜 데이터)</p>' +
         [
           ['wonjea47@gmail.com', '김원제 (관리자)'],
           ['mina@sodam.test', '김민아'],

@@ -79,7 +79,7 @@ function menuHTML(b, i) {
     '" data-act="cvdel" data-id="' +
     esc(b.id) +
     '">' +
-    (S.cvDel === b.id ? '정말 지울까요?' : '🗑 지우기') +
+    (S.cvDel === b.id ? '정말 지울까요?' : '🗑 삭제') +
     '</button></div>';
   return h;
 }
@@ -118,7 +118,7 @@ function blockHTML(b, i) {
     h +=
       '<div class="cvtx tx" data-act="cvedit" data-id="' +
       id +
-      '" role="button" tabindex="0" title="눌러서 고치기">' +
+      '" role="button" tabindex="0" title="눌러서 수정">' +
       (b.text ? fmt(b.text) : '<span class="muted">' + TL[b.t] + '</span>') +
       '</div>';
   if (b.t === 'ck' && b.done && b.doneBy)

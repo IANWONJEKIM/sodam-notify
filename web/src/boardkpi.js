@@ -394,7 +394,7 @@ function kpiSetHTML() {
       (Sm.lyN ? ' + 작년 같은 달' : '') +
       ' 매출 기록 ' +
       Sm.days.length +
-      '일. 규칙: 지난달 하루 목표 매출 달성일 70% 이상 → 한 단계 올림, 50~70% 그대로, 50% 미만 → 내림(유지 아래로는 안 내려감).' +
+      '일. 규칙: 지난달 하루 목표 매출 달성일 70% 이상 → 한 단계 상향, 50~70% 그대로, 50% 미만 → 한 단계 하향(유지 아래로는 안 내려감).' +
       '</p>' +
       wxNote(mon),
   );
@@ -462,13 +462,13 @@ function kpiSetHTML() {
               d2 +
               '" aria-label="' +
               d2 +
-              ' 빼기">' +
+              ' 삭제">' +
               md(d2) +
               ' ×</button>',
           )
           .join('') +
         '</div>' +
-        '<div class="bsel2"><input class="inp" type="date" id="b-hol"><button class="btn sm" data-act="bhol">더하기</button></div>',
+        '<div class="bsel2"><input class="inp" type="date" id="b-hol"><button class="btn sm" data-act="bhol">추가</button></div>',
     );
   }
   return h;

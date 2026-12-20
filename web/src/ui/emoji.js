@@ -130,7 +130,7 @@ function pickerHTML() {
   var ep = S.ep;
   return (
     '<div class="ovbg" data-act="ovclose"></div><div class="dlg ep" role="dialog" aria-label="이모지 고르기"><div class="dlg-hd"><h3>' +
-    (ep.mode === 're' ? '반응 고르기' : '이모지 넣기') +
+    (ep.mode === 're' ? '반응 고르기' : '이모지 추가') +
     '</h3><button class="btn sm ghost" data-act="ovclose">닫기</button></div>' +
     '<input class="inp" id="ep-q" type="search" placeholder="이모지 찾기 (예: 하트, 박수, 고양이)" autocomplete="off" value="' +
     esc(ep.q || '') +

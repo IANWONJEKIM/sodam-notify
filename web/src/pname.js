@@ -104,7 +104,7 @@ function call(d, ok) {
 export function pnameHTML() {
   var h =
     '<div class="card conncard" id="pnadm"><h3>🔗 상품 이름 연결 <span class="small muted">옛 이름 매출을 지금 상품에</span></h3>' +
-    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 고치면 예전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 알아서 이어요. 그 전에 바뀐 이름은 아래에서 이어 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
+    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 수정하면 예전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 알아서 이어요. 그 전에 바뀐 이름은 아래에서 이어 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
   /* 펼쳤을 때만 매출을 불러와요 (접기·펼치기 = conn.js fold, 기억 sodam_cfold) */
   if (!opened()) return h + '</div>';
   startStock();
@@ -131,7 +131,7 @@ export function pnameHTML() {
         esc(o) +
         '"' +
         (P.busy === o ? ' disabled' : '') +
-        '>끊기</button></div>';
+        '>해제</button></div>';
     });
     h += '</div>';
   }
@@ -168,7 +168,7 @@ export function pnameHTML() {
       i +
       '"' +
       (P.busy === x.n ? ' disabled' : '') +
-      '>잇기</button></div>';
+      '>연결</button></div>';
   });
   if (C.out.length) h += '</div>';
   if (C.out.length > 15)
@@ -190,6 +190,6 @@ export function pnameActs(a, b) {
       id = sel ? sel.value : b.getAttribute('data-id');
     return (call({ old: b.getAttribute('data-v'), id: id }, '이었어요'), true);
   }
-  if (a === 'pnoff') return (call({ old: b.getAttribute('data-v'), id: '' }, '끊었어요'), true);
+  if (a === 'pnoff') return (call({ old: b.getAttribute('data-v'), id: '' }, '연결을 해제했어요'), true);
   return false;
 }

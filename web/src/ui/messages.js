@@ -210,7 +210,7 @@ function msgHTML(x, prev, rid, root) {
         ? ''
         : '<button class="rxadd" data-act="epre"' +
           ids +
-          ' title="반응 더하기" aria-label="반응 더하기">' +
+          ' title="반응 추가" aria-label="반응 추가">' +
           ic('smile') +
           '+</button>') +
       '</div>';
@@ -248,7 +248,7 @@ function msgHTML(x, prev, rid, root) {
       '<button data-act="save"' +
       ids +
       ' title="' +
-      (sv ? '나중에 보기에서 빼기' : '나중에 보기') +
+      (sv ? '저장 취소' : '나중에 보기') +
       '" aria-label="나중에 보기"' +
       (sv ? ' class="on"' : '') +
       '>' +
@@ -322,8 +322,8 @@ function menuItems(x, rid, ids) {
     it('link', ic('link'), '링크 복사') +
     (rxList(x).length ? it('rxwho', ic('smile'), '반응한 사람 보기') : '') +
     (x.text ? it('copy', ic('copy'), '글 복사') : '') +
-    (mine && !x.fwd && !x.poll && !ro ? it('edit', ic('edit'), '고치기') : '') +
-    (!ro && (mine || (isAdmin() && S.view.k === 'c')) ? it('del', ic('trash'), '지우기', 'bad') : '')
+    (mine && !x.fwd && !x.poll && !ro ? it('edit', ic('edit'), '수정') : '') +
+    (!ro && (mine || (isAdmin() && S.view.k === 'c')) ? it('del', ic('trash'), '삭제', 'bad') : '')
   );
 }
 function fwdHTML(f) {

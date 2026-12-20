@@ -544,7 +544,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'tkopen') {
     /* PC: 펼친 업무를 다시 누르면 접어요 (접히는 움직임 뒤에) */
     if (S.task === id && !narrow()) {
-      if (S.tked === id && !confirm('고치던 내용이 사라져요. 접을까요?')) return;
+      if (S.tked === id && !confirm('수정 중인 내용이 사라져요. 접을까요?')) return;
       var tin = document.querySelector('.tkin');
       if (tin) tin.classList.add('out');
       setTimeout(
@@ -621,7 +621,7 @@ document.addEventListener('click', function (ev) {
       .delete()
       .then(
         function () {
-          toast('업무를 지웠어요');
+          toast('업무를 삭제했어요');
         },
         function (e) {
           toast(errMsg(e));

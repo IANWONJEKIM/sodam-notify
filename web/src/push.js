@@ -62,7 +62,7 @@ function register() {
 /* 권한 받고 토큰 저장 (버튼을 눌렀을 때만 · 처음 한 번) */
 function enablePush(quiet) {
   if (EMU) {
-    if (!quiet) toast('에뮬레이터에서는 알림 켜기를 시험할 수 없어요 (진짜 앱에서 켜요)');
+    if (!quiet) toast('에뮬레이터에서는 알림 켜기를 테스트할 수 없어요 (진짜 앱에서 켜요)');
     return Promise.resolve(false);
   }
   var st = pushState();

@@ -231,7 +231,7 @@ function brkAdmHTML() {
     '<p class="small ' +
     (r.manual ? 'warnt' : 'muted') +
     '" style="margin:0">' +
-    (r.manual ? '이날만 직접 고쳤어요.' : '자동으로 나눴어요.') +
+    (r.manual ? '이날만 직접 수정했어요.' : '자동으로 나눴어요.') +
     ' 이날만 바꾸려면 이름을 눌러요 (A → B → C).</p><div class="brkgrid">';
   [1, 2, 3].forEach(function (g) {
     var L = r.w.filter((x) => r.m[x.id] === g);
@@ -262,7 +262,7 @@ function evAdmHTML() {
     up = L.filter((e) => (e.e || e.s) >= t),
     past = L.filter((e) => (e.e || e.s) < t).reverse();
   var h = '<div class="page">';
-  h += C.evForm ? evFormHTML() : '<button class="btn" data-act="evnew">' + ic('plus') + ' 매장 일정 더하기</button>';
+  h += C.evForm ? evFormHTML() : '<button class="btn" data-act="evnew">' + ic('plus') + ' 매장 일정 추가</button>';
   var row = function (e) {
     return (
       '<div class="evc"><b>' +
@@ -275,10 +275,10 @@ function evAdmHTML() {
       (e.memo ? '<p>' + esc(e.memo) + '</p>' : '') +
       '<div class="row"><button class="btn sm ghost" data-act="evedit" data-v="' +
       esc(e.id) +
-      '">고치기</button><button class="btn sm ghost" data-act="evdel" data-v="' +
+      '">수정</button><button class="btn sm ghost" data-act="evdel" data-v="' +
       esc(e.id) +
       '">' +
-      (C.evDel === e.id ? '정말 지우기' : '지우기') +
+      (C.evDel === e.id ? '정말 삭제' : '삭제') +
       '</button></div></div>'
     );
   };
@@ -330,7 +330,7 @@ function offSideHTML() {
           '">' +
           (C.noAsk === o.id ? '한 번 더 눌러 반려' : '반려') +
           '</button>'
-        : '<button class="btn sm ghost" data-act="offdel" data-v="' + esc(o.id) + '">지우기</button>') +
+        : '<button class="btn sm ghost" data-act="offdel" data-v="' + esc(o.id) + '">삭제</button>') +
       '</div>'
     );
   };
@@ -452,7 +452,7 @@ function crewHTML() {
       '</button></div>';
   });
   h +=
-    '<div class="row"><input class="inp" id="crew-new" placeholder="새 직원 이름" maxlength="20"><button class="btn sm" data-act="crewadd">더하기</button></div>';
+    '<div class="row"><input class="inp" id="crew-new" placeholder="새 직원 이름" maxlength="20"><button class="btn sm" data-act="crewadd">추가</button></div>';
   var gone = crewAll().filter((c) => c.gone);
   if (gone.length)
     h +=
@@ -486,13 +486,13 @@ function typesHTML() {
           ? '<button class="btn sm ghost" data-act="tydel" data-v="' +
             i +
             '">' +
-            (C.tyDel === String(i) ? '정말 지우기' : '지우기') +
+            (C.tyDel === String(i) ? '정말 삭제' : '삭제') +
             '</button>'
           : '') +
         '</div>'
       );
     }).join('') +
-    (T.length < 8 ? '<div class="row"><button class="btn sm" data-act="tyadd">종류 더하기</button></div>' : '') +
+    (T.length < 8 ? '<div class="row"><button class="btn sm" data-act="tyadd">종류 추가</button></div>' : '') +
     '</div>'
   );
 }

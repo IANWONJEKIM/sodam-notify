@@ -195,8 +195,8 @@ function chAdminHTML() {
           esc(c.id) +
           '">설정</button>' +
           (S.cdel === c.id
-            ? '<button class="btn sm danger" data-act="cdel" data-id="' + esc(c.id) + '">정말 지우기</button>'
-            : '<button class="btn sm ghost" data-act="cdel" data-id="' + esc(c.id) + '">지우기</button>') +
+            ? '<button class="btn sm danger" data-act="cdel" data-id="' + esc(c.id) + '">정말 삭제</button>'
+            : '<button class="btn sm ghost" data-act="cdel" data-id="' + esc(c.id) + '">삭제</button>') +
           '</div>'
         );
       })
@@ -434,7 +434,7 @@ function adminAct(a, b) {
             stopConv();
             S.view = wasProj && S.tab !== 'admin' ? { k: 'pjs', t: 'list' } : { k: 'admin' };
           }
-          toast('지웠어요');
+          toast('삭제했어요');
           render();
         },
         function (x) {
@@ -606,8 +606,8 @@ function csetHTML() {
       '<div class="row"><span class="sp"></span>' +
       (f.id
         ? S.cdel === f.id
-          ? '<button class="btn danger" data-act="cdel" data-id="' + esc(f.id) + '">정말 지우기</button>'
-          : '<button class="btn ghost" data-act="cdel" data-id="' + esc(f.id) + '">지우기</button>'
+          ? '<button class="btn danger" data-act="cdel" data-id="' + esc(f.id) + '">정말 삭제</button>'
+          : '<button class="btn ghost" data-act="cdel" data-id="' + esc(f.id) + '">삭제</button>'
         : '') +
       '<button class="btn ghost" data-act="csback">취소</button><button class="btn" data-act="cfsave">' +
       (f.id ? '저장' : '만들기') +

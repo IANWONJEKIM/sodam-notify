@@ -331,7 +331,7 @@ function makeHTML() {
               i +
               '" aria-label="항목 ' +
               (i + 1) +
-              ' 빼기">✕</button>'
+              ' 삭제">✕</button>'
             : '') +
           '</div>'
         );
@@ -495,7 +495,7 @@ function pollActs(a, b, id, v) {
     inp.disabled = true;
     call({ op: 'add', mid: id, t: t }).then(
       function () {
-        toast('항목을 더했어요');
+        toast('항목을 추가했어요');
       },
       function (e) {
         inp.disabled = false;

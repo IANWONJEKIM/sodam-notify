@@ -7,11 +7,11 @@ import { toast, errMsg } from './util.js';
 
 /* [이름, 설명, 인자 이름(있으면 Enter 로 실행), 실행] */
 var CMDS = [
-  ['할일', 'To Do List 에 넣기', '할 일', (x) => todo(x)],
+  ['할일', 'To Do List에 추가', '할 일', (x) => todo(x)],
   ['휴무', '휴무 신청하기', '', () => run([['cal'], ['calmode', 'off']])],
-  ['일정', '내 일정 더하기', '', () => run([['cal'], ['calmode', 'add']])],
+  ['일정', '내 일정 추가', '', () => run([['cal'], ['calmode', 'add']])],
   ['캘린더', '캘린더 열기', '', () => run([['cal']])],
-  ['발주', '발주 요청 쓰기', '', () => run([['tabgo', 'stock'], ['stsub', 'order'], ['onew']])],
+  ['발주', '발주 요청 작성', '', () => run([['tabgo', 'stock'], ['stsub', 'order'], ['onew']])],
   ['DP', 'DP 기록 남기기', '', () => run([['tabgo', 'vmd'], ['vnew']])],
   ['상태', '내 상태 바꾸기', '', () => run([['stopen']])],
   [

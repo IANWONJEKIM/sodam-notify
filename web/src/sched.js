@@ -354,7 +354,7 @@ function schedListHTML(whereName) {
           '<button class="btn sm ghost" data-act="schdel" data-id="' +
           esc(x.id) +
           '">' +
-          (x.st === 'fail' ? '지우기' : '취소') +
+          (x.st === 'fail' ? '삭제' : '취소') +
           '</button></div></div>'
         );
       }).join('');

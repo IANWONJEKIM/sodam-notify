@@ -47,10 +47,10 @@ function settleAdminHTML() {
     '</p><div class="row"><input class="inp" id="sp-new" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="새 PIN 4자리" aria-label="새 정산 PIN" style="max-width:160px"><button class="btn" data-act="sppin"' +
     (BUSY === 'pin' ? ' disabled' : '') +
     '>' +
-    (p && p.set ? 'PIN 바꾸기' : 'PIN 정하기') +
+    (p && p.set ? 'PIN 바꾸기' : 'PIN 설정') +
     '</button></div></div>' +
     '<div class="card"><h3>✉️ 정산 메일 <span class="small muted">회사 공용 Gmail · ominbpt@gmail.com</span></h3>' +
-    '<p class="small muted" style="margin:0">정산 메일은 서버가 이 계정으로 보내요. 그 계정의 <b>앱 비밀번호(16자리)</b>를 넣으면 바로 아래 주소로 시험 메일을 보내 확인해요. 비밀번호는 서버만 읽는 곳에 두고 여기엔 끝 4자리만 보여요.</p>' +
+    '<p class="small muted" style="margin:0">정산 메일은 서버가 이 계정으로 보내요. 그 계정의 <b>앱 비밀번호(16자리)</b>를 넣으면 바로 아래 주소로 테스트 메일을 보내 확인해요. 비밀번호는 서버만 읽는 곳에 두고 여기엔 끝 4자리만 보여요.</p>' +
     (m
       ? '<p class="small" style="margin:0">' +
         (m.test && m.test.ok ? '✅ 연결됨' : '⚠️ ' + esc((m.test && m.test.msg) || '확인 안 됨')) +
@@ -70,14 +70,14 @@ function settleAdminHTML() {
     '<p class="small muted" style="margin:0">보내는 사람 주소는 ominbpt Gmail 설정 → 계정 및 가져오기 → <b>다른 주소에서 메일 보내기</b>에 등록된 주소여야 그대로 보여요(아니면 ominbpt@gmail.com 으로 바뀌어요).</p>' +
     '<div class="row"><input class="inp" id="sm-pass" type="password" autocomplete="new-password" placeholder="' +
     (m ? '앱 비밀번호 (바꿀 때만)' : '앱 비밀번호 16자리') +
-    '" aria-label="앱 비밀번호" style="flex:1 1 180px"><input class="inp" id="sm-test" type="email" autocomplete="email" placeholder="시험 메일 받을 주소" value="' +
+    '" aria-label="앱 비밀번호" style="flex:1 1 180px"><input class="inp" id="sm-test" type="email" autocomplete="email" placeholder="테스트 메일 받을 주소" value="' +
     esc((S.u && S.u.email) || '') +
-    '" aria-label="시험 메일 받을 주소" style="flex:1 1 180px"><button class="btn" data-act="smsave"' +
+    '" aria-label="테스트 메일 받을 주소" style="flex:1 1 180px"><button class="btn" data-act="smsave"' +
     (BUSY === 'mail' ? ' disabled' : '') +
     '>' +
-    (BUSY === 'mail' ? '시험하는 중…' : '저장하고 시험') +
+    (BUSY === 'mail' ? '테스트 중…' : '저장하고 테스트') +
     '</button>' +
-    (m ? '<button class="btn ghost" data-act="smdel">연결 끊기</button>' : '') +
+    (m ? '<button class="btn ghost" data-act="smdel">연결 해제</button>' : '') +
     '</div></div></div>'
   );
 }
@@ -132,17 +132,17 @@ document.addEventListener('click', function (ev) {
         name: nm ? nm.value.trim() : '',
       },
       'mail',
-      '연결했어요 · 시험 메일을 확인해 주세요',
+      '연결했어요 · 테스트 메일을 확인해 주세요',
     );
   }
   if (a === 'smdel') {
     if (b.getAttribute('data-sure') !== '1') {
       b.setAttribute('data-sure', '1');
-      b.textContent = '정말 끊기';
+      b.textContent = '정말 해제';
       b.classList.add('danger');
       return;
     }
-    return call('settleMailKey', { del: true }, 'mail', '정산 메일 연결을 끊었어요');
+    return call('settleMailKey', { del: true }, 'mail', '정산 메일 연결을 해제했어요');
   }
 });
 

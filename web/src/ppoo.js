@@ -68,7 +68,7 @@ function ooDetailHTML(o) {
       ? '<button class="btn sm ghost danger" data-act="ppoodel" data-v="' +
         esc(o.id) +
         '">' +
-        (P.del === o.id ? '정말 지우기' : '지우기') +
+        (P.del === o.id ? '정말 삭제' : '삭제') +
         '</button>'
       : '') +
     '</div><h3 style="margin:0">' +
@@ -85,12 +85,12 @@ function ooDetailHTML(o) {
       esc(a.by ? sname(a.by) : '') +
       '</small></span><button class="btn sm ghost" data-act="ppagdel" data-v="' +
       i +
-      '" aria-label="의제 지우기">' +
+      '" aria-label="의제 삭제">' +
       ic('x') +
       '</button></div>';
   });
   h +=
-    '<div class="row"><input class="inp" id="oo-ag" maxlength="200" placeholder="이야기하고 싶은 것"><button class="btn sm" data-act="ppagadd">더하기</button></div></section>';
+    '<div class="row"><input class="inp" id="oo-ag" maxlength="200" placeholder="이야기하고 싶은 것"><button class="btn sm" data-act="ppagadd">추가</button></div></section>';
   h +=
     '<section><p class="lbl">함께 보는 메모</p><textarea class="inp" id="oo-note" rows="5" maxlength="3000">' +
     esc(o.note || '') +
@@ -108,12 +108,12 @@ function ooDetailHTML(o) {
       esc(t.t) +
       '</span></label><button class="btn sm ghost" data-act="pptddel" data-v="' +
       i +
-      '" aria-label="할 일 지우기">' +
+      '" aria-label="할 일 삭제">' +
       ic('x') +
       '</button></div>';
   });
   h +=
-    '<div class="row"><input class="inp" id="oo-td" maxlength="200" placeholder="할 일"><button class="btn sm" data-act="pptdadd">더하기</button></div></section>';
+    '<div class="row"><input class="inp" id="oo-td" maxlength="200" placeholder="할 일"><button class="btn sm" data-act="pptdadd">추가</button></div></section>';
   if (hrAdm())
     h +=
       '<section><p class="lbl">🔒 관리자만 보는 메모</p><textarea class="inp" id="oo-px" rows="3" maxlength="3000">' +
@@ -174,7 +174,7 @@ function kudoHTML() {
         (k.from === S.u.uid || isAdmin()
           ? '<button class="btn sm ghost" data-act="ppkddel" data-v="' +
             esc(k.id) +
-            '" aria-label="지우기">' +
+            '" aria-label="삭제">' +
             ic('x') +
             '</button>'
           : '') +

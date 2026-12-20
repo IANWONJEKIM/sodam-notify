@@ -466,7 +466,7 @@ function detailHTML() {
       '발주 ' + md(p.date),
       p.eta ? '입고 예정 ' + md(p.eta) : '',
       p.phone ? '업체 ' + p.phone : '',
-      '올림 ' + who(p.by, p.byN),
+      '등록 ' + who(p.by, p.byN),
     ]
       .filter(Boolean)
       .map(esc)
@@ -502,7 +502,7 @@ function detailHTML() {
     h += '<button class="btn ghost" data-act="rreopen">검수 다시 열기</button>';
   /* 잘못 올라간 발주서 지우기 (원제님 2026-12-15): 발주 담당만 · 검수 전(받은 수량·완료·이슈 하나도 없음)만 · 두 번 눌러 */
   if (canDel(p))
-    h += '<button class="btn ghost" data-act="rpodel">' + (R.delAsk ? '정말 지우기' : '발주서 지우기') + '</button>';
+    h += '<button class="btn ghost" data-act="rpodel">' + (R.delAsk ? '정말 삭제' : '발주서 삭제') + '</button>';
   h += '<span class="sp"></span>';
   if (p.st === 'wait')
     h += '<button class="btn" data-act="rwaitok" data-v="' + p.id + '">확인 완료 · 작업으로</button>';
@@ -894,7 +894,7 @@ function phHTML(f) {
           (i + 1) +
           '"></a><button class="ib" data-act="rphrm" data-v="' +
           i +
-          '" aria-label="사진 빼기">' +
+          '" aria-label="사진 삭제">' +
           ic('x') +
           '</button></span>',
       )
@@ -1009,7 +1009,7 @@ function formHTML() {
   h += '<div class="row">';
   /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
   if (f.id && (f.by === S.u.uid || isOrderer()))
-    h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '정말 지우기' : '지우기') + '</button>';
+    h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>';
   return (
     h +
     '<span class="sp"></span><button class="btn" data-act="rfsave"' +
@@ -1117,7 +1117,7 @@ function rcvActs(a, b, id, v) {
     poDel(dp.id).then(function () {
       R.sel = null;
       R.pol = null;
-      toast('발주서를 지웠어요 · 묶여 있던 발주 요청은 다시 발주 요청에 보여요');
+      toast('발주서를 삭제했어요 · 묶여 있던 발주 요청은 다시 발주 요청에 보여요');
       render();
     }, fail);
     return true;
@@ -1560,7 +1560,7 @@ function rcvActs(a, b, id, v) {
               .catch(function () {});
         });
         R.f = null;
-        toast('지웠어요');
+        toast('삭제했어요');
         render();
       }, fail);
     return true;

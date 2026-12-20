@@ -53,17 +53,17 @@ export function dayoutHTML() {
       '</span></div><div class="connst small">' +
       (c.err
         ? '<span class="bad">⚠ ' + esc(c.err) + '</span>'
-        : '<span class="ok">✓ ' + esc(when(c.runAt)) + ' 씀 · ' + (c.n || 0) + '일</span>') +
+        : '<span class="ok">✓ ' + esc(when(c.runAt)) + ' 기록 · ' + (c.n || 0) + '일</span>') +
       '</div><div class="connin"><a class="btn sm ghost" href="https://docs.google.com/spreadsheets/d/' +
       esc(c.sheetId) +
       '" target="_blank" rel="noopener">시트 열기</a><button class="btn sm ghost" data-act="dayrun"' +
       (BUSY ? ' disabled' : '') +
       '>' +
-      (BUSY ? '쓰는 중…' : '지금 쓰기') +
+      (BUSY ? '기록하는 중…' : '지금 기록') +
       '</button><button class="btn sm ghost' +
       (S.dayCut ? ' bad' : '') +
       '" data-act="dayoff">' +
-      (S.dayCut ? '정말 끊기' : '끊기') +
+      (S.dayCut ? '정말 해제' : '연결 해제') +
       '</button></div></div>';
     return h + '</div>';
   }
@@ -101,7 +101,7 @@ export function dayoutActs(a) {
       return true;
     }
     S.dayCut = false;
-    return (call({ act: 'off' }, '끊었어요 (시트에 쓴 내용은 그대로예요)'), true);
+    return (call({ act: 'off' }, '연결을 해제했어요 (시트에 쓴 내용은 그대로예요)'), true);
   }
   return false;
 }

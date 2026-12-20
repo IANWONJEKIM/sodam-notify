@@ -76,7 +76,7 @@ function saveStatus(e, t, code) {
     .update({ st: st })
     .then(
       function () {
-        toast(st ? '상태를 바꿨어요' : '상태를 지웠어요');
+        toast(st ? '상태를 바꿨어요' : '상태를 삭제했어요');
       },
       function (x) {
         toast(errMsg(x));

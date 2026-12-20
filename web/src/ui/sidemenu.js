@@ -76,7 +76,7 @@ function menuItems(k, g, pick, panel) {
         })
         .join('') +
       it('secnew', '＋', '새 섹션 만들기…', V) +
-      (cur || fav ? it('simto', '↩', '원래 자리로 (섹션에서 빼기)', V + ' data-s=""') : '');
+      (cur || fav ? it('simto', '↩', '원래 자리로 (섹션에서 제외)', V + ' data-s=""') : '');
     return h;
   }
   /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) · PC 오른쪽 칸에도 */
@@ -90,7 +90,7 @@ function menuItems(k, g, pick, panel) {
     (here && c && isAdmin() ? it('cset', '⚙', '채널 설정', ' data-id="' + esc(c.id) + '"') : '') +
     (k === convKey() ? it('fview', '🖼', '사진·파일 모아보기', '') : '') +
     (!narrow() && !POP ? it('popout', '🗗', '새 창으로 열기', V) : '') +
-    it('simfav', '⭐', fav ? '즐겨찾기에서 빼기' : '즐겨찾기', V) +
+    it('simfav', '⭐', fav ? '즐겨찾기 해제' : '즐겨찾기', V) +
     it('simpick', '📁', '섹션으로 옮기기' + (cur ? ' · 지금: ' + esc(sectionName(cur)) : ''), V) +
     it('simmute', mu ? '🔔' : '🔕', mu ? '음소거 풀기' : '음소거', V) +
     (POP ? '' : it('reord', '↕', '순서 바꾸기', ' data-v="' + esc(g) + '"')) +
@@ -128,7 +128,7 @@ function secMenuHTML() {
     (i > 0 ? it('secup', '↑', '섹션 위로', V) : '') +
     (i < sd.secs.length - 1 ? it('secdn', '↓', '섹션 아래로', V) : '') +
     it('reord', '↕', '안의 순서 바꾸기', V) +
-    it('secdel', '🗑', '섹션 지우기 (안의 채널은 원래 자리로)', V, 'bad') +
+    it('secdel', '🗑', '섹션 삭제 (안의 채널은 원래 자리로)', V, 'bad') +
     '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'
   );
 }

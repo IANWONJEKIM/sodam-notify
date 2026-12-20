@@ -106,7 +106,7 @@ function todoRows() {
   var b = badgeN();
   return [
     ['off', '휴무 승인 대기', calWaitN(), '근무 → 근무 배치'],
-    ['fix', '출퇴근 고치기 요청', attWaitN(), '근태'],
+    ['fix', '출퇴근 수정 요청', attWaitN(), '근태'],
     ['req', '발주 요청 (아직 발주 전)', b.req, 'OPS → 발주'],
     ['rcv', '입고·검수 진행 중', b.rcv, 'OPS → 입고/검수'],
     ['dp', 'DP 요청 진열 대기', b.dp, 'VMD → DP 요청'],

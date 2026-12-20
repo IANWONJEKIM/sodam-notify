@@ -219,8 +219,8 @@ function pills(r) {
   if (r.j.early) h += '<b class="pill warn">조퇴 ' + r.j.early + '분</b>';
   if (r.m === 'in') h += '<b class="pill bad">출근 누락</b>';
   if (r.m === 'out') h += '<b class="pill bad">퇴근 누락</b>';
-  if (r.a && r.a.fix) h += '<small class="muted">고침</small>';
-  if (r.f && r.f.st === 'wait') h += '<b class="pill info">고치기 요청 중</b>';
+  if (r.a && r.a.fix) h += '<small class="muted">수정됨</small>';
+  if (r.f && r.f.st === 'wait') h += '<b class="pill info">수정 요청 중</b>';
   else if (r.f && r.f.st === 'no' && !(r.a && r.a.fix)) h += '<small class="muted">요청 반려</small>';
   return h;
 }
@@ -270,7 +270,7 @@ function rowHTML(e, r, mode) {
     '</span>' +
     pills(r) +
     (mode === 'me' && !(r.f && r.f.st === 'wait')
-      ? '<button class="btn sm ghost att-fx" data-act="ppatfix" data-v="' + r.k + '">고치기 요청</button>'
+      ? '<button class="btn sm ghost att-fx" data-act="ppatfix" data-v="' + r.k + '">수정 요청</button>'
       : '') +
     (mode === 'me' && r.f && r.f.st === 'wait'
       ? '<button class="btn sm ghost att-fx" data-act="ppatfixdel" data-v="' + esc(r.f.id) + '">요청 취소</button>'
@@ -283,7 +283,7 @@ function fixFormHTML(r) {
   return (
     '<div class="card att-ff"><b>' +
     md(r.k) +
-    ' 고치기 요청</b><div class="row"><label class="small">출근 <input class="inp" type="time" id="af-in" value="' +
+    ' 수정 요청</b><div class="row"><label class="small">출근 <input class="inp" type="time" id="af-in" value="' +
     hmOf(msOf(r.a && r.a.in)) +
     '"></label><label class="small">퇴근 <input class="inp" type="time" id="af-out" value="' +
     hmOf(msOf(r.a && r.a.out)) +
@@ -305,7 +305,7 @@ var WHY = {
   nopos: '위치를 받지 못했어요 · 잠시 뒤 다시 눌러 주세요',
   unset: '관리자가 매장 위치를 아직 정하지 않았어요',
   done: '이미 찍었어요',
-  noin: '오늘 출근 기록이 없어요 · 아래 날짜에서 고치기 요청을 보내 주세요',
+  noin: '오늘 출근 기록이 없어요 · 아래 날짜에서 수정 요청을 보내 주세요',
 };
 function msgHTML() {
   var m = A.msg;
@@ -377,7 +377,7 @@ function meHTML(c0) {
     days +
     '일 · ' +
     hrsTxt(tot) +
-    ' · 잘못 찍혔거나 빠진 날은 그 줄의 "고치기 요청"</p>' +
+    ' · 잘못 찍혔거나 빠진 날은 그 줄의 "수정 요청"</p>' +
     (R.length ? R.map((r) => rowHTML(e, r, 'me')).join('') : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
   );
 }
@@ -463,7 +463,7 @@ function reqHTML() {
   var L = (A.fix || []).filter((f) => f.st === 'wait').sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!L.length) return '';
   return (
-    '<div class="card"><h3>고치기 요청 <b class="pill info">' +
+    '<div class="card"><h3>수정 요청 <b class="pill info">' +
     L.length +
     '</b></h3>' +
     L.map(function (f) {
@@ -505,7 +505,7 @@ function admHTML(c0) {
       ic('back') +
       ' 모두</button><b>' +
       esc(sname(A.who)) +
-      '</b></div><p class="small muted">시각을 고치면 바로 저장돼요 · 빠진 날도 시각을 넣으면 기록이 생겨요.</p>' +
+      '</b></div><p class="small muted">시각을 수정하면 바로 저장돼요 · 빠진 날도 시각을 넣으면 기록이 생겨요.</p>' +
       (R.length
         ? R.map((r) => rowHTML(A.who, r, 'edit')).join('')
         : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
@@ -674,7 +674,7 @@ function punch(k, pc) {
 function attCsv(pc) {
   var c0 = ac(pc),
     ym = ymNow(),
-    rows = [['이름', '날짜', '근무', '출근', '퇴근', '근무(분)', '지각(분)', '조퇴(분)', '누락', '고침']];
+    rows = [['이름', '날짜', '근무', '출근', '퇴근', '근무(분)', '지각(분)', '조퇴(분)', '누락', '수정됨']];
   staffEmails().forEach(function (e) {
     rowsOf(e, ym, c0)
       .slice()
@@ -769,7 +769,7 @@ function attActs(a, v, pc) {
         .add({ email: S.email, date: v, in: fi, out: fo, why: why, st: 'wait', by: S.u.uid, at: Date.now() })
         .then(function () {
           A.fixOpen = null;
-          toast('고치기 요청을 보냈어요');
+          toast('수정 요청을 보냈어요');
           render();
         }, fail);
       return true;
@@ -787,7 +787,7 @@ function attActs(a, v, pc) {
       if (f.out) dd.out = f.out;
       attWrite(f.email, f.date, dd)
         .then(() => dref('attfix/' + v).update({ st: 'ok', dec: S.u.uid, decAt: Date.now() }))
-        .then(() => toast('승인했어요 · 기록을 고쳤어요'), fail);
+        .then(() => toast('승인했어요 · 기록을 수정했어요'), fail);
       return true;
     }
     case 'ppatno':
@@ -856,7 +856,7 @@ document.addEventListener('change', function (ev) {
   if (!t || !t.getAttribute || !t.getAttribute('data-attk')) return;
   var o = {};
   o[t.getAttribute('data-attk')] = t.value || '';
-  attWrite(t.getAttribute('data-e'), t.getAttribute('data-d'), o).then(() => toast('고쳤어요'), fail);
+  attWrite(t.getAttribute('data-e'), t.getAttribute('data-d'), o).then(() => toast('수정했어요'), fail);
 });
 /* 알림(#att · #att/adm)으로 들어올 때 · 관리자 탭 '인력 관리'에서 다른 사람 보기를 접어요 */
 function attReset() {

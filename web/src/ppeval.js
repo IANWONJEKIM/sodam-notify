@@ -231,7 +231,7 @@ function evAdmHTML(c) {
     esc(c.id) +
     '">' +
     ic('edit') +
-    ' 고치기</button></div><h3 style="margin:0">' +
+    ' 수정</button></div><h3 style="margin:0">' +
     esc(c.name) +
     '</h3><div class="chips">' +
     Object.keys(EVST)

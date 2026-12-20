@@ -126,7 +126,7 @@ function wfAdminHTML() {
             (w.on ? '끄기' : '켜기') +
             '</button><button class="btn sm ghost" data-act="wfedit" data-id="' +
             esc(w.id) +
-            '">고치기</button></div>'
+            '">수정</button></div>'
           );
         }).join('')
       : '<p class="small muted" style="margin:0">예: 매주 월 10시에 #전체에 "주간 회의 안건을 올려 주세요" · ✅ 반응을 달면 그 사람 할 일로 · 새 멤버에게 환영 인사 · ⚡ 비품 요청 양식</p>') +
@@ -225,7 +225,7 @@ function actHTML(a, i, n, tk) {
         : '') +
       '<button class="btn sm ghost" data-act="wfrm" data-v="' +
       i +
-      '" aria-label="이 동작 빼기">' +
+      '" aria-label="이 동작 삭제">' +
       ic('x') +
       '</button></div>',
     b = '';
@@ -265,7 +265,7 @@ function actHTML(a, i, n, tk) {
             i +
             ':' +
             j +
-            '" aria-label="질문 빼기">' +
+            '" aria-label="질문 삭제">' +
             ic('x') +
             '</button>' +
             (f.t === 'pick'
@@ -283,7 +283,7 @@ function actHTML(a, i, n, tk) {
       i +
       '">' +
       ic('plus') +
-      ' 질문 더하기</button>';
+      ' 질문 추가</button>';
   else if (a.k === 'todo')
     b =
       '<label class="wff"><span>누구에게</span>' +
@@ -410,7 +410,7 @@ function wfEditHTML() {
       ? '<button class="btn ' +
         (S.wfdel ? 'danger' : 'ghost') +
         '" data-act="wfdel">' +
-        (S.wfdel ? '정말 지우기' : '지우기') +
+        (S.wfdel ? '정말 삭제' : '삭제') +
         '</button>'
       : '') +
     '</div></div>'
@@ -746,7 +746,7 @@ function wfActs(a, b, id, v) {
         .doc(w.id)
         .delete()
         .then(function () {
-          toast('워크플로를 지웠어요');
+          toast('워크플로를 삭제했어요');
         })
         .catch(function (e) {
           toast(errMsg(e));

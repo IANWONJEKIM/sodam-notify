@@ -222,7 +222,7 @@ function sheetHTML() {
     '><span>' +
     ic('bookmark') +
     '</span>' +
-    (sv ? '나중에 보기에서 빼기' : '나중에 보기') +
+    (sv ? '저장 취소' : '나중에 보기') +
     '</button>' +
     menuItems(x, sh.rid, ids) +
     '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'

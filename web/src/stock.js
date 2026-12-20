@@ -315,7 +315,7 @@ function stockHTML() {
     (cc
       ? '<div class="stcart"><span>발주 요청에 담은 상품 <b>' +
         cc +
-        '</b>개</span><button class="btn sm" data-act="stgoorder">요청 쓰기</button></div>'
+        '</b>개</span><button class="btn sm" data-act="stgoorder">요청 작성</button></div>'
       : '') +
     '</div>';
   if (!narrow())
@@ -533,10 +533,10 @@ function detailHTML() {
       (e.memo ? ' · ' + esc(e.memo) : '') +
       '</span><span class="sp"></span><button class="btn sm ghost" data-act="stexdel" data-v="' +
       esc(e.d + '|' + i) +
-      '">지우기</button></div>';
+      '">삭제</button></div>';
   });
   h +=
-    '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">더하기</button></div></section>';
+    '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">추가</button></div></section>';
   /* 발주 요청에 담기 — 판매 중단 상품은 발주하지 않아요 (원제님 2026-12-10, 다시 팔려면 맨 아래 '판매 재개') */
   if (x.stop)
     h +=

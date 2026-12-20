@@ -536,7 +536,7 @@ function xlsExport(btn) {
       function () {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '내려받기';
+          btn.textContent = '다운로드';
         }
         toast('엑셀을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
       },
@@ -557,7 +557,7 @@ function xlsPanel(P) {
       esc(P.lbl) +
       ')</button><button class="chip" data-act="bxcus" data-v="1" aria-pressed="' +
       !!B.xcus +
-      '">직접 정하기</button></div>' +
+      '">직접 설정</button></div>' +
       (B.xcus
         ? '<div class="row xrange"><input class="inp" type="date" id="bx-f" max="' +
           td +
@@ -590,7 +590,7 @@ function xlsPanel(P) {
       '</div><p class="small muted">고른 것마다 시트 하나씩 들어가요. 그래프는 칸 안의 막대와 색 지도로 보여 줘요.</p>' +
       '<div class="obtns"><button class="btn" data-act="bxgo">' +
       ic('download') +
-      ' 내려받기</button><button class="btn ghost" data-act="bxls">닫기</button></div>',
+      ' 다운로드</button><button class="btn ghost" data-act="bxls">닫기</button></div>',
   );
 }
 

@@ -39,7 +39,7 @@ function n(x) {
 }
 var EV = {
   mid: '매장 확인',
-  key: '열쇠 읽기',
+  key: '키 읽기',
   catalog: '상품 목록 읽기',
   push: '보내기',
   merchant: '매장 정보 읽기',
@@ -141,7 +141,7 @@ export function plugHTML() {
     '<div class="connin"><button class="btn sm ghost' +
     (S.plugCut ? ' bad' : '') +
     '" data-act="plugcut">' +
-    (S.plugCut ? '정말 처음부터 (연결·요청 모두 지움)' : '처음부터 다시') +
+    (S.plugCut ? '정말 초기화 (연결·요청 모두 삭제)' : '초기화') +
     '</button></div>';
   h += '</div>';
   /* 포스 제조사 (1.0.9부터, 원제님 2026-12-17) — OPS·VMD·BOARD 브랜드 = 포스 제조사 (상품 DB 시트 끊음) */
@@ -181,7 +181,7 @@ export function plugActs(a, b) {
               ? '승인했어요. 1분 안에 재고가 들어와요'
               : act === 'reject'
                 ? '연결 요청을 거절했어요'
-                : '처음부터 다시 시작해요 · 포스를 껐다 켜면 연결 요청이 와요',
+                : '초기화했어요 · 포스를 껐다 켜면 연결 요청이 와요',
           );
           load();
         },

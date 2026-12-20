@@ -239,7 +239,7 @@ function formHTML() {
             ? ''
             : '<button class="btn sm ghost mvrm" data-act="mvlrm" data-v="' +
               i +
-              '" aria-label="이 줄 빼기">' +
+              '" aria-label="이 줄 삭제">' +
               ic('x') +
               '</button>') +
           '</div>'
@@ -256,11 +256,11 @@ function formHTML() {
     h +=
       '<p class="small muted" style="margin:0">기록 ' +
       esc(who(f.by, f.byN)) +
-      (f.ub && f.ub !== f.by ? ' · 고침 ' + esc(who(f.ub)) : '') +
+      (f.ub && f.ub !== f.by ? ' · 수정됨 ' + esc(who(f.ub)) : '') +
       '</p>';
   h += '<div class="row">';
   if (edit && (f.by === S.u.uid || isOrderer()))
-    h += '<button class="btn ghost" data-act="mvdel">' + (f.del ? '정말 지우기' : '지우기') + '</button>';
+    h += '<button class="btn ghost" data-act="mvdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>';
   return h + '<span class="sp"></span><button class="btn" data-act="mvsave">저장</button></div></div>';
 }
 function pickRes(q) {
@@ -539,7 +539,7 @@ function moveActs(a, b, id, v) {
       .delete()
       .then(function () {
         M.f = null;
-        toast('지웠어요');
+        toast('삭제했어요');
         render();
       }, fail);
     return true;

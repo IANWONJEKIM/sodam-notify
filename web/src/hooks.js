@@ -168,7 +168,7 @@ function hooksAdminHTML() {
             '" data-act="hkdel" data-id="' +
             esc(h.id) +
             '">' +
-            (S.hkdel === h.id ? '정말 지우기' : '주소 지우기') +
+            (S.hkdel === h.id ? '정말 삭제' : '주소 삭제') +
             '</button></div>'
           : '') +
         '</div>'
@@ -245,7 +245,7 @@ function hookActs(a, b, id, v) {
       .delete()
       .then(
         function () {
-          toast('주소를 지웠어요. 이 주소로는 더 받지 않아요');
+          toast('주소를 삭제했어요. 이 주소로는 더 받지 않아요');
         },
         function (e) {
           toast(errMsg(e));

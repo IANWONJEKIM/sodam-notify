@@ -72,7 +72,7 @@ function profHTML(uid) {
     (isAdmin() || me ? '<dt>Gmail</dt><dd class="small">' + esc(u.email || '') + '</dd>' : '') +
     '</dl></div><div class="row pbtns">' +
     (me
-      ? '<button class="btn" data-act="stopen">상태 정하기</button><button class="btn ghost" data-act="meedit">프로필 고치기</button>'
+      ? '<button class="btn" data-act="stopen">상태 설정</button><button class="btn ghost" data-act="meedit">프로필 수정</button>'
       : '<button class="btn" data-act="profdm" data-v="' + esc(uid) + '">💬 DM 보내기</button>') +
     '</div></div>';
   return h;
@@ -176,7 +176,7 @@ function setHTML() {
 function stSheetHTML() {
   var d = S.stp;
   return (
-    '<div class="ovbg" data-act="ovclose"></div><div class="dlg stdlg" role="dialog" aria-label="상태 정하기"><div class="dlg-hd"><h3>상태 정하기</h3><button class="btn sm ghost" data-act="ovclose">닫기</button></div>' +
+    '<div class="ovbg" data-act="ovclose"></div><div class="dlg stdlg" role="dialog" aria-label="상태 설정"><div class="dlg-hd"><h3>상태 설정</h3><button class="btn sm ghost" data-act="ovclose">닫기</button></div>' +
     '<div class="strow"><button class="stemo" data-act="stemo" aria-label="이모지 고르기">' +
     esc(d.e || '😀') +
     '</button><input class="inp" id="st-t" maxlength="40" placeholder="지금 어떤 상태인가요? (예: 휴무)" value="' +
@@ -199,7 +199,7 @@ function stSheetHTML() {
       );
     }).join('') +
     '</div><div class="row">' +
-    (stOf(S.u.uid) ? '<button class="btn ghost" data-act="stclear">상태 지우기</button>' : '') +
+    (stOf(S.u.uid) ? '<button class="btn ghost" data-act="stclear">상태 삭제</button>' : '') +
     '<span class="sp"></span><button class="btn" data-act="stsave">저장</button></div></div>'
   );
 }
@@ -218,10 +218,10 @@ function meMenuHTML() {
     (st ? esc(st.t || '') + (st.until ? ' · ' + esc(stUntilLabel(st)) : '') : esc(S.email)) +
     '</span></span></div><div class="sheet-list">' +
     '<button data-act="stopen"><span>😀</span>' +
-    (st ? '상태 바꾸기' : '상태 정하기') +
+    (st ? '상태 바꾸기' : '상태 설정') +
     '</button><button data-act="prof" data-v="' +
     esc(S.u.uid) +
-    '"><span>👤</span>내 프로필 보기</button><button data-act="meedit"><span>✏️</span>프로필 고치기</button><button data-act="setopen"><span>⚙️</span>설정</button>' +
+    '"><span>👤</span>내 프로필 보기</button><button data-act="meedit"><span>✏️</span>프로필 수정</button><button data-act="setopen"><span>⚙️</span>설정</button>' +
     /* 계정 바꾸기: 이 기기에 로그인해 둔 다른 계정 · 새 계정 추가 */
     others()
       .map(function (a) {

@@ -374,7 +374,7 @@ function pendHTML(w) {
           x.id +
           '" aria-label="' +
           escTxt(x.n) +
-          ' 빼기">×</button></div>'
+          ' 삭제">×</button></div>'
         );
       })
       .join('')

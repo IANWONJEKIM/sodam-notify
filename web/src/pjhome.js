@@ -69,7 +69,7 @@ function allTkHTML() {
     chip('atf', 'me', f === 'me', '내 담당') +
     chip('atf', 'all', f === 'all', '전체') +
     chip('atd', '1', !!C.atd, '완료 포함') +
-    '</div><label class="tkgl">묶기 <select class="inp" id="atg" aria-label="묶기">' +
+    '</div><label class="tkgl">그룹 <select class="inp" id="atg" aria-label="그룹">' +
     [
       ['pj', '프로젝트'],
       ['st', '상태'],
@@ -261,14 +261,14 @@ function todoHTML() {
   var h =
     '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
     ic('back') +
-    '</button><h2>To Do List</h2></div><div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 적기 (Enter)"><label class="tddue"><span>기한</span><input class="inp" type="date" id="td-new-due" aria-label="기한"></label><button class="btn" data-act="tdadd" aria-label="더하기">' +
+    '</button><h2>To Do List</h2></div><div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 적기 (Enter)"><label class="tddue"><span>기한</span><input class="inp" type="date" id="td-new-due" aria-label="기한"></label><button class="btn" data-act="tdadd" aria-label="추가">' +
     ic('plus') +
     '</button></div>';
   /* 기한이 급한 것부터 (지난 것 → 오늘 → 가까운 날 → 기한 없음) */
   h += sorted.map(todoRow).join('');
   if (!open.length)
     h +=
-      '<p class="small muted tdempty">할 일이 없어요. 위 칸에 적고 Enter를 눌러요.<br>메시지 메뉴의 "할 일로 만들기"로도 더할 수 있어요.</p>';
+      '<p class="small muted tdempty">할 일이 없어요. 위 입력란에 적고 Enter를 눌러요.<br>메시지 메뉴의 "할 일로 만들기"로도 추가할 수 있어요.</p>';
   if (proj.length)
     h +=
       '<p class="lbl">내 프로젝트 업무 ' +
@@ -331,7 +331,7 @@ function todoRow(x) {
     !!x.done +
     '" aria-label="' +
     esc(x.title) +
-    ' 끝냄"><span>' +
+    ' 완료"><span>' +
     (x.done ? ic('check') : '') +
     '</span></button><button class="tdt" data-act="tdedit" data-v="' +
     esc(x.id) +
@@ -367,7 +367,7 @@ function todoRow(x) {
         : '') +
       '<span class="sp"></span><button class="btn ghost" data-act="tddel" data-v="' +
       esc(x.id) +
-      '">지우기</button></div></div>';
+      '">삭제</button></div></div>';
   return h;
 }
 

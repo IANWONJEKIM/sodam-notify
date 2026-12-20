@@ -346,7 +346,7 @@ function savedTabHTML() {
           '" title="완료" aria-label="완료">✓</button>') +
       '<button class="btn sm ghost" data-act="svdel" data-id="' +
       esc(s.id) +
-      '" aria-label="지우기" title="지우기">✕</button></span></div>';
+      '" aria-label="검색어 삭제" title="검색어 삭제">✕</button></span></div>';
   });
   return h + '</div>';
 }

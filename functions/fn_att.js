@@ -67,12 +67,12 @@ export const onAttFix = onDocumentCreated('attfix/{id}', async (ev) => {
   const who = o.by ? await nameOf(o.by) : o.email;
   const n = await sendTo(
     to,
-    '🕘 출퇴근 고치기 요청',
+    '🕘 출퇴근 수정 요청',
     who + ' · ' + fixTxt(o),
     APP + '#att/adm',
     'attfix_' + ev.params.id,
   );
-  logger.info('출퇴근 고치기 요청 알림', { n });
+  logger.info('출퇴근 수정 요청 알림', { n });
 });
 export const onAttFixDecided = onDocumentUpdated('attfix/{id}', async (ev) => {
   const a = ev.data.before.data(),
@@ -80,12 +80,12 @@ export const onAttFixDecided = onDocumentUpdated('attfix/{id}', async (ev) => {
   if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by) return;
   const n = await sendTo(
     [b.by],
-    b.st === 'ok' ? '✅ 출퇴근 기록을 고쳤어요' : '출퇴근 고치기 요청이 반려됐어요',
+    b.st === 'ok' ? '✅ 출퇴근 기록을 수정했어요' : '출퇴근 수정 요청이 반려됐어요',
     fixTxt(b) + (b.decMemo ? ' · ' + b.decMemo : ''),
     APP + '#att',
     'attfixd_' + ev.params.id,
   );
-  logger.info('출퇴근 고치기 결과 알림', { n });
+  logger.info('출퇴근 수정 결과 알림', { n });
 });
 async function attMissDue(now) {
   if (kstMin(now) < 600) return 0; /* 오전 10시부터 */
@@ -128,7 +128,7 @@ async function attMissDue(now) {
     n += await sendTo(
       [uid],
       '🕘 ' + (m === 'in' ? '출근' : '퇴근') + ' 기록이 없어요',
-      attDayTxt(y) + ' 근무 · PEOPLE → 내 근태에서 고치기 요청을 보내 주세요',
+      attDayTxt(y) + ' 근무 · PEOPLE → 내 근태에서 수정 요청을 보내 주세요',
       APP + '#att',
       'attmiss_' + y,
     );

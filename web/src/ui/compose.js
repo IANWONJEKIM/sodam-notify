@@ -75,7 +75,7 @@ function compHTML(id, ph) {
     esc(ph) +
     '" enterkeyhint="send"></textarea><button class="cbt" data-act="emopick" data-v="' +
     id +
-    '" aria-label="이모지 넣기" title="이모지">' +
+    '" aria-label="이모지 추가" title="이모지">' +
     ic('smile') +
     '</button><button class="send" data-act="send" data-v="' +
     id +

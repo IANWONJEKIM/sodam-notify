@@ -209,7 +209,7 @@ export const settleMailKey = onCall({ ...R, timeoutSeconds: 60 }, async (req) =>
     const tr = await transport();
     await sendOne(tr, {
       to: [test],
-      subject: '[소담] 정산 메일 연결 시험',
+      subject: '[소담] 정산 메일 연결 테스트',
       body:
         '소담 앱에서 정산 메일을 보낼 수 있게 연결됐어요.\n로그인 계정: ' +
         MAIL_USER +

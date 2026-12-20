@@ -79,7 +79,7 @@ function meHTML() {
     esc(nameOf(S.u.uid)) +
     stBadge(S.u.uid) +
     '</b><br><span style="color:var(--side-muted);font-size:12px">' +
-    (st ? esc(st.t || '') + (st.until ? ' · ' + esc(stUntilLabel(st)) : '') : '상태 정하기') +
+    (st ? esc(st.t || '') + (st.until ? ' · ' + esc(stUntilLabel(st)) : '') : '상태 설정') +
     '</span></span><span class="mechev">⋯</span></button>'
   );
 }
@@ -305,7 +305,7 @@ function mainHTML() {
       '<div class="top"><button class="back" data-act="admin" aria-label="관리로">' +
       ic('back') +
       '</button><h2>⚡ 워크플로' +
-      (S.wfe && S.wfe.id ? ' 고치기' : ' 만들기') +
+      (S.wfe && S.wfe.id ? ' 수정' : ' 만들기') +
       '</h2></div>' +
       wfEditHTML()
     );
@@ -451,7 +451,7 @@ function mainHTML() {
       esc(c.name) +
       '</b> 채널을 미리 보는 중이에요</p><div class="row"><button class="btn ghost" data-act="browse">채널 목록으로</button><button class="btn" data-act="cjoin" data-id="' +
       esc(c.id) +
-      '">들어가기</button></div></div>'
+      '">참여하기</button></div></div>'
     );
   return h + '<div class="msgs" id="msgs"></div>' + (d0 ? urgBarHTML(d0) : '') + compHTML('ta', ph);
 }
@@ -489,7 +489,7 @@ function browseList() {
             esc(c.id) +
             '"><b># ' +
             esc(c.name) +
-            (j ? ' <span class="pill ok">들어감</span>' : '') +
+            (j ? ' <span class="pill ok">참여 중</span>' : '') +
             '</b><span class="small muted">멤버 ' +
             (c.mem || []).length +
             '명' +
@@ -497,7 +497,7 @@ function browseList() {
             '</span></button>' +
             (j
               ? '<button class="btn sm ghost" data-act="cleave" data-id="' + esc(c.id) + '">나가기</button>'
-              : '<button class="btn sm" data-act="cjoin" data-id="' + esc(c.id) + '">들어가기</button>') +
+              : '<button class="btn sm" data-act="cjoin" data-id="' + esc(c.id) + '">참여하기</button>') +
             '</div>'
           );
         }).join('')
@@ -599,7 +599,7 @@ function cinfoHTML(c, panel) {
         ? '<button class="btn danger" data-act="cleave" data-id="' + esc(c.id) + '">정말 나가기</button>'
         : '<button class="btn ghost" data-act="cleave" data-id="' + esc(c.id) + '">채널 나가기</button>'
       : !c.priv
-        ? '<button class="btn" data-act="cjoin" data-id="' + esc(c.id) + '">들어가기</button>'
+        ? '<button class="btn" data-act="cjoin" data-id="' + esc(c.id) + '">참여하기</button>'
         : '') +
     '</div></div><div class="card"><h3>멤버 ' +
     mem.length +

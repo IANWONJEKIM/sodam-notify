@@ -65,7 +65,7 @@ export const stockPush = onRequest(
       return res.status(400).json({ ok: false, err: c.err });
     }
     const k = String(req.get('x-sodam-key') || '').trim();
-    if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '열쇠가 없어요' });
+    if (!pairKeyOk(k)) return res.status(401).json({ ok: false, err: '키가 없어요' });
     const sec = (await db.doc(dataPath('secrets/stockpush')).get()).data();
     if (!keyOkAny(k, sec)) {
       /* 처음 보는 열쇠 = 연결 요청 → 관리자가 앱에서 승인해야 재고를 받아요 (재고는 버림) */

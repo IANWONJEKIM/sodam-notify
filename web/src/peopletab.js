@@ -140,7 +140,7 @@ function ppPage(mode, nochip, extra) {
   if (!v) return { t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 이 기능을 모두 꺼 두었어요.</p>') };
   if (!P.cfg || !P.okr) return { t: nm, btn: '', h: wrap('<p class="muted stempty">불러오는 중…</p>') };
   if (v === 'okr' || v === 'tree' || v === 'ck') {
-    if (P.f) return { t: P.f.id ? 'OKR 고치기' : '새 OKR', btn: '', h: wrap(okrFormHTML()) };
+    if (P.f) return { t: P.f.id ? 'OKR 수정' : '새 OKR', btn: '', h: wrap(okrFormHTML()) };
     if (P.ckf) return { t: '체크인', btn: '', h: wrap(ckFormHTML()) };
     if (P.open && okr(P.open)) return { t: 'OKR', btn: '', h: wrap(okrDetailHTML(okr(P.open))) };
   }
@@ -454,7 +454,7 @@ function peopleActs(a, b, id, v) {
         .then(function () {
           P.open = null;
           P.del = null;
-          toast('지웠어요');
+          toast('삭제했어요');
           render();
         }, fail);
       return true;

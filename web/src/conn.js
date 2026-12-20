@@ -67,7 +67,7 @@ function apiHTML(k, c) {
     '"' +
     (busy ? ' disabled' : '') +
     '>' +
-    (busy ? '시험하는 중…' : '저장하고 시험하기') +
+    (busy ? '테스트 중…' : '저장하고 테스트') +
     '</button>' +
     (x.at
       ? '<button class="btn sm ghost' +
@@ -75,7 +75,7 @@ function apiHTML(k, c) {
         '" data-act="apidel" data-v="' +
         k +
         '">' +
-        (S.apiDel === k ? '정말 끊기' : '연결 끊기') +
+        (S.apiDel === k ? '정말 해제' : '연결 해제') +
         '</button>'
       : '') +
     '</div>' +
@@ -316,11 +316,11 @@ function connActs(a, b, id, v) {
         function () {
           S.connMode = S.connMode || {};
           S.connMode[v] = 'sheet';
-          toast('API 연결을 끊었어요 · 키도 지웠어요');
+          toast('API 연결을 해제했어요 · 키도 삭제했어요');
           render();
         },
         function (e) {
-          toast(e.message || '끊지 못했어요');
+          toast(e.message || '해제하지 못했어요');
         },
       );
     return true;

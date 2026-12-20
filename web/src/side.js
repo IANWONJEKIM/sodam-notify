@@ -115,7 +115,7 @@ function delSec(id) {
     return x.id !== id;
   });
   delete s.ord[id];
-  toast('섹션을 지웠어요 (안에 있던 건 원래 자리로)');
+  toast('섹션을 삭제했어요 (안에 있던 건 원래 자리로)');
   return saveSide(s);
 }
 function moveSec(id, dir) {

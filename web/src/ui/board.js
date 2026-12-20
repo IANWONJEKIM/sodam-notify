@@ -136,9 +136,9 @@ function viewBar() {
       .join('') +
     '</div>' +
     (v === 'list'
-      ? '<label class="tkgl"><select class="inp" id="tkg" aria-label="목록 묶기">' +
+      ? '<label class="tkgl"><select class="inp" id="tkg" aria-label="목록 그룹">' +
         [
-          ['', '묶지 않기'],
+          ['', '그룹 없음'],
           ['st', '상태별'],
           ['who', '담당자별'],
           ['pri', '우선순위별'],
@@ -366,7 +366,7 @@ function subsHTML(t, inList) {
       !!x.done +
       '" aria-label="' +
       esc(x.title) +
-      ' 끝냄"' +
+      ' 완료"' +
       (roProj() ? ' disabled' : '') +
       '><span>' +
       (x.done ? ic('check') : '') +
@@ -408,7 +408,7 @@ function subsHTML(t, inList) {
           esc(t.id) +
           '" data-v="' +
           esc(x.id) +
-          '" aria-label="세부업무 지우기">' +
+          '" aria-label="세부업무 삭제">' +
           ic('trash') +
           '</button>') +
       '</div>';
@@ -457,7 +457,7 @@ function cardHTML(t, inline) {
         '" data-act="tkdel" data-id="' +
         esc(t.id) +
         '">' +
-        (S.tkdel === t.id ? '정말 지우기' : ic('trash')) +
+        (S.tkdel === t.id ? '정말 삭제' : ic('trash')) +
         '</button>'
       : '') +
     '</div>';
@@ -606,7 +606,7 @@ function renderCmts() {
               ? '<button class="x" data-act="cmdel" data-id="' +
                 esc(x.id) +
                 '">' +
-                (S.cmdel === x.id ? '정말 지우기' : '지우기') +
+                (S.cmdel === x.id ? '정말 삭제' : '삭제') +
                 '</button>'
               : '') +
             '</div><div class="tx">' +

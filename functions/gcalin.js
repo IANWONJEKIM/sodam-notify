@@ -37,7 +37,7 @@ async function pullOne(uid, url, ms) {
   try {
     const t = seoulToday(ms);
     const list = parseIcs(await fetchIcs(url), addDay(t, -30), addDay(t, 180));
-    if (!(await still())) return { err: '연결을 끊었어요' };
+    if (!(await still())) return { err: '연결을 해제했어요' };
     await ref.set({ list, n: list.length, at: ms, err: '' });
     return { n: list.length };
   } catch (e) {

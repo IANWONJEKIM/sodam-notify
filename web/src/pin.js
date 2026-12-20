@@ -68,7 +68,7 @@ function padHTML() {
   var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']
     .map(function (k) {
       return k
-        ? '<button class="pk" data-pin="' + k + '" aria-label="' + (k === '⌫' ? '지우기' : k) + '">' + k + '</button>'
+        ? '<button class="pk" data-pin="' + k + '" aria-label="' + (k === '⌫' ? '삭제' : k) + '">' + k + '</button>'
         : '<span></span>';
     })
     .join('');
@@ -91,7 +91,7 @@ function padHTML() {
     '</div>' +
     (P.cancel ? '<button class="btn ghost pinx" data-pin="x">' + esc(P.cancelLabel || '취소') + '</button>' : '') +
     (P.alts && P.alts.length
-      ? '<div class="pinalts"><p class="small muted">다른 계정으로 들어가기</p>' +
+      ? '<div class="pinalts"><p class="small muted">다른 계정으로 로그인</p>' +
         P.alts
           .map(function (a) {
             return '<button class="pinalt" data-pin-acct="' + esc(a.app) + '">' + whoHTML(a, 1) + '</button>';
@@ -150,7 +150,7 @@ function submit() {
     if (pin !== P.first) {
       P.mode = 'set';
       P.buf = '';
-      P.err = '두 번 누른 PIN 이 달라요. 처음부터 다시 정해 주세요';
+      P.err = '두 번 누른 PIN 이 달라요. 처음부터 다시 설정해 주세요';
       P.sub = '이 계정으로 바꿔 들어올 때 쓸 4자리';
       return draw();
     }
@@ -314,7 +314,7 @@ function pinGate(uid, onFail) {
         });
       open({
         mode: 'set',
-        title: '계정 PIN 정하기',
+        title: '계정 PIN 설정',
         sub: '이 기기에 계정이 여러 개예요. 이 계정으로 바꿔 들어올 때 쓸 4자리를 정해 주세요',
         onSet: function (pin) {
           return savePin(uid, pin);

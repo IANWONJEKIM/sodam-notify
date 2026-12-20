@@ -356,7 +356,7 @@ function moveTxt(l) {
         ? l.from.fl + ' ' + l.from.z + (l.from.s ? ' · ' + l.from.s : '')
         : '',
     t = l.out
-      ? '매장에서 뺌'
+      ? '매장에서 제외'
       : l.to && (l.to.z || l.to.s)
         ? l.to.fl + ' ' + (l.to.z || '') + (l.to.s ? ' · ' + l.to.s : '')
         : l.spot
@@ -611,7 +611,7 @@ function setHTML() {
             esc(fl + '|' + z) +
             '" aria-label="' +
             esc(z) +
-            ' 빼기">' +
+            ' 삭제">' +
             ic('x') +
             '</button></span>',
         )
@@ -620,9 +620,9 @@ function setHTML() {
       fl +
       '" maxlength="30" placeholder="' +
       fl +
-      ' 구역 더하기"><button class="btn sm" data-act="vzadd" data-v="' +
+      ' 구역 추가"><button class="btn sm" data-act="vzadd" data-v="' +
       fl +
-      '">더하기</button></div>';
+      '">추가</button></div>';
   });
   h +=
     '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">지시·성과 계산에서 빼요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
@@ -642,7 +642,7 @@ function setHTML() {
                 esc(v) +
                 '<button class="ib" data-act="vxrm" data-v="' +
                 esc(x[0] + '|' + v) +
-                '" aria-label="빼기">' +
+                '" aria-label="삭제">' +
                 ic('x') +
                 '</button></span>',
             )
@@ -660,7 +660,7 @@ function setHTML() {
       exOpts(x[0]) +
       '</datalist><button class="btn sm" data-act="vxadd" data-v="' +
       x[0] +
-      '">더하기</button></div>';
+      '">추가</button></div>';
   });
   var r = c.rule;
   h +=
@@ -761,7 +761,7 @@ function phSlots(g, label) {
           g +
           '|' +
           i +
-          '" aria-label="사진 빼기">' +
+          '" aria-label="사진 삭제">' +
           ic('x') +
           '</button></span>',
       )
@@ -832,7 +832,7 @@ function formHTML() {
   h +=
     '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">옮긴 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
     (f.out ? ' checked' : '') +
-    '> 매장에서 뺌</label></div>' +
+    '> 매장에서 제외</label></div>' +
     (f.out ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>' : locPick('to', f.to || {})) +
     '</div></div>';
   /* 4 이유 */
@@ -869,7 +869,7 @@ function formHTML() {
       '</textarea></label>';
   h +=
     '<div class="row">' +
-    (f.id ? '<button class="btn ghost" data-act="vfdel">' + (f.del ? '정말 지우기' : '지우기') + '</button>' : '') +
+    (f.id ? '<button class="btn ghost" data-act="vfdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>' : '') +
     '<span class="sp"></span><button class="btn" data-act="vfsave"' +
     (f.up ? ' disabled' : '') +
     '>저장</button></div>';
@@ -1195,7 +1195,7 @@ function vmdActs(a, b, id, v) {
       .delete()
       .then(function () {
         V.f = null;
-        toast('지웠어요');
+        toast('삭제했어요');
         render();
       }, fail);
     return true;

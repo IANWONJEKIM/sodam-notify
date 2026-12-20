@@ -94,11 +94,11 @@ function ntCardHTML(seg) {
           i +
           '" aria-label="' +
           esc(k) +
-          ' 빼기">×</button></span>'
+          ' 삭제">×</button></span>'
         );
       })
       .join('') +
-    '</div><div class="kwadd"><input class="inp" id="nt-kw" maxlength="20" placeholder="예: 입고, 재고, 포스" autocomplete="off"><button class="btn sm" data-act="kwadd">더하기</button></div>';
+    '</div><div class="kwadd"><input class="inp" id="nt-kw" maxlength="20" placeholder="예: 입고, 재고, 포스" autocomplete="off"><button class="btn sm" data-act="kwadd">추가</button></div>';
   h +=
     '<p class="lbl">알림 받는 시간 <span class="muted">(최소 ' +
     MIN_HOURS +
@@ -129,7 +129,7 @@ function ntCardHTML(seg) {
     '><span>휴무일에도 알림 받기</span></label>' +
     '<label class="row small ntck"><input type="checkbox" data-act="prefck" data-k="nt.urgOK"' +
     (n.urgOK ? ' checked' : '') +
-    '><span>급한 DM(보낸 사람이 "그래도 알리기")은 알림 시간 밖에도 받기</span></label>';
+    '><span>급한 DM(보낸 사람이 "긴급 알림")은 알림 시간 밖에도 받기</span></label>';
   h +=
     '<p class="lbl">알림 잠깐 끄기</p><div class="chips">' +
     [
@@ -254,7 +254,7 @@ function urgBarHTML(d) {
     ' 지금 알림을 안 받아요</span><button class="chip" data-act="urg" aria-pressed="' +
     !!S.urg +
     '">' +
-    (S.urg ? '🔔 그래도 알리기 켜짐' : '그래도 알리기') +
+    (S.urg ? '🔔 긴급 알림 켜짐' : '긴급 알림') +
     '</button></div>'
   );
 }

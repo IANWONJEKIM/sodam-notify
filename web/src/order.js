@@ -389,7 +389,7 @@ function poDetailHTML() {
     p.id +
     '">입고·검수에서 열기</button>' +
     (isOrderer()
-      ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '정말 지우기' : '발주서 지우기') + '</button>'
+      ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '정말 삭제' : '발주서 삭제') + '</button>'
       : '') +
     '</div><div class="ocard"><div class="ohd">' +
     chPill(p.ch) +
@@ -545,7 +545,7 @@ function formHTML() {
     (chg ? '발주 변경' : '요청 수정') +
     ' · ' +
     esc(reqTitle(r)) +
-    '</h3><p class="small muted" style="margin:0">바뀌는 수량만 고쳐요. 0이면 ' +
+    '</h3><p class="small muted" style="margin:0">바뀌는 수량만 수정해요. 0이면 ' +
     (chg ? '그 상품은 발주하지 않아요.' : '요청에서 빠져요.') +
     (!chg && r.st === 'checked' ? ' 담당자가 이미 확인했으면 다시 확인해요.' : '') +
     '</p><ul class="olines">' +
@@ -610,7 +610,7 @@ function newFormHTML(f) {
             esc(l.n) +
             ' 수량"><button class="ib" data-act="ocrm" data-v="' +
             i +
-            '" aria-label="빼기">' +
+            '" aria-label="삭제">' +
             ic('x') +
             '</button></span></li>',
         ).join('')
@@ -872,7 +872,7 @@ function dupOf(U, L) {
       return v && (x.vendor || '').trim() === v && lineKey(x.lines || []) === k;
     })[0];
   if (!p) return '';
-  return (p.title || p.vendor || '발주서') + ' · ' + (p.date || '') + ' 올림';
+  return (p.title || p.vendor || '발주서') + ' · ' + (p.date || '') + ' 등록';
 }
 function upFormHTML(f) {
   var U = f.U,
@@ -1392,7 +1392,7 @@ function orderActs(a, b, id, v) {
         })
         .then(function () {
           O.form = null;
-          toast(r.st === 'checked' ? '요청을 고쳤어요 · 담당자가 다시 확인해요' : '요청을 고쳤어요');
+          toast(r.st === 'checked' ? '요청을 수정했어요 · 담당자가 다시 확인해요' : '요청을 수정했어요');
           render();
         }, fail);
     }
@@ -1444,7 +1444,7 @@ function orderActs(a, b, id, v) {
     }
     poDel(O.poSel).then(function () {
       O.poSel = null;
-      toast('발주서를 지웠어요');
+      toast('발주서를 삭제했어요');
       render();
     }, fail);
     return true;

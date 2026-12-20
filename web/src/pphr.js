@@ -111,7 +111,7 @@ function leaveHTML(email, adm) {
     '</div><p class="small muted" style="margin:0">' +
     md(L.from) +
     '부터 · 승인된 휴무(앞으로 쉴 날 포함, 반차 0.5일)를 빼요' +
-    (adm ? ' · 조정은 아래 칸에서' : '') +
+    (adm ? ' · 조정은 아래 입력란에서' : '') +
     '</p>'
   );
 }
@@ -332,7 +332,7 @@ function personHTML(email) {
           '"></label>'
         : '') +
       '</div><div class="row"><span class="small muted">' +
-      (adm ? '' : '생일·비상 연락만 직접 고쳐요. 나머지는 관리자가 적어요.') +
+      (adm ? '' : '생일·비상 연락만 직접 수정해요. 나머지는 관리자가 적어요.') +
       '</span><span class="sp"></span><button class="btn" data-act="pphrsave" data-v="' +
       esc(email) +
       '">저장</button></div></div>';
@@ -371,7 +371,7 @@ function personHTML(email) {
         (adm || d.by === S.u.uid
           ? '<button class="btn sm ghost" data-act="ppdocdel" data-v="' +
             esc(d.id) +
-            '" aria-label="지우기">' +
+            '" aria-label="삭제">' +
             ic('trash') +
             '</button>'
           : '') +

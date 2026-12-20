@@ -659,7 +659,7 @@ function reportHTML(o) {
   return h + '</section>';
 }
 /* ── 기록 (원제님 2026-12-18): 만듦 · 고침(KR 목표·제목·참여자…) · 체크인 · 마감·다시 열기 — 시간순 ── */
-var LOGT = { new: '만듦', edit: '고침', close: '마감', reopen: '다시 열기', ck: '체크인' };
+var LOGT = { new: '생성', edit: '수정됨', close: '마감', reopen: '다시 열기', ck: '체크인' };
 function okrLog(id, t, text) {
   dcol('okr/' + id + '/log')
     .add({ uid: S.u.uid, t: t, text: String(text).slice(0, 300), at: FV.serverTimestamp() })
@@ -669,7 +669,7 @@ function okrLog(id, t, text) {
 function okrDiff(a, b) {
   var out = [];
   if (a.title !== b.title) out.push('목표 이름 → ' + b.title);
-  if ((a.parent || '') !== (b.parent || '')) out.push('상위 목표 ' + (b.parent ? '잇기' : '끊기'));
+  if ((a.parent || '') !== (b.parent || '')) out.push('상위 목표 ' + (b.parent ? '연결' : '해제'));
   if (a.owner !== b.owner) out.push('담당 → ' + sname(b.owner));
   var pa = a.pp || [],
     pb = b.pp || [],
@@ -682,13 +682,13 @@ function okrDiff(a, b) {
   (b.krs || []).forEach(function (k) {
     var x = ka[k.id];
     delete ka[k.id];
-    if (!x) return out.push('KR 더함: ' + k.t);
+    if (!x) return out.push('KR 추가: ' + k.t);
     if (x.t !== k.t) out.push('KR 이름 ' + x.t + ' → ' + k.t);
     if (k.k !== 'done' && +x.g !== +k.g) out.push(k.t + ' 목표 ' + fmtV(k, x.g) + ' → ' + fmtV(k, k.g));
     if (k.k !== 'done' && +x.s !== +k.s) out.push(k.t + ' 시작 ' + fmtV(k, x.s) + ' → ' + fmtV(k, k.s));
-    if ((x.pj || '') !== (k.pj || '')) out.push(k.t + ' 프로젝트 ' + (k.pj ? '잇기' : '끊기'));
+    if ((x.pj || '') !== (k.pj || '')) out.push(k.t + ' 프로젝트 ' + (k.pj ? '연결' : '해제'));
   });
-  Object.keys(ka).forEach((id) => out.push('KR 뺌: ' + ka[id].t));
+  Object.keys(ka).forEach((id) => out.push('KR 삭제: ' + ka[id].t));
   return out.join(' · ');
 }
 function logHTML(o) {
@@ -757,11 +757,7 @@ function okrDetailHTML(o) {
           '">체크인</button>'
         : '') +
       (ed && o.st !== 'closed'
-        ? '<button class="btn sm ghost" data-act="ppokred" data-v="' +
-          esc(o.id) +
-          '">' +
-          ic('edit') +
-          ' 고치기</button>'
+        ? '<button class="btn sm ghost" data-act="ppokred" data-v="' + esc(o.id) + '">' + ic('edit') + ' 수정</button>'
         : '') +
       '</div>';
   h += okrOverHTML(o) + '<section><p class="lbl">핵심 지표</p>' + krTblHTML(o) + '</section>' + trendHTML(o);
@@ -850,7 +846,7 @@ function okrDetailHTML(o) {
       esc(x.text) +
       '</span>' +
       (x.uid === S.u.uid || isAdmin()
-        ? ' <button class="btn sm ghost" data-act="ppcmdel" data-v="' + esc(o.id + '|' + x.id) + '">지우기</button>'
+        ? ' <button class="btn sm ghost" data-act="ppcmdel" data-v="' + esc(o.id + '|' + x.id) + '">삭제</button>'
         : '') +
       '</div>';
   });
@@ -863,7 +859,7 @@ function okrDetailHTML(o) {
       '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-act="ppokrdel" data-v="' +
       esc(o.id) +
       '">' +
-      (P.del === o.id ? '정말 지우기' : 'OKR 지우기') +
+      (P.del === o.id ? '정말 삭제' : 'OKR 삭제') +
       '</button></div>';
   return h;
 }
@@ -981,7 +977,7 @@ function okrFormHTML() {
     '" placeholder="예) 단골이 늘어나는 매장"></label>';
   if (f.lv !== 'co')
     h +=
-      '<label>위 목표와 잇기 <select class="inp" id="pf-parent"><option value="">잇지 않음</option>' +
+      '<label>상위 목표 연결 <select class="inp" id="pf-parent"><option value="">연결 안 함</option>' +
       parents
         .map(
           (o) =>
@@ -1001,7 +997,7 @@ function okrFormHTML() {
   var pp = f.pp || [],
     own = adm ? f.owner || S.email : S.email;
   h +=
-    '<p class="lbl">참여자 <span class="muted">· 같이 보고 응원해요 (고치기·체크인은 담당만)</span></p><div class="chips okpp">' +
+    '<p class="lbl">참여자 <span class="muted">· 같이 보고 응원해요 (수정·체크인은 담당만)</span></p><div class="chips okpp">' +
     staffList()
       .filter((e) => e !== own)
       .map(
@@ -1037,7 +1033,7 @@ function okrFormHTML() {
           '">') +
       '<button class="btn sm ghost" data-act="ppkrdel" data-v="' +
       i +
-      '" aria-label="KR 빼기">' +
+      '" aria-label="KR 삭제">' +
       ic('x') +
       '</button></div>' +
       (kr.k === 'done'
@@ -1050,7 +1046,7 @@ function okrFormHTML() {
             )
             .join('') +
           '</select></label>') +
-      '<label class="small">프로젝트와 잇기 <select class="inp kp"><option value="">없음</option>' +
+      '<label class="small">프로젝트 연결 <select class="inp kp"><option value="">없음</option>' +
       S.channels
         .filter((x) => x.kind === 'proj' && !x.done && (x.mem || []).indexOf(S.email) >= 0)
         .map(
@@ -1067,7 +1063,7 @@ function okrFormHTML() {
       '</select></label></div>';
   });
   if ((f.krs || []).length < 6)
-    h += '<button class="btn sm ghost" data-act="ppkradd">' + ic('plus') + ' KR 더하기</button>';
+    h += '<button class="btn sm ghost" data-act="ppkradd">' + ic('plus') + ' KR 추가</button>';
   h +=
     '<div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppokrsave">저장</button></div></div>';
   return h;

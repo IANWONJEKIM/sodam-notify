@@ -251,7 +251,7 @@ export async function tossDue(now, all) {
     } catch (e) {
       const err = String((e && e.message) || e).slice(0, 200);
       await ref.set({ err, errAt: now }, { merge: true });
-      logger.warn('토스 맞춰 보기 실패', { store, err });
+      logger.warn('토스 대조 실패', { store, err });
     }
   }
   /* 지난 웹훅 기록 정리 (3일) */

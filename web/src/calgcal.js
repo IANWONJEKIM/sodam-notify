@@ -68,7 +68,7 @@ function rosterLinkHTML() {
           (g.sure ? '정말 새로 만들기 (예전 링크 끊김)' : '새로 만들기') +
           '</button><button class="btn sm ghost" data-act="rloff"' +
           (g.busy ? ' disabled' : '') +
-          '>링크 끊기</button></div>'
+          '>링크 해제</button></div>'
         : '<div class="obtns"><button class="btn" data-act="rlnew"' +
           (g.busy ? ' disabled' : '') +
           '>보고용 링크 만들기</button></div>') +
@@ -119,7 +119,7 @@ function gcalHTML() {
           (g.sure ? '정말 새로 만들기 (예전 주소 끊김)' : '주소 새로 만들기') +
           '</button><button class="btn sm ghost" data-act="gcaloff"' +
           (g.busy ? ' disabled' : '') +
-          '>연결 끊기</button></div>'
+          '>연결 해제</button></div>'
         : '<div class="obtns"><button class="btn" data-act="gcalnew"' +
           (g.busy ? ' disabled' : '') +
           '>내 주소 만들기</button></div>') +
@@ -155,7 +155,7 @@ function ginHTML() {
       '" data-act="ginoff"' +
       (G.busy ? ' disabled' : '') +
       '>' +
-      (G.sure ? '정말 끊기' : '연결 끊기') +
+      (G.sure ? '정말 해제' : '연결 해제') +
       '</button></div>';
   else
     h +=
@@ -181,7 +181,7 @@ function ginCall(d) {
         S.gin = { busy: false, err: x.err || '' };
         if (!x.err && d.act === 'save') toast('구글 일정 ' + (x.n || 0) + '개를 가져왔어요');
         if (!x.err && d.act === 'sync') toast('다시 가져왔어요 · ' + (x.n || 0) + '개');
-        if (!x.err && d.act === 'off') toast('구글 캘린더 가져오기를 끊었어요');
+        if (!x.err && d.act === 'off') toast('구글 캘린더 연결을 해제했어요');
       },
       function (e) {
         S.gin = { busy: false, err: errMsg(e) };

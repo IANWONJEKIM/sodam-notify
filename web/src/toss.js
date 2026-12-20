@@ -55,7 +55,7 @@ function storeRow(k, name, st) {
       '부터 ' +
       won(bf.n) +
       '건</span>' +
-      (x.syncAt ? ' · <span class="muted">맞춰 본 시각 ' + esc(when(x.syncAt)) + '</span>' : '') +
+      (x.syncAt ? ' · <span class="muted">대조한 시각 ' + esc(when(x.syncAt)) + '</span>' : '') +
       (x.hookAt ? ' · <span class="muted">웹훅 ' + esc(when(x.hookAt)) + '</span>' : '');
   return (
     '<div class="connrow"><div class="connhd"><b>' +
@@ -104,7 +104,7 @@ export function tossHTML() {
   var t = S.toss || {},
     st = t.stores || {};
   var h =
-    '<div class="card conncard" id="tossadm"><h3>토스플레이스 API <span class="small muted">매출 · 웹훅 + 5분마다 맞춰 보기</span>' +
+    '<div class="card conncard" id="tossadm"><h3>토스플레이스 API <span class="small muted">매출 · 웹훅 + 5분마다 대조</span>' +
     '<button class="btn sm ghost" data-act="tossre" style="margin-left:auto">새로 보기</button></h3>';
   if (t.err) h += '<p class="small bad">⚠ ' + esc(t.err) + '</p>';
   if (!S.toss) return h + '<p class="small muted">불러오는 중…</p></div>';
@@ -112,7 +112,7 @@ export function tossHTML() {
     h += storeRow(s[0], s[1], st);
   });
   h +=
-    '<div class="connrow"><div class="connhd"><b>최근 14일 매출</b><span class="small muted">매출 · 구매 건수 (취소·내부출고·0원 뺌)</span></div>' +
+    '<div class="connrow"><div class="connhd"><b>최근 14일 매출</b><span class="small muted">매출 · 구매 건수 (취소·내부출고·0원 제외)</span></div>' +
     cmpHTML(t.days || []) +
     '</div>';
   return h + '</div>';

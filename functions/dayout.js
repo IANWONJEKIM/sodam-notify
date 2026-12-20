@@ -174,7 +174,7 @@ export async function dayoutDue(now) {
     return 1;
   } catch (e) {
     const err = e && e.response ? niceErr(e) : String((e && e.message) || e).slice(0, 200);
-    logger.warn('일별 매출 시트 쓰기 실패', { err });
+    logger.warn('일별 매출 시트 기록 실패', { err });
     await ref.set({ runAt: now, err }, { merge: true });
     return 0;
   }
