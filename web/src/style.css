@@ -8549,11 +8549,87 @@ button.pptrow:hover,
   width: 13px;
   height: 13px;
 }
-.lsmemo {
-  margin-top: 6px;
-  min-height: 44px;
-  resize: vertical;
+/* 로스 댓글 (원제님 2026-12-21) · 한 줄 = 이름·시각 + 글 */
+.lscm {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lscmi {
   font-size: 13px;
+  line-height: 1.45;
+}
+.lscmi.new {
+  animation: lscmIn 0.22s ease-out;
+}
+@keyframes lscmIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.lscmh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lscmh b {
+  font-size: 12px;
+}
+.lscmt {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.lscmx {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.lscmx svg {
+  width: 14px;
+  height: 14px;
+}
+.lscmmore {
+  align-self: flex-start;
+  font-size: 12px;
+}
+.lscmin {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.lscmin .inp {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lscmi.new {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .lscmin .inp,
+  .lscmin .btn {
+    min-height: 44px;
+  }
+  .lscmx {
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px auto;
+  }
 }
 @media (max-width: 640px) {
   .lssteps {

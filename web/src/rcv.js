@@ -6,13 +6,13 @@
          tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock|eats, reqId}} · 소담이츠는 tasks{pay|dlv|dp}}
    - iss/{id} {poId, poTitle, li, n, b, o, m, date, ordQ, gotQ, types[], note, ph[{u,p}], st open|done, res, by, at, doneBy, doneAt}
    - loss/{id} {type, id, n, b, q, date, why, ph[{u,p}], by, at} + 처리 단계(원제님 2026-12-17, 목록 카드 버튼 · 직원 누구나):
-       vc{by,at} 업체 소통 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 출고 처리 완료 · fin{by,at} 처리 완료 · memo(300자)
+       vc{by,at} 업체 소통 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 출고 처리 완료 · fin{by,at} 처리 완료 · cm[{id,u,t,at}] 댓글(원제님 2026-12-21, 한 건마다 쌓임 · 300자 · 100개까지 · 지우기는 쓴 사람) · memo(예전 메모, 댓글 맨 위에 보여요)
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
 import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
-import { esc, safeUrl, toast, errMsg, dk, today, md, n0 } from './util.js';
+import { esc, safeUrl, toast, errMsg, dk, today, md, mdS, n0 } from './util.js';
 import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './redraw.js';
@@ -869,14 +869,107 @@ function lsCard(r) {
     '</div>' +
     stepTk(r, 'ded', 'POS 출고 처리 완료', r.ded ? { by: r.dedBy, at: r.dedAt } : null) +
     stepTk(r, 'fin', '처리 완료', r.fin || (r.done ? { by: r.doneBy, at: r.doneAt } : null)) +
-    '</div><textarea class="inp lsmemo" id="lm-' +
-    r.id +
-    '" data-keep data-lsmemo="' +
-    r.id +
-    '" rows="1" maxlength="300" placeholder="메모 (예: 업체 담당자 통화, 다음 입고 때 교환)">' +
-    esc(r.memo || '') +
-    '</textarea></div>'
+    '</div>' +
+    lsCmHTML(r) +
+    '</div>'
   );
+}
+
+/* 로스 댓글 (원제님 2026-12-21, 예전 메모 칸 대신) · 예전 memo 는 맨 위 댓글로 · 처음엔 최근 3개 */
+var CM_SHOW = 3,
+  CM_ALL = {},
+  CM_NEW = '';
+function cmList(r) {
+  var L = (r.cm || []).slice();
+  if (r.memo) L.unshift({ id: '', u: r.memoBy || r.by, t: r.memo, at: r.memoAt || 0, old: true });
+  return L;
+}
+function cmTime(t) {
+  if (!t) return '';
+  var d = new Date(t);
+  return mdS(dk(d)) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function lsCmHTML(r) {
+  var L = cmList(r),
+    more = L.length - CM_SHOW,
+    open = CM_ALL[r.id],
+    V = open || more <= 0 ? L : L.slice(-CM_SHOW);
+  return (
+    '<div class="lscm">' +
+    (more > 0
+      ? '<button class="lk lscmmore" data-act="rlscmall" data-v="' +
+        r.id +
+        '">' +
+        (open ? '접기' : '댓글 ' + more + '개 더 보기') +
+        '</button>'
+      : '') +
+    V.map(function (c) {
+      var mine = !c.old && c.u === S.u.uid;
+      return (
+        '<div class="lscmi' +
+        (c.id && c.id === CM_NEW ? ' new' : '') +
+        '"><span class="lscmh"><b>' +
+        esc(who(c.u)) +
+        '</b><span class="small muted">' +
+        esc(cmTime(c.at)) +
+        '</span>' +
+        (mine
+          ? '<button class="lscmx" data-act="rlscmdel" data-v="' +
+            r.id +
+            '|' +
+            c.id +
+            '" aria-label="댓글 삭제">' +
+            ic('x') +
+            '</button>'
+          : '') +
+        '</span><span class="lscmt">' +
+        esc(c.t) +
+        '</span></div>'
+      );
+    }).join('') +
+    '<div class="lscmin"><input class="inp" id="lc-' +
+    r.id +
+    '" data-keep data-lscm="' +
+    r.id +
+    '" maxlength="300" placeholder="댓글 달기" autocomplete="off"><button class="btn sm" data-act="rlscm" data-v="' +
+    r.id +
+    '">등록</button></div></div>'
+  );
+}
+function cmAdd(id) {
+  var el = document.getElementById('lc-' + id),
+    t = el
+      ? String(el.value || '')
+          .trim()
+          .slice(0, 300)
+      : '',
+    lr = find(R.loss, id);
+  if (!t || !lr) return;
+  if ((lr.cm || []).length >= 100) return toast('댓글은 100개까지예요');
+  var c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), u: S.u.uid, t: t, at: Date.now() };
+  el.value = '';
+  CM_NEW = c.id; /* 새 댓글만 한 번 떠오르게 (다시 그릴 때마다 움직이지 않게) */
+  setTimeout(function () {
+    if (CM_NEW === c.id) CM_NEW = '';
+  }, 1500);
+  dcol('loss')
+    .doc(id)
+    .update({ cm: FV.arrayUnion(c) })
+    .catch(function (e) {
+      el.value = t;
+      fail(e);
+    });
+}
+function cmDel(id, cid) {
+  var ref = dcol('loss').doc(id);
+  db.runTransaction(function (tx) {
+    return tx.get(ref).then(function (d) {
+      var L = ((d.data() || {}).cm || []).filter(function (c) {
+        return !(c.id === cid && c.u === S.u.uid);
+      });
+      tx.update(ref, { cm: L });
+    });
+  }).catch(fail);
 }
 
 /* ── 기록 양식 (이슈 · 로스) ── */
@@ -1482,6 +1575,17 @@ function rcvActs(a, b, id, v) {
     dcol('loss').doc(lr.id).update(lu).catch(fail);
     return true;
   }
+  if (a === 'rlscm') return (cmAdd(v), true);
+  if (a === 'rlscmdel') {
+    var cp = v.split('|');
+    cmDel(cp[0], cp[1]);
+    return true;
+  }
+  if (a === 'rlscmall') {
+    CM_ALL[v] = !CM_ALL[v];
+    render();
+    return true;
+  }
   if (a === 'rfclose') {
     R.f = null;
     render();
@@ -1659,18 +1763,13 @@ function saveForm(btn) {
     },
   );
 }
-/* 로스 메모: 칸을 벗어나면 저장 */
-document.addEventListener('change', function (ev) {
+/* 로스 댓글: Enter 로 등록 (한글 조합 중 Enter 는 빼고) */
+document.addEventListener('keydown', function (ev) {
   var t = ev.target,
-    id = t && t.getAttribute && t.getAttribute('data-lsmemo');
-  if (!id) return;
-  var lr = find(R.loss, id),
-    mv = String(t.value || '').slice(0, 300);
-  if (!lr || (lr.memo || '') === mv) return;
-  dcol('loss')
-    .doc(id)
-    .update({ memo: mv, memoBy: S.u.uid, memoAt: Date.now() })
-    .then(() => toast('메모를 저장했어요'), fail);
+    id = t && t.getAttribute && t.getAttribute('data-lscm');
+  if (!id || ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  cmAdd(id);
 });
 document.addEventListener('input', function (ev) {
   var t = ev.target;

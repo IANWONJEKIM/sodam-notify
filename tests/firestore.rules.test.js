@@ -707,6 +707,10 @@ describe('STOCK 입고', () => {
     await assertFails(deleteDoc(doc(as(P.b), 'iss', 'i1')));
     await assertSucceeds(setDoc(doc(as(P.b), 'loss', 'l1'), { n: 'x', q: 1, by: P.b.uid }));
     await assertSucceeds(deleteDoc(doc(as(P.b), 'loss', 'l1')));
+    /* 로스 댓글(원제님 2026-12-21): 직원 누구나 cm 에 더함 · 직원 아니면 못 함 */
+    await assertSucceeds(setDoc(doc(as(P.b), 'loss', 'l2'), { n: 'x', q: 1, by: P.b.uid }));
+    await assertSucceeds(updateDoc(doc(as(P.a), 'loss', 'l2'), { cm: [{ id: 'c1', u: P.a.uid, t: '통화함', at: 1 }] }));
+    await assertFails(updateDoc(doc(as(P.stranger), 'loss', 'l2'), { cm: [] }));
     await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd1'), { poId: 'p1', st: 'open' }));
     /* DP 요청 취소: 진열 전이면 직원도 지워요 · 진열을 마친 건 담당만 */
     await assertSucceeds(deleteDoc(doc(as(P.b), 'dpreq', 'd1')));
