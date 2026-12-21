@@ -24,6 +24,7 @@ function vItems() {
   return (invItems() || []).filter((it) => !isStop(it));
 }
 import { upStockPhotos, upProg } from './files.js';
+import { startMap, resetMap, mapPage, mapLeave } from './vmdmap.js';
 
 var V = { v: 'todo', pf: 'all', pv: 'cat', pspan: '30' };
 var ON = false;
@@ -90,7 +91,9 @@ function startVmd() {
     unlistenAll('vmd:');
     ON = false;
     V.logs = V.req = V.cfg = null;
+    resetMap();
   });
+  startMap();
   listen(
     'vmd:dplog',
     dcol('dplog').orderBy('at', 'desc').limit(1500),
@@ -224,10 +227,11 @@ function vmdBadge() {
 /* ── 그리기 ── */
 var MENU = [
   ['todo', 'check', '오늘 할 일'],
+  ['map', 'layout', '매장 지도'],
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
   ['perf', 'chart', '성과'],
-  ['zone', 'layout', '구역'],
+  ['zone', 'chart', '예전 구역'],
 ];
 function vmdSide() {
   startVmd();
@@ -273,6 +277,7 @@ function vmdHTML() {
       formHTML() +
       '</div></div>'
     );
+  if (V.v === 'map' || V.v === 'mapedit') return mapView();
   var R = calc(),
     title = (MENU.concat([['set', '', '설정']]).filter((m) => m[0] === V.v)[0] || MENU[0])[2],
     newBtn = '<button class="btn sm" data-act="vnew">' + ic('plus') + ' DP 기록</button>';
@@ -288,6 +293,29 @@ function vmdHTML() {
     '<div class="stwrap"><div class="stmain ord">' +
     body +
     '</div></div>'
+  );
+}
+/* 매장 지도·플라노그램 편집 (vmdmap.js) */
+function mapView() {
+  var R = calc(),
+    edit = V.v === 'mapedit',
+    ex = {},
+    cs = {};
+  cfg().ex.c.forEach((x) => (ex[x] = 1));
+  vItems().forEach((it) => it.c && !ex[it.c] && (cs[it.c] = 1));
+  return (
+    top(
+      edit ? '플라노그램 편집' : '매장 지도',
+      edit ? '<button class="btn sm" data-act="vsub" data-v="set">완료</button>' : '',
+    ) +
+    mapPage(
+      {
+        brands: brandsAll(),
+        cats: Object.keys(cs).sort((a, b) => a.localeCompare(b, 'ko')),
+        grade: (b) => (R.ok && R.brands[b] ? R.brands[b].grade : ''),
+      },
+      edit,
+    )
   );
 }
 var KIND = {
@@ -455,7 +483,13 @@ function perfHTML(R) {
       ]
         .map(
           (x) =>
-            '<button class="chip" data-act="vpv" data-v="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + '</button>',
+            '<button class="chip" data-act="vpv" data-v="' +
+            x[0] +
+            '" aria-pressed="' +
+            (mode === x[0]) +
+            '">' +
+            x[1] +
+            '</button>',
         )
         .join('') +
       '<span class="sp"></span>' +
@@ -533,7 +567,10 @@ function perfCatHTML(R, L) {
   return cats
     .map(function (c) {
       var open = !phone && V.pcat === c;
-      return catRow(R, c, byC[c], open) + (open ? '<div class="vpsub' + (V.pjust === 'c:' + c ? ' in' : '') + '">' + brandRows(R, byC[c]) + '</div>' : '');
+      return (
+        catRow(R, c, byC[c], open) +
+        (open ? '<div class="vpsub' + (V.pjust === 'c:' + c ? ' in' : '') + '">' + brandRows(R, byC[c]) + '</div>' : '')
+      );
     })
     .join('');
 }
@@ -562,7 +599,9 @@ function catRow(R, c, L, open) {
     (cntTxt(cnt) || '판단 보류') +
     (fin.length ? ' · 하루 금액 ' + wonK(ba) + ' → ' + wonK(aa) : '') +
     '</small></span>' +
-    '<span class="vpch">' + ic('chev') + '</span>' +
+    '<span class="vpch">' +
+    ic('chev') +
+    '</span>' +
     '</button>'
   );
 }
@@ -598,9 +637,17 @@ function brandRows(R, L) {
         ' ' +
         ((PST[o.st] || [])[1] || '') +
         '</small></span>' +
-        '<span class="vpch">' + ic('chev') + '</span>' +
+        '<span class="vpch">' +
+        ic('chev') +
+        '</span>' +
         '</button>' +
-        (open ? '<div class="vpsub' + (V.pjust === 'b:' + bn ? ' in' : '') + '">' + BL.map((l) => perfCard(R, l)).join('') + '</div>' : '')
+        (open
+          ? '<div class="vpsub' +
+            (V.pjust === 'b:' + bn ? ' in' : '') +
+            '">' +
+            BL.map((l) => perfCard(R, l)).join('') +
+            '</div>'
+          : '')
       );
     })
     .join('');
@@ -774,7 +821,11 @@ function reqHTML() {
 function setHTML() {
   var c = cfg(),
     h =
-      '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">DP 기록에서 고르는 구역이에요. 등급은 데이터로 매겨요.</p>';
+      '<div class="ocard"><h3>플라노그램</h3><p class="small muted" style="margin:0">층마다 진열대를 만들고, 진열대 면마다 블록(일반·LED·적재)을 만들어요. 직원 누구나 수정해요.</p>' +
+      (narrow()
+        ? '<p class="small" style="margin:0">편집은 PC에서 해요.</p>'
+        : '<div class="row"><button class="btn" data-act="vgedit">플라노그램 편집</button></div>') +
+      '</div><div class="ocard"><h3>예전 구역 목록</h3><p class="small muted" style="margin:0">DP 기록에서 고르는 구역이에요. 등급은 데이터로 매겨요.</p>';
   ['1F', '2F'].forEach(function (fl) {
     h +=
       '<p class="lbl">' +
@@ -1157,7 +1208,7 @@ function saveF(btn) {
   var f = V.f,
     t = Date.now();
   if (!f.brand) return toast('브랜드를 골라 주세요');
-  if (!f.out && !(f.to && f.to.z)) return toast('옮긴 자리의 구역을 골라 주세요 (매장에서 뺐으면 체크)');
+  if (!f.out && !(f.to && f.to.z)) return toast('옮긴 자리의 구역을 골라 주세요 (진열 제외면 체크)');
   var o = {
     v: 2,
     date: f.date || today(),
@@ -1206,7 +1257,15 @@ function saveCfg(patch) {
     .catch(fail);
 }
 function vmdActs(a, b, id, v) {
+  if (a === 'vgedit') {
+    mapLeave();
+    V.v = 'mapedit';
+    V.f = null;
+    render();
+    return true;
+  }
   if (a === 'vsub') {
+    if (v !== V.v) mapLeave();
     V.v = v;
     V.f = null;
     V.more = 0;
