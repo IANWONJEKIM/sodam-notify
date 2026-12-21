@@ -9,7 +9,7 @@
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
-import { ZMIN, wonK, pct, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
+import { ZMIN, wonK, pct, qty1, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
 import { S, UN, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, addD, today, md, nn, ddiff } from './util.js';
 import { dref, dcol } from './store.js';
@@ -25,7 +25,7 @@ function vItems() {
 }
 import { upStockPhotos, upProg } from './files.js';
 
-var V = { v: 'todo', pf: 'all' };
+var V = { v: 'todo', pf: 'all', pv: 'cat', pspan: '30' };
 var ON = false;
 var ZDEF = {
   '1F': [
@@ -57,7 +57,7 @@ var ZDEF = {
     '인포메이션',
   ],
 };
-var RDEF = { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5 };
+var RDEF = { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5, stk: 3 };
 var DPRS = [
   '판매 부진',
   '잘 팔려서 확대',
@@ -140,7 +140,7 @@ function cfg() {
 }
 /* 매출: 가장 이른 DP 기록 14일 전(또는 42일 전)부터 — 앱 공용 매출(salesdb) · 옛 이름은 fixProds 로 지금 이름에 (BOARD·OPS 와 같은 방법) */
 function salesFrom() {
-  var from = addD(today(), -42);
+  var from = addD(today(), -Math.max(42, (+cfg().rule.newd || 14) + 28)); /* 신상 = 처음 팔린 날 + 그 전 4주 기록 */
   (V.logs || []).forEach(function (l) {
     if (l.date && addD(l.date, -15) < from) from = addD(l.date, -15);
   });
@@ -302,9 +302,7 @@ var KIND = {
 function todoHTML(R) {
   var L = todoList(R),
     h =
-      '<p class="small muted rhelp">브랜드 매출(최근 30일)·추세(최근 7일 vs 이전 4주, 매장 흐름 ' +
-      pct(R.sr - 1) +
-      ' 보정)·재고·구역 효과로 매일 다시 계산해요. DP를 바꾼 브랜드는 ' +
+      '<p class="small muted rhelp">브랜드 판매 수량(최근 30일, 같은 카테고리 안 순위)·추세(최근 7일 vs 이전 4주, 같은 카테고리 흐름 보정)·재고·구역 효과로 매일 다시 계산해요. DP를 바꾼 브랜드는 ' +
       cfg().rule.cool +
       '일 동안 판정만 해요.</p>';
   if (!L.length) return h + '<p class="muted stempty">오늘 손볼 곳이 없어요. 👍</p>';
@@ -324,7 +322,7 @@ function todoHTML(R) {
         esc(x.b) +
         (x.b2 ? ' ↔ ' + esc(x.b2) : '') +
         '</span>' +
-        (b.grade ? '<b class="pill">매출 ' + b.grade + '</b>' : '') +
+        (b.grade ? '<b class="pill">판매 ' + b.grade + '</b>' : '') +
         '</div><div class="vact"><span>' +
         esc(x.t) +
         (x.to ? ' → <b>' + esc(x.to) + '</b>' : '') +
@@ -345,6 +343,8 @@ var PST = {
   flat: ['', '비슷'],
   down: ['bad', '떨어짐'],
   wait: ['info', '측정 중'],
+  upish: ['', '오름 경향'],
+  downish: ['', '내림 경향'],
   nobase: ['', '비교 불가'],
   new: ['info', '새 진열'],
   few: ['', '판매 적음'],
@@ -356,7 +356,7 @@ function moveTxt(l) {
         ? l.from.fl + ' ' + l.from.z + (l.from.s ? ' · ' + l.from.s : '')
         : '',
     t = l.out
-      ? '매장에서 제외'
+      ? '진열 제외'
       : l.to && (l.to.z || l.to.s)
         ? l.to.fl + ' ' + (l.to.z || '') + (l.to.s ? ' · ' + l.to.s : '')
         : l.spot
@@ -364,24 +364,132 @@ function moveTxt(l) {
           : '';
   return (f ? f + ' → ' : '') + t;
 }
-function perfHTML(R) {
-  var since = addD(today(), -30),
-    L = (V.logs || []).filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand]),
-    cnt = { all: L.length, up: 0, flat: 0, down: 0, wait: 0, etc: 0 };
+/* 성과 (원제님 2026-12-21): [카테고리별 | DP별] · 기간 30일·90일·전체 · 판정 = 수량(오차 고려), 금액은 옆에 */
+var PSPAN = [
+  ['30', '최근 30일'],
+  ['90', '90일'],
+  ['all', '전체'],
+];
+var PDONE = { up: 1, upish: 1, flat: 1, downish: 1, down: 1 };
+function perfLogs(R) {
+  var since = V.pspan === 'all' ? '' : addD(today(), -(+V.pspan || 30));
+  return (V.logs || []).filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand]);
+}
+/* 효과 평균 (수량 무게 · 로그) — 끝난 판정만 */
+function avgEff(R, L) {
+  var sw = 0,
+    sv = 0;
+  L.forEach(function (l) {
+    var o = R.perf[l.id] || {};
+    if (!PDONE[o.st]) return;
+    var w = o.w || 1;
+    sw += w;
+    sv += w * Math.log(1 + Math.max(-0.9, Math.min(3, o.rel)));
+  });
+  return sw ? Math.exp(sv / sw) - 1 : null;
+}
+function cntOf(R, L) {
+  var c = { all: L.length, up: 0, ish: 0, flat: 0, down: 0, wait: 0, etc: 0 };
   L.forEach(function (l) {
     var s = (R.perf[l.id] || {}).st;
-    if (cnt[s] != null) cnt[s]++;
-    else cnt.etc++;
+    if (s === 'upish' || s === 'downish') c.ish++;
+    else if (c[s] != null) c[s]++;
+    else c.etc++;
   });
-  var F = L.filter(function (l) {
-    var s = (R.perf[l.id] || {}).st;
-    return V.pf === 'all' || s === V.pf || (V.pf === 'etc' && !(s in { up: 1, flat: 1, down: 1, wait: 1 }));
-  }).sort((a, b) => b.date.localeCompare(a.date));
+  return c;
+}
+function cntTxt(c) {
+  return [
+    ['up', '효과'],
+    ['ish', '경향'],
+    ['flat', '비슷'],
+    ['down', '떨어짐'],
+    ['wait', '측정 중'],
+  ]
+    .filter((x) => c[x[0]])
+    .map((x) => x[1] + ' ' + c[x[0]])
+    .join(' · ');
+}
+function perfCard(R, l) {
+  var o = R.perf[l.id] || {},
+    c = PST[o.st] || ['', ''];
+  return (
+    '<button class="ocard vperf" data-act="vopen" data-v="' +
+    l.id +
+    '"><span class="vbig ' +
+    (o.st || '') +
+    '"><b>' +
+    (o.rel != null ? pct(o.rel) : o.st === 'wait' ? 'D+' + -ddiff(l.date) : '—') +
+    '</b><small>' +
+    c[1] +
+    '</small></span><span class="vpb"><b>' +
+    esc(l.brand) +
+    '</b><small class="muted">' +
+    md(l.date) +
+    ' · ' +
+    esc(moveTxt(l)) +
+    '</small><small>하루 ' +
+    (o.nb ? qty1(o.bqd) + '개 → ' : '') +
+    (o.na ? qty1(o.aqd) + '개' : '—') +
+    (o.nb && o.na ? ' · ' + wonK(o.ba) + ' → ' + wonK(o.aa) : '') +
+    (o.fb ? ' · 매장 흐름 보정' : '') +
+    '</small></span></button>'
+  );
+}
+/* 방금 펼친 것만 움직임 (데이터가 와서 다시 그릴 땐 그대로) */
+function pJust(k) {
+  V.pjust = k;
+  setTimeout(function () {
+    if (V.pjust === k) V.pjust = '';
+  }, 400);
+}
+function perfHTML(R) {
+  var L = perfLogs(R),
+    mode = V.pv || 'cat',
+    h =
+      '<p class="small muted rhelp">DP 전 14일과 후 14일의 하루 <b>판매 수량</b>을 비교해요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼요(판매가 적은 카테고리는 매장 전체). ±15%를 넘고 판매량에 비해 확실하면 효과 있음·떨어짐, ±15%만 넘으면 경향(참고)이에요. 금액은 참고로 옆에 보여요.</p>' +
+      '<div class="stf">' +
+      [
+        ['cat', '카테고리별'],
+        ['dp', 'DP별'],
+      ]
+        .map(
+          (x) =>
+            '<button class="chip" data-act="vpv" data-v="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + '</button>',
+        )
+        .join('') +
+      '<span class="sp"></span>' +
+      PSPAN.map(
+        (x) =>
+          '<button class="chip" data-act="vpspan" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          ((V.pspan || '30') === x[0]) +
+          '">' +
+          x[1] +
+          '</button>',
+      ).join('') +
+      '</div>';
+  if (mode === 'dp') return h + perfDpHTML(R, L);
+  return h + perfCatHTML(R, L);
+}
+function perfDpHTML(R, L) {
+  var cnt = cntOf(R, L),
+    F = L.filter(function (l) {
+      var s = (R.perf[l.id] || {}).st;
+      return (
+        V.pf === 'all' ||
+        s === V.pf ||
+        (V.pf === 'ish' && (s === 'upish' || s === 'downish')) ||
+        (V.pf === 'etc' && !(s in PDONE) && s !== 'wait')
+      );
+    }).sort((a, b) => b.date.localeCompare(a.date));
   var h =
-    '<p class="small muted rhelp">그 브랜드 모든 상품의 하루 매출을 DP 전 14일과 후 14일로 비교해요. 매장 전체 흐름만큼은 빼고, ±15%를 넘으면 효과 있음·떨어짐이에요. 14일이 지나야 판정하고, 판매가 너무 적거나(전 14일 5개 미만) 새로 진열한 브랜드는 판단 보류예요.</p><div class="stf">' +
+    '<div class="stf">' +
     [
       ['all', '전체'],
       ['up', '효과 있음'],
+      ['ish', '경향'],
       ['flat', '비슷'],
       ['down', '떨어짐'],
       ['wait', '측정 중'],
@@ -402,44 +510,112 @@ function perfHTML(R) {
       .join('') +
     '</div>';
   if (!F.length) return h + '<p class="muted stempty">해당하는 DP가 없어요.</p>';
+  return h + F.map((l) => perfCard(R, l)).join('');
+}
+/* 카테고리 → 브랜드 → DP (PC 그 자리에서 펼침 · 휴대폰 한 화면씩) */
+function perfCatHTML(R, L) {
+  var byC = {};
+  L.forEach(function (l) {
+    var c = (R.perf[l.id] || {}).cat || R.brands[l.brand].cat || '기타';
+    (byC[c] = byC[c] || []).push(l);
+  });
+  var cats = Object.keys(byC).sort((a, b) => byC[b].length - byC[a].length || a.localeCompare(b, 'ko'));
+  if (!cats.length) return '<p class="muted stempty">이 기간에 DP 기록이 없어요.</p>';
+  var phone = narrow();
+  if (phone && V.pcat && byC[V.pcat])
+    return (
+      '<button class="btn ghost sm vpback" data-act="vpcat" data-v="">' +
+      ic('back') +
+      ' 카테고리</button>' +
+      catRow(R, V.pcat, byC[V.pcat], true) +
+      brandRows(R, byC[V.pcat])
+    );
+  return cats
+    .map(function (c) {
+      var open = !phone && V.pcat === c;
+      return catRow(R, c, byC[c], open) + (open ? '<div class="vpsub' + (V.pjust === 'c:' + c ? ' in' : '') + '">' + brandRows(R, byC[c]) + '</div>' : '');
+    })
+    .join('');
+}
+function catRow(R, c, L, open) {
+  var e = avgEff(R, L),
+    cnt = cntOf(R, L),
+    fin = L.filter((l) => PDONE[(R.perf[l.id] || {}).st]),
+    ba = fin.reduce((a, l) => a + (R.perf[l.id].ba || 0), 0),
+    aa = fin.reduce((a, l) => a + (R.perf[l.id].aa || 0), 0);
   return (
-    h +
-    F.map(function (l) {
-      var o = R.perf[l.id] || {},
-        c = PST[o.st] || ['', ''];
-      return (
-        '<button class="ocard vperf" data-act="vopen" data-v="' +
-        l.id +
-        '"><span class="vbig ' +
-        (o.st || '') +
-        '"><b>' +
-        (o.rel != null ? pct(o.rel) : o.st === 'wait' ? 'D+' + -ddiff(l.date) : '—') +
-        '</b><small>' +
-        c[1] +
-        '</small></span><span class="vpb"><b>' +
-        esc(l.brand) +
-        '</b><small class="muted">' +
-        md(l.date) +
-        ' · ' +
-        esc(moveTxt(l)) +
-        '</small><small>하루 ' +
-        (o.nb ? wonK(o.ba) + ' → ' : '') +
-        (o.na ? wonK(o.aa) : '—') +
-        '</small></span></button>'
-      );
-    }).join('')
+    '<button class="ocard vprow' +
+    (open ? ' on' : '') +
+    '" data-act="vpcat" data-v="' +
+    esc(c) +
+    '" aria-expanded="' +
+    !!open +
+    '"><span class="vpe ' +
+    (e == null ? '' : e >= 0.15 ? 'up' : e <= -0.15 ? 'down' : '') +
+    '">' +
+    (e == null ? '—' : pct(e)) +
+    '</span><span class="vpb"><b>' +
+    esc(c) +
+    ' <span class="small muted">DP ' +
+    L.length +
+    '건</span></b><small class="muted">' +
+    (cntTxt(cnt) || '판단 보류') +
+    (fin.length ? ' · 하루 금액 ' + wonK(ba) + ' → ' + wonK(aa) : '') +
+    '</small></span>' +
+    '<span class="vpch">' + ic('chev') + '</span>' +
+    '</button>'
   );
+}
+function brandRows(R, L) {
+  var byB = {};
+  L.forEach((l) => (byB[l.brand] = byB[l.brand] || []).push(l));
+  return Object.keys(byB)
+    .sort((a, b) => byB[b].length - byB[a].length || a.localeCompare(b, 'ko'))
+    .map(function (bn) {
+      var BL = byB[bn].sort((a, b) => b.date.localeCompare(a.date)),
+        e = avgEff(R, BL),
+        o = R.perf[BL[0].id] || {},
+        open = V.pbr === bn,
+        g = R.brands[bn] && R.brands[bn].grade;
+      return (
+        '<button class="ocard vprow sub' +
+        (open ? ' on' : '') +
+        '" data-act="vpbr" data-v="' +
+        esc(bn) +
+        '" aria-expanded="' +
+        open +
+        '"><span class="vpe ' +
+        (e == null ? '' : e >= 0.15 ? 'up' : e <= -0.15 ? 'down' : '') +
+        '">' +
+        (e == null ? '—' : pct(e)) +
+        '</span><span class="vpb"><b>' +
+        esc(bn) +
+        (g ? ' <span class="small muted">판매 ' + g + '</span>' : '') +
+        '</b><small class="muted">DP ' +
+        BL.length +
+        '번 · 마지막 ' +
+        md(BL[0].date) +
+        ' ' +
+        ((PST[o.st] || [])[1] || '') +
+        '</small></span>' +
+        '<span class="vpch">' + ic('chev') + '</span>' +
+        '</button>' +
+        (open ? '<div class="vpsub' + (V.pjust === 'b:' + bn ? ' in' : '') + '">' + BL.map((l) => perfCard(R, l)).join('') + '</div>' : '')
+      );
+    })
+    .join('');
 }
 function zoneHTML(R) {
   var Z = R.zones,
     ks = Object.keys(Z).sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff),
     sk = R.skip || {};
   var h =
-    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 매출 변화예요. 같은 기간 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 표가 적으면 평균(' +
+    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 <b>판매 수량</b> 변화예요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 많이 팔리는 브랜드의 표일수록 무게가 커요. 표가 적으면 평균(' +
     pct(R.zmean) +
     ') 쪽으로 당기고, <b>' +
     ZMIN +
-    '표 이상</b>인 구역만 A·B·C를 매겨요(5~7표 참고 · 8표 이상 확실). 사람이 정하지 않아요.</p>' +
+    '표 이상</b>인 구역만 등급을 매겨요. 평균과 확실히 차이 나야 A·C예요. 사람이 정하지 않아요.</p>' +
+    (R.nodiff ? '<p class="small rhelp"><b>지금은 구역 사이에 뚜렷한 차이가 없어요.</b></p>' : '') +
     '<p class="small muted rhelp">구역 점수에서 뺀 이동: 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 ' +
     (sk.why || 0) +
     '건 · 같은 구역 안 ' +
@@ -463,8 +639,10 @@ function zoneHTML(R) {
           esc(k) +
           '</span><span class="small muted">' +
           (z.n >= ZMIN
-            ? '구역 효과 ' + pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
-            : '측정 중 · ' + z.n + '/' + ZMIN + '표') +
+            ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
+            : z.n
+              ? pct(z.eff) + ' · 측정 중 ' + z.n + '/' + ZMIN + '표'
+              : '측정 중 · 0/' + ZMIN + '표') +
           '</span></div>' +
           (z.brands.length
             ? '<p class="small muted" style="margin:0">지금 ' +
@@ -671,6 +849,7 @@ function setHTML() {
       ['down', '급락 기준(%)', Math.round(r.down * 100)],
       ['up', '급증 기준(%)', Math.round(r.up * 100)],
       ['over', '재고 과다(일분)', r.over],
+      ['stk', '재고 보충 기준(일분)', r.stk],
       ['daily', '하루 지시 수', r.daily],
     ]
       .map(
@@ -832,7 +1011,7 @@ function formHTML() {
   h +=
     '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">옮긴 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
     (f.out ? ' checked' : '') +
-    '> 매장에서 제외</label></div>' +
+    '> 진열 제외</label></div>' +
     (f.out ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>' : locPick('to', f.to || {})) +
     '</div></div>';
   /* 4 이유 */
@@ -1037,6 +1216,25 @@ function vmdActs(a, b, id, v) {
   }
   if (a === 'vskip') {
     skip(v);
+    render();
+    return true;
+  }
+  if (a === 'vpv' || a === 'vpspan') {
+    V[a === 'vpv' ? 'pv' : 'pspan'] = v;
+    V.pcat = V.pbr = '';
+    render();
+    return true;
+  }
+  if (a === 'vpcat') {
+    V.pcat = V.pcat === v && !narrow() ? '' : v;
+    V.pbr = '';
+    pJust('c:' + v);
+    render();
+    return true;
+  }
+  if (a === 'vpbr') {
+    V.pbr = V.pbr === v ? '' : v;
+    pJust('b:' + v);
     render();
     return true;
   }
