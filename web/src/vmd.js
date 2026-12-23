@@ -946,7 +946,7 @@ function reqHTML() {
 function setHTML() {
   var c = cfg(),
     h =
-      '<div class="ocard"><h3>플라노그램</h3><p class="small muted" style="margin:0">층마다 구역을 만들고, 구역 면마다 블록(일반·LED·적재)을 만들어요. 직원 누구나 수정해요.</p>' +
+      '<div class="ocard"><h3>플라노그램</h3><p class="small muted" style="margin:0">층마다 구역을 만들고, 구역마다 블록(일반·LED·적재)을 만들어요. 직원 누구나 수정해요.</p>' +
       (narrow()
         ? '<p class="small" style="margin:0">편집은 PC에서 해요.</p>'
         : '<div class="row"><button class="btn" data-act="vgedit">플라노그램 편집</button></div>') +
@@ -1123,15 +1123,12 @@ function blockPick(f) {
     var fx = cur.fx,
       bs = '';
     fx.faces.forEach(function (fc) {
-      var fn = P.FACES.filter((q) => q[0] === fc.id)[0][1];
       fc.bl
         .filter((b) => b.t !== 'st')
         .sort((a, b) => P.byNo(a.no, b.no))
         .forEach(function (b) {
           var hh = P.heightOf(fc, b),
-            sub = [b.t === 'led' ? 'LED' : '', hh ? P.HT[hh] : '', fx.faces.length > 1 ? fn : '']
-              .filter(Boolean)
-              .join(' · ');
+            sub = [b.t === 'led' ? 'LED' : '', hh ? P.HT[hh] : ''].filter(Boolean).join(' · ');
           bs +=
             '<button class="chip" data-act="vtbl" data-v="' +
             b.id +

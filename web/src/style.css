@@ -10364,6 +10364,7 @@ button.pptrow:hover,
   min-width: 0;
 }
 .vgttl {
+  align-self: center;
   font-size: 15px;
 }
 .pgwrap {

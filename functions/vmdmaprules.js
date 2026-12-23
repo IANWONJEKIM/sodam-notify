@@ -1,17 +1,12 @@
 /* 🗺 VMD 플라노그램 계산 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
    화면(web/src/vmdmap.js)과 테스트(tests/vmdmap.test.js)가 같이 써요. 다른 파일을 가져오지 않아요.
    - vmd/map {v:1, fl{'1F':{w,h,fx[]}}, log[{t,byN,at}], by, at}
-     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), x,y,w,h, faces[{id 'f'|'b'|'l'|'r', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
+     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), x,y,w,h, faces[{id 'f', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
+     면은 고르지 않아요(원제님 2026-12-23): 구역마다 정면 판 하나(faces 는 늘 한 개, id 'f') · 아일랜드 네 면은 옆으로 이어서 그려요.
      칸 좌표는 0부터, 정면의 줄 0 = 맨 위.
    - vmd/place {m{브랜드: [블록 id]}, by, at} — 지금 배치(배치만 수정 · 처음 배치 · 나중엔 DP 옮기기) */
 
 var FLOORS = ['1F', '2F'];
-var FACES = [
-  ['f', '앞'],
-  ['b', '뒤'],
-  ['l', '왼쪽'],
-  ['r', '오른쪽'],
-];
 var BT = { n: '일반', led: 'LED', st: '적재' };
 var LIM = { fw: [4, 40], fh: [4, 30], cw: [1, 30], ch: [1, 12] }; /* 바닥 가로·세로 · 정면 칸·줄 */
 
@@ -36,7 +31,7 @@ function normMap(m) {
           y: +q.y || 0,
           w: +q.w || 1,
           h: +q.h || 1,
-          faces: (q.faces || []).map(function (fc) {
+          faces: oneFace(q.faces).map(function (fc) {
             return {
               id: fc.id,
               w: +fc.w || 6,
@@ -122,7 +117,7 @@ function blNoErr(fx, no, except) {
 function byNo(a, b) {
   return String(a).localeCompare(String(b), 'ko', { numeric: true });
 }
-/* 그 구역에서 쓰는 블록 번호 (면을 통틀어) */
+/* 그 구역에서 쓰는 블록 번호 */
 function blNos(fx, except) {
   var o = [];
   fx.faces.forEach((f) => f.bl.forEach((b) => b.id !== except && o.push(b.no)));
@@ -154,11 +149,22 @@ function addFx(m, fl, r, p, id) {
     y: r.y,
     w: r.w,
     h: r.h,
-    faces: [],
+    faces: [newFace('f')],
   };
-  (p.faces && p.faces.length ? p.faces : ['f']).forEach((f) => fx.faces.push(newFace(f)));
   F.fx.push(fx);
   return '';
+}
+/* 면을 골라 만든 예전 구역 → 한 판으로: 뒤·옆 면 블록을 오른쪽에 이어 붙여요 (블록 id·배치 그대로) */
+function oneFace(L) {
+  L = L && L.length ? L : [newFace('f')];
+  if (L.length === 1) return [Object.assign({}, L[0], { id: 'f' })];
+  var o = { id: 'f', w: 0, h: 1, eye: L[0].eye || [], bl: [] };
+  L.forEach(function (fc) {
+    (fc.bl || []).forEach((b) => o.bl.push(Object.assign({}, b, { x: (+b.x || 0) + o.w })));
+    o.w += +fc.w || 6;
+    o.h = Math.max(o.h, +fc.h || 5);
+  });
+  return [o];
 }
 function newFace(id) {
   return { id: id, w: 6, h: 5, eye: [1, 2], bl: [] };
@@ -172,15 +178,6 @@ function setFx(m, id, p) {
       e = noErr(m, no, id);
     if (e) return e;
     fx.no = no;
-  }
-  if (p.faces) {
-    var keep = fx.faces.filter((x) => p.faces.indexOf(x.id) >= 0);
-    p.faces.forEach(function (k) {
-      if (!keep.some((x) => x.id === k)) keep.push(newFace(k));
-    });
-    fx.faces = FACES.map((x) => x[0])
-      .map((k) => keep.filter((x) => x.id === k)[0])
-      .filter(Boolean);
   }
   return '';
 }
@@ -492,7 +489,6 @@ export {
   placeIndex,
   allFx,
   FLOORS,
-  FACES,
   BT,
   HT,
   LIM,

@@ -234,29 +234,6 @@ function frontGrid(fx, fc, edit) {
     '</div></div>'
   );
 }
-function faceChips(fx) {
-  if (fx.faces.length < 2) return '';
-  return fx.faces
-    .map(function (f) {
-      var nm = P.FACES.filter((x) => x[0] === f.id)[0][1];
-      return (
-        '<button class="chip" data-act="vgface" data-v="' +
-        f.id +
-        '" aria-pressed="' +
-        (M.face === f.id) +
-        '">' +
-        nm +
-        '</button>'
-      );
-    })
-    .join('');
-}
-function curFace(fx) {
-  var fc = P.faceOf(fx, M.face) || fx.faces[0] || null;
-  if (fc) M.face = fc.id;
-  return fc;
-}
-
 /* ── 보기 ── */
 function viewHTML() {
   if (!M.map) return '<p class="muted stempty">매장 지도를 불러오는 중…</p>';
@@ -272,7 +249,7 @@ function viewHTML() {
   if (f && narrow() && M.bl) return blockScreen();
   if (f) {
     var fx = f.fx,
-      fc = curFace(fx);
+      fc = fx.faces[0];
     return (
       '<div class="vgview" data-k="f' +
       fx.id +
@@ -282,13 +259,11 @@ function viewHTML() {
       M.fl +
       ' 지도</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
-      '</b><span class="sp"></span>' +
-      faceChips(fx) +
-      '</div>' +
-      (fc && fc.bl.length
+      '</b></div>' +
+      (fc.bl.length
         ? frontGrid(fx, fc, false) +
           '<p class="small muted">블록을 누르면 놓인 브랜드를 보고 배치를 수정해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
-        : '<p class="muted stempty">이 면에는 아직 블록이 없어요.</p>') +
+        : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
       '</div>'
     );
   }
@@ -333,9 +308,7 @@ function fxInfo(fx) {
     esc(P.fxName(fx)) +
     '</h3><p class="small muted">' +
     M.fl +
-    ' · 면 ' +
-    fx.faces.length +
-    '개 · 블록 ' +
+    ' · 블록 ' +
     nb +
     '개(배치 ' +
     nf +
@@ -378,14 +351,11 @@ function blockHTML() {
   if (!x) return '';
   var L = P.byBlock(M.place)[x.bl.id] || [],
     h = P.heightOf(x.face, x.bl),
-    fnm = P.FACES.filter((q) => q[0] === x.face.id)[0][1],
     head =
       '<div class="vgside"><h3>' +
       P.blLabel(x.fx, x.bl) +
       ' <span class="small muted">' +
       esc(P.fxName(x.fx)) +
-      ' · ' +
-      fnm +
       '</span></h3><div class="ochs"><span class="pill">' +
       P.BT[x.bl.t] +
       '</span>' +
@@ -465,7 +435,7 @@ function editHTML() {
   var f = M.front && M.fx && P.findFx(M.map, M.fx);
   if (f) {
     var fx = f.fx,
-      fc = curFace(fx);
+      fc = fx.faces[0];
     return (
       '<div class="vgview" data-k="ef' +
       fx.id +
@@ -474,12 +444,12 @@ function editHTML() {
       ' 탑뷰</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
       '</b>' +
-      faceChips(fx) +
       '<span class="sp"></span>' +
-      (fc ? sizer('face', '칸', fc.w) + sizer('face', '줄', fc.h) : '') +
+      sizer('face', '칸', fc.w) +
+      sizer('face', '줄', fc.h) +
       '</div>' +
-      (fc ? frontGrid(fx, fc, true) : '<p class="muted stempty">면이 없어요. 구역 설정에서 면을 추가해요.</p>') +
-      '<p class="small muted">칸을 끌어 골라 블록을 만들어요. 왼쪽 줄 번호를 누르면 눈높이 줄로 표시해요.</p></div>'
+      frontGrid(fx, fc, true) +
+      '<p class="small muted">칸을 끌어 골라 블록을 만들어요. 왼쪽 줄 번호를 누르면 눈높이 줄로 표시해요. 아일랜드처럼 여러 면이면 칸을 늘려 옆으로 이어서 만들어요.</p></div>'
     );
   }
   var F = M.map.fl[M.fl];
@@ -593,28 +563,15 @@ function fxForm() {
     '"><p class="small muted">A, B, 1처럼 직접 정해요. ' +
     usedTxt(usedNos(fx && fx.fx.id)) +
     '</p>' +
-    '<p class="lbl">면</p><div class="ochs">' +
-    chipsOf('vgfc', P.FACES, (k) => F.faces.indexOf(k) >= 0) +
-    '</div><div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="' +
+    '<div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="' +
     (isNew ? 'vgmk' : 'vgsave') +
     '">' +
     (isNew ? '만들기' : '저장') +
     '</button></div>' +
     (fx
-      ? '<p class="lbl">정면 편집</p><div class="ochs">' +
-        fx.fx.faces
-          .map(
-            (f) =>
-              '<button class="btn ghost sm" data-act="vgfront" data-v="' +
-              f.id +
-              '">' +
-              P.FACES.filter((q) => q[0] === f.id)[0][1] +
-              ' · 블록 ' +
-              f.bl.length +
-              ' ›</button>',
-          )
-          .join('') +
-        '</div><button class="btn sm ' +
+      ? '<button class="btn ghost sm" data-act="vgfront">정면 편집 · 블록 ' +
+        bl.length +
+        ' ›</button><button class="btn sm ' +
         (M.delx === 'fx' ? 'danger' : 'ghost') +
         '" data-act="vgdel" data-v="fx">' +
         (M.delx === 'fx'
@@ -719,7 +676,7 @@ if (typeof document !== 'undefined') {
     if (M.front) M.bl = M.bno = '';
     else {
       M.fx = '';
-      M.form = { no: '', faces: ['f'] };
+      M.form = { no: '' };
     }
     render();
     /* 기호·번호는 꼭 적어야 해서 바로 입력칸으로 */
@@ -775,26 +732,19 @@ function mapActs(a, b, id, v) {
         var f0 = P.findFx(M.map, v);
         M.fx = v;
         M.sel = null;
-        M.form = f0 ? { no: f0.fx.no, faces: f0.fx.faces.map((x) => x.id) } : null;
+        M.form = f0 ? { no: f0.fx.no } : null;
         render();
         return true;
       }
       M.fx = v;
       M.bl = '';
       M.pick = null;
-      M.face = (P.findFx(M.map, v) || { fx: { faces: [{ id: 'f' }] } }).fx.faces[0]?.id || 'f';
       moveTo('mv-in');
       return true;
     case 'vgup':
       M.fx = M.bl = '';
       M.pick = null;
       moveTo('mv-back');
-      return true;
-    case 'vgface':
-      M.face = v;
-      M.bl = '';
-      M.sel = M.pick = null;
-      moveTo('mv-fade');
       return true;
     case 'vgbl':
       if (edit) {
@@ -853,7 +803,6 @@ function mapActs(a, b, id, v) {
       return true;
     case 'vgfront':
       M.front = true;
-      M.face = v;
       M.bl = '';
       M.sel = null;
       moveTo('mv-in');
@@ -861,11 +810,6 @@ function mapActs(a, b, id, v) {
     case 'vgcancel':
       M.sel = null;
       if (!M.fx) M.form = null;
-      render();
-      return true;
-    case 'vgfc':
-      toggle(M.form.faces, v);
-      if (!M.form.faces.length) M.form.faces.push('f');
       render();
       return true;
     case 'vgmk':
@@ -894,15 +838,8 @@ function mapActs(a, b, id, v) {
       var fid = M.fx,
         F2 = Object.assign({}, M.form);
       tx(
-        function (m, pl) {
-          var f = P.findFx(m, fid);
-          if (!f) return { err: '구역이 없어요' };
-          var before = P.fxBlocks(f.fx),
-            e = P.setFx(m, fid, F2);
-          if (e) return { err: e };
-          var after = P.fxBlocks(P.findFx(m, fid).fx),
-            gone = before.filter((x) => after.indexOf(x) < 0);
-          return gone.length ? { place: P.dropBlocks(pl, gone).m } : {};
+        function (m) {
+          return { err: P.setFx(m, fid, F2) };
         },
         function (m) {
           var x = P.findFx(m, fid);
@@ -967,7 +904,7 @@ function mapActs(a, b, id, v) {
         d = +p[2],
         flr = M.fl,
         fxid = M.fx,
-        fcid = M.face;
+        fcid = 'f';
       tx(
         function (m) {
           if (p[0] === 'floor') {
@@ -985,7 +922,7 @@ function mapActs(a, b, id, v) {
     case 'vgeye':
       var y = +v,
         fx3 = M.fx,
-        fc3 = M.face;
+        fc3 = 'f';
       tx(function (m) {
         return { err: P.toggleEye(m, fx3, fc3, y) };
       }, '눈높이 줄 수정').catch(function () {});
@@ -997,7 +934,7 @@ function mapActs(a, b, id, v) {
     case 'vgbmk':
       var r2 = M.sel,
         fx4 = M.fx,
-        fc4 = M.face,
+        fc4 = 'f',
         t4 = M.bt,
         n4 = M.bno,
         bid4 = 'b' + uid();

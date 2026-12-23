@@ -5,7 +5,7 @@ import * as P from '../functions/vmdmaprules.js';
 function mk() {
   const m = P.emptyMap();
   expect(P.addFx(m, '1F', { x: 0, y: 0, w: 3, h: 1 }, { no: 'a' }, 'a')).toBe('');
-  expect(P.addFx(m, '1F', { x: 5, y: 5, w: 2, h: 2 }, { no: ' 7 ', faces: ['f', 'b'] }, 'b')).toBe('');
+  expect(P.addFx(m, '1F', { x: 5, y: 5, w: 2, h: 2 }, { no: ' 7 ' }, 'b')).toBe('');
   return m;
 }
 
@@ -32,20 +32,45 @@ describe('구역 (탑뷰)', () => {
   it('고른 두 칸 → 네모 (거꾸로 골라도)', () => {
     expect(P.rectOf({ x: 4, y: 3 }, { x: 1, y: 5 })).toEqual({ x: 1, y: 3, w: 4, h: 3 });
   });
-  it('바닥을 구역 밖으로 못 줄임 · 면 바꾸기는 순서 앞·뒤·왼쪽·오른쪽', () => {
+  it('바닥을 구역 밖으로 못 줄임', () => {
     const m = mk();
     expect(P.setFloor(m, '1F', 6, 10)).not.toBe('');
     expect(P.setFloor(m, '1F', 7, 7)).toBe('');
-    P.setFx(m, 'a', { faces: ['r', 'f'] });
-    expect(m.fl['1F'].fx[0].faces.map((f) => f.id)).toEqual(['f', 'r']);
+  });
+  it('면은 구역마다 하나 · 면을 골라 만든 예전 구역은 옆으로 이어서 한 판 (블록은 그대로)', () => {
+    const f = (id, x, bid) => ({
+      id,
+      w: 4,
+      h: id === 'b' ? 6 : 5,
+      eye: [1],
+      bl: [{ id: bid, no: bid, x, y: 0, w: 2, h: 1, t: 'n' }],
+    });
+    const n = P.normMap({
+      fl: {
+        '1F': {
+          fx: [
+            { id: 'q', no: 'A', faces: [f('f', 0, '1'), f('b', 1, '2')] },
+            { id: 'z', no: 'B' },
+          ],
+        },
+      },
+    });
+    const [a, z] = n.fl['1F'].fx;
+    expect(a.faces.map((q) => [q.id, q.w, q.h, q.eye])).toEqual([['f', 8, 6, [1]]]);
+    expect(a.faces[0].bl.map((b) => [b.id, b.x])).toEqual([
+      ['1', 0],
+      ['2', 5],
+    ]);
+    expect(z.faces).toEqual([{ id: 'f', w: 6, h: 5, eye: [1, 2], bl: [] }]);
+    expect(P.normMap(n)).toEqual(n);
   });
 });
 
 describe('블록 (정면)', () => {
-  it('번호는 직접 입력 · 구역 안에서 면을 통틀어 하나 · 겹치면 못 만듦', () => {
+  it('번호는 직접 입력 · 구역 안에서 하나 · 겹치면 못 만듦', () => {
     const m = mk();
     expect(P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'led', 'b1', '1')).toBe('');
-    expect(P.addBlock(m, 'b', 'b', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b2', '2')).toBe('');
+    expect(P.addBlock(m, 'b', 'f', { x: 0, y: 2, w: 2, h: 1 }, 'n', 'b2', '2')).toBe('');
     expect(P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b3', '3')).toBe('다른 것과 겹쳐요');
     const B = P.allBlocks(m);
     expect(B.map((x) => x.label)).toEqual(['7-1', '7-2']);
