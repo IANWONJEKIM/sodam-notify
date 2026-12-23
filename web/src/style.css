@@ -10938,3 +10938,59 @@ button.pgrow:hover {
 .shell {
   overflow: clip;
 }
+/* 🆕 새 버전 안내 (newver.js) */
+.newver {
+  position: fixed;
+  left: 50%;
+  top: calc(72px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  padding-left: 16px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  translate: 0 -10px;
+  transition:
+    opacity 0.2s ease,
+    translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* PC: 검색 줄 + 대화 머리 아래 */
+@media (min-width: 900px) {
+  .newver {
+    top: 108px;
+  }
+}
+.newver.on {
+  opacity: 1;
+  translate: 0 0;
+}
+.newver button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.newver .go {
+  padding: 0 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.newver button:active {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .newver {
+    transition: none;
+  }
+}

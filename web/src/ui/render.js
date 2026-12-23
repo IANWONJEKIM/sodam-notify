@@ -301,7 +301,7 @@ function snapComposer() {
   return o;
 }
 /* 대화마다 쓰던 글 (다른 대화에 다녀와도 남아요 · 슬랙처럼) — 이 탭 안에서만 */
-var DRAFT = {};
+var DRAFT = (S.drafts = {}); /* 새 버전 안내(newver.js)도 봐요 */
 function restoreComposer(o) {
   var same = o.__k === vkey(),
     m0 = o.__m,

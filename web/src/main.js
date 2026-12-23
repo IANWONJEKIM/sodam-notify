@@ -8,6 +8,10 @@ import './conv.js'; // 화면으로 돌아오면 읽음 처리
 import './events.js'; // 입력 · 클릭 · 스크롤 · 화면 크기
 import './vv.js'; // 휴대폰 키보드: 페이지가 위로 밀리지 않게
 import './gesture.js'; // 휴대폰: 두 번 톡톡 👍 · 당기면 스레드
+import { S } from './state.js';
+import { newVer } from './newver.js'; // 새 버전이 올라오면 '새로 열기' 안내
+
+newVer(S);
 
 /* 휴대폰 화면 확대 막기 (원제님 2026-12-05): 아이폰 사파리는 user-scalable=no 를 무시해서 두 손가락 확대를 직접 막아요 */
 ['gesturestart', 'gesturechange'].forEach(function (n) {
