@@ -10943,7 +10943,8 @@ button.pgrow:hover {
   position: fixed;
   left: 50%;
   top: calc(72px + env(safe-area-inset-top, 0px));
-  transform: translateX(-50%);
+  /* translate 를 따로 쓰면 빌드가 transform 에 합쳐 움직임이 사라져요 → transform 하나로 */
+  transform: translate(-50%, -10px);
   z-index: 55;
   display: flex;
   align-items: center;
@@ -10957,10 +10958,9 @@ button.pgrow:hover {
   white-space: nowrap;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
   opacity: 0;
-  translate: 0 -10px;
   transition:
     opacity 0.2s ease,
-    translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* PC: 검색 줄 + 대화 머리 아래 */
 @media (min-width: 900px) {
@@ -10970,7 +10970,7 @@ button.pgrow:hover {
 }
 .newver.on {
   opacity: 1;
-  translate: 0 0;
+  transform: translate(-50%, 0);
 }
 .newver button {
   min-width: 44px;
