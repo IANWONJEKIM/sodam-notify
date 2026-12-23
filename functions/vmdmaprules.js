@@ -328,7 +328,100 @@ function brandLoc(m, place, br) {
   return o;
 }
 
+/* ── 3단계 연결 (DP 기록 v3 · 자리 효과) ── */
+var HRANK = { eye: 3, up: 2, down: 1, '': 0 };
+/* 블록들 → 그때 모습 사본 (DP 기록에 남김, 나중에 지도를 고쳐도 안 바뀜)
+   {fx, fl, name, kind, cats, bl[id], lb[이름표], t 'led'|'n', h 가장 좋은 높이} · 적재 블록은 뺌 · 여러 진열대면 블록이 가장 많은 진열대 */
+function snapOf(m, ids) {
+  var B = {},
+    L = [],
+    cnt = {};
+  allBlocks(m).forEach((x) => (B[x.id] = x));
+  (ids || []).forEach(function (id) {
+    var x = B[id];
+    if (x && x.t !== 'st') {
+      L.push(x);
+      cnt[x.fx.id] = (cnt[x.fx.id] || 0) + 1;
+    }
+  });
+  if (!L.length) return null;
+  var top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0],
+    fx = L.filter((x) => x.fx.id === top)[0];
+  return {
+    fx: top,
+    fl: fx.fl,
+    name: fxName(fx.fx),
+    kind: fx.fx.kind,
+    cats: fx.fx.cats.slice(),
+    bl: L.map((x) => x.id),
+    lb: L.map((x) => x.label),
+    t: L.some((x) => x.t === 'led') ? 'led' : 'n',
+    h: L.map((x) => x.h).sort((a, b) => HRANK[b] - HRANK[a])[0] || '',
+  };
+}
+/* 브랜드의 진열 블록 id · 적재 블록 id (지도에 있는 것만) */
+function brandIds(m, place, br) {
+  var B = {},
+    o = { show: [], st: [] };
+  allBlocks(m).forEach((x) => (B[x.id] = x));
+  (((place && place.m) || {})[br] || []).forEach(function (id) {
+    if (B[id]) (B[id].t === 'st' ? o.st : o.show).push(id);
+  });
+  return o;
+}
+/* DP 옮기기 → 새 m: 적재 블록은 그대로 + (keep 이면 원래 진열 블록도) + 옮긴 블록 · 진열 제외 = 진열 블록만 빠짐 */
+function moveBrand(m, place, br, toIds, keep) {
+  var M = Object.assign({}, (place && place.m) || {}),
+    cur = brandIds(m, place, br),
+    L = cur.st.concat(keep ? cur.show : []);
+  (toIds || []).forEach((id) => L.indexOf(id) < 0 && L.push(id));
+  if (L.length) M[br] = L;
+  else delete M[br];
+  return M;
+}
+/* 지금 배치 → 브랜드마다 진열 자리 {진열대 id: {fl, name, kind, cats, good(LED·눈높이 블록이 있나), lb[]}} · 적재 {브랜드: [이름표]} */
+function placeIndex(m, place) {
+  var B = {},
+    show = {},
+    st = {};
+  allBlocks(m).forEach((x) => (B[x.id] = x));
+  var PM = (place && place.m) || {};
+  Object.keys(PM).forEach(function (br) {
+    (PM[br] || []).forEach(function (id) {
+      var x = B[id];
+      if (!x) return;
+      if (x.t === 'st') return void (st[br] = st[br] || []).push(x.label);
+      var s = (show[br] = show[br] || {}),
+        o =
+          s[x.fx.id] ||
+          (s[x.fx.id] = {
+            fx: x.fx.id,
+            fl: x.fl,
+            name: fxName(x.fx),
+            kind: x.fx.kind,
+            cats: x.fx.cats,
+            good: false,
+            lb: [],
+          });
+      o.lb.push(x.label);
+      if (x.t === 'led' || x.h === 'eye') o.good = true;
+    });
+  });
+  return { show: show, st: st };
+}
+/* 진열대 목록 (지도 순서) */
+function allFx(m) {
+  var o = [];
+  FLOORS.forEach((fl) => m.fl[fl].fx.forEach((fx) => o.push({ fl: fl, fx: fx })));
+  return o;
+}
+
 export {
+  snapOf,
+  brandIds,
+  moveBrand,
+  placeIndex,
+  allFx,
   FLOORS,
   FACES,
   BT,

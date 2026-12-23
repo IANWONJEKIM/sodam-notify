@@ -2,8 +2,9 @@
    새 기준(원제님 2026-12-21, 공식 전체 = docs/vmd-formulas.md): 모두 판매 수량 · 같은 카테고리 흐름으로 보정(모자라면 매장)
    브랜드 ABC(카테고리 안 30일 수량 상위 20%/30%/나머지) · 추세(최근 7일 vs 이전 4주) · DP 전후 14일 효과(오차로 판정) · 구역 효과(표 무게·로그 평균·당기기)·등급 · 오늘 할 일
    vmdCalc({cfg, items, sd, logs, today, nn}) → {ok, brands, zones, perf, todo, sr, …} · 날짜는 'YYYY-MM-DD' 글로만 셈(기기 시간대와 상관없이)
-   다른 규칙 파일(calrules)만 써요 (CI 는 functions 패키지를 안 깔아요) */
+   다른 규칙 파일(calrules·vmdmaprules)만 써요 (CI 는 functions 패키지를 안 깔아요) */
 import { addDay } from './calrules.js';
+import { allFx, fxName, placeIndex } from './vmdmaprules.js';
 
 export const ZMIN = 5; /* 구역 등급을 매기는 최소 표(브랜드) 수 */
 /* 두 날짜 사이 날 수 (b − a) */
@@ -46,6 +47,7 @@ export function guessZone(zone, spot) {
 }
 export function locOf(l) {
   if (l.out) return null;
+  if (l.v === 3) return l.to && l.to.fx ? { fl: l.to.fl, z: l.to.name, fx: l.to.fx } : null;
   if (l.to && l.to.z) return l.to;
   if (l.v !== 2) return guessZone(l.zone, l.spot);
   return null;
@@ -273,42 +275,141 @@ export function vmdCalc(I) {
       T: T,
     });
   });
-  /* 구역 효과 */
-  var Z = R.zones;
-  Object.keys(c.zones).forEach(function (fl) {
-    c.zones[fl].forEach(function (z) {
-      Z[zoneKey(fl, z)] = { fl: fl, z: z, votes: [], brands: [], cats: {} };
-    });
+  /* 구역 효과: 예전 구역(설정, v1·v2 기록) · 지도가 있으면 진열대(v3 기록부터 — 원제님 2026-12-21 '새로 시작') */
+  var hasMap = !!(I.map && allFx(I.map).length);
+  R.hasMap = hasMap;
+  var old = zoneCalc(
+    R.perf,
+    LOGS.filter((l) => l.v !== 3),
+    function (Z) {
+      Object.keys(c.zones).forEach(function (fl) {
+        c.zones[fl].forEach(function (z) {
+          Z[zoneKey(fl, z)] = { fl: fl, z: z, votes: [], brands: [], cats: {} };
+        });
+      });
+    },
+  );
+  R.ozones = old.Z;
+  R.oskip = old.skip;
+  R.ozmean = old.zmean;
+  R.onodiff = old.nodiff;
+  var cur = old;
+  if (hasMap)
+    cur = zoneCalc(
+      R.perf,
+      LOGS.filter((l) => l.v === 3),
+      function (Z) {
+        allFx(I.map).forEach(function (q) {
+          Z['fx:' + q.fx.id] = {
+            fl: q.fl,
+            z: fxName(q.fx),
+            fx: q.fx.id,
+            kind: q.fx.kind,
+            fcats: q.fx.cats.slice(),
+            votes: [],
+            brands: [],
+            cats: {},
+          };
+        });
+      },
+    );
+  var Z = (R.zones = cur.Z);
+  R.skip = cur.skip;
+  R.zmean = cur.zmean;
+  R.K = cur.K;
+  R.nodiff = cur.nodiff;
+  R.pos = cur.pos;
+  /* 브랜드 → 예전 구역 (마지막 DP 기록) */
+  Object.keys(B).forEach(function (bn) {
+    var b = B[bn];
+    if (b.loc && b.loc.z && !b.loc.fx) {
+      var z = R.ozones[zoneKey(b.loc.fl, b.loc.z)];
+      if (z) {
+        z.brands.push(bn);
+        z.cats[b.cat] = (z.cats[b.cat] || 0) + 1;
+        if (!hasMap) b.zg = z.grade || null;
+      }
+    }
   });
-  /* 구역 점수에서 빼는 이동 (전문가 검토 2026-12-01):
-     - 이유가 판매 부진(반등 착시)·신상 입고·시즌·행사(상품·시기 때문)·진열 손봄(구역 이동 아님)
-     - 같은 구역 안에서 옮긴 것 · 같은 브랜드의 다른 이동과 겹친 것 · 옮기기 전부터 ±50% 넘게 오르내리던 중
-     한 구역에 같은 브랜드는 한 표(무게로 평균) · 표 무게 = 판매 수량이 많을수록 큼(한도 WCAP) · 평균은 로그로 */
-  var EXR = { '판매 부진': 1, '신상 입고': 1, '시즌·행사': 1, '진열 손봄': 1 },
+  /* 지도가 있으면 지금 자리 = 배치(vmd/place) 의 진열 블록 · 적재 블록은 따로 */
+  if (hasMap) {
+    var PI = placeIndex(I.map, I.place),
+      GV = { A: 3, B: 2, C: 1 },
+      gOf = (o) => GV[(Z['fx:' + o.fx] || {}).grade] || 0;
+    Object.keys(B).forEach(function (bn) {
+      var b = B[bn],
+        s = PI.show[bn] || {};
+      b.st = PI.st[bn] || [];
+      b.locs = Object.keys(s)
+        .map((k) => ({ fl: s[k].fl, z: s[k].name, fx: k, good: s[k].good, lb: s[k].lb }))
+        .sort((x, y) => gOf(y) - gOf(x));
+      b.loc = b.locs[0] || null;
+      b.zg = b.loc ? (Z['fx:' + b.loc.fx] || {}).grade || null : null;
+      b.locs.forEach(function (o) {
+        var z = Z['fx:' + o.fx];
+        if (z) {
+          z.brands.push(bn);
+          z.cats[b.cat] = (z.cats[b.cat] || 0) + 1;
+        }
+      });
+    });
+  }
+  R.todo = instructions(R, c, T);
+  return R;
+}
+/* 자리 열쇠: 진열대 'fx:id' · 예전 구역 '1F 이름' */
+export function locKey(loc) {
+  return !loc ? '' : loc.fx ? 'fx:' + loc.fx : zoneKey(loc.fl, loc.z);
+}
+/* 구역(또는 진열대) 효과·등급 + 자리 효과(LED·높이, v3 기록만)
+   빼는 이동 (전문가 검토 2026-12-01): 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 / 같은 자리 안 / 같은 브랜드 이동 겹침 / 옮기기 전부터 ±50% 오르내림
+   한 자리에 같은 브랜드는 한 표(무게로 평균) · 표 무게 = 판매 수량이 많을수록 큼(한도 WCAP) · 평균은 로그로 */
+function zoneCalc(perf, LOGS, init) {
+  var Z = {},
+    EXR = { '판매 부진': 1, '신상 입고': 1, '시즌·행사': 1, '진열 손봄': 1 },
     OKST = { up: 1, down: 1, flat: 1, upish: 1, downish: 1 },
-    votes = {};
-  R.skip = { why: 0, same: 0, overlap: 0, trend: 0 };
+    votes = {},
+    pv = {},
+    skip = { why: 0, same: 0, overlap: 0, trend: 0 };
+  init(Z);
   LOGS.forEach(function (l) {
-    var p = R.perf[l.id],
+    var p = perf[l.id],
       loc = locOf(l);
     if (!loc || !loc.z || !p || !p.fin || !OKST[p.st]) return;
-    if ((l.rs || []).some((r) => EXR[r])) return void R.skip.why++;
-    if (l.from && l.from.z && l.from.z === loc.z && l.from.fl === loc.fl) return void R.skip.same++;
-    if (p.overlap) return void R.skip.overlap++;
-    if (p.trendy) return void R.skip.trend++;
-    var k = zoneKey(loc.fl, loc.z),
-      vk = k + '|' + l.brand;
-    if (!Z[k]) Z[k] = { fl: loc.fl, z: loc.z, votes: [], brands: [], cats: {}, extra: true };
-    (votes[vk] = votes[vk] || { k: k, L: [] }).L.push([Math.log(1 + clamp(p.rel, -0.9, 3)), p.w]);
+    if ((l.rs || []).some((r) => EXR[r])) return void skip.why++;
+    var same = l.from && (loc.fx ? l.from.fx === loc.fx : l.from.z && l.from.z === loc.z && l.from.fl === loc.fl),
+      /* 같은 진열대 안이라도 LED·높이가 바뀐 이동은 자리 효과로 셈 */
+      spot = l.v === 3 && l.to && (!same || l.from.t !== l.to.t || l.from.h !== l.to.h);
+    if (same && !spot) return void skip.same++;
+    if (p.overlap) return void skip.overlap++;
+    if (p.trendy) return void skip.trend++;
+    var k = locKey(loc),
+      vk = k + '|' + l.brand,
+      e = [Math.log(1 + clamp(p.rel, -0.9, 3)), p.w];
+    /* 자리 효과: 옮겨 간 자리 종류별 (LED·일반 · 눈높이·위·아래 · 전체 · 카테고리별) */
+    if (spot) {
+      [l.to.t === 'led' ? 'led' : 'n', l.to.h].forEach(function (g) {
+        if (!g) return;
+        ['', p.cat || '기타'].forEach(function (cat) {
+          var kk = cat + SEP + g + SEP + l.brand;
+          (pv[kk] = pv[kk] || { cat: cat, g: g, L: [] }).L.push(e);
+        });
+      });
+    }
+    if (same) return void skip.same++;
+    if (!Z[k]) Z[k] = { fl: loc.fl, z: loc.z, fx: loc.fx, votes: [], brands: [], cats: {}, extra: true };
+    (votes[vk] = votes[vk] || { k: k, L: [] }).L.push(e);
   });
-  var all = [];
+  var one = function (L) {
+      var sw = L.reduce((a, y) => a + y[1], 0);
+      return [L.reduce((a, y) => a + y[0] * y[1], 0) / sw, Math.min(sw, WCAP)];
+    },
+    all = [];
   Object.keys(votes).forEach(function (vk) {
     var x = votes[vk],
-      sw = x.L.reduce((a, y) => a + y[1], 0),
-      v = x.L.reduce((a, y) => a + y[0] * y[1], 0) / sw,
-      w = Math.min(sw, WCAP);
-    Z[x.k].votes.push([v, w]);
-    all.push([v, w]);
+      y = one(x.L);
+    Z[x.k].votes.push(y);
+    all.push(y);
   });
   var sw0 = all.reduce((a, y) => a + y[1], 0),
     M = sw0 > 0 ? all.reduce((a, y) => a + y[0] * y[1], 0) / sw0 : 0,
@@ -316,8 +417,6 @@ export function vmdCalc(I) {
     med = ws.length ? (ws.length % 2 ? ws[(ws.length - 1) / 2] : (ws[ws.length / 2 - 1] + ws[ws.length / 2]) / 2) : 1,
     K = KMUL * med,
     graded = [];
-  R.zmean = Math.exp(M) - 1;
-  R.K = K;
   Object.keys(Z).forEach(function (k) {
     var z = Z[k],
       sw = z.votes.reduce((a, y) => a + y[1], 0);
@@ -335,28 +434,31 @@ export function vmdCalc(I) {
     var z = Z[k],
       p = (i + 1) / graded.length;
     z.grade =
-      graded.length < 3
-        ? null
-        : p <= 1 / 3 && z.effL - M >= z.se
-          ? 'A'
-          : p > 2 / 3 && M - z.effL >= z.se
-            ? 'C'
-            : 'B';
+      graded.length < 3 ? null : p <= 1 / 3 && z.effL - M >= z.se ? 'A' : p > 2 / 3 && M - z.effL >= z.se ? 'C' : 'B';
   });
-  R.nodiff = graded.length >= 3 && graded.every((k) => Z[k].grade === 'B');
-  Object.keys(B).forEach(function (bn) {
-    var b = B[bn];
-    if (b.loc && b.loc.z) {
-      var z = Z[zoneKey(b.loc.fl, b.loc.z)];
-      if (z) {
-        z.brands.push(bn);
-        z.cats[b.cat] = (z.cats[b.cat] || 0) + 1;
-        b.zg = z.grade || null;
-      }
-    }
+  /* 자리 효과: 묶음마다 브랜드 한 표 · 같은 당기기 (평균 쪽으로) · 5표 이상이면 숫자 확정 */
+  var pos = {},
+    pg = {};
+  Object.keys(pv).forEach(function (kk) {
+    var x = pv[kk],
+      gk = x.cat + SEP + x.g;
+    (pg[gk] = pg[gk] || { cat: x.cat, g: x.g, v: [] }).v.push(one(x.L));
   });
-  R.todo = instructions(R, c, T);
-  return R;
+  Object.keys(pg).forEach(function (gk) {
+    var x = pg[gk],
+      sw = x.v.reduce((a, y) => a + y[1], 0),
+      L = (x.v.reduce((a, y) => a + y[0] * y[1], 0) + K * M) / (sw + K),
+      o = (pos[x.cat] = pos[x.cat] || {});
+    o[x.g] = { n: x.v.length, eff: Math.exp(L) - 1, se: 1 / Math.sqrt(sw + K), d: L - M };
+  });
+  return {
+    Z: Z,
+    skip: skip,
+    zmean: Math.exp(M) - 1,
+    K: K,
+    nodiff: graded.length >= 3 && graded.every((k) => Z[k].grade === 'B'),
+    pos: pos,
+  };
 }
 /* DP 한 건 (수량 · 같은 카테고리 흐름 보정 · 오차로 판정) — a = {brand, cat, d0, days, BD, BC, CQ, TQ, moved[], overlap, T} */
 export function perfOf(a) {
@@ -433,10 +535,11 @@ function instructions(R, c, T) {
     downs = {},
     stk = +r.stk || 3,
     flowTxt = (b) => (b.fb ? '매장 흐름 보정' : '카테고리 흐름 보정');
-  /* 그 구역에 둘 수 있나: 지금 놓인 브랜드들 카테고리로 짐작 (비었거나 · 같은 카테고리가 있거나 · 3가지 이상 섞인 공용 자리) */
+  /* 그 자리에 둘 수 있나: 진열대 = 공용이거나 그 카테고리 진열대 · 예전 구역 = 지금 놓인 브랜드들 카테고리로 짐작 (비었거나 · 같은 카테고리가 있거나 · 3가지 이상 섞인 공용 자리) */
   var fits = function (b, k) {
     var z = Z[k];
     if (!z) return false;
+    if (z.fx) return z.kind === 'pub' || (z.fcats || []).indexOf(b.cat) >= 0;
     var cs = Object.keys(z.cats);
     return !cs.length || !!z.cats[b.cat] || cs.length >= 3;
   };
@@ -444,8 +547,9 @@ function instructions(R, c, T) {
     .filter((k) => Z[k].grade === 'A')
     .sort((a, b) => Z[b].eff - Z[a].eff);
   var bestFor = function (b) {
-    var here = b.loc ? zoneKey(b.loc.fl, b.loc.z) : '';
-    return bestA.filter((k) => k !== here && fits(b, k))[0];
+    var here = {};
+    (b.locs || (b.loc ? [b.loc] : [])).forEach((o) => (here[locKey(o)] = 1));
+    return bestA.filter((k) => !here[k] && fits(b, k))[0];
   };
   var zl = (b) => (b.loc ? b.loc.fl + ' ' + b.loc.z : '자리 기록 없음');
   Object.keys(B).forEach(function (bn) {
@@ -458,7 +562,9 @@ function instructions(R, c, T) {
         k: 'stock',
         b: bn,
         gain: b.rr || b.r30 / 30,
-        t: b.stock <= 0 ? '품절 · 보충·발주 먼저' : '재고 ' + Math.floor(b.sdays) + '일분 · 보충·발주 먼저',
+        t:
+          (b.stock <= 0 ? '품절 · 보충·발주 먼저' : '재고 ' + Math.floor(b.sdays) + '일분 · 보충·발주 먼저') +
+          (b.st && b.st.length ? ' · 적재 ' + b.st.join(', ') + ' 에 있음' : ''),
         why: '좋은 자리·잘 팔리는 브랜드가 비면 손실이 커요. 자리는 그대로 두세요.',
       });
     if (b.cool) return;
@@ -538,7 +644,13 @@ function instructions(R, c, T) {
         gain: b.val / Math.max(over, isFinite(b.sdays) ? b.sdays : 365),
         rs: '재고 많음',
         t: '재고 과다 · 행사·묶음 존으로',
-        why: '재고 ' + b.stock + '개 (' + (isFinite(b.sdays) ? Math.floor(b.sdays) + '일분' : '판매 없음') + ') · ' + zl(b),
+        why:
+          '재고 ' +
+          b.stock +
+          '개 (' +
+          (isFinite(b.sdays) ? Math.floor(b.sdays) + '일분' : '판매 없음') +
+          ') · ' +
+          zl(b),
       });
   });
   /* 3) 맞바꾸기: 같은 카테고리 안에서 A등급인데 C구역 ↔ C등급인데 A구역 */
@@ -560,7 +672,7 @@ function instructions(R, c, T) {
             b2: d.name,
             gain: Math.max(0, u.rr - d.rr) * 0.3,
             rs: '동선 개선',
-            to: zoneKey(d.loc.fl, d.loc.z),
+            to: locKey(d.loc),
             t: '자리 맞바꾸기',
             why:
               u.name +
@@ -603,16 +715,61 @@ function instructions(R, c, T) {
           });
       }
     });
+  /* 3-2) 같은 진열대 안 자리 바꾸기 (지도): 판매 A 인데 LED·눈높이가 아닌 자리 ↔ 판매 C 인데 LED·눈높이 자리 */
+  if (R.hasMap) {
+    var FX = {};
+    Object.keys(B).forEach(function (bn) {
+      var b = B[bn];
+      if (b.cool || (b.grade !== 'A' && b.grade !== 'C')) return;
+      (b.locs || []).forEach(function (o) {
+        var x = (FX[o.fx] = FX[o.fx] || { o: o, up: [], dn: [] });
+        if (b.grade === 'A' && !o.good) x.up.push(b);
+        if (b.grade === 'C' && o.good) x.dn.push(b);
+      });
+    });
+    Object.keys(FX).forEach(function (k) {
+      var x = FX[k],
+        U = x.up.sort((a, b) => b.rr - a.rr),
+        D = x.dn.sort((a, b) => a.rr - b.rr);
+      for (var i = 0; i < Math.min(U.length, D.length); i++)
+        out.push({
+          p: 3,
+          k: 'spot',
+          b: U[i].name,
+          b2: D[i].name,
+          gain: Math.max(0, U[i].rr - D[i].rr) * 0.2,
+          rs: '동선 개선',
+          to: 'fx:' + k,
+          t: '같은 진열대 안 자리 바꾸기',
+          why:
+            x.o.fl +
+            ' ' +
+            x.o.z +
+            ' · ' +
+            U[i].name +
+            '(판매 A)는 LED·눈높이가 아닌 자리, ' +
+            D[i].name +
+            '(판매 C)는 LED·눈높이 자리에 있어요',
+        });
+    });
+  }
   out.sort((a, b) => a.p - b.p || b.gain - a.gain);
-  /* 시험 진열: 측정이 모자란 구역 1곳 (날짜마다 바뀜) ← 그 구역에 둘 수 있는 B등급 브랜드 */
+  /* 시험 진열: 측정이 모자란 자리 1곳 (날짜마다 바뀜, 지도면 공용 진열대만) ← 그 자리에 둘 수 있는 B등급 브랜드 */
   var unk = Object.keys(Z)
-    .filter((k) => !Z[k].extra && Z[k].n < ZMIN)
+    .filter((k) => !Z[k].extra && Z[k].n < ZMIN && (!Z[k].fx || Z[k].kind === 'pub'))
     .sort();
   if (unk.length) {
     var zk = unk[+T.slice(8, 10) % unk.length],
       cand = Object.keys(B)
         .map((bn) => B[bn])
-        .filter((b) => b.grade === 'B' && !b.cool && b.sdays > 7 && fits(b, zk))
+        .filter(
+          (b) =>
+            b.grade === 'B' &&
+            !b.cool &&
+            b.sdays > 7 &&
+            fits(b, zk) &&
+            !(b.locs || (b.loc ? [b.loc] : [])).some((o) => locKey(o) === zk),
+        )
         .sort((a, b) => b.q30 - a.q30 || b.r30 - a.r30)[0];
     if (cand)
       out.push({
@@ -623,8 +780,17 @@ function instructions(R, c, T) {
         rs: '시험 진열',
         to: zk,
         t: '시험 진열',
-        why: '이 구역은 아직 측정이 ' + Z[zk].n + '건뿐이에요. 판매 B등급 브랜드를 14일 놓아 구역 효과를 재요.',
+        why:
+          '이 ' +
+          (Z[zk].fx ? '진열대' : '구역') +
+          '는 아직 측정이 ' +
+          Z[zk].n +
+          '건뿐이에요. 판매 B등급 브랜드를 14일 놓아 효과를 재요.',
       });
   }
+  /* 화면 글: 자리 이름 */
+  out.forEach(function (x) {
+    if (x.to) x.toN = Z[x.to] ? Z[x.to].fl + ' ' + Z[x.to].z : x.to;
+  });
   return out;
 }

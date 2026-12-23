@@ -29,7 +29,8 @@ var M = {
   bt: 'n',
   front: false,
 };
-var CTX = { brands: {}, cats: [], grade: null };
+var CTX = { brands: {}, cats: [], grade: null, fxg: null, dpTo: null };
+var VER = 0; /* 지도·배치가 바뀐 횟수 (VMD 계산을 다시 할 때) */
 
 function startMap() {
   listen(
@@ -37,6 +38,7 @@ function startMap() {
     dref('vmd/map'),
     function (d) {
       M.map = P.normMap(d.data());
+      VER++;
       if (M.fx && !P.findFx(M.map, M.fx)) M.fx = '';
       if (M.bl && !P.findBl(M.map, M.bl)) M.bl = '';
       if (S.tab === 'vmd') render();
@@ -48,6 +50,7 @@ function startMap() {
     dref('vmd/place'),
     function (d) {
       M.place = d.data() || { m: {} };
+      VER++;
       if (S.tab === 'vmd') render();
     },
     function () {},
@@ -146,6 +149,9 @@ function fxTile(fx, edit, bb) {
     '"><b>' +
     fx.no +
     '</b>' +
+    (!edit && CTX.fxg && CTX.fxg(fx.id).grade
+      ? '<em class="vzg ' + CTX.fxg(fx.id).grade + '">' + CTX.fxg(fx.id).grade + '</em>'
+      : '') +
     (small
       ? ''
       : (fx.name ? '<span>' + esc(fx.name) + '</span>' : '') +
@@ -357,7 +363,20 @@ function fxInfo(fx) {
         ) +
         '</p>'
       : '') +
-    '<p class="small muted">진열대 등급은 이 지도를 만든 뒤 DP 기록이 쌓이면 보여요.</p></div>'
+    fxGradeHTML(fx.id) +
+    '</div>'
+  );
+}
+/* 진열대 등급 + 효과 % (공용·카테고리 진열대 모두 한 줄로, 5건 이상) */
+function fxGradeHTML(id) {
+  var z = CTX.fxg && CTX.fxg(id);
+  if (!z) return '';
+  return (
+    '<p class="small">' +
+    (z.grade
+      ? '진열대 등급 <b class="vzg ' + z.grade + '">' + z.grade + '</b> · ' + z.txt
+      : '<span class="muted">진열대 등급: ' + z.txt + '</span>') +
+    '</p>'
   );
 }
 function blockScreen() {
@@ -406,9 +425,18 @@ function blockHTML() {
         }).join('') +
         '</div>'
       : '<p class="small muted">아직 넣은 브랜드가 없어요.</p>') +
-    '<button class="btn" data-act="vgpick">' +
+    fxGradeHTML(x.fx.id) +
+    '<div class="row">' +
+    (x.bl.t !== 'st' && CTX.dpTo
+      ? '<button class="btn" data-act="vgdp" data-v="' +
+        x.bl.id +
+        '">' +
+        ic('plus') +
+        ' 여기로 옮기기 · DP 기록</button>'
+      : '') +
+    '<button class="btn ghost" data-act="vgpick">' +
     ic('edit') +
-    ' 배치 수정</button><p class="small muted">배치 수정은 정리·바로잡기용이라 DP 효과로 세지 않아요.</p></div>'
+    ' 배치 수정</button></div><p class="small muted">옮기기는 DP 기록으로 남아 효과를 재요. 배치 수정은 정리·바로잡기용이라 DP 효과로 세지 않아요.</p></div>'
   );
 }
 function pickHTML() {
@@ -722,6 +750,10 @@ function toggle(list, v) {
   else list.push(v);
 }
 function mapActs(a, b, id, v) {
+  if (a === 'vgdp') {
+    if (CTX.dpTo) CTX.dpTo(v);
+    return true;
+  }
   if (a.slice(0, 2) !== 'vg') return false;
   var edit = M.edit;
   if (a !== 'vgdel') M.delx = '';
@@ -1016,9 +1048,13 @@ function mapLeave() {
   M.fx = M.bl = '';
   M.delx = '';
 }
-/* 브랜드 자리 (다음 단계: 재고 보충 카드·브랜드 상세) */
+/* 브랜드 자리 (진열 블록·적재 블록 이름표) */
 function brandPlace(br) {
   return M.map && M.place ? P.brandLoc(M.map, M.place, br) : { show: [], st: [] };
 }
+/* VMD 계산·DP 기록이 쓰는 지도·배치 */
+function mapData() {
+  return { map: M.map, place: M.place, ver: VER };
+}
 onActs('vmdmap', 79, mapActs);
-export { startMap, resetMap, mapPage, mapLeave, brandPlace };
+export { startMap, resetMap, mapPage, mapLeave, brandPlace, mapData };

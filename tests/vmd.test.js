@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { vmdCalc, perfOf, guessZone, locOf, wonK, pct } from '../functions/vmdrules.js';
 import { addDay } from '../functions/calrules.js';
+import * as P from '../functions/vmdmaprules.js';
 
 /* VMD 계산 (web/src/vmd.js 화면이 그대로 씀) — 오늘 = 2026-12-20, 상품 한 개 1,000원, 매장 다른 매출은 하루 10만 원 고정 */
 const T = '2026-12-20';
@@ -15,7 +16,7 @@ const CFG = {
   rule: { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5 },
 };
 /* brands: 브랜드 이름들 · qty(브랜드, 며칠 전(음수)) = 그날 판매 수량 · stock{브랜드: 재고} · cats{브랜드: 카테고리}(기본 잡화) */
-function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {} }) {
+function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {}, map, place }) {
   const items = brands.map((b) => ({
     n: b + ' 상품',
     nn: nn(b + ' 상품'),
@@ -38,7 +39,7 @@ function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {} }) {
     });
     sd[day(o)] = { t, p };
   }
-  return vmdCalc({ cfg, items, sd, logs, today: T, nn });
+  return vmdCalc({ cfg, items, sd, logs, today: T, nn, map, place });
 }
 const B10 = Array.from({ length: 11 }, (_, i) => 'B' + i);
 
@@ -214,13 +215,23 @@ describe('새 기준 (원제님 2026-12-21 · docs/vmd-formulas.md)', () => {
       ...extra,
     });
   it('판매가 적으면 같은 +100% 라도 오차 안 → 오름 경향(참고)', () => {
-    const p = one(-20, (o) => (o % 2 === 0 ? 1 : 0), (o) => (o % 2 === 0 ? 2 : 0)).perf.p;
+    const p = one(
+      -20,
+      (o) => (o % 2 === 0 ? 1 : 0),
+      (o) => (o % 2 === 0 ? 2 : 0),
+    ).perf.p;
     expect(p.bq).toBe(7);
     expect(p.aq).toBe(14);
     expect(p.rel).toBeCloseTo(1, 6);
     expect(p.e).toBeCloseTo(Math.sqrt(1 / 7 + 1 / 14), 6);
     expect(p.st).toBe('upish');
-    expect(one(-20, () => 2, () => 4).perf.p.st).toBe('up');
+    expect(
+      one(
+        -20,
+        () => 2,
+        () => 4,
+      ).perf.p.st,
+    ).toBe('up');
   });
   it('카테고리 전체가 오르면 그만큼 빼요 (다른 카테고리는 상관없음)', () => {
     const R = mk({
@@ -283,5 +294,95 @@ describe('작은 도우미', () => {
     expect(wonK(9500)).toBe('9,500원');
     expect(pct(0.153)).toBe('+15%');
     expect(pct(-0.4)).toBe('-40%');
+  });
+});
+
+describe('지도 연결 (3단계 · 원제님 2026-12-21)', () => {
+  /* 1F: 진열대 a(카테고리 잡화, 블록 a1 LED·눈높이 / a2 일반·아래 / a3 적재) · b(공용, b1) · c(공용, c1) · d(뷰티, d1) */
+  function map() {
+    const m = P.emptyMap();
+    P.addFx(m, '1F', { x: 0, y: 0, w: 2, h: 1 }, { name: '벽', cats: ['잡화'] }, 'a');
+    P.addFx(m, '1F', { x: 3, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'b');
+    P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'c');
+    P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { cats: ['뷰티'] }, 'd');
+    const fa = m.fl['1F'].fx[0].faces[0];
+    fa.eye = [1];
+    P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1');
+    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2');
+    P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3');
+    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1');
+    P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1');
+    P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1');
+    return m;
+  }
+  it('사본 = 진열대·LED·가장 좋은 높이 (적재는 뺌) · 옮기면 적재는 남음', () => {
+    const m = map();
+    const s = P.snapOf(m, ['a2', 'a1', 'a3']);
+    expect([s.fx, s.t, s.h, s.bl]).toEqual(['a', 'led', 'eye', ['a2', 'a1']]);
+    expect(P.snapOf(m, ['a3'])).toBe(null);
+    const pl = { m: { X: ['a2', 'a3'] } };
+    expect(P.moveBrand(m, pl, 'X', ['b1'])).toEqual({ X: ['a3', 'b1'] });
+    expect(P.moveBrand(m, pl, 'X', ['b1'], true)).toEqual({ X: ['a3', 'a2', 'b1'] });
+    expect(P.moveBrand(m, { m: { Y: ['b1'] } }, 'Y', [])).toEqual({});
+  });
+  it('지도가 있으면 v3 기록만 진열대 표 · 예전 구역은 따로 · 자리 효과(LED·높이)', () => {
+    const m = map();
+    const moved = Array.from({ length: 10 }, (_, i) => 'K' + i);
+    const brands = moved.concat(['고정', '예전']);
+    const to = (b) => (+b.slice(1) < 5 ? P.snapOf(m, ['b1']) : P.snapOf(m, ['c1']));
+    const logs = moved
+      .map((b) => ({ id: b, brand: b, date: day(-20), v: 3, to: to(b), rs: [] }))
+      .concat([{ id: 'old', brand: '예전', date: day(-60), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }]);
+    const qty = (b, o) => (b === '고정' || b === '예전' ? 10 : o <= -20 ? 2 : +b.slice(1) < 5 ? 4 : 2);
+    const R = mk({ brands, qty, logs, map: m, place: { m: { K0: ['b1', 'a3'] } } });
+    expect(R.hasMap).toBe(true);
+    expect(R.zones['fx:b'].n).toBe(5);
+    expect(R.zones['fx:c'].n).toBe(5);
+    expect(R.zones['1F Z1']).toBeUndefined();
+    expect(R.ozones['1F Z1']).toBeDefined();
+    expect(R.zones['fx:b'].eff).toBeGreaterThan(R.zones['fx:c'].eff);
+    expect(R.pos[''].n.n).toBe(10);
+    expect(R.pos[''].led).toBeUndefined();
+    expect(R.brands.K0.loc.fx).toBe('b');
+    expect(R.brands.K0.st).toEqual(['1-3']);
+    /* 같은 진열대 안에서 일반 → LED 로 옮기면 진열대 표에선 빠지고 자리 효과로만 */
+    const L3 = logs.map((l) => (l.id === 'K0' ? { ...l, from: P.snapOf(m, ['b1']), to: P.snapOf(m, ['b1']) } : l));
+    const R2 = mk({ brands, qty, logs: L3, map: m });
+    expect(R2.skip.same).toBe(1);
+    expect(R2.zones['fx:b'].n).toBe(4);
+    const L4 = logs.map((l) =>
+      l.id === 'K0' ? { ...l, from: { ...P.snapOf(m, ['b1']), t: 'led' }, to: P.snapOf(m, ['b1']) } : l,
+    );
+    const R3 = mk({ brands, qty, logs: L4, map: m });
+    expect(R3.skip.same).toBe(1);
+    expect(R3.zones['fx:b'].n).toBe(4);
+    expect(R3.pos[''].n.n).toBe(10);
+  });
+  it('같은 진열대 안: 판매 A 가 LED·눈높이 아닌 자리 ↔ 판매 C 가 LED·눈높이 자리 → 자리 바꾸기', () => {
+    const m = map();
+    const qty = (b, o) => (o > -30 ? { 상: 20, 중1: 8, 중2: 7, 중3: 6, 하: 1 }[b] : 0);
+    const R = mk({
+      brands: ['상', '중1', '중2', '중3', '하'],
+      qty,
+      map: m,
+      place: { m: { 상: ['a2'], 하: ['a1'] } },
+    });
+    const x = R.todo.filter((t) => t.k === 'spot')[0];
+    expect([x.b, x.b2, x.to, x.toN]).toEqual(['상', '하', 'fx:a', '1F 1 벽']);
+  });
+  it('옮길 자리 = 그 카테고리 진열대 + 공용 · 시험 진열은 공용 진열대에서만 · 재고 보충에 적재 위치', () => {
+    const m = map();
+    const qty = (b, o) => (o > -30 ? { 상: 20, 중1: 8, 중2: 7, 중3: 6, 하: 1 }[b] : 0);
+    const R = mk({
+      brands: ['상', '중1', '중2', '중3', '하'],
+      qty,
+      stock: { 상: 10 },
+      map: m,
+      place: { m: { 상: ['a1', 'a3'] } },
+    });
+    const s = R.todo.filter((t) => t.k === 'stock')[0];
+    expect(s.t).toContain('적재 1-3 에 있음');
+    const t = R.todo.filter((x) => x.k === 'test')[0];
+    expect(['fx:b', 'fx:c']).toContain(t.to);
   });
 });

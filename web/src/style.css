@@ -10532,3 +10532,76 @@ button.pgrow:hover {
     transition: none;
   }
 }
+/* 🗺 VMD 3단계 연결 (진열대 등급 · DP 기록 블록 고르기 · 자리 효과) */
+.pgfx em.vzg {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.pgfx.one em.vzg {
+  position: static;
+  margin-left: auto;
+}
+.vgside .vzg,
+.vpos .vzg {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.vtfx .chip[disabled] {
+  opacity: 0.4;
+}
+.vtbl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.vtbl .chip small {
+  color: var(--muted);
+  margin-left: 4px;
+}
+.vtbl .chip[aria-pressed='true'] small {
+  color: inherit;
+}
+.vfrom {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.vpos table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.vpos th,
+.vpos td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.vpos td.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vpos .up {
+  color: var(--ok);
+}
+.vpos .down {
+  color: var(--bad);
+}
+@media (max-width: 767px) {
+  .vtfx .chip,
+  .vtbl .chip {
+    min-height: 44px;
+  }
+}

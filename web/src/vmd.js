@@ -4,12 +4,14 @@
    - 구역 효과 = 그 구역으로 옮긴 DP의 전후 14일 매출 변화(같은 기간 옮기지 않은 브랜드들 흐름으로 보정) · 한 브랜드 한 표 · 평균 쪽으로 당김(k=3) · 5표 이상만 A/B/C(1/3씩, 5~7 참고·8+ 확실)
      빼는 이동: 이유 판매 부진·신상 입고·시즌·행사·진열 손봄 / 같은 구역 안 / 같은 브랜드 이동 겹침 / 옮기기 전부터 ±50% 오르내림 (전문가 검토 2026-12-01, docs/review-log.md)
    - 오늘 할 일(우선순위): 재고 보충 → (14일 쿨다운 제외) 신상 노출 → 자리 맞바꾸기 → 급락(진열 손보기 → 그래도면 자리 옮기기) → 급증(키우기) → 재고 과다(행사·묶음) · 하루 최대 n건 + 시험 진열 1건
+   - dplog v3(지도, 2026-12-21): from·to = 그때 모습 사본 {fx, fl, name, kind, cats, bl[블록 id], lb[이름표], t 'led'|'n', h} · keep(원래 자리도 둠) — 새 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
    - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
    - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { ZMIN, wonK, pct, qty1, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
+import * as P from '../../functions/vmdmaprules.js';
 import { S, UN, narrow } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, addD, today, md, nn, ddiff } from './util.js';
 import { dref, dcol } from './store.js';
@@ -24,7 +26,7 @@ function vItems() {
   return (invItems() || []).filter((it) => !isStop(it));
 }
 import { upStockPhotos, upProg } from './files.js';
-import { startMap, resetMap, mapPage, mapLeave } from './vmdmap.js';
+import { startMap, resetMap, mapPage, mapLeave, mapData } from './vmdmap.js';
 
 var V = { v: 'todo', pf: 'all', pv: 'cat', pspan: '30' };
 var ON = false;
@@ -188,12 +190,22 @@ var CALC = null,
 function calc() {
   var c = cfg(),
     items = vItems(),
-    key = [V.ver, salesVer(), items.length, invVer(), today(), JSON.stringify(c)].join(
+    md0 = mapData(),
+    key = [V.ver, salesVer(), items.length, invVer(), today(), JSON.stringify(c), md0.ver].join(
       '|',
     ); /* 재고 수량만 바뀌어도 다시 계산 */
   if (CALC && CVER === key) return CALC;
   CVER = key;
-  CALC = vmdCalc({ cfg: c, items: items, sd: vSales(), logs: V.logs, today: today(), nn: nn });
+  CALC = vmdCalc({
+    cfg: c,
+    items: items,
+    sd: vSales(),
+    logs: V.logs,
+    today: today(),
+    nn: nn,
+    map: md0.map,
+    place: md0.place,
+  });
   return CALC;
 }
 function dismissed() {
@@ -313,6 +325,22 @@ function mapView() {
         brands: brandsAll(),
         cats: Object.keys(cs).sort((a, b) => a.localeCompare(b, 'ko')),
         grade: (b) => (R.ok && R.brands[b] ? R.brands[b].grade : ''),
+        fxg: function (id) {
+          var z = R.ok && R.hasMap && R.zones['fx:' + id];
+          if (!z) return {};
+          return {
+            grade: z.grade,
+            txt: z.n >= ZMIN ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf : '측정 중 · ' + z.n + '/' + ZMIN + '건',
+          };
+        },
+        dpTo: function (id) {
+          var x = P.findBl(mapData().map, id);
+          if (!x) return;
+          var f = newForm();
+          f.to = { fl: x.fl, fx: x.fx.id, bl: [id] };
+          V.f = f;
+          render();
+        },
       },
       edit,
     )
@@ -325,6 +353,7 @@ var KIND = {
   down: ['급락', 'bad'],
   up: ['급증', 'ok'],
   over: ['재고 과다', 'warn'],
+  spot: ['자리', 'warn'],
   test: ['시험', 'info'],
 };
 function todoHTML(R) {
@@ -353,7 +382,7 @@ function todoHTML(R) {
         (b.grade ? '<b class="pill">판매 ' + b.grade + '</b>' : '') +
         '</div><div class="vact"><span>' +
         esc(x.t) +
-        (x.to ? ' → <b>' + esc(x.to) + '</b>' : '') +
+        (x.to ? ' → <b>' + esc(x.toN || x.to) + '</b>' : '') +
         '</span>' +
         (x.k === 'stock' ? '' : '<button class="btn sm" data-act="vdo" data-v="' + i + '">실행</button>') +
         '<button class="btn sm ghost" data-act="vskip" data-v="' +
@@ -378,6 +407,15 @@ var PST = {
   few: ['', '판매 적음'],
 };
 function moveTxt(l) {
+  if (l.v === 3) {
+    var f3 = l.fromNew ? '신규 진열' : l.from && l.from.fx ? l.from.fl + ' ' + l.from.name : '',
+      t3 = l.out
+        ? '진열 제외'
+        : l.to && l.to.fx
+          ? l.to.fl + ' ' + l.to.name + ' (' + (l.to.lb || []).join(', ') + ')' + (l.keep ? ' · 원래 자리도' : '')
+          : '';
+    return (f3 ? f3 + ' → ' : '') + t3;
+  }
   var f = l.fromNew
       ? '신규 진열'
       : l.from && l.from.z
@@ -479,6 +517,7 @@ function perfHTML(R) {
       '<div class="stf">' +
       [
         ['cat', '카테고리별'],
+        ['pos', '자리별'],
         ['dp', 'DP별'],
       ]
         .map(
@@ -505,6 +544,7 @@ function perfHTML(R) {
       ).join('') +
       '</div>';
   if (mode === 'dp') return h + perfDpHTML(R, L);
+  if (mode === 'pos') return h + posHTML(R);
   return h + perfCatHTML(R, L);
 }
 function perfDpHTML(R, L) {
@@ -605,6 +645,12 @@ function catRow(R, c, L, open) {
     '</button>'
   );
 }
+/* 브랜드 지금 자리 (지도) · 적재 */
+function locTxt(b) {
+  if (!b || !b.locs) return '';
+  var s = b.locs.map((o) => o.lb.join(', ')).join(', ');
+  return (s ? '자리 ' + s + ' · ' : '') + (b.st && b.st.length ? '적재 ' + b.st.join(', ') + ' · ' : '');
+}
 function brandRows(R, L) {
   var byB = {};
   L.forEach((l) => (byB[l.brand] = byB[l.brand] || []).push(l));
@@ -630,7 +676,9 @@ function brandRows(R, L) {
         '</span><span class="vpb"><b>' +
         esc(bn) +
         (g ? ' <span class="small muted">판매 ' + g + '</span>' : '') +
-        '</b><small class="muted">DP ' +
+        '</b><small class="muted">' +
+        locTxt(R.brands[bn]) +
+        'DP ' +
         BL.length +
         '번 · 마지막 ' +
         md(BL[0].date) +
@@ -652,17 +700,120 @@ function brandRows(R, L) {
     })
     .join('');
 }
+/* 자리별 (지도): 자리 효과(LED·높이) + 진열대 등급 — 기간과 상관없이 지도를 만든 뒤 DP 전부 */
+var PG = [
+  ['led', 'LED 블록'],
+  ['n', '일반 블록'],
+  ['eye', '눈높이'],
+  ['up', '눈높이 위'],
+  ['down', '눈높이 아래'],
+];
+function posHTML(R) {
+  if (!R.hasMap)
+    return '<p class="muted stempty">매장 지도(VMD 설정 → 플라노그램 편집)를 만들면 진열대 등급과 자리 효과가 보여요.</p>';
+  var pos = R.pos || {},
+    cats = Object.keys(pos)
+      .filter((k) => k)
+      .sort((a, b) => a.localeCompare(b, 'ko')),
+    pc = V.pcatp && pos[V.pcatp] ? V.pcatp : '',
+    G = pos[pc] || {},
+    Z = R.zones,
+    fl = V.pfl || '1F',
+    ks = Object.keys(Z)
+      .filter((k) => Z[k].fl === fl)
+      .sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff);
+  var h =
+    '<div class="ocard vpos"><h3>자리 효과</h3><p class="small muted" style="margin:0">매장 지도를 만든 뒤 옮긴 DP의 전후 14일 판매 수량 변화를 자리 종류별로 모았어요. 여러 블록에 걸치면 가장 좋은 자리(LED·눈높이)로 셈 · 기간과 상관없이 전부 · ' +
+    ZMIN +
+    '건부터 숫자를 믿어요.</p>' +
+    (cats.length
+      ? '<div class="stf"><button class="chip" data-act="vpcp" data-v="" aria-pressed="' +
+        !pc +
+        '">전체</button>' +
+        cats
+          .map(
+            (k) =>
+              '<button class="chip" data-act="vpcp" data-v="' +
+              esc(k) +
+              '" aria-pressed="' +
+              (pc === k) +
+              '">' +
+              esc(k) +
+              '</button>',
+          )
+          .join('') +
+        '</div>'
+      : '') +
+    '<table><tbody>' +
+    PG.map(function (g) {
+      var o = G[g[0]];
+      return (
+        '<tr><th>' +
+        g[1] +
+        '</th><td class="n ' +
+        (o && o.n >= ZMIN ? (o.eff >= 0.15 ? 'up' : o.eff <= -0.15 ? 'down' : '') : '') +
+        '">' +
+        (o ? pct(o.eff) : '—') +
+        '</td><td class="n small muted">' +
+        (!o ? '0건' : o.n >= ZMIN ? o.n + '건' : '측정 중 ' + o.n + '/' + ZMIN) +
+        '</td></tr>'
+      );
+    }).join('') +
+    '</tbody></table></div>' +
+    '<div class="stf">' +
+    P.FLOORS.map(
+      (x) =>
+        '<button class="chip" data-act="vpfl" data-v="' + x + '" aria-pressed="' + (fl === x) + '">' + x + '</button>',
+    ).join('') +
+    '<span class="sp"></span><span class="small muted">진열대 등급 · 공용·카테고리 진열대 한 줄로</span></div>' +
+    (R.nodiff ? '<p class="small rhelp"><b>지금은 진열대 사이에 뚜렷한 차이가 없어요.</b></p>' : '');
+  if (!ks.length) return h + '<p class="muted stempty">이 층에는 진열대가 없어요.</p>';
+  return h + ks.map((k) => zcard(R, Z[k], Z[k].z + (Z[k].kind === 'pub' ? ' · 공용' : ''))).join('');
+}
+function zcard(R, z, name) {
+  return (
+    '<div class="ocard vzone"><div class="ohd"><b class="vzg ' +
+    (z.grade || 'n') +
+    '">' +
+    (z.grade || '–') +
+    '</b><span class="otl">' +
+    esc(name) +
+    '</span><span class="small muted">' +
+    (z.n >= ZMIN
+      ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
+      : z.n
+        ? pct(z.eff) + ' · 측정 중 ' + z.n + '/' + ZMIN + '표'
+        : '측정 중 · 0/' + ZMIN + '표') +
+    '</span></div>' +
+    (z.brands.length
+      ? '<p class="small muted" style="margin:0">지금 ' +
+        z.brands.length +
+        '개 브랜드: ' +
+        z.brands
+          .slice(0, 8)
+          .map((b) => esc(b) + (R.brands[b].grade ? '(' + R.brands[b].grade + ')' : ''))
+          .join(', ') +
+        (z.brands.length > 8 ? ' 외' : '') +
+        '</p>'
+      : '') +
+    '</div>'
+  );
+}
+/* 예전 구역 (설정 구역 이름 · 지도 전 DP 기록) */
 function zoneHTML(R) {
-  var Z = R.zones,
+  var Z = R.ozones,
     ks = Object.keys(Z).sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff),
-    sk = R.skip || {};
+    sk = R.oskip || {};
   var h =
     '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 <b>판매 수량</b> 변화예요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 많이 팔리는 브랜드의 표일수록 무게가 커요. 표가 적으면 평균(' +
-    pct(R.zmean) +
+    pct(R.ozmean) +
     ') 쪽으로 당기고, <b>' +
     ZMIN +
     '표 이상</b>인 구역만 등급을 매겨요. 평균과 확실히 차이 나야 A·C예요. 사람이 정하지 않아요.</p>' +
-    (R.nodiff ? '<p class="small rhelp"><b>지금은 구역 사이에 뚜렷한 차이가 없어요.</b></p>' : '') +
+    (R.hasMap
+      ? '<p class="small rhelp">매장 지도가 생겨서 새 DP는 진열대로 재요(성과 → 자리별). 여기는 지도 전 기록이에요.</p>'
+      : '') +
+    (R.onodiff ? '<p class="small rhelp"><b>지금은 구역 사이에 뚜렷한 차이가 없어요.</b></p>' : '') +
     '<p class="small muted rhelp">구역 점수에서 뺀 이동: 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 ' +
     (sk.why || 0) +
     '건 · 같은 구역 안 ' +
@@ -672,41 +823,7 @@ function zoneHTML(R) {
     '건 · 옮기기 전부터 크게 오르내리던 중 ' +
     (sk.trend || 0) +
     '건</p>';
-  return (
-    h +
-    ks
-      .map(function (k) {
-        var z = Z[k];
-        return (
-          '<div class="ocard vzone"><div class="ohd"><b class="vzg ' +
-          (z.grade || 'n') +
-          '">' +
-          (z.grade || '–') +
-          '</b><span class="otl">' +
-          esc(k) +
-          '</span><span class="small muted">' +
-          (z.n >= ZMIN
-            ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
-            : z.n
-              ? pct(z.eff) + ' · 측정 중 ' + z.n + '/' + ZMIN + '표'
-              : '측정 중 · 0/' + ZMIN + '표') +
-          '</span></div>' +
-          (z.brands.length
-            ? '<p class="small muted" style="margin:0">지금 ' +
-              z.brands.length +
-              '개 브랜드: ' +
-              z.brands
-                .slice(0, 8)
-                .map((b) => esc(b) + (R.brands[b].grade ? '(' + R.brands[b].grade + ')' : ''))
-                .join(', ') +
-              (z.brands.length > 8 ? ' 외' : '') +
-              '</p>'
-            : '') +
-          '</div>'
-        );
-      })
-      .join('')
-  );
+  return h + ks.map((k) => zcard(R, Z[k], k)).join('');
 }
 function thumbs(l) {
   var b = (l.bf || [])[0],
@@ -930,6 +1047,112 @@ function exOpts(k) {
 }
 
 /* ── DP 기록 양식 ── */
+/* 지도가 있으면 새 기록은 v3 (자리 = 블록 고르기) */
+function hasMap() {
+  var d = mapData();
+  return !!(d.map && P.allFx(d.map).length);
+}
+function newForm() {
+  var v3 = hasMap();
+  return {
+    date: today(),
+    rs: [],
+    bf: [],
+    af: [],
+    v3: v3,
+    from: v3 ? null : { fl: '1F' },
+    to: v3 ? { fl: '1F', fx: '', bl: [] } : { fl: '1F' },
+  };
+}
+function snapTxt(s) {
+  return (
+    s.fl +
+    ' ' +
+    s.name +
+    ' · ' +
+    (s.lb || []).join(', ') +
+    (s.t === 'led' ? ' · LED' : '') +
+    (s.h ? ' · ' + P.HT[s.h] : '')
+  );
+}
+/* 옮긴 자리: 층 → 진열대(그 브랜드 카테고리 진열대 + 공용) → 블록 여러 개 (적재 블록은 빼요) */
+function blockPick(f) {
+  var m = mapData().map,
+    t = f.to || (f.to = { fl: '1F', fx: '', bl: [] }),
+    R = calc(),
+    cat = R.ok && R.brands[f.brand] ? R.brands[f.brand].cat : '',
+    FX = P.allFx(m),
+    fits = (q) => !cat || q.fx.kind === 'pub' || q.fx.cats.indexOf(cat) >= 0,
+    anyFit = FX.some(fits),
+    cur = t.fx && P.findFx(m, t.fx);
+  t.bl = t.bl || [];
+  if (!cur) t.fx = '';
+  else t.fl = cur.fl;
+  var h =
+    '<div class="ochs">' +
+    P.FLOORS.map(
+      (fl) =>
+        '<button class="chip" data-act="vtfl" data-v="' +
+        fl +
+        '" aria-pressed="' +
+        (t.fl === fl) +
+        '">' +
+        fl +
+        '</button>',
+    ).join('') +
+    '</div><div class="ochs vtfx">' +
+    (FX.filter((q) => q.fl === t.fl)
+      .map(
+        (q) =>
+          '<button class="chip" data-act="vtfx" data-v="' +
+          q.fx.id +
+          '" aria-pressed="' +
+          (t.fx === q.fx.id) +
+          '"' +
+          (anyFit && !fits(q) ? ' disabled' : '') +
+          '>' +
+          esc(P.fxName(q.fx)) +
+          (q.fx.kind === 'pub' ? ' · 공용' : '') +
+          '</button>',
+      )
+      .join('') || '<span class="small muted">이 층에는 진열대가 없어요.</span>') +
+    '</div>' +
+    (cat && anyFit
+      ? '<p class="small muted" style="margin:0">' + esc(cat) + ' 진열대와 공용 진열대만 고를 수 있어요.</p>'
+      : '');
+  if (cur) {
+    var fx = cur.fx,
+      bs = '';
+    fx.faces.forEach(function (fc) {
+      var fn = P.FACES.filter((q) => q[0] === fc.id)[0][1];
+      fc.bl
+        .filter((b) => b.t !== 'st')
+        .forEach(function (b) {
+          var hh = P.heightOf(fc, b),
+            sub = [b.t === 'led' ? 'LED' : '', hh ? P.HT[hh] : '', fx.faces.length > 1 ? fn : '']
+              .filter(Boolean)
+              .join(' · ');
+          bs +=
+            '<button class="chip" data-act="vtbl" data-v="' +
+            b.id +
+            '" aria-pressed="' +
+            (t.bl.indexOf(b.id) >= 0) +
+            '">' +
+            P.blLabel(fx, b) +
+            (sub ? '<small>' + sub + '</small>' : '') +
+            '</button>';
+        });
+    });
+    h += bs
+      ? '<p class="lbl" style="margin:8px 0 0">블록 고르기 · ' +
+        t.bl.length +
+        '개</p><div class="vtbl">' +
+        bs +
+        '</div>'
+      : '<p class="small muted">이 진열대에는 진열 블록이 없어요. 플라노그램 편집에서 블록을 만들어요.</p>';
+  }
+  return h;
+}
 function brandsAll() {
   var o = {};
   vItems().forEach((it) => it.br && (o[it.br] = (o[it.br] || 0) + 1));
@@ -1056,14 +1279,33 @@ function formHTML() {
     '<div class="vstep"><b>2</b><div><div class="row"><p class="lbl" style="margin:0">원래 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-new"' +
     (f.fromNew ? ' checked' : '') +
     '> 신규 진열</label></div>' +
-    (f.fromNew ? '<p class="small muted" style="margin:0">처음 진열해요.</p>' : locPick('from', f.from || {})) +
+    (f.fromNew
+      ? '<p class="small muted" style="margin:0">처음 진열해요.</p>'
+      : !f.v3
+        ? locPick('from', f.from || {})
+        : f.from && f.from.fx
+          ? '<p class="small vfrom">' + esc(snapTxt(f.from)) + '</p>'
+          : '<p class="small muted" style="margin:0">' +
+            (f.brand
+              ? '매장 지도에 이 브랜드 배치가 없어요. 처음이면 신규 진열에 체크해요.'
+              : '브랜드를 고르면 지금 자리가 나와요.') +
+            '</p>') +
     '</div></div>';
   /* 3 옮긴 자리 */
   h +=
     '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">옮긴 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
     (f.out ? ' checked' : '') +
     '> 진열 제외</label></div>' +
-    (f.out ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>' : locPick('to', f.to || {})) +
+    (f.out
+      ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>'
+      : f.v3
+        ? blockPick(f) +
+          (f.from && f.from.fx && !f.fromNew && !f.id
+            ? '<label class="rchk small"><input type="checkbox" id="vf-keep"' +
+              (f.keep ? ' checked' : '') +
+              '> 원래 자리도 그대로 둠 (진열을 늘렸어요)</label>'
+            : '')
+        : locPick('to', f.to || {})) +
     '</div></div>';
   /* 4 이유 */
   h +=
@@ -1139,9 +1381,15 @@ function setBrand(f, b) {
   var last = (V.logs || [])
     .filter((l) => l.brand === b && l.id !== f.id)
     .sort((a, c) => (c.date || '').localeCompare(a.date || '') || (c.at || 0) - (a.at || 0))[0];
+  if (f.v3 && !f.id) {
+    var md = mapData(),
+      ids = P.brandIds(md.map, md.place, b).show;
+    f.from = ids.length ? P.snapOf(md.map, ids) : null;
+    f.fromNew = !f.from;
+  }
   if (last && !last.out) {
     var loc = locOf(last);
-    if (loc && !(f.from && f.from.z)) f.from = { fl: loc.fl, z: loc.z, s: (last.to && last.to.s) || '' };
+    if (!f.v3 && loc && !(f.from && f.from.z)) f.from = { fl: loc.fl, z: loc.z, s: (last.to && last.to.s) || '' };
     if (!(f.bf || []).length && (last.af || []).length) {
       f.bf = last.af.slice(0, MAXPH);
       f.bfAuto = last.date;
@@ -1160,6 +1408,7 @@ function keepF() {
   if (g('vf-tos')) (f.to = f.to || {}).s = g('vf-tos').value;
   if (g('vf-new')) f.fromNew = g('vf-new').checked;
   if (g('vf-out')) f.out = g('vf-out').checked;
+  if (g('vf-keep')) f.keep = g('vf-keep').checked;
 }
 function pickPh(gk) {
   var inp = document.getElementById('v-ph');
@@ -1208,6 +1457,7 @@ function saveF(btn) {
   var f = V.f,
     t = Date.now();
   if (!f.brand) return toast('브랜드를 골라 주세요');
+  if (f.v3) return saveF3(btn);
   if (!f.out && !(f.to && f.to.z)) return toast('옮긴 자리의 구역을 골라 주세요 (진열 제외면 체크)');
   var o = {
     v: 2,
@@ -1246,6 +1496,70 @@ function saveF(btn) {
     function (e) {
       btn.disabled = false;
       fail(e);
+    },
+  );
+}
+
+/* v3: 기록 + 배치(vmd/place)를 한 번에 (새 기록만 배치를 바꿔요 · 고치거나 지워도 배치는 그대로 = 물건은 이미 옮겨졌으니) */
+function saveF3(btn) {
+  var f = V.f,
+    t = Date.now();
+  if (!f.out && !(f.to && f.to.bl && f.to.bl.length)) return toast('옮긴 블록을 골라 주세요 (진열 제외면 체크)');
+  var o = {
+      v: 3,
+      date: f.date || today(),
+      brand: f.brand,
+      items: f.items || [],
+      from: f.fromNew ? null : f.from || null,
+      fromNew: !!f.fromNew,
+      out: !!f.out,
+      keep: !!(f.keep && !f.fromNew && !f.out),
+      rs: f.rs || [],
+      why: String(f.why || '').slice(0, 500),
+      result: String(f.result || '').slice(0, 600),
+      bf: f.bf || [],
+      af: f.af || [],
+      reqId: f.reqId || '',
+      updatedAt: t,
+    },
+    ref = f.id ? dcol('dplog').doc(f.id) : dcol('dplog').doc(),
+    mr = dref('vmd/map'),
+    pr = dref('vmd/place');
+  if (!f.id) {
+    o.by = S.u.uid;
+    o.at = t;
+  }
+  btn.disabled = true;
+  db.runTransaction(function (tr) {
+    return Promise.all([tr.get(mr), tr.get(pr)]).then(function (ds) {
+      var m = P.normMap(ds[0].data()),
+        pl = ds[1].data() || { m: {} },
+        to = f.out ? null : P.snapOf(m, f.to.bl);
+      if (!f.out && !to) {
+        var e = new Error('고른 블록이 지도에서 없어졌어요. 다시 골라 주세요');
+        e.vg = 1;
+        throw e;
+      }
+      o.to = to;
+      if (f.id) tr.update(ref, o);
+      else {
+        tr.set(ref, o);
+        tr.set(pr, { m: P.moveBrand(m, pl, f.brand, to ? to.bl : [], o.keep), by: S.u.uid, at: t });
+      }
+      if (f.reqId && !f.id)
+        tr.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
+    });
+  }).then(
+    function () {
+      V.f = null;
+      V.v = f.reqId ? 'req' : V.v === 'map' ? 'map' : 'log';
+      toast('DP 기록을 저장했어요 · 매장 지도 배치도 바꿨어요 · 14일 뒤 성과가 나와요');
+      render();
+    },
+    function (e) {
+      btn.disabled = false;
+      if (e && e.vg) toast(e.message);
+      else fail(e);
     },
   );
 }
@@ -1291,6 +1605,11 @@ function vmdActs(a, b, id, v) {
     render();
     return true;
   }
+  if (a === 'vpcp' || a === 'vpfl') {
+    V[a === 'vpcp' ? 'pcatp' : 'pfl'] = v;
+    render();
+    return true;
+  }
   if (a === 'vpbr') {
     V.pbr = V.pbr === v ? '' : v;
     pJust('b:' + v);
@@ -1313,16 +1632,21 @@ function vmdActs(a, b, id, v) {
     return true;
   }
   if (a === 'vnew') {
-    V.f = { date: today(), rs: [], bf: [], af: [], from: { fl: '1F' }, to: { fl: '1F' } };
+    V.f = newForm();
     render();
     return true;
   }
   if (a === 'vdo') {
     var x = todoList(calc())[+v];
     if (!x) return true;
-    var f = { date: today(), rs: x.rs ? [x.rs] : [], bf: [], af: [], from: { fl: '1F' }, to: { fl: '1F' } };
+    var f = newForm();
+    f.rs = x.rs ? [x.rs] : [];
     setBrand(f, x.b);
-    if (x.same && f.from && f.from.z) f.to = Object.assign({}, f.from);
+    if (f.v3) {
+      var q0 = x.to && x.to.indexOf('fx:') === 0 && P.findFx(mapData().map, x.to.slice(3));
+      if (x.same && f.from && f.from.fx) f.to = { fl: f.from.fl, fx: f.from.fx, bl: f.from.bl.slice() };
+      else if (q0) f.to = { fl: q0.fl, fx: q0.fx.id, bl: [] };
+    } else if (x.same && f.from && f.from.z) f.to = Object.assign({}, f.from);
     else if (x.to) {
       var sp = x.to.split(' ');
       f.to = { fl: sp[0], z: sp.slice(1).join(' ') };
@@ -1334,16 +1658,7 @@ function vmdActs(a, b, id, v) {
   if (a === 'vreqdo') {
     var r = (V.req || []).filter((q) => q.id === v)[0];
     if (!r) return true;
-    var f2 = {
-        date: today(),
-        rs: ['신상 입고'],
-        bf: [],
-        af: [],
-        from: { fl: '1F' },
-        to: { fl: '1F' },
-        fromNew: true,
-        reqId: r.id,
-      },
+    var f2 = Object.assign(newForm(), { rs: ['신상 입고'], fromNew: true, reqId: r.id }),
       it = null,
       inv = invItems() || [];
     (r.lines || []).some(function (l) {
@@ -1358,7 +1673,7 @@ function vmdActs(a, b, id, v) {
       return !!it;
     });
     if (it && it.br) setBrand(f2, it.br);
-    f2.fromNew = true;
+    f2.fromNew = !(f2.v3 && f2.from);
     V.f = f2;
     render();
     return true;
@@ -1367,8 +1682,13 @@ function vmdActs(a, b, id, v) {
     var l = (V.logs || []).filter((q) => q.id === v)[0];
     if (!l) return true;
     V.f = JSON.parse(JSON.stringify(l));
-    V.f.from = V.f.from || { fl: '1F' };
-    V.f.to = V.f.to || (l.v !== 2 ? guessZone(l.zone, l.spot) || { fl: '1F' } : { fl: '1F' });
+    if (l.v === 3) {
+      V.f.v3 = true;
+      V.f.to = l.to ? { fl: l.to.fl, fx: l.to.fx, bl: (l.to.bl || []).slice() } : { fl: '1F', fx: '', bl: [] };
+    } else {
+      V.f.from = V.f.from || { fl: '1F' };
+      V.f.to = V.f.to || (l.v !== 2 ? guessZone(l.zone, l.spot) || { fl: '1F' } : { fl: '1F' });
+    }
     render();
     return true;
   }
@@ -1419,6 +1739,24 @@ function vmdActs(a, b, id, v) {
       if (o.fl !== p[1]) o.z = '';
       o.fl = p[1];
     } else o.z = o.z === p[1] ? '' : p[1];
+    render();
+    return true;
+  }
+  if (a === 'vtfl' || a === 'vtfx' || a === 'vtbl') {
+    keepF();
+    var tt = V.f.to || (V.f.to = { fl: '1F', fx: '', bl: [] });
+    tt.bl = tt.bl || [];
+    if (a === 'vtfl') {
+      if (tt.fl !== v) ((tt.fx = ''), (tt.bl = []));
+      tt.fl = v;
+    } else if (a === 'vtfx') {
+      if (tt.fx !== v) tt.bl = [];
+      tt.fx = tt.fx === v ? '' : v;
+    } else {
+      var bi = tt.bl.indexOf(v);
+      if (bi >= 0) tt.bl.splice(bi, 1);
+      else tt.bl.push(v);
+    }
     render();
     return true;
   }
@@ -1512,7 +1850,7 @@ document.addEventListener('input', function (ev) {
 document.addEventListener('change', function (ev) {
   var t = ev.target;
   if (!t) return;
-  if ((t.id === 'vf-new' || t.id === 'vf-out') && V.f) {
+  if ((t.id === 'vf-new' || t.id === 'vf-out' || t.id === 'vf-keep') && V.f) {
     keepF();
     render();
   }
