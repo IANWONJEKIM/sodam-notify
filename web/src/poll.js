@@ -495,6 +495,8 @@ function pollActs(a, b, id, v) {
     inp.disabled = true;
     call({ op: 'add', mid: id, t: t }).then(
       function () {
+        var i2 = document.getElementById('pva-' + id);
+        if (i2) i2.value = '';
         toast('항목을 추가했어요');
       },
       function (e) {

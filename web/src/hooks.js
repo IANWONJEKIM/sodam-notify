@@ -215,6 +215,8 @@ function hookActs(a, b, id, v) {
       .then(
         function () {
           S.hf = { name: '', cid: '' };
+          var hn = document.getElementById('hf-name');
+          if (hn) hn.value = '';
           S.hko = k;
           toast('주소를 만들었어요');
         },

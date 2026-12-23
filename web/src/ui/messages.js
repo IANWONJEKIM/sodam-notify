@@ -1,4 +1,6 @@
 /* 메시지 목록 · 스레드 그리기 */
+import { grow } from './compose.js';
+import { snapFields, syncEdit } from '../formkeep.js';
 import { filesHTML, lpHTML } from './files.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel, toast, EMO, EMOM } from '../util.js';
@@ -426,6 +428,22 @@ function takeHold(id, key) {
   HOLD[id] = null;
   return h && h.key === key ? h : null;
 }
+/* 같은 메시지를 고치는 중이면 버튼을 눌러 그릴 때도 지켜요 */
+function keepEdit(el) {
+  var ed = el.dataset.ed || '',
+    kf = snapFields(el);
+  el.dataset.ed = S.edit || '';
+  S.lastEd = S.edit; /* 지금 그려진 수정칸 (render.js keepFields 도 같은 기준) */
+  return function () {
+    kf(
+      (k) => k !== '#eta' || ed === (S.edit || ''),
+      () => true,
+    );
+    syncEdit();
+    var e = el.querySelector('#eta');
+    if (e) grow(e);
+  };
+}
 function renderMsgs() {
   var el = document.getElementById('msgs');
   if (!el) return;
@@ -439,7 +457,10 @@ function renderMsgs() {
     : '<div class="empty">' + (S.view.k === 'c' ? '첫 메시지를 남겨 보세요.' : '아직 나눈 대화가 없어요.') + '</div>';
   var oh = hold ? hold.h : el.scrollHeight,
     ot = hold ? hold.top : el.scrollTop;
+  /* 고치던 글·투표 항목 칸은 새 메시지가 와도 그대로 (formkeep.js) */
+  var kf = keepEdit(el);
   el.innerHTML = h;
+  kf();
   /* ⋯ 메뉴를 열고 닫을 때는 채팅을 움직이지 않아요 */
   if (S.menuKeep) {
     el.scrollTop = ot;
@@ -526,11 +547,13 @@ function renderThread() {
     })[0],
     near = (hold ? hold.near : el.scrollHeight - el.scrollTop - el.clientHeight < 80) && !S.menuKeep,
     ot = hold ? hold.top : el.scrollTop;
+  var kf = keepEdit(el);
   el.innerHTML =
     (root ? '<div class="troot">' + msgHTML(root, null, null, 1) + '</div>' : '') +
     (S.replies.length
       ? '<div class="tcnt">답글 ' + S.replies.length + '개</div>' + listHTML(S.replies, true)
       : '<div class="empty" style="padding:20px">첫 답글을 달아 보세요.</div>');
+  kf();
   if (near) el.scrollTop = el.scrollHeight;
   else if (S.menuKeep || hold) el.scrollTop = ot;
   fitMenu(el);

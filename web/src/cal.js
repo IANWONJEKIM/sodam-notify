@@ -911,7 +911,9 @@ function calActs(a, b, id, v) {
   if (a === 'crewadd') {
     var n = document.getElementById('crew-new');
     if (!n || !n.value.trim()) return true;
-    saveCrew(crewAll().concat([{ id: newId(), name: n.value.trim().slice(0, 20) }]));
+    var nn = n.value.trim().slice(0, 20);
+    n.value = ''; /* 추가한 뒤 비워요 */
+    saveCrew(crewAll().concat([{ id: newId(), name: nn }]));
     return true;
   }
   if (a === 'calpick') {
@@ -1081,6 +1083,7 @@ function addTodo() {
     })
     .catch(fail);
   t.value = '';
+  if (d) d.value = '';
   t.focus();
 }
 /* 메시지 → 할 일로 만들기 */

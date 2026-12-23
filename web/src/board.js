@@ -2343,6 +2343,7 @@ function paneActs(a, b, id, v) {
     var e = document.getElementById('b-hol'),
       dv = e && e.value;
     if (!dv) return (toast('날짜를 골라 주세요'), true);
+    e.value = '';
     if ((SET.hol || []).indexOf(dv) < 0) saveSet({ hol: (SET.hol || []).concat([dv]).sort() });
     return true;
   }

@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { syncEdit } from './formkeep.js';
 import { runActs } from './acts.js';
 import { pickPic, removePic } from './pic.js';
 import { popOut, phoneUI, POP } from './pop.js';
@@ -85,6 +86,7 @@ document.addEventListener('input', function (ev) {
     grow(t);
     mpUpdate(t);
   }
+  if (t.id === 'eta') syncEdit(t);
   if (t.id === 'eta') grow(t); /* 메시지 고치기 칸도 글이 길면 늘어나요 (원제님 2026-12-10) */
   if (t.id === 'sq') {
     (S.srch || (S.srch = {})).q = t.value;
@@ -739,7 +741,8 @@ document.addEventListener('click', function (ev) {
     return;
   }
   if (a === 'edsave') {
-    var et = document.getElementById('eta');
+    var ec = b.closest('.m'),
+      et = (ec && ec.querySelector('#eta')) || document.getElementById('eta');
     if (et) saveEdit(id, rid, et.value);
     return;
   }

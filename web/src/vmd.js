@@ -1816,6 +1816,7 @@ function vmdActs(a, b, id, v) {
         nm = e ? e.value.trim().slice(0, 30) : '';
       if (!nm || Zs[v].indexOf(nm) >= 0) return true;
       Zs[v].push(nm);
+      e.value = '';
     } else {
       var zp = v.split('|');
       Zs[zp[0]] = Zs[zp[0]].filter((z) => z !== zp[1]);
@@ -1830,6 +1831,7 @@ function vmdActs(a, b, id, v) {
         nm2 = e2 ? e2.value.trim() : '';
       if (!nm2 || X[v].indexOf(nm2) >= 0) return true;
       X[v].push(nm2);
+      e2.value = '';
     } else {
       var xp = v.split('|');
       X[xp[0]] = X[xp[0]].filter((z) => z !== xp.slice(1).join('|'));

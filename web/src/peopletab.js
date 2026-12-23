@@ -577,6 +577,7 @@ function peopleActs(a, b, id, v) {
       return true;
     case 'ppagadd': {
       var t2 = (g('oo-ag').value || '').trim();
+      g('oo-ag').value = ''; /* 추가한 뒤 비워요 (formkeep.js 가 적던 값을 지켜서) */
       if (t2) ooUp({ agenda: FV.arrayUnion({ t: t2.slice(0, 200), by: S.email }) });
       return true;
     }
@@ -594,6 +595,7 @@ function peopleActs(a, b, id, v) {
     }
     case 'pptdadd': {
       var t3 = (g('oo-td').value || '').trim();
+      g('oo-td').value = '';
       if (t3) ooUp({ todo: FV.arrayUnion({ t: t3.slice(0, 200), done: false }) });
       return true;
     }
@@ -616,6 +618,7 @@ function peopleActs(a, b, id, v) {
       if (!to || !tx) return (toast('받는 사람과 내용을 적어 주세요'), true);
       /* 두 번 눌러도 한 번만 (검수 C5): 글을 먼저 비우고, 실패하면 되돌려요 */
       g('kd-text').value = '';
+      g('kd-to').selectedIndex = 0;
       dcol('kudo')
         .doc()
         .set({ from: S.u.uid, to: to, text: tx.slice(0, 300), at: FV.serverTimestamp() })
@@ -625,6 +628,7 @@ function peopleActs(a, b, id, v) {
           },
           function (e) {
             if (g('kd-text')) g('kd-text').value = tx;
+            if (g('kd-to')) g('kd-to').value = to;
             fail(e);
           },
         );
@@ -764,6 +768,7 @@ document.addEventListener('change', function (ev) {
     p = 'hr/' + email + '/' + Date.now().toString(36) + '_' + file.name.replace(/[^\w.가-힣-]/g, '_').slice(-60),
     ref = stor.ref(p);
   toast('올리는 중…');
+  if (document.getElementById('dc-exp')) document.getElementById('dc-exp').value = '';
   ref
     .put(file, { contentType: file.type || 'application/octet-stream' })
     .then(() => ref.getDownloadURL())

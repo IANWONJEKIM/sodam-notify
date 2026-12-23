@@ -179,6 +179,8 @@ function ginCall(d) {
       function (r) {
         var x = r.data || {};
         S.gin = { busy: false, err: x.err || '' };
+        var gu = document.getElementById('gin-url');
+        if (gu && !x.err) gu.value = '';
         if (!x.err && d.act === 'save') toast('구글 일정 ' + (x.n || 0) + '개를 가져왔어요');
         if (!x.err && d.act === 'sync') toast('다시 가져왔어요 · ' + (x.n || 0) + '개');
         if (!x.err && d.act === 'off') toast('구글 캘린더 연결을 해제했어요');

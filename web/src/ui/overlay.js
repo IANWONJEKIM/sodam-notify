@@ -1,4 +1,5 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
+import { snapFields, picking } from '../formkeep.js';
 import { setOverlay } from '../redraw.js';
 import { calVisSheet, gcalHTML } from '../cal.js';
 import { tpHTML } from '../sched.js';
@@ -147,8 +148,11 @@ function renderOverlay() {
     return;
   }
   /* 떠 있는 창의 입력칸에서 글을 치는 중이면 다 친 뒤에 (한글 조합이 끊기지 않게 · 버튼을 누른 건 바로) */
-  if (h && typingIn(o)) return redoLater('ov', renderOverlay);
+  if (h && (typingIn(o) || picking(o))) return redoLater('ov', renderOverlay);
+  /* 뒤에서 데이터가 와서 다시 그릴 때 적던 것 그대로 (formkeep.js) */
+  var kf = snapFields(o);
   o.innerHTML = h;
+  kf();
   if (pop) placePop(o);
 }
 /* 반응한 사람 (원제님 2026-12-14): 이모지마다 한 묶음 · 누른 이모지를 맨 위로
