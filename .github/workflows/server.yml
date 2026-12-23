@@ -1,0 +1,94 @@
+# 서버(Cloud Functions)·보안 규칙 배포 — 자동으로는 안 돌고, 손으로 실행할 때만 (main 만)
+# 구글 로그인은 열쇠 파일 없이: GitHub 가 이 파일(main)로 돌 때만 구글이 배포 계정(github-deploy)을 빌려줘요
+name: 서버·규칙 배포
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 무엇을
+        type: choice
+        options: [서버, 규칙, 둘 다]
+        default: 서버
+      mode:
+        description: 연습은 확인만 하고 아무것도 바꾸지 않아요
+        type: choice
+        options: [연습, 진짜 배포]
+        default: 연습
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4 # Firebase 에뮬레이터에 필요
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:rules
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # 구글 로그인용
+    env:
+      WHAT: ${{ inputs.what }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: sodam-notify
+          workload_identity_provider: projects/720448762683/locations/global/workloadIdentityPools/github/providers/sodam-notify
+          service_account: github-deploy@sodam-notify.iam.gserviceaccount.com
+      - name: 게시된 규칙과 비교 (- 지금 게시된 것 · + 이번에 올릴 것)
+        if: inputs.what != '서버'
+        run: |
+          api=https://firebaserules.googleapis.com/v1
+          token=$(gcloud auth print-access-token)
+          get() { curl -fsS -H "Authorization: Bearer $token" "$api/$1"; }
+          get "projects/sodam-notify/releases?pageSize=100" > "$RUNNER_TEMP/releases.json"
+          for pair in "cloud.firestore firestore.rules" "firebase.storage/ storage.rules"; do
+            read -r name file <<< "$pair"
+            sets=$(jq -r --arg n "projects/sodam-notify/releases/$name" \
+              '.releases[]? | select(.name | startswith($n)) | .rulesetName' "$RUNNER_TEMP/releases.json" | sort -u)
+            [ -n "$sets" ] || { echo "$file: 게시된 규칙을 찾지 못했어요"; exit 1; }
+            for s in $sets; do
+              get "$s" | jq -j '.source.files[0].content' > "$RUNNER_TEMP/live.rules"
+              echo "== $file"
+              diff -u --strip-trailing-cr "$RUNNER_TEMP/live.rules" "$file" && echo "같아요" || [ $? -eq 1 ]
+            done
+          done
+      # --force 를 쓰지 않아요: 서버 함수를 지워야 하는 배포는 여기서 멈춰요
+      - name: 배포
+        run: |
+          case "$WHAT" in
+            서버) only=functions ;;
+            규칙) only=firestore:rules,storage ;;
+            *) only=firestore:rules,storage,functions ;;
+          esac
+          dry=--dry-run
+          if [ "$MODE" = '진짜 배포' ]; then dry=; fi
+          npx --no-install firebase deploy --project sodam-notify --non-interactive --only "$only" $dry
