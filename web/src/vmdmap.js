@@ -126,6 +126,18 @@ function cells(W, H, off) {
   return h;
 }
 function fxTile(fx, edit, bb) {
+  /* 구조물: 지도에 보이기만 (편집에서만 눌러요) */
+  if (fx.ob)
+    return (
+      (edit ? '<button data-act="vgfx" data-v="' + fx.id + '" aria-label="' + esc(P.fxName(fx)) + '"' : '<div') +
+      ' class="pgfx ob' +
+      (M.fx === fx.id ? ' on' : '') +
+      '" style="' +
+      area(fx) +
+      '">' +
+      esc(fx.no) +
+      (edit ? '</button>' : '</div>')
+    );
   var nb = 0,
     nf = 0,
     g = (!edit && CTX.fxg && CTX.fxg(fx.id)) || {};
@@ -246,6 +258,7 @@ function viewHTML() {
         : '<p style="text-align:center"><button class="btn" data-act="vgedit">플라노그램 편집</button></p>')
     );
   var f = M.fx && P.findFx(M.map, M.fx);
+  if (f && f.fx.ob) f = null;
   if (f && narrow() && M.bl) return blockScreen();
   if (f) {
     var fx = f.fx,
@@ -279,7 +292,9 @@ function viewHTML() {
     st.total +
     '</span></div>' +
     topGrid(false) +
-    '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
+    '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음' +
+    (M.map.fl[M.fl].fx.some((q) => q.ob) ? ' · <span class="pgkey ob"></span> 구조물' : '') +
+    '<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
   );
 }
 /* 오른쪽 칸 (PC) */
@@ -461,7 +476,7 @@ function editHTML() {
     sizer('floor', '세로', F.h) +
     '</div>' +
     topGrid(true) +
-    '<p class="small muted">빈 칸을 끌어 골라 구역을 만들어요. 구역을 누르면 수정·정면 편집.</p></div>'
+    '<p class="small muted">빈 칸을 끌어 골라 진열대나 구조물을 등록해요. 누르면 수정·정면 편집.</p></div>'
   );
 }
 function sizer(k, lb, v) {
@@ -491,7 +506,7 @@ function editAside() {
   if (M.sel || (M.fx && M.form)) return fxForm();
   var log = (M.map.log || []).slice(-6).reverse();
   return (
-    '<div class="vgside"><p class="small muted">빈 칸을 끌어 골라 구역을 만들거나, 구역을 눌러 수정해요.</p>' +
+    '<div class="vgside"><p class="small muted">빈 칸을 끌어 골라 진열대나 구조물을 등록하거나, 눌러서 수정해요.</p>' +
     (log.length
       ? '<p class="lbl">수정 기록</p>' +
         log
@@ -557,27 +572,41 @@ function fxForm() {
   var bl = fx ? P.fxBlocks(fx.fx) : [];
   return (
     '<div class="vgside"><h3>' +
-    (isNew ? '새 구역 <span class="small muted">' + M.sel.w + '×' + M.sel.h + '칸</span>' : esc(P.fxName(fx.fx))) +
-    '</h3><p class="lbl">구역 기호</p><input class="inp" id="vgnm" data-own maxlength="4" autocomplete="off" placeholder="예: A" value="' +
+    (isNew ? '새로 등록 <span class="small muted">' + M.sel.w + '×' + M.sel.h + '칸</span>' : esc(P.fxName(fx.fx))) +
+    '</h3><label class="rchk"><input type="checkbox" id="vgdp" data-own' +
+    (F.ob ? '' : ' checked') +
+    '> 진열대</label><p class="small muted">' +
+    (F.ob
+      ? '벽·계산대·계단·기둥 같은 구조물로 등록해요. 지도에만 보이고 DP 기록에는 안 나와요.'
+      : 'DP 기록에서 고를 수 있는 구역이에요.') +
+    '</p><p class="lbl">' +
+    (F.ob ? '이름 (선택)' : '구역 기호') +
+    '</p><input class="inp" id="vgnm" data-own maxlength="' +
+    (F.ob ? 10 : 4) +
+    '" autocomplete="off" placeholder="' +
+    (F.ob ? '예: 계산대' : '예: A') +
+    '" value="' +
     esc(F.no) +
-    '"><p class="small muted">A, B, 1처럼 직접 정해요. ' +
-    usedTxt(usedNos(fx && fx.fx.id)) +
-    '</p>' +
+    '">' +
+    (F.ob ? '' : '<p class="small muted">A, B, 1처럼 직접 정해요. ' + usedTxt(usedNos(fx && fx.fx.id)) + '</p>') +
     '<div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="' +
     (isNew ? 'vgmk' : 'vgsave') +
     '">' +
     (isNew ? '만들기' : '저장') +
     '</button></div>' +
     (fx
-      ? '<button class="btn ghost sm" data-act="vgfront">정면 편집 · 블록 ' +
-        bl.length +
-        ' ›</button><button class="btn sm ' +
+      ? (fx.fx.ob
+          ? ''
+          : '<button class="btn ghost sm" data-act="vgfront">정면 편집 · 블록 ' + bl.length + ' ›</button>') +
+        '<button class="btn sm ' +
         (M.delx === 'fx' ? 'danger' : 'ghost') +
         '" data-act="vgdel" data-v="fx">' +
         (M.delx === 'fx'
           ? '한 번 더 누르면 삭제' +
             (bl.length ? ' (블록 ' + bl.length + '개 · 브랜드 ' + P.brandsOn(M.place, bl) + '개 자리 없어짐)' : '')
-          : '구역 삭제') +
+          : fx.fx.ob
+            ? '구조물 삭제'
+            : '구역 삭제') +
         '</button>'
       : '') +
     '</div>'
@@ -676,7 +705,7 @@ if (typeof document !== 'undefined') {
     if (M.front) M.bl = M.bno = '';
     else {
       M.fx = '';
-      M.form = { no: '' };
+      M.form = { no: '', ob: true };
     }
     render();
     /* 기호·번호는 꼭 적어야 해서 바로 입력칸으로 */
@@ -695,6 +724,13 @@ if (typeof document !== 'undefined') {
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.id === 'vgnm' && M.form) M.form.no = t.value;
+    if (t.id === 'vgdp' && M.form) {
+      M.form.ob = !t.checked;
+      render();
+      var nm = document.getElementById('vgnm');
+      if (nm) nm.focus();
+      return;
+    }
     if (t.id === 'vgbn') M.bno = t.value;
     if (t.id === 'vgq') {
       M.q = t.value;
@@ -732,7 +768,7 @@ function mapActs(a, b, id, v) {
         var f0 = P.findFx(M.map, v);
         M.fx = v;
         M.sel = null;
-        M.form = f0 ? { no: f0.fx.no } : null;
+        M.form = f0 ? { no: f0.fx.no, ob: f0.fx.ob } : null;
         render();
         return true;
       }

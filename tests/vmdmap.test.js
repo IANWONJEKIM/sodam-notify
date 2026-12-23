@@ -23,6 +23,26 @@ describe('구역 (탑뷰)', () => {
     expect(P.setFx(m, 'b', { no: 'b' })).toBe('');
     expect(b.no).toBe('B');
   });
+  it('구조물(진열대 아님): 이름은 비워도·겹쳐도 됨 · 진열대 목록에서 빠짐 · 블록 못 만듦', () => {
+    const m = mk();
+    expect(P.addFx(m, '1F', { x: 8, y: 0, w: 1, h: 1 }, { no: ' 기둥 ', ob: true }, 'o1')).toBe('');
+    expect(P.addFx(m, '1F', { x: 9, y: 0, w: 1, h: 1 }, { no: '기둥', ob: true }, 'o2')).toBe('');
+    expect(P.addFx(m, '1F', { x: 10, y: 0, w: 1, h: 1 }, { no: '', ob: true }, 'o3')).toBe('');
+    expect(P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { no: 'Z' }, 'z')).toBe('다른 것과 겹쳐요');
+    expect(m.fl['1F'].fx.map((f) => P.fxName(f))).toEqual(['A 구역', '7 구역', '기둥', '기둥', '구조물']);
+    expect(P.allFx(m).map((q) => q.fx.id)).toEqual(['a', 'b']);
+    expect(Object.keys(P.daySnap(m, { m: {} })?.fx || { a: 1, b: 1 })).toEqual(['a', 'b']);
+    expect(P.addBlock(m, 'o1', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toContain('진열대가 아니에요');
+    /* 구조물 ↔ 진열대: 진열대로 바꾸면 기호를 확인, 블록이 있으면 구조물로 못 바꿈 */
+    expect(P.setFx(m, 'o3', { no: 'A', ob: false })).toContain('이미 쓰는');
+    expect(P.setFx(m, 'o3', { no: 'B', ob: false })).toBe('');
+    expect(P.addBlock(m, 'o3', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toBe('');
+    expect(P.setFx(m, 'o3', { no: 'B', ob: true })).toContain('블록이 있어서');
+    /* 예전에 만든 구역(ob 없음) = 진열대 */
+    const n = P.normMap(JSON.parse(JSON.stringify(m)));
+    expect(P.allFx(n).map((q) => q.fx.id)).toEqual(['a', 'b', 'o3']);
+    expect(P.normMap({ fl: { '1F': { fx: [{ id: 'q', no: '로컬존' }] } } }).fl['1F'].fx[0].ob).toBe(false);
+  });
   it('겹치거나 판 밖이면 못 만듦', () => {
     const m = mk();
     expect(P.addFx(m, '1F', { x: 2, y: 0, w: 2, h: 1 }, {}, 'c')).toBe('다른 것과 겹쳐요');

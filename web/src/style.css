@@ -10465,6 +10465,24 @@ button.pptrow:hover,
   color: var(--muted);
   font-size: 11px;
 }
+/* 구조물(진열대 아님): 회색 바탕, 눌림 없음 */
+.pgfx.ob {
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--muted) 26%, var(--surface));
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+  word-break: break-all;
+}
+div.pgfx.ob:active {
+  transform: none;
+}
+.pgkey.ob {
+  background: color-mix(in srgb, var(--muted) 26%, var(--surface));
+}
 .pgfx.one {
   flex-direction: row;
   align-items: center;
@@ -10644,6 +10662,7 @@ button.pgrow:hover {
 .pgkey.lv-hi {
   background: color-mix(in srgb, var(--accent) 34%, var(--surface));
 }
+.pgkey.ob,
 .pgkey.lv-lo,
 .pgkey.lv-mid,
 .pgkey.lv-hi {
@@ -10665,6 +10684,14 @@ button.pgrow:hover {
 .pgfx.one em {
   position: static;
   margin-left: auto;
+}
+.vgside .rchk {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+}
+.vgside .rchk + p {
+  margin-top: 0;
 }
 .vgno {
   align-items: center;

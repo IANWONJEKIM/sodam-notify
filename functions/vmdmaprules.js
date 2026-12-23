@@ -1,7 +1,7 @@
 /* 🗺 VMD 플라노그램 계산 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
    화면(web/src/vmdmap.js)과 테스트(tests/vmdmap.test.js)가 같이 써요. 다른 파일을 가져오지 않아요.
    - vmd/map {v:1, fl{'1F':{w,h,fx[]}}, log[{t,byN,at}], by, at}
-     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), x,y,w,h, faces[{id 'f', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
+     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), ob true = 진열대가 아닌 구조물(벽·계산대·계단…, 원제님 2026-12-23: no = 이름 10자·비워도 됨·겹쳐도 됨, 블록 없음 · 지도에 보이기만 하고 DP 기록·자리 분석엔 안 나옴), x,y,w,h, faces[{id 'f', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
      면은 고르지 않아요(원제님 2026-12-23): 구역마다 정면 판 하나(faces 는 늘 한 개, id 'f') · 아일랜드 네 면은 옆으로 이어서 그려요.
      칸 좌표는 0부터, 정면의 줄 0 = 맨 위.
    - vmd/place {m{브랜드: [블록 id]}, by, at} — 지금 배치(배치만 수정 · 처음 배치 · 나중엔 DP 옮기기) */
@@ -26,7 +26,8 @@ function normMap(m) {
       fx: (x.fx || []).map(function (q) {
         return {
           id: q.id,
-          no: String(q.no || '?'),
+          no: String(q.no || (q.ob ? '' : '?')),
+          ob: !!q.ob,
           x: +q.x || 0,
           y: +q.y || 0,
           w: +q.w || 1,
@@ -86,7 +87,7 @@ function faceOf(fx, id) {
   return (fx.faces || []).filter((f) => f.id === id)[0] || null;
 }
 function fxName(fx) {
-  return fx.no + ' 구역';
+  return fx.ob ? fx.no || '구조물' : fx.no + ' 구역';
 }
 function cleanNo(v) {
   return String(v == null ? '' : v)
@@ -100,6 +101,18 @@ function noBad(no, what) {
     : /^[0-9A-Z가-힣]{1,4}$/.test(no)
       ? ''
       : what + ' 글자·숫자 1~4자로 입력해 주세요 (예: A, B, 1)';
+}
+/* 진열대면 기호(1~4자·겹치면 안 됨), 구조물이면 이름(비워도 됨) → {no, e 까닭} */
+function noOf(m, p, except) {
+  if (p.ob)
+    return {
+      no: String(p.no == null ? '' : p.no)
+        .trim()
+        .slice(0, 10),
+      e: '',
+    };
+  var no = cleanNo(p.no);
+  return { no: no, e: noErr(m, no, except) };
 }
 function noErr(m, no, except) {
   return (
@@ -139,12 +152,13 @@ var HT = { eye: '눈높이', up: '위', down: '아래' };
 function addFx(m, fl, r, p, id) {
   var F = m.fl[fl],
     e = fitErr(r, F.w, F.h, F.fx);
-  var no = cleanNo(p.no);
-  e = e || noErr(m, no);
+  var q = noOf(m, p);
+  e = e || q.e;
   if (e) return e;
   var fx = {
     id: id,
-    no: no,
+    no: q.no,
+    ob: !!p.ob,
     x: r.x,
     y: r.y,
     w: r.w,
@@ -173,12 +187,12 @@ function setFx(m, id, p) {
   var f = findFx(m, id);
   if (!f) return '구역이 없어요';
   var fx = f.fx;
-  if (p.no != null) {
-    var no = cleanNo(p.no),
-      e = noErr(m, no, id);
-    if (e) return e;
-    fx.no = no;
-  }
+  if (p.ob && fxBlocks(fx).length)
+    return '블록이 있어서 진열대 체크를 풀 수 없어요. 정면 편집에서 블록을 먼저 삭제해 주세요';
+  var q = noOf(m, p, id);
+  if (q.e) return q.e;
+  fx.no = q.no;
+  fx.ob = !!p.ob;
   return '';
 }
 /* 지우면 사라질 블록 id (배치에서 빼려고) */
@@ -230,6 +244,7 @@ function addBlock(m, fxId, faceId, r, t, id, no) {
   var f = findFx(m, fxId),
     fc = f && faceOf(f.fx, faceId);
   if (!fc) return '면이 없어요';
+  if (f.fx.ob) return '진열대가 아니에요';
   no = cleanNo(no);
   var e = fitErr(r, fc.w, fc.h, fc.bl) || blNoErr(f.fx, no);
   if (e) return e;
@@ -473,9 +488,10 @@ function snapsOf(docs) {
   return o;
 }
 /* 구역 목록 (지도 순서) */
+/* 진열대(구역) 전부 — 구조물은 뺌: DP 기록·자리 분석·기호 겹침이 모두 이걸 써요 */
 function allFx(m) {
   var o = [];
-  FLOORS.forEach((fl) => m.fl[fl].fx.forEach((fx) => o.push({ fl: fl, fx: fx })));
+  FLOORS.forEach((fl) => m.fl[fl].fx.forEach((fx) => fx.ob || o.push({ fl: fl, fx: fx })));
   return o;
 }
 
