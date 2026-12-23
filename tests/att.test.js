@@ -52,7 +52,15 @@ describe('출퇴근 규칙', () => {
     expect(planOf({}, '', true, T2, { kind: 'pm' }, old)).toMatchObject({ from: '10:30', to: '14:30' });
     expect(planOf({}, '오픈', true, T2, { kind: 'am' }, old).from).toBe('14:00');
     expect(planOf({}, '오픈', true, T2, { kind: 'pm' }, old).to).toBe('13:00');
-    expect(halfOfType({}, null)).toEqual({ am: '15:00', pm: '15:00' });
+    expect(halfOfType({}, null)).toEqual({ am: '15:00', pm: '15:00', early: '' });
+  });
+  it('Early Off 시각도 근무 종류마다 · 안 적으면 2시간 일찍 (원제님 2026-12-23)', () => {
+    const T3 = [Object.assign({ early: '18:00' }, T[0]), T[1]];
+    expect(planOf({}, '', true, T3, { kind: 'early' })).toMatchObject({ from: '10:30', to: '18:00' });
+    expect(planOf({}, '오픈', true, T3, { kind: 'early' }).to).toBe('13:00');
+    expect(planOf({}, '', true, T3, { kind: 'pm' }).to).toBe('15:00');
+    expect(halfOfType(T3[0]).early).toBe('18:00');
+    expect(halfOfType(T3[1]).early).toBe('13:00');
   });
   it('종류 이름을 바꾸면 그 이름으로 넣은 칸만 같이', () => {
     const d = {

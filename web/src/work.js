@@ -469,11 +469,11 @@ function crewHTML() {
   h += '</div>';
   return h + typesHTML();
 }
-/* 근무 종류 (원제님 2026-12-20): 이름 · 시작 · 끝 · 반차 시각(원제님 2026-12-23) → 출퇴근 지각·조퇴 기준 (functions/attrules.js)
+/* 근무 종류 (원제님 2026-12-20): 이름 · 시작 · 끝 · 반차·Early Off 시각(원제님 2026-12-23) → 출퇴근 지각·조퇴 기준 (functions/attrules.js)
    시각 칸은 다 적고 칸을 벗어날 때 저장해요 (cal.js tySave) */
 function tyBad(from, to, h) {
   var out = (x) => x < from || x > to;
-  return !!(from && to && from < to && (out(h.am) || out(h.pm)));
+  return !!(from && to && from < to && (out(h.am) || out(h.pm) || out(h.early)));
 }
 function typesHTML() {
   var T = types();
@@ -488,9 +488,11 @@ function typesHTML() {
     lbl +
     '">';
   return (
-    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">지각·조퇴 기준 시간이에요. 오전 반차는 적힌 시각에 출근, 오후 반차는 적힌 시각에 퇴근이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 바꾼 시간은 지난 기록의 지각·조퇴에도 적용돼요. 삭제하면 그 종류로 넣어 둔 근무는 그 사람의 기본 근무로 보여요.</p>' +
+    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">지각·조퇴 기준 시간이에요. 오전 반차는 적힌 시각에 출근, 오후 반차와 Early Off는 적힌 시각에 퇴근이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 바꾼 시간은 지난 기록의 지각·조퇴에도 적용돼요. 삭제하면 그 종류로 넣어 둔 근무는 그 사람의 기본 근무로 보여요.</p>' +
+    '<div class="tyrow tyhd small muted" aria-hidden="true"><span>이름</span><span>근무 시간</span><span>오전 반차 출근</span><span>오후 반차 퇴근</span><span>Early Off 퇴근</span></div>' +
     T.map(function (t, i) {
       var h = halfOfType(t, P.cfg);
+      var one = (f, lbl) => '<label class="tyh small"><span>' + lbl + '</span>' + tm(i, f, h[f], lbl) + '</label>';
       return (
         '<div class="tyrow"><input class="inp" data-ty="' +
         i +
@@ -500,11 +502,10 @@ function typesHTML() {
         tm(i, 'from', t.from || '', '시작') +
         '<span>~</span>' +
         tm(i, 'to', t.to || '', '끝') +
-        '</span><label class="tyh small">오전 반차 ' +
-        tm(i, 'am', h.am, '오전 반차 출근') +
-        '</label><label class="tyh small">오후 반차 ' +
-        tm(i, 'pm', h.pm, '오후 반차 퇴근') +
-        '</label>' +
+        '</span>' +
+        one('am', '오전 반차 출근') +
+        one('pm', '오후 반차 퇴근') +
+        one('early', 'Early Off 퇴근') +
         (T.length > 1
           ? '<button class="btn sm ghost" data-act="tydel" data-v="' +
             i +
@@ -514,7 +515,7 @@ function typesHTML() {
           : '') +
         '<p class="small tybad"' +
         (tyBad(t.from, t.to, h) ? '' : ' hidden') +
-        '>반차 시각이 근무 시간 밖이에요</p>' +
+        '>반차·Early Off 시각이 근무 시간 밖이에요</p>' +
         '</div>'
       );
     }).join('') +

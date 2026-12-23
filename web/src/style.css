@@ -9940,57 +9940,70 @@ button.pptrow:hover,
   margin: 2px 0 0;
 }
 .tyrow {
-  display: flex;
+  display: grid;
+  grid-template-columns: 76px 254px repeat(3, 116px) 1fr;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 6px 8px;
 }
-.tyrow .inp[data-f='id'] {
-  width: 84px;
+.tyhd {
+  margin-bottom: -4px;
+}
+.tyrow .inp {
+  width: 100%;
+  min-width: 0;
 }
 .tyrow .inp[type='time'] {
-  width: 116px;
   padding-left: 8px;
   padding-right: 6px;
 }
-.tyt,
-.tyh {
+.tyt {
   display: flex;
   align-items: center;
   gap: 5px;
-  white-space: nowrap;
+}
+.tyh > span {
+  display: none;
 }
 .tyrow > .btn {
-  margin-left: auto;
+  justify-self: end;
 }
 .tybad {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--bad);
 }
-/* 휴대폰: 이름 + 삭제 / 시작~끝 / 반차 두 칸 */
-@media (max-width: 640px) {
+/* 휴대폰·좁은 창: 이름 + 삭제 / 시작~끝 / 오전 반차·오후 반차·Early Off 세 칸 */
+@media (max-width: 1270px) {
+  .tyhd {
+    display: none;
+  }
   .tyrow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding-bottom: 12px;
     border-bottom: 1px solid var(--line);
   }
   .tyrow .inp {
-    width: 100% !important;
     min-height: 44px;
+  }
+  .tyrow .inp[type='time']::-webkit-calendar-picker-indicator {
+    margin-left: 0;
   }
   .tyrow > .btn {
-    grid-area: 1 / 2;
+    grid-area: 1 / 3;
     min-height: 44px;
   }
-  .tyt,
-  .tybad {
+  .tyt {
     grid-column: 1 / -1;
   }
-  .tyh {
-    flex-direction: column;
-    align-items: stretch;
+  .tyh > span {
+    display: block;
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 640px) {
+  .tyrow .inp[type='time']::-webkit-calendar-picker-indicator {
+    display: none; /* 휴대폰은 칸을 누르면 시각 고르기가 떠요 */
   }
 }
 /* 관리자: 참여하지 않은 프로젝트 (프로젝트 페이지 맨 아래) */

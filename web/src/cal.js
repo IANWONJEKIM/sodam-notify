@@ -1120,7 +1120,8 @@ function tySave(t) {
     /* 다른 칸을 적는 동안엔 다시 그리기를 미뤄서, 안내 문구만 바로 */
     var row = t.closest('.tyrow'),
       g = (n) => row.querySelector('[data-f="' + n + '"]').value;
-    if (row) row.querySelector('.tybad').hidden = !tyBad(g('from'), g('to'), { am: g('am'), pm: g('pm') });
+    if (row)
+      row.querySelector('.tybad').hidden = !tyBad(g('from'), g('to'), { am: g('am'), pm: g('pm'), early: g('early') });
     if (v === t.defaultValue || (!v && (f === 'from' || f === 'to'))) return void (t.value = v || t.defaultValue);
     old[f] = v;
     dref('cal/cfg')

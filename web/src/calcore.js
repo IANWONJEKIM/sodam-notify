@@ -413,7 +413,7 @@ function brkOf(k) {
   });
   return { m: m, manual: manual, w: sortW(w) };
 }
-/* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Early Off(2시간 일찍 퇴근) · '' 종일 */
+/* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Early Off(근무 종류에 적힌 시각에 퇴근) · '' 종일 */
 var PART = { am: '오전 반차', pm: '오후 반차', early: 'Early Off' };
 function halfOf(o) {
   return o && PART[o.kind] ? o.kind : '';
