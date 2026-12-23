@@ -12,7 +12,7 @@ describe('연차·월차 계산', () => {
     expect(lvOn(cfg, { no: true })).toBe(false);
     expect(lvOn(cfg, undefined)).toBe(true);
   });
-  it('하루 쓰는 양: 종일 1 · 반차 0.5 · Off Early 0', () => {
+  it('하루 쓰는 양: 종일 1 · 반차 0.5 · Early Off 0', () => {
     expect(lvCost({})).toBe(1);
     expect(lvCost({ kind: 'am' })).toBe(0.5);
     expect(lvCost({ kind: 'pm' })).toBe(0.5);

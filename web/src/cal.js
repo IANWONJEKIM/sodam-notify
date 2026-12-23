@@ -24,6 +24,7 @@ import { fixedOn } from '../../functions/calrules.js';
 import { typeOf } from '../../functions/attrules.js';
 import { LT, lvCheck, lvType } from '../../functions/leaverules.js';
 import {
+  typeRename,
   C,
   vis,
   visL,
@@ -70,7 +71,7 @@ import {
 } from './calcore.js';
 import { gcalCall, ginCall, rlCall, calVisSheet, gcalHTML } from './calgcal.js';
 import { todoHTML, pjHomeHTML } from './pjhome.js';
-import { adminHTML, aType, curDays, calAdmPage, calWaitN } from './work.js';
+import { adminHTML, aType, tyBad, curDays, calAdmPage, calWaitN } from './work.js';
 import { navHTML, gridHTML, cellBits, toMonthBtn, tyTag, GL } from './calgrid.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 /* ── 그리기: 캘린더 (가운데) ──
@@ -208,7 +209,7 @@ function offPickHTML() {
       ['off', '휴무'] /* 연차·월차를 쓰지 않는 휴무 (원제님 2026-12-14) · 저장은 종일(kind 없음) + lt 없음 */,
       ['am', '오전 반차'],
       ['pm', '오후 반차'],
-      ['early', 'Off Early'],
+      ['early', 'Early Off'],
     ]
       .map(function (x) {
         return (
@@ -224,7 +225,7 @@ function offPickHTML() {
     '</button></div></div>';
   return h;
 }
-/* 연차·월차·무급 고르기 (원제님 2026-12-14 · 관리 켜진 사람만 · Off Early 는 안 셈)
+/* 연차·월차·무급 고르기 (원제님 2026-12-14 · 관리 켜진 사람만 · Early Off 는 안 셈)
    모자라면 그 칸은 못 눌러요 · 고른 게 막히면 다음 칸으로 */
 function offLtPick(days) {
   var a = lvArgs(S.email),
@@ -368,10 +369,10 @@ function calDayHTML() {
       (p, q) =>
         (p.st === q.st ? 0 : p.st === 'ok' ? -1 : 1) || String(p.name || '').localeCompare(String(q.name || ''), 'ko'),
     );
-  /* 휴무·오전 반차·오후 반차·Off Early 를 카드로 나눠요 (휴게조 A/B/C 처럼 · 원제님 2026-12-14) */
+  /* 휴무·오전 반차·오후 반차·Early Off 를 카드로 나눠요 (휴게조 A/B/C 처럼 · 원제님 2026-12-14) */
   if (myo || oth.length) {
     var all = (myo ? [myo] : []).concat(oth);
-    /* '휴무 n명'은 반차·Off Early 까지 세서 헷갈려 뺐어요 (원제님 2026-12-14) */
+    /* '휴무 n명'은 반차·Early Off 까지 세서 헷갈려 뺐어요 (원제님 2026-12-14) */
     h += '<section><div class="brkgrid g2">';
     [
       ['', '휴무'],
@@ -1107,10 +1108,69 @@ function todoFromMsg(x, k, cid, mid, rid) {
       toast('할 일로 만들었어요 ✅');
     }, fail);
 }
+/* 근무 종류 칸 저장: 이름은 넣어 둔 근무까지 같이 바꾸고(typeRename), 시각은 그 칸만 */
+function tySave(t) {
+  var i = +t.getAttribute('data-ty'),
+    f = t.getAttribute('data-f'),
+    v = t.value.trim(),
+    T = types().map((x) => Object.assign({}, x)),
+    old = T[i];
+  if (!old) return;
+  if (f !== 'id') {
+    /* 다른 칸을 적는 동안엔 다시 그리기를 미뤄서, 안내 문구만 바로 */
+    var row = t.closest('.tyrow'),
+      g = (n) => row.querySelector('[data-f="' + n + '"]').value;
+    if (row) row.querySelector('.tybad').hidden = !tyBad(g('from'), g('to'), { am: g('am'), pm: g('pm') });
+    if (v === t.defaultValue || (!v && (f === 'from' || f === 'to'))) return void (t.value = v || t.defaultValue);
+    old[f] = v;
+    dref('cal/cfg')
+      .set({ types: T }, { merge: true })
+      .then(() => toast('저장했어요'), fail);
+    return;
+  }
+  if (v === old.id) return void (t.value = v);
+  var no = !v
+    ? '이름을 적어 주세요'
+    : v === 'x' || v === '근무'
+      ? '쓸 수 없는 이름이에요'
+      : T.some((x) => x.id === v)
+        ? '같은 이름이 이미 있어요'
+        : '';
+  if (no) {
+    t.value = old.id;
+    return toast(no);
+  }
+  typeRename(old.id, v).then(
+    function () {
+      if (C.aType === old.id) C.aType = v;
+      toast('이름을 바꿨어요 · 넣어 둔 근무도 같이');
+    },
+    function (e) {
+      if (t.isConnected) t.value = old.id;
+      fail(e);
+    },
+  );
+}
+/* 시각은 숫자를 하나 칠 때마다 change 가 와요 → 칸을 벗어날 때 한 번만 저장 */
+document.addEventListener('focusout', function (ev) {
+  var t = ev.target;
+  if (!t.hasAttribute || !t.hasAttribute('data-ty') || t.type !== 'time' || !isAdmin()) return;
+  setTimeout(function () {
+    var a = document.activeElement;
+    /* 다시 그려져 같은 칸으로 돌아온 것이면 아직 적는 중 */
+    if (
+      a &&
+      a.getAttribute('data-ty') === t.getAttribute('data-ty') &&
+      a.getAttribute('data-f') === t.getAttribute('data-f')
+    )
+      return;
+    tySave(t);
+  }, 0);
+});
 /* 입력: 근무 명단·근무 종류·휴무 규칙 칸은 나오면 저장 · 할 일은 Enter */
 document.addEventListener('change', function (ev) {
   var t = ev.target;
-  /* 휴무 종류를 바꾸면 연차·월차 칸을 다시 (반차 0.5 · Off Early 는 안 셈) */
+  /* 휴무 종류를 바꾸면 연차·월차 칸을 다시 (반차 0.5 · Early Off 는 안 셈) */
   if (t.id === 'off-kind' && lvMine(S.email)) {
     var km = (document.getElementById('off-memo') || {}).value || '';
     C.offKind = t.value || '';
@@ -1131,9 +1191,7 @@ document.addEventListener('change', function (ev) {
     );
   }
   if (t.hasAttribute && t.hasAttribute('data-ty') && isAdmin()) {
-    var T = types().map((x) => Object.assign({}, x));
-    T[+t.getAttribute('data-ty')][t.getAttribute('data-f')] = t.value.trim();
-    dref('cal/cfg').set({ types: T }, { merge: true }).catch(fail);
+    if (t.type !== 'time') tySave(t);
   }
   if (t.id === 'b-date' && t.value) {
     C.bDay = t.value;

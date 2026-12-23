@@ -2,7 +2,8 @@
    다른 모듈을 불러오지 않아요 (CI 는 functions 패키지를 안 깔아요)
    - 그날 내 근무 = 근무 배치(calrules.onDayOf) + 근무 종류 시간(cal/cfg.types {id, from, to})
      · 그날 배치 값이 종류 이름이면 그 종류 · 예전 값('근무')이거나 고정 근무 요일이면 명단의 기본 종류(crew.dt) · 없으면 첫 종류
-     · 승인된 휴무: 종일 = 근무 아님 · 오전 반차 = 출근을 반차 기준 시각으로 · 오후 반차 = 퇴근을 반차 기준 시각으로 · Off Early = 2시간 일찍
+     · 승인된 휴무: 종일 = 근무 아님 · 오전 반차 = 그 종류의 am 에 출근 · 오후 반차 = 그 종류의 pm 에 퇴근 · Early Off = 2시간 일찍
+       (원제님 2026-12-23: 근무 종류마다 am·pm 을 직접 적어요 · 아직 안 적은 종류는 예전 공통 값 people/cfg.amT·pmT)
    - 지각 = 근무 시작 + 유예(분)보다 늦게 출근 · 조퇴 = 근무 끝보다 일찍 퇴근 (연장·야간은 없어요, 원제님)
    - 누락 = 지난 근무일에 출근 기록이 없거나(in) 퇴근이 없음(out)
    - GPS = 매장 좌표에서 반경(m) 안일 때만 · 좌표는 저장하지 않고 거리만 */
@@ -28,6 +29,30 @@ function toMs(v) {
   return !v ? 0 : typeof v === 'number' ? v : v.toMillis ? v.toMillis() : +v || 0;
 }
 
+/* 근무 종류를 한 번도 안 고쳤을 때 (앱 화면·근태가 같이) */
+export const TYPES_DEF = [
+  { id: '종일', from: '10:30', to: '19:30' },
+  { id: '오픈', from: '10:30', to: '15:00' },
+];
+/* 그 종류의 반차 시각 {am 오전 반차 출근, pm 오후 반차 퇴근} */
+export function halfOfType(ty, cfg) {
+  const t = ty || {},
+    c = cfg || {};
+  return { am: t.am || c.amT || DEF.amT, pm: t.pm || c.pmT || DEF.pmT };
+}
+/* 종류 이름을 바꿀 때 그달 배치(shifts.d)에서 같이 바꿀 칸만 {날짜: {a: {crewId: 새 이름}}} · 없으면 null */
+export function renameShifts(d, old, nw) {
+  const out = {};
+  Object.keys(d || {}).forEach((k) => {
+    const a = (d[k] || {}).a || {};
+    Object.keys(a).forEach((id) => {
+      if (a[id] !== old) return;
+      out[k] = out[k] || { a: {} };
+      out[k].a[id] = nw;
+    });
+  });
+  return Object.keys(out).length ? out : null;
+}
 /* 근무 종류: 배치 값 v · 명단 c · 종류 목록 types */
 export function typeOf(c, v, types) {
   const T = types || [];
@@ -36,7 +61,7 @@ export function typeOf(c, v, types) {
   if (c && c.dt && has(c.dt)) return c.dt;
   return T.length ? T[0].id : '';
 }
-/* 그날 근무 계획 {t 종류, from, to('HH:MM'), kind 반차·Off Early} · 근무가 아니면 null
+/* 그날 근무 계획 {t 종류, from, to('HH:MM'), kind 반차·Early Off} · 근무가 아니면 null
    on = 그날 근무인지(calrules.onDayOf 결과) · off = 그 사람 그날 승인된 휴무(없으면 null) */
 export function planOf(c, v, on, types, off, cfg) {
   if (!on) return null;
@@ -44,12 +69,12 @@ export function planOf(c, v, on, types, off, cfg) {
   const T = types || [],
     t = typeOf(c, v, T),
     ty = T.find((x) => x.id === t) || {},
-    k = Object.assign({}, DEF, cfg || {});
+    h = halfOfType(ty, cfg);
   let from = tmin(ty.from),
     to = tmin(ty.to);
   if (isNaN(from) || isNaN(to)) return { t, from: '', to: '', kind: (off && off.kind) || '' };
-  if (off && off.kind === 'am') from = Math.max(from, tmin(k.amT));
-  if (off && off.kind === 'pm') to = Math.min(to, tmin(k.pmT));
+  if (off && off.kind === 'am') from = Math.max(from, tmin(h.am));
+  if (off && off.kind === 'pm') to = Math.min(to, tmin(h.pm));
   if (off && off.kind === 'early') to -= 120;
   return { t, from: hm(from), to: hm(to), kind: (off && off.kind) || '' };
 }

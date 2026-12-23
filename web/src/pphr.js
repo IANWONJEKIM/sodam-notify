@@ -39,7 +39,7 @@ function leaveOf(email) {
   var until = dk(nx);
   var used = (P.offs || [])
     .filter((o) => o.email === email && o.st === 'ok' && o.date >= from && o.date < until)
-    .filter((o) => o.kind !== 'early') /* Off Early 는 연차에서 안 뺌 */
+    .filter((o) => o.kind !== 'early') /* Early Off 는 연차에서 안 뺌 */
     .reduce((s, o) => s + (o.kind === 'am' || o.kind === 'pm' ? 0.5 : 1), 0);
   var adj = +c.al || 0;
   return { from: from, give: give, adj: adj, used: used, left: give + adj - used, yrs: yrs, months: months };
@@ -130,7 +130,7 @@ function leaveAdmHTML() {
     '">' +
     (c.on ? '켜짐' : P.lvAsk ? '한 번 더 눌러 켜기' : '꺼짐') +
     '</button></div>' +
-    '<p class="small muted" style="margin:0">직원마다 <b>연차</b> 또는 <b>월차</b> 하나로 관리해요. 켜면 휴무 신청 때 [연차(또는 월차) · 무급]을 골라요. 남은 게 모자라면 무급만 돼요. 연차 = 1월 1일 기준(입사한 해는 남은 달만큼) · 월차 = 달이 바뀌면 새로 생기고 안 쓴 날은 사라져요. 반차 0.5일, Off Early 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
+    '<p class="small muted" style="margin:0">직원마다 <b>연차</b> 또는 <b>월차</b> 하나로 관리해요. 켜면 휴무 신청 때 [연차(또는 월차) · 무급]을 골라요. 남은 게 모자라면 무급만 돼요. 연차 = 1월 1일 기준(입사한 해는 남은 달만큼) · 월차 = 달이 바뀌면 새로 생기고 안 쓴 날은 사라져요. 반차 0.5일, Early Off 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
     '<div class="lvdef"><label>기본 방식 <select class="inp" data-lvc="t">' +
     ['ann', 'mon']
       .map(

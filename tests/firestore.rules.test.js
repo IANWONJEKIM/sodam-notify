@@ -882,7 +882,7 @@ describe('캘린더 · 휴무 신청 · 내 일정·할 일', () => {
     await assertFails(deleteDoc(doc(as(P.b), 'offreq', 'o1')));
     await assertSucceeds(deleteDoc(doc(as(P.a), 'offreq', 'o1')));
   });
-  it('반차·Off Early 신청: 종류는 am·pm·early 만', async () => {
+  it('반차·Early Off 신청: 종류는 am·pm·early 만', async () => {
     await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h1'), off(P.a, { kind: 'am' })));
     await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h2'), off(P.a, { kind: 'pm' })));
     await assertSucceeds(setDoc(doc(as(P.a), 'offreq', 'h4'), off(P.a, { kind: 'early' })));

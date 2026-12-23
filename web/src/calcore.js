@@ -7,6 +7,7 @@ import { S, UN, isAdmin, chan, joined } from './state.js';
 import { dref, dcol } from './store.js';
 import { render, renderOverlay } from './redraw.js';
 import { onDayOf, dayIds, byRank } from '../../functions/calrules.js';
+import { TYPES_DEF, renameShifts } from '../../functions/attrules.js';
 import { LT, lvOn, lvBal } from '../../functions/leaverules.js';
 import { HOLI } from '../../functions/holidays.js';
 var HOL = HOLI; /* 공휴일 = functions/holidays.js 한 곳 */
@@ -59,10 +60,6 @@ function pjScope(V) {
 function visL() {
   return C.gc && C.gc.list ? VIS_L.concat([['gc', '구글 캘린더']]) : VIS_L;
 }
-var TYPES_DEF = [
-  { id: '종일', from: '10:30', to: '19:30' },
-  { id: '오픈', from: '10:30', to: '15:00' },
-];
 var ALARMS = [
   [0, '알림 없음'],
   [10, '10분 전'],
@@ -416,15 +413,15 @@ function brkOf(k) {
   });
   return { m: m, manual: manual, w: sortW(w) };
 }
-/* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Off Early(2시간 일찍 퇴근) · '' 종일 */
-var PART = { am: '오전 반차', pm: '오후 반차', early: 'Off Early' };
+/* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Early Off(2시간 일찍 퇴근) · '' 종일 */
+var PART = { am: '오전 반차', pm: '오후 반차', early: 'Early Off' };
 function halfOf(o) {
   return o && PART[o.kind] ? o.kind : '';
 }
 function halfLbl(o) {
   return PART[halfOf(o)] || '';
 }
-/* 그날 승인된 반차·Off Early {crewId: 'am'|'pm'|'early'} */
+/* 그날 승인된 반차·Early Off {crewId: 'am'|'pm'|'early'} */
 function halfMap(k) {
   var m = {};
   (C.off || []).forEach(function (o) {
@@ -534,6 +531,31 @@ function listSave(path, oldL, newL) {
 function saveCrew(L) {
   return listSave('cal/crew', crewAll(), L).catch(fail);
 }
+/* 근무 종류 이름 바꾸기 (원제님 2026-12-23): 넣어 둔 근무(shifts 전부)와 사람별 기본 근무(crew.dt)도 한 번에 같이 */
+function typeRename(old, nw) {
+  var cf = dref('cal/cfg'),
+    cr = dref('cal/crew');
+  return dcol('shifts')
+    .get()
+    .then(function (s) {
+      return db.runTransaction(function (tx) {
+        return Promise.all([cf, cr].concat(s.docs.map((d) => d.ref)).map((r) => tx.get(r))).then(function (D) {
+          var T = (D[0].data() || {}).types || [],
+            L = (D[1].data() || {}).list || [];
+          if (!T.length) T = TYPES_DEF;
+          if (T.some((t) => t.id === nw) || !T.some((t) => t.id === old))
+            throw new Error('다른 곳에서 먼저 바뀌었어요');
+          tx.set(cf, { types: T.map((t) => (t.id === old ? Object.assign({}, t, { id: nw }) : t)) }, { merge: true });
+          if (L.some((c) => c.dt === old))
+            tx.set(cr, { list: L.map((c) => (c.dt === old ? Object.assign({}, c, { dt: nw }) : c)) }, { merge: true });
+          D.slice(2).forEach(function (d) {
+            var ch = renameShifts((d.data() || {}).d, old, nw);
+            if (ch) tx.set(d.ref, { d: ch }, { merge: true });
+          });
+        });
+      });
+    });
+}
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -559,6 +581,7 @@ function brkSet(k, map) {
 
 export {
   C,
+  typeRename,
   vis,
   visL,
   pjScope,

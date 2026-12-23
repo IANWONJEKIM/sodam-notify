@@ -86,13 +86,13 @@ function cellBits(k, V) {
   }
   /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */
   var myo = me && offsOn(k).filter((x) => x.crew === me.id)[0];
-  /* '민아 휴무' · '민아 오후 반차' · '민아 Off Early day' (원제님 2026-12-14, 예전엔 모두 '내 휴무') */
+  /* '민아 휴무' · '민아 오후 반차' · '민아 Early Off day' (원제님 2026-12-14, 예전엔 모두 '내 휴무') */
   if (myo)
     b.push(
       '<span class="ce off cme">' +
         esc(given(me)) +
         ' ' +
-        ({ am: '오전 반차', pm: '오후 반차', early: 'Off Early day' }[halfOf(myo)] || '휴무') +
+        ({ am: '오전 반차', pm: '오후 반차', early: 'Early Off day' }[halfOf(myo)] || '휴무') +
         (myo.st === 'wait' ? ' (대기)' : '') +
         '</span>',
     );

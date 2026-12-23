@@ -4128,7 +4128,7 @@ body.dropping .thread {
   background: color-mix(in srgb, #e08a2c 16%, transparent);
   color: #b4651a;
 }
-/* 휴무 이름표는 잘리지 않게 줄을 넘겨요 ('민아 오후 반차' · 근무 배치 '김민아 Off Early' · 원제님 2026-12-14) */
+/* 휴무 이름표는 잘리지 않게 줄을 넘겨요 ('민아 오후 반차' · 근무 배치 '김민아 Early Off' · 원제님 2026-12-14) */
 .ce.off {
   white-space: normal;
   word-break: keep-all;
@@ -9939,11 +9939,59 @@ button.pptrow:hover,
   display: block;
   margin: 2px 0 0;
 }
+.tyrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
 .tyrow .inp[data-f='id'] {
-  width: 110px;
+  width: 84px;
 }
 .tyrow .inp[type='time'] {
-  width: 140px;
+  width: 116px;
+  padding-left: 8px;
+  padding-right: 6px;
+}
+.tyt,
+.tyh {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.tyrow > .btn {
+  margin-left: auto;
+}
+.tybad {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--bad);
+}
+/* 휴대폰: 이름 + 삭제 / 시작~끝 / 반차 두 칸 */
+@media (max-width: 640px) {
+  .tyrow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tyrow .inp {
+    width: 100% !important;
+    min-height: 44px;
+  }
+  .tyrow > .btn {
+    grid-area: 1 / 2;
+    min-height: 44px;
+  }
+  .tyt,
+  .tybad {
+    grid-column: 1 / -1;
+  }
+  .tyh {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 /* 관리자: 참여하지 않은 프로젝트 (프로젝트 페이지 맨 아래) */
 .pjoth {

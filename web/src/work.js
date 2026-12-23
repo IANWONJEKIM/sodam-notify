@@ -2,7 +2,8 @@
 import { esc, today, md, WD, addD } from './util.js';
 import { S, narrow } from './state.js';
 import { ic } from './ui/icons.js';
-import { typeOf } from '../../functions/attrules.js';
+import { typeOf, halfOfType } from '../../functions/attrules.js';
+import { P } from './ppcore.js';
 import {
   C,
   startCal,
@@ -110,7 +111,7 @@ function crewDaysIn(id, ym) {
         return x.id === id;
       })
     )
-      n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1; /* 반차는 0.5일 · Off Early 는 1일 */
+      n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1; /* 반차는 0.5일 · Early Off 는 1일 */
   return n;
 }
 function shiftAdmHTML() {
@@ -468,26 +469,42 @@ function crewHTML() {
   h += '</div>';
   return h + typesHTML();
 }
-/* 근무 종류 (원제님 2026-12-20): 이름 · 시작 · 끝 → 출퇴근 지각·조퇴 기준 (functions/attrules.js) */
+/* 근무 종류 (원제님 2026-12-20): 이름 · 시작 · 끝 · 반차 시각(원제님 2026-12-23) → 출퇴근 지각·조퇴 기준 (functions/attrules.js)
+   시각 칸은 다 적고 칸을 벗어날 때 저장해요 (cal.js tySave) */
+function tyBad(from, to, h) {
+  var out = (x) => x < from || x > to;
+  return !!(from && to && from < to && (out(h.am) || out(h.pm)));
+}
 function typesHTML() {
   var T = types();
+  var tm = (i, f, v, lbl) =>
+    '<input class="inp" type="time" data-ty="' +
+    i +
+    '" data-f="' +
+    f +
+    '" value="' +
+    esc(v) +
+    '" aria-label="' +
+    lbl +
+    '">';
   return (
-    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">출퇴근의 지각·조퇴 기준 시간이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 이름을 바꾸면 그 이름으로 넣어 둔 근무는 그 사람의 기본 종류로 보여요.</p>' +
+    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">지각·조퇴 기준 시간이에요. 오전 반차는 적힌 시각에 출근, 오후 반차는 적힌 시각에 퇴근이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 바꾼 시간은 지난 기록의 지각·조퇴에도 적용돼요. 삭제하면 그 종류로 넣어 둔 근무는 그 사람의 기본 근무로 보여요.</p>' +
     T.map(function (t, i) {
+      var h = halfOfType(t, P.cfg);
       return (
-        '<div class="row tyrow"><input class="inp" data-ty="' +
+        '<div class="tyrow"><input class="inp" data-ty="' +
         i +
         '" data-f="id" value="' +
         esc(t.id) +
-        '" maxlength="10" aria-label="이름"><input class="inp" type="time" data-ty="' +
-        i +
-        '" data-f="from" value="' +
-        esc(t.from || '') +
-        '" aria-label="시작"><span>~</span><input class="inp" type="time" data-ty="' +
-        i +
-        '" data-f="to" value="' +
-        esc(t.to || '') +
-        '" aria-label="끝">' +
+        '" maxlength="10" aria-label="이름"><span class="tyt">' +
+        tm(i, 'from', t.from || '', '시작') +
+        '<span>~</span>' +
+        tm(i, 'to', t.to || '', '끝') +
+        '</span><label class="tyh small">오전 반차 ' +
+        tm(i, 'am', h.am, '오전 반차 출근') +
+        '</label><label class="tyh small">오후 반차 ' +
+        tm(i, 'pm', h.pm, '오후 반차 퇴근') +
+        '</label>' +
         (T.length > 1
           ? '<button class="btn sm ghost" data-act="tydel" data-v="' +
             i +
@@ -495,6 +512,9 @@ function typesHTML() {
             (C.tyDel === String(i) ? '정말 삭제' : '삭제') +
             '</button>'
           : '') +
+        '<p class="small tybad"' +
+        (tyBad(t.from, t.to, h) ? '' : ' hidden') +
+        '>반차 시각이 근무 시간 밖이에요</p>' +
         '</div>'
       );
     }).join('') +
@@ -533,4 +553,4 @@ function tyPickHTML(p) {
   );
 }
 /* 기본 종류가 아니면 이름 옆에 작게 (예: 오픈) */
-export { adminHTML, aType, curDays, calAdmPage, calWaitN };
+export { adminHTML, aType, tyBad, curDays, calAdmPage, calWaitN };

@@ -14,7 +14,7 @@ import { firebase, fns } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { onDayOf } from '../../functions/calrules.js';
-import { planOf, judge, missOf, DEF, kstMin, hmToMs } from '../../functions/attrules.js';
+import { planOf, judge, missOf, DEF, TYPES_DEF, kstMin, hmToMs } from '../../functions/attrules.js';
 
 var FV = firebase.firestore.FieldValue;
 var A = {};
@@ -78,6 +78,7 @@ function startAtt(adm) {
     dref('cal/cfg'),
     function (d) {
       A.types = ((d.exists && d.data()) || {}).types || [];
+      if (!A.types.length) A.types = TYPES_DEF;
       soon();
     },
     noop,
@@ -214,7 +215,7 @@ function planTxt(p) {
   return (
     esc(p.t) +
     (p.from ? ' ' + p.from + '~' + p.to : '') +
-    (p.kind === 'am' ? ' · 오전 반차' : p.kind === 'pm' ? ' · 오후 반차' : p.kind === 'early' ? ' · Off Early' : '')
+    (p.kind === 'am' ? ' · 오전 반차' : p.kind === 'pm' ? ' · 오후 반차' : p.kind === 'early' ? ' · Early Off' : '')
   );
 }
 function pills(r) {
@@ -576,14 +577,10 @@ function attCfgHTML(pc) {
     g = c0.geo,
     set = typeof g.lat === 'number';
   return (
-    '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간(관리자 탭 → 근무 → 근무 명단·근무 배치)으로 따져요. 연장·야간은 표시하지 않아요.</p>' +
+    '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간으로 따져요. 근무 시간과 반차 시각은 관리자 탭 → 근무 → 근무 명단 → 근무 종류에서 바꿔요. 연장·야간은 표시하지 않아요.</p>' +
     '<label class="row small">지각 유예 <input class="inp" type="number" id="pa-grace" min="0" max="60" value="' +
     c0.grace +
-    '" style="width:80px"> 분</label><label class="row small">오전 반차 출근 <input class="inp" type="time" id="pa-am" value="' +
-    esc(c0.amT) +
-    '"></label><label class="row small">오후 반차 퇴근 <input class="inp" type="time" id="pa-pm" value="' +
-    esc(c0.pmT) +
-    '"></label><label class="row small">누락 세기 시작 <input class="inp" type="date" id="pa-from" value="' +
+    '" style="width:80px"> 분</label><label class="row small">누락 세기 시작 <input class="inp" type="date" id="pa-from" value="' +
     esc(c0.from) +
     '"></label><p class="small muted" style="margin:0">이날부터 근무인데 출퇴근 기록이 없으면 누락으로 표시하고 다음 날 아침 본인에게 알려요. 비워 두면 누락을 세지 않아요.</p><h4 style="margin:6px 0 0">📍 GPS 출퇴근 확인</h4>' +
     '<div class="row"><span class="small">' +
@@ -804,8 +801,6 @@ function attActs(a, v, pc) {
       g.r = Math.min(1000, Math.max(30, +val('pa-r') || DEF.r));
       pcSet({
         grace: Math.min(60, Math.max(0, +val('pa-grace') || 0)),
-        amT: val('pa-am') || DEF.amT,
-        pmT: val('pa-pm') || DEF.pmT,
         attFrom: val('pa-from') || '',
         geo: g,
       }).then(() => toast('저장했어요'));

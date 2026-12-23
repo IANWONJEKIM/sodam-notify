@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { typeOf, planOf, judge, missOf, distM, geoCheck, okHM, hmToMs, kstMin, kstDay } from '../functions/attrules.js';
+import {
+  typeOf,
+  planOf,
+  halfOfType,
+  renameShifts,
+  judge,
+  missOf,
+  distM,
+  geoCheck,
+  okHM,
+  hmToMs,
+  kstMin,
+  kstDay,
+} from '../functions/attrules.js';
 
 const T = [
   { id: '종일', from: '10:30', to: '19:30' },
@@ -21,7 +34,7 @@ describe('출퇴근 규칙', () => {
     expect(typeOf({ dt: '없는 종류' }, '', T)).toBe('종일');
     expect(typeOf({}, '', [])).toBe('');
   });
-  it('근무 계획: 근무 아님·종일 휴무는 없음 · 반차·Off Early는 시각을 옮겨요', () => {
+  it('근무 계획: 근무 아님·종일 휴무는 없음 · 반차·Early Off는 시각을 옮겨요', () => {
     expect(planOf({}, '', false, T, null)).toBe(null);
     expect(planOf({}, '', true, T, { kind: '' })).toBe(null);
     expect(planOf({}, '', true, T, null)).toEqual({ t: '종일', from: '10:30', to: '19:30', kind: '' });
@@ -31,6 +44,25 @@ describe('출퇴근 규칙', () => {
     expect(planOf({}, '', true, T, { kind: 'early' }).to).toBe('17:30');
     expect(planOf({}, '', true, T, { kind: 'am' }, { amT: '14:00' }).from).toBe('14:00');
     expect(planOf({}, '', true, [{ id: 'x' }], null).from).toBe('');
+  });
+  it('반차 시각은 근무 종류마다 · 안 적은 종류는 예전 공통 값 (원제님 2026-12-23)', () => {
+    const T2 = [{ id: '종일', from: '10:30', to: '19:30', am: '15:30', pm: '14:30' }, T[1]];
+    const old = { amT: '14:00', pmT: '13:00' };
+    expect(planOf({}, '', true, T2, { kind: 'am' }, old)).toMatchObject({ from: '15:30', to: '19:30' });
+    expect(planOf({}, '', true, T2, { kind: 'pm' }, old)).toMatchObject({ from: '10:30', to: '14:30' });
+    expect(planOf({}, '오픈', true, T2, { kind: 'am' }, old).from).toBe('14:00');
+    expect(planOf({}, '오픈', true, T2, { kind: 'pm' }, old).to).toBe('13:00');
+    expect(halfOfType({}, null)).toEqual({ am: '15:00', pm: '15:00' });
+  });
+  it('종류 이름을 바꾸면 그 이름으로 넣은 칸만 같이', () => {
+    const d = {
+      '2026-12-01': { a: { a1: '오픈', a2: '종일', a3: 'x' }, b: { a1: 'A' } },
+      '2026-12-02': { a: { a2: '근무' } },
+      '2026-12-03': {},
+    };
+    expect(renameShifts(d, '오픈', '오전')).toEqual({ '2026-12-01': { a: { a1: '오전' } } });
+    expect(renameShifts(d, '마감', '저녁')).toBe(null);
+    expect(renameShifts(undefined, '오픈', '오전')).toBe(null);
   });
   it('지각·조퇴: 유예 5분 · 일찍 퇴근', () => {
     const p = planOf({}, '', true, T, null);
