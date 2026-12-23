@@ -1,8 +1,8 @@
 /* 🪟 VMD — 어느 자리가 잘 팔리는지 알고 진열에 참고 (단순하게 다시 만듦 · 원제님 2026-12-23, 계획 docs/plan-vmd-simple.md · 공식 docs/vmd-formulas.md)
-   - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 자리 분석(perf: 진열대 | 브랜드 | DP 기록) · 매장 지도(vmdmap.js) · DP 요청 · DP 기록 · 설정
+   - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 자리 분석(perf: 구역 | 브랜드 | DP 기록) · 매장 지도(vmdmap.js) · DP 요청 · DP 기록 · 설정
    - 계산은 functions/vmdrules.js (주간 알림 functions/vmdweek.js 도 같은 계산)
    - 자리 기록 = vmdday/{YYYY-MM} {d{날짜: JSON 배치}} (서버가 매일 밤, functions/vmdday.js · 앱은 읽기만)
-   - dplog/{id} v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, kind, cats, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
+   - dplog/{id} v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      v2(지도가 없을 때)는 from·to = {fl, z 구역, s} · v1(예전)은 zone·spot 글 — 새 v3 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
    - vmd/cfg {zones{'1F':[], '2F':[]}(지도 전 구역), ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} · dpreq (입고에서 넘어옴) */
 import { listen, unlistenAll } from './listen.js';
@@ -313,11 +313,7 @@ function vmdHTML() {
 /* 매장 지도·플라노그램 편집 (vmdmap.js) */
 function mapView() {
   var R = calc(),
-    edit = V.v === 'mapedit',
-    ex = {},
-    cs = {};
-  cfg().ex.c.forEach((x) => (ex[x] = 1));
-  vItems().forEach((it) => it.c && !ex[it.c] && (cs[it.c] = 1));
+    edit = V.v === 'mapedit';
   return (
     top(
       edit ? '플라노그램 편집' : '매장 지도',
@@ -326,7 +322,6 @@ function mapView() {
     mapPage(
       {
         brands: brandsAll(),
-        cats: Object.keys(cs).sort((a, b) => a.localeCompare(b, 'ko')),
         grade: (b) => (R.ok && R.brands[b] ? R.brands[b].grade : ''),
         fxg: function (id) {
           var f = R.ok && R.fx[id];
@@ -504,7 +499,7 @@ function moveTxt(l) {
           : '';
   return (f ? f + ' → ' : '') + t;
 }
-/* ── 자리 분석: [진열대 | 브랜드 | DP 기록] ── */
+/* ── 자리 분석: [구역 | 브랜드 | DP 기록] ── */
 var PSPAN = [
   ['30', '최근 30일'],
   ['90', '90일'],
@@ -540,7 +535,7 @@ function perfHTML(R) {
       chips(
         'vpv',
         [
-          ['fx', '진열대'],
+          ['fx', '구역'],
           ['br', '브랜드'],
           ['dp', 'DP 전후'],
         ],
@@ -601,7 +596,7 @@ function table(th, rows) {
     '</tbody></table></div>'
   );
 }
-/* 진열대 상태 [색, 글] */
+/* 구역 상태 [색, 글] */
 function fxSt(f) {
   return !f.bd
     ? ['', '아직 기록이 없어요']
@@ -637,23 +632,19 @@ function fixHTML(R) {
         cls: f.lv,
         num: f.rel == null || !f.enough ? '—' : pct(f.rel),
         unit: '다른 자리보다',
-        ttl:
-          esc(f.fl + ' ' + f.name) +
-          ' <span class="small muted">' +
-          (f.kind === 'pub' ? '공용' : esc(f.cats.join(' · '))) +
-          '</span>',
+        ttl: esc(f.fl + ' ' + f.name),
         sub: '<b class="' + (f.lv ? 'vlv ' + f.lv : 'vlv') + '">' + fxSt(f)[1] + '</b> · ' + fxTxt(f),
         body: () => fixDetail(f),
       });
     };
   });
   return (
-    one('vpfx', '진열대', rows, V.pfx) ||
+    one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
       '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 자리</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
-      (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 진열대가 없어요.</p>')
+      (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')
   );
 }
 function fixDetail(f) {
@@ -955,7 +946,7 @@ function reqHTML() {
 function setHTML() {
   var c = cfg(),
     h =
-      '<div class="ocard"><h3>플라노그램</h3><p class="small muted" style="margin:0">층마다 진열대를 만들고, 진열대 면마다 블록(일반·LED·적재)을 만들어요. 직원 누구나 수정해요.</p>' +
+      '<div class="ocard"><h3>플라노그램</h3><p class="small muted" style="margin:0">층마다 구역을 만들고, 구역 면마다 블록(일반·LED·적재)을 만들어요. 직원 누구나 수정해요.</p>' +
       (narrow()
         ? '<p class="small" style="margin:0">편집은 PC에서 해요.</p>'
         : '<div class="row"><button class="btn" data-act="vgedit">플라노그램 편집</button></div>') +
@@ -1091,15 +1082,11 @@ function snapTxt(s) {
     (s.h ? ' · ' + P.HT[s.h] : '')
   );
 }
-/* 옮긴 자리: 층 → 진열대(그 브랜드 카테고리 진열대 + 공용) → 블록 여러 개 (적재 블록은 빼요) */
+/* 옮긴 자리: 층 → 구역(어디든) → 블록 여러 개 (적재 블록은 빼요) */
 function blockPick(f) {
   var m = mapData().map,
     t = f.to || (f.to = { fl: '1F', fx: '', bl: [] }),
-    R = calc(),
-    cat = R.ok && R.brands[f.brand] ? R.brands[f.brand].cat : '',
     FX = P.allFx(m),
-    fits = (q) => !cat || q.fx.kind === 'pub' || q.fx.cats.indexOf(cat) >= 0,
-    anyFit = FX.some(fits),
     cur = t.fx && P.findFx(m, t.fx);
   t.bl = t.bl || [];
   if (!cur) t.fx = '';
@@ -1118,6 +1105,7 @@ function blockPick(f) {
     ).join('') +
     '</div><div class="ochs vtfx">' +
     (FX.filter((q) => q.fl === t.fl)
+      .sort((a, b) => P.byNo(a.fx.no, b.fx.no))
       .map(
         (q) =>
           '<button class="chip" data-act="vtfx" data-v="' +
@@ -1125,17 +1113,12 @@ function blockPick(f) {
           '" aria-pressed="' +
           (t.fx === q.fx.id) +
           '"' +
-          (anyFit && !fits(q) ? ' disabled' : '') +
           '>' +
           esc(P.fxName(q.fx)) +
-          (q.fx.kind === 'pub' ? ' · 공용' : '') +
           '</button>',
       )
-      .join('') || '<span class="small muted">이 층에는 진열대가 없어요.</span>') +
-    '</div>' +
-    (cat && anyFit
-      ? '<p class="small muted" style="margin:0">' + esc(cat) + ' 진열대와 공용 진열대만 고를 수 있어요.</p>'
-      : '');
+      .join('') || '<span class="small muted">이 층에는 구역이 없어요.</span>') +
+    '</div>';
   if (cur) {
     var fx = cur.fx,
       bs = '';
@@ -1143,6 +1126,7 @@ function blockPick(f) {
       var fn = P.FACES.filter((q) => q[0] === fc.id)[0][1];
       fc.bl
         .filter((b) => b.t !== 'st')
+        .sort((a, b) => P.byNo(a.no, b.no))
         .forEach(function (b) {
           var hh = P.heightOf(fc, b),
             sub = [b.t === 'led' ? 'LED' : '', hh ? P.HT[hh] : '', fx.faces.length > 1 ? fn : '']
@@ -1165,7 +1149,7 @@ function blockPick(f) {
         '개</p><div class="vtbl">' +
         bs +
         '</div>'
-      : '<p class="small muted">이 진열대에는 진열 블록이 없어요. 플라노그램 편집에서 블록을 만들어요.</p>';
+      : '<p class="small muted">이 구역에는 진열 블록이 없어요. 플라노그램 편집에서 블록을 만들어요.</p>';
   }
   return h;
 }

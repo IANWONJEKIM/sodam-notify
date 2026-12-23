@@ -242,12 +242,12 @@ export function perfOf(a) {
   o.cf = o.rel != null && cb >= CMIN ? ct(Ad) / na / (cb / nb) - 1 : null;
   return o;
 }
-/* 자리: 진열대마다 판매 밀도(브랜드 하나당 하루 건수)와 같은 카테고리 다른 자리와의 비교 · 브랜드마다 지나온 자리 */
+/* 자리: 구역마다 판매 밀도(브랜드 하나당 하루 건수)와 같은 카테고리 다른 자리와의 비교 · 브랜드마다 지나온 자리 */
 function places(R, I, LOGS, days, BD) {
   var B = R.brands,
     F = R.fx,
     NM = {},
-    cell = {} /* 브랜드|진열대 → {days, n, q, a 첫날, z 끝날} */,
+    cell = {} /* 브랜드|구역 → {days, n, q, a 첫날, z 끝날} */,
     catAll = {} /* 카테고리 → [브랜드·날, 건수] (여러 자리에 있어도 하루 한 번) */,
     rec = {},
     snaps = I.snaps || {};
@@ -256,8 +256,6 @@ function places(R, I, LOGS, days, BD) {
       id: q.fx.id,
       fl: q.fl,
       name: fxName(q.fx),
-      kind: q.fx.kind,
-      cats: q.fx.cats.slice(),
       now: [],
       bd: 0,
       n: 0,
@@ -324,7 +322,7 @@ function places(R, I, LOGS, days, BD) {
     var x = cell[k],
       b = B[x.b],
       f = F[x.fx] || NM[x.fx] || {};
-    x.name = (f.fl ? f.fl + ' ' : '') + (f.name || '없어진 진열대');
+    x.name = (f.fl ? f.fl + ' ' : '') + (f.name || '없어진 구역');
     x.nd = x.n / x.days;
     (b.path = b.path || []).push(x);
   });
@@ -343,7 +341,7 @@ function places(R, I, LOGS, days, BD) {
       o.stay = x && x.z >= addDay(R.lastRec, -7) ? dayDiff(x.a, x.z) + 1 : 0;
     });
   });
-  /* 그 브랜드가 이 진열대 말고 다른 자리에서 */
+  /* 그 브랜드가 이 구역 말고 다른 자리에서 */
   var elseOf = (bn, id) =>
     (B[bn].path || []).reduce((o, x) => (x.fx === id ? o : { days: o.days + x.days, n: o.n + x.n }), { days: 0, n: 0 });
   Object.keys(F).forEach(function (id) {
@@ -405,9 +403,13 @@ function places(R, I, LOGS, days, BD) {
     delete f.bset;
   });
 }
-/* 그 진열대에 둘 수 있나: 공용이거나 그 카테고리 진열대 */
-export function fits(b, f) {
-  return f.kind === 'pub' || f.cats.indexOf(b.cat) >= 0;
+/* 그 구역에 두자고 제안할 만한가: 구역엔 카테고리를 정하지 않으니 지금 놓인 브랜드로 짐작해요
+   같은 카테고리 브랜드가 있거나 · 비었거나 · 세 카테고리 넘게 섞인 구역 (직원이 고를 땐 어느 구역이든 돼요) */
+export function fits(b, f, B) {
+  var c = {};
+  f.now.forEach((bn) => (c[(B[bn] || {}).cat] = 1));
+  var n = Object.keys(c).length;
+  return !n || !!c[b.cat] || n >= 3;
 }
 /* 진열 제안 = 생각거리: {k, key, b, fx, t 근거, q 질문, mv{b, to}|log}
    종류를 번갈아 (lift 잘 팔리는 자리 · try 덜 팔리는 자리 · after 옮긴 뒤 · long 오래 같은 자리) */
@@ -434,7 +436,7 @@ function hints(R, T) {
             b.grade === 'A' &&
             !b.keep &&
             !used[b.name] &&
-            fits(b, f) &&
+            fits(b, f, B) &&
             !(b.locs || []).some((o) => o.fx === f.id || (F[o.fx] || {}).lv === 'hi'),
         )
         .sort((a, b) => b.n30 - a.n30)[0];
@@ -458,7 +460,7 @@ function hints(R, T) {
         .map((bn) => B[bn])
         .filter((x) => x.grade === 'A' && !x.keep && !used[x.name])
         .sort((x, y) => y.n30 - x.n30)[0],
-      to = b && hi.filter((h) => fits(b, h) && !at(b, h.id))[0];
+      to = b && hi.filter((h) => fits(b, h, B) && !at(b, h.id))[0];
     if (!b) return;
     used[b.name] = 1;
     G.try.push({

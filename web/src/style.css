@@ -10447,6 +10447,10 @@ button.pptrow:hover,
 .pgbl b {
   font-size: 13px;
 }
+.pgfx b {
+  font-size: 17px;
+  line-height: 1.1;
+}
 .pgfx span,
 .pgfx small,
 .pgbl small {
@@ -10459,9 +10463,6 @@ button.pptrow:hover,
 .pgbl small {
   color: var(--muted);
   font-size: 11px;
-}
-.pgfx.pub {
-  border-style: dashed;
 }
 .pgfx.one {
   flex-direction: row;
@@ -10629,7 +10630,7 @@ button.pgrow:hover {
     transition: none;
   }
 }
-/* 🗺 진열대 판매 진하기 (한 색, 연함 → 진함 · 숫자도 같이) */
+/* 🗺 구역 판매 진하기 (한 색, 연함 → 진함 · 숫자도 같이) */
 .pgfx.lv-lo,
 .pgkey.lv-lo {
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
@@ -10663,6 +10664,15 @@ button.pgrow:hover {
 .pgfx.one em {
   position: static;
   margin-left: auto;
+}
+.vgno {
+  align-items: center;
+  gap: 6px;
+}
+.vgno .inp {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 /* DP 기록 블록 고르기 */
 .vtfx .chip[disabled] {

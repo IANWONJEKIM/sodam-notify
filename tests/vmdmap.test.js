@@ -4,32 +4,35 @@ import * as P from '../functions/vmdmaprules.js';
 
 function mk() {
   const m = P.emptyMap();
-  expect(P.addFx(m, '1F', { x: 0, y: 0, w: 3, h: 1 }, { name: '벽면', cats: ['F&B'] }, 'a')).toBe('');
-  expect(P.addFx(m, '1F', { x: 5, y: 5, w: 2, h: 2 }, { kind: 'pub', cats: ['X'], faces: ['f', 'b'] }, 'b')).toBe('');
+  expect(P.addFx(m, '1F', { x: 0, y: 0, w: 3, h: 1 }, { no: 'a' }, 'a')).toBe('');
+  expect(P.addFx(m, '1F', { x: 5, y: 5, w: 2, h: 2 }, { no: ' 7 ', faces: ['f', 'b'] }, 'b')).toBe('');
   return m;
 }
 
-describe('진열대 (탑뷰)', () => {
-  it('번호는 이어서 · 공용은 카테고리 없음 · 면 기본 = 앞', () => {
+describe('구역 (탑뷰)', () => {
+  it('기호는 직접 입력(안 적으면 안 됨) · 두 층 통틀어 하나 · 면 기본 = 앞', () => {
     const m = mk();
     const [a, b] = m.fl['1F'].fx;
-    expect([a.no, b.no, m.n]).toEqual([1, 2, 3]);
+    expect([a.no, b.no]).toEqual(['A', '7']);
     expect(a.faces.map((f) => f.id)).toEqual(['f']);
-    expect(b.kind).toBe('pub');
-    expect(b.cats).toEqual([]);
-    expect(P.fxName(a)).toBe('1 벽면');
-    expect(P.fxName(b)).toBe('진열대 2');
+    expect([P.fxName(a), P.fxName(b)]).toEqual(['A 구역', '7 구역']);
+    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: ' ' }, 'q')).toContain('입력해');
+    expect(P.setFx(m, 'b', { no: 'a' })).toContain('이미 쓰는');
+    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: 'A' }, 'q')).toContain('이미 쓰는');
+    expect(P.setFx(m, 'b', { no: 'A-1' })).toContain('1~4자');
+    expect(P.setFx(m, 'b', { no: 'b' })).toBe('');
+    expect(b.no).toBe('B');
   });
   it('겹치거나 판 밖이면 못 만듦', () => {
     const m = mk();
     expect(P.addFx(m, '1F', { x: 2, y: 0, w: 2, h: 1 }, {}, 'c')).toBe('다른 것과 겹쳐요');
     expect(P.addFx(m, '1F', { x: 15, y: 0, w: 2, h: 1 }, {}, 'c')).toBe('판 밖으로 나가요');
-    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 3, h: 1 }, {}, 'c')).toBe(''); /* 층이 다르면 됨 */
+    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 3, h: 1 }, { no: 'C' }, 'c')).toBe(''); /* 층이 다르면 됨 */
   });
   it('고른 두 칸 → 네모 (거꾸로 골라도)', () => {
     expect(P.rectOf({ x: 4, y: 3 }, { x: 1, y: 5 })).toEqual({ x: 1, y: 3, w: 4, h: 3 });
   });
-  it('바닥을 진열대 밖으로 못 줄임 · 면 바꾸기는 순서 앞·뒤·왼쪽·오른쪽', () => {
+  it('바닥을 구역 밖으로 못 줄임 · 면 바꾸기는 순서 앞·뒤·왼쪽·오른쪽', () => {
     const m = mk();
     expect(P.setFloor(m, '1F', 6, 10)).not.toBe('');
     expect(P.setFloor(m, '1F', 7, 7)).toBe('');
@@ -39,13 +42,21 @@ describe('진열대 (탑뷰)', () => {
 });
 
 describe('블록 (정면)', () => {
-  it('번호는 진열대 안에서 면을 통틀어 이어서 · 겹치면 못 만듦', () => {
+  it('번호는 직접 입력 · 구역 안에서 면을 통틀어 하나 · 겹치면 못 만듦', () => {
     const m = mk();
-    expect(P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'led', 'b1')).toBe('');
-    expect(P.addBlock(m, 'b', 'b', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b2')).toBe('');
-    expect(P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b3')).toBe('다른 것과 겹쳐요');
+    expect(P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'led', 'b1', '1')).toBe('');
+    expect(P.addBlock(m, 'b', 'b', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b2', '2')).toBe('');
+    expect(P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b3', '3')).toBe('다른 것과 겹쳐요');
     const B = P.allBlocks(m);
-    expect(B.map((x) => x.label)).toEqual(['2-1', '2-2']);
+    expect(B.map((x) => x.label)).toEqual(['7-1', '7-2']);
+    const at = { x: 4, y: 0, w: 1, h: 1 };
+    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '')).toContain('입력해');
+    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '2')).toContain('이미 쓰는');
+    expect(P.setBlockNo(m, 'b2', '1')).toContain('이미 쓰는');
+    expect(P.setBlockNo(m, 'b2', '10')).toBe('');
+    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '3')).toBe('');
+    expect(P.blNos(P.findFx(m, 'b').fx)).toEqual(['1', '3', '10']);
+    expect(P.blNos(P.findFx(m, 'b').fx, 'z')).toEqual(['1', '10']);
     expect(B[0].t).toBe('led');
   });
   it('높이 = 눈높이 줄과 겹치면 눈높이 · 위 · 아래 · 줄이 없으면 없음', () => {
@@ -57,7 +68,7 @@ describe('블록 (정면)', () => {
   });
   it('면 크기 줄이면 눈높이 줄도 정리 · 블록 밖이면 못 줄임', () => {
     const m = mk();
-    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 1, h: 1 }, 'n', 'x');
+    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 1, h: 1 }, 'n', 'x', '1');
     expect(P.setFace(m, 'a', 'f', 6, 3)).not.toBe('');
     P.delBlock(m, 'x');
     expect(P.setFace(m, 'a', 'f', 6, 2)).toBe('');
@@ -70,8 +81,8 @@ describe('배치', () => {
   it('블록마다 브랜드 · 진행률', () => {
     expect(P.byBlock(place)).toEqual({ b1: ['가', '나'], b2: ['가'], b3: ['다'] });
     const m = mk();
-    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1');
-    P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b9');
+    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1', '1');
+    P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b9', '9');
     expect(P.placeStats(m, place)).toEqual({ total: 2, done: 1 });
   });
   it('한 블록 브랜드 통째로 바꾸기 (다른 블록 자리는 그대로)', () => {
@@ -86,14 +97,13 @@ describe('배치', () => {
   });
   it('브랜드 자리 = 진열 · 적재 따로', () => {
     const m = mk();
-    P.addBlock(m, 'a', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1');
-    P.addBlock(m, 'a', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'st', 'b2');
-    expect(P.brandLoc(m, place, '가')).toEqual({ show: ['1-1'], st: ['1-2'] });
+    P.addBlock(m, 'a', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1', '1');
+    P.addBlock(m, 'a', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'st', 'b2', '2');
+    expect(P.brandLoc(m, place, '가')).toEqual({ show: ['A-1'], st: ['A-2'] });
   });
   it('저장 문서를 같은 모양으로 (빈 칸·이상한 종류)', () => {
     const n = P.normMap({ fl: { '1F': { fx: [{ id: 'q', faces: [{ id: 'f', bl: [{ id: 'z', t: '??' }] }] }] } } });
     expect(n.fl['2F'].fx).toEqual([]);
     expect(n.fl['1F'].fx[0].faces[0].bl[0].t).toBe('n');
-    expect(n.fl['1F'].fx[0].kind).toBe('cat');
   });
 });

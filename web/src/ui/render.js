@@ -240,7 +240,8 @@ function isField(e) {
     function (ev) {
       var e = ev.target,
         app = document.getElementById('app');
-      if (!isField(e) || !app || !app.contains(e)) return;
+      /* data-own 칸(구역 기호·블록 번호): 화면이 값을 따로 챙겨요 — 다음 것을 만들 때 앞 번호가 되살아나지 않게 */
+      if (!isField(e) || !app || !app.contains(e) || e.hasAttribute('data-own')) return;
       var k = fkey(e);
       /* 대화 입력칸 등(CK)은 snapComposer 가 지금 값으로 따로 챙겨요 (보낸 뒤 비운 칸이 되살아나지 않게) */
       if (!k || (e.id && CK.indexOf(e.id) >= 0)) return;

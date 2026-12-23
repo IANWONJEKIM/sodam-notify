@@ -1,6 +1,6 @@
 /* 🗺 VMD 매장 지도·플라노그램 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
-   - 보기(직원 모두, PC·휴대폰): 층 → 탑뷰(진열대) → 정면(면마다 블록) → 블록 상세(PC 오른쪽 칸 · 휴대폰 한 화면) → 배치 수정
-   - 편집(직원 모두, PC만 · VMD 설정 → 플라노그램 편집): 칸을 끌어 골라 합치기 = 진열대 · 정면 칸 합치기 = 블록(일반·LED·적재) · 줄 번호 = 눈높이
+   - 보기(직원 모두, PC·휴대폰): 층 → 탑뷰(구역) → 정면(면마다 블록) → 블록 상세(PC 오른쪽 칸 · 휴대폰 한 화면) → 배치 수정
+   - 편집(직원 모두, PC만 · VMD 설정 → 플라노그램 편집): 칸을 끌어 골라 합치기 = 구역 · 정면 칸 합치기 = 블록(일반·LED·적재) · 줄 번호 = 눈높이
    - 계산은 functions/vmdmaprules.js(테스트 tests/vmdmap.test.js)
    - 데이터 vmd/map(지도, 수정 기록 log) · vmd/place(지금 배치, 배치만 수정 = DP 로 안 셈) — 둘 다 트랜잭션으로 */
 import { listen } from './listen.js';
@@ -29,7 +29,7 @@ var M = {
   bt: 'n',
   front: false,
 };
-var CTX = { brands: {}, cats: [], grade: null, fxg: null, dpTo: null };
+var CTX = { brands: {}, grade: null, fxg: null, dpTo: null };
 var VER = 0; /* 지도·배치가 바뀐 횟수 (VMD 계산을 다시 할 때) */
 
 function startMap() {
@@ -135,10 +135,8 @@ function fxTile(fx, edit, bb) {
       if ((bb[b.id] || []).length) nf++;
     }),
   );
-  var small = fx.w * fx.h < 2;
   return (
     '<button class="pgfx' +
-    (fx.kind === 'pub' ? ' pub' : '') +
     (fx.h === 1 ? ' one' : '') +
     (g.lv ? ' lv-' + g.lv : '') +
     (M.fx === fx.id ? ' on' : '') +
@@ -149,15 +147,9 @@ function fxTile(fx, edit, bb) {
     '" aria-label="' +
     esc(P.fxName(fx)) +
     '"><b>' +
-    fx.no +
+    esc(fx.no) +
     '</b>' +
     (g.rel ? '<em>' + g.rel + '</em>' : '') +
-    (small
-      ? ''
-      : (fx.name ? '<span>' + esc(fx.name) + '</span>' : '') +
-        '<small>' +
-        (fx.kind === 'pub' ? '공용' : esc(fx.cats.join(' · ') || '카테고리 없음')) +
-        '</small>') +
     (!edit && nb && nf < nb ? '<i class="pgdot" title="배치 안 넣은 블록 ' + (nb - nf) + '개"></i>' : '') +
     '</button>'
   );
@@ -271,7 +263,7 @@ function viewHTML() {
   var nfx = P.FLOORS.reduce((a, f) => a + M.map.fl[f].fx.length, 0);
   if (!nfx)
     return (
-      '<p class="muted stempty">아직 매장 지도가 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 진열대를 만들어요.</p>' +
+      '<p class="muted stempty">아직 매장 지도가 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 구역을 만들어요.</p>' +
       (narrow()
         ? ''
         : '<p style="text-align:center"><button class="btn" data-act="vgedit">플라노그램 편집</button></p>')
@@ -290,9 +282,7 @@ function viewHTML() {
       M.fl +
       ' 지도</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
-      '</b><span class="small muted">' +
-      (fx.kind === 'pub' ? '공용' : esc(fx.cats.join(' · '))) +
-      '</span><span class="sp"></span>' +
+      '</b><span class="sp"></span>' +
       faceChips(fx) +
       '</div>' +
       (fc && fc.bl.length
@@ -314,7 +304,7 @@ function viewHTML() {
     st.total +
     '</span></div>' +
     topGrid(false) +
-    '<p class="small muted">진열대를 누르면 정면을 봐요. 점선 = 공용 진열대 · <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
+    '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
   );
 }
 /* 오른쪽 칸 (PC) */
@@ -323,7 +313,7 @@ function asideHTML() {
   if (M.bl && P.findBl(M.map, M.bl)) return blockHTML();
   var f = M.fx && P.findFx(M.map, M.fx);
   if (f) return fxInfo(f.fx);
-  return '<p class="small muted stsel0">진열대를 누르면 정면을, 블록을 누르면 놓인 브랜드를 여기서 봐요.</p>';
+  return '<p class="small muted stsel0">구역을 누르면 정면을, 블록을 누르면 놓인 브랜드를 여기서 봐요.</p>';
 }
 function fxInfo(fx) {
   var bb = P.byBlock(M.place),
@@ -343,8 +333,6 @@ function fxInfo(fx) {
     esc(P.fxName(fx)) +
     '</h3><p class="small muted">' +
     M.fl +
-    ' · ' +
-    (fx.kind === 'pub' ? '공용 진열대' : '카테고리 진열대 · ' + esc(fx.cats.join(', ') || '없음')) +
     ' · 면 ' +
     fx.faces.length +
     '개 · 블록 ' +
@@ -367,7 +355,7 @@ function fxInfo(fx) {
     '</div>'
   );
 }
-/* 이 진열대에서 지금까지 팔린 만큼 (자리 분석과 같은 숫자) */
+/* 이 구역에서 지금까지 팔린 만큼 (자리 분석과 같은 숫자) */
 function fxGradeHTML(id) {
   var z = CTX.fxg && CTX.fxg(id);
   return z && z.txt
@@ -490,7 +478,7 @@ function editHTML() {
       '<span class="sp"></span>' +
       (fc ? sizer('face', '칸', fc.w) + sizer('face', '줄', fc.h) : '') +
       '</div>' +
-      (fc ? frontGrid(fx, fc, true) : '<p class="muted stempty">면이 없어요. 진열대 설정에서 면을 추가해요.</p>') +
+      (fc ? frontGrid(fx, fc, true) : '<p class="muted stempty">면이 없어요. 구역 설정에서 면을 추가해요.</p>') +
       '<p class="small muted">칸을 끌어 골라 블록을 만들어요. 왼쪽 줄 번호를 누르면 눈높이 줄로 표시해요.</p></div>'
     );
   }
@@ -503,7 +491,7 @@ function editHTML() {
     sizer('floor', '세로', F.h) +
     '</div>' +
     topGrid(true) +
-    '<p class="small muted">빈 칸을 끌어 골라 진열대를 만들어요. 진열대를 누르면 수정·정면 편집.</p></div>'
+    '<p class="small muted">빈 칸을 끌어 골라 구역을 만들어요. 구역을 누르면 수정·정면 편집.</p></div>'
   );
 }
 function sizer(k, lb, v) {
@@ -533,7 +521,7 @@ function editAside() {
   if (M.sel || (M.fx && M.form)) return fxForm();
   var log = (M.map.log || []).slice(-6).reverse();
   return (
-    '<div class="vgside"><p class="small muted">빈 칸을 끌어 골라 진열대를 만들거나, 진열대를 눌러 수정해요.</p>' +
+    '<div class="vgside"><p class="small muted">빈 칸을 끌어 골라 구역을 만들거나, 구역을 눌러 수정해요.</p>' +
     (log.length
       ? '<p class="lbl">수정 기록</p>' +
         log
@@ -568,37 +556,43 @@ function chipsOf(act, list, on) {
     )
     .join('');
 }
+/* 이미 쓰는 기호·번호를 보여 줘서 겹치지 않게 */
+function usedNos(except) {
+  return P.allFx(M.map)
+    .filter((q) => q.fx.id !== except)
+    .map((q) => q.fx.no)
+    .sort(P.byNo);
+}
+function usedTxt(L) {
+  return L.length ? '이미 쓰는 것: ' + esc(L.join(', ')) : '';
+}
+/* 블록 번호 입력 (직접) */
+function blNoInput(fx, except) {
+  return (
+    '<p class="lbl">블록 번호</p><div class="row vgno"><b>' +
+    esc(fx.no) +
+    '-</b><input class="inp" id="vgbn" data-own maxlength="4" autocomplete="off" placeholder="예: 1" value="' +
+    esc(M.bno) +
+    '">' +
+    (except ? '<button class="btn" data-act="vgbno">저장</button>' : '') +
+    '</div><p class="small muted">' +
+    usedTxt(P.blNos(fx, except)) +
+    '</p>'
+  );
+}
 function fxForm() {
   var F = M.form,
-    isNew = !!M.sel,
-    cats = CTX.cats.slice();
-  F.cats.forEach((c) => cats.indexOf(c) < 0 && cats.push(c));
+    isNew = !!M.sel;
   var fx = !isNew && P.findFx(M.map, M.fx);
   var bl = fx ? P.fxBlocks(fx.fx) : [];
   return (
     '<div class="vgside"><h3>' +
-    (isNew ? '새 진열대 <span class="small muted">' + M.sel.w + '×' + M.sel.h + '칸</span>' : esc(P.fxName(fx.fx))) +
-    '</h3><p class="lbl">이름 (선택)</p><input class="inp" id="vgnm" maxlength="30" placeholder="예: 입구 벽면" value="' +
-    esc(F.name) +
-    '"><p class="lbl">종류</p><div class="ochs">' +
-    chipsOf(
-      'vgkind',
-      [
-        ['cat', '카테고리 진열대'],
-        ['pub', '공용 (아무 카테고리)'],
-      ],
-      (k) => F.kind === k,
-    ) +
-    '</div>' +
-    (F.kind === 'cat'
-      ? '<p class="lbl">카테고리</p><div class="ochs">' +
-        chipsOf(
-          'vgcat',
-          cats.map((c) => [c, c]),
-          (c) => F.cats.indexOf(c) >= 0,
-        ) +
-        '</div>'
-      : '') +
+    (isNew ? '새 구역 <span class="small muted">' + M.sel.w + '×' + M.sel.h + '칸</span>' : esc(P.fxName(fx.fx))) +
+    '</h3><p class="lbl">구역 기호</p><input class="inp" id="vgnm" data-own maxlength="4" autocomplete="off" placeholder="예: A" value="' +
+    esc(F.no) +
+    '"><p class="small muted">A, B, 1처럼 직접 정해요. ' +
+    usedTxt(usedNos(fx && fx.fx.id)) +
+    '</p>' +
     '<p class="lbl">면</p><div class="ochs">' +
     chipsOf('vgfc', P.FACES, (k) => F.faces.indexOf(k) >= 0) +
     '</div><div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="' +
@@ -626,7 +620,7 @@ function fxForm() {
         (M.delx === 'fx'
           ? '한 번 더 누르면 삭제' +
             (bl.length ? ' (블록 ' + bl.length + '개 · 브랜드 ' + P.brandsOn(M.place, bl) + '개 자리 없어짐)' : '')
-          : '진열대 삭제') +
+          : '구역 삭제') +
         '</button>'
       : '') +
     '</div>'
@@ -639,7 +633,9 @@ function frontAside() {
       M.sel.w +
       '×' +
       M.sel.h +
-      '칸</span></h3><p class="lbl">종류</p><div class="ochs">' +
+      '칸</span></h3>' +
+      blNoInput(P.findFx(M.map, M.fx).fx, '') +
+      '<p class="lbl">종류</p><div class="ochs">' +
       chipsOf('vgbt', Object.entries(P.BT), (k) => M.bt === k) +
       '</div><div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="vgbmk">만들기</button></div></div>'
     );
@@ -655,7 +651,9 @@ function frontAside() {
       x.bl.h +
       '칸 · 브랜드 ' +
       n +
-      '개</p><p class="lbl">종류</p><div class="ochs">' +
+      '개</p>' +
+      blNoInput(x.fx, x.bl.id) +
+      '<p class="lbl">종류</p><div class="ochs">' +
       chipsOf('vgbtset', Object.entries(P.BT), (k) => x.bl.t === k) +
       '</div><button class="btn sm ' +
       (M.delx === 'bl' ? 'danger' : 'ghost') +
@@ -664,10 +662,10 @@ function frontAside() {
       '</button></div>'
     );
   }
-  return '<div class="vgside"><p class="small muted">칸을 끌어 골라 블록을 만들거나, 블록을 눌러 종류를 바꿔요. 블록 번호는 자동이에요.</p></div>';
+  return '<div class="vgside"><p class="small muted">칸을 끌어 골라 블록을 만들거나, 블록을 눌러 번호·종류를 바꿔요.</p></div>';
 }
 
-/* VMD 화면에서 부름 · ctx {brands{브랜드:상품 수}, cats[], grade(브랜드)→등급} */
+/* VMD 화면에서 부름 · ctx {brands{브랜드:상품 수}, grade(브랜드)→등급} */
 function mapPage(ctx, edit) {
   CTX = ctx || CTX;
   M.edit = !!edit;
@@ -718,16 +716,29 @@ if (typeof document !== 'undefined') {
     M.sel = r;
     M.delx = '';
     M.bt = 'n';
-    if (M.front) M.bl = '';
+    if (M.front) M.bl = M.bno = '';
     else {
       M.fx = '';
-      M.form = { name: '', kind: 'cat', cats: [], faces: ['f'] };
+      M.form = { no: '', faces: ['f'] };
     }
     render();
+    /* 기호·번호는 꼭 적어야 해서 바로 입력칸으로 */
+    var ip = document.getElementById(M.front ? 'vgbn' : 'vgnm');
+    if (ip) ip.focus();
+  });
+  /* Enter = 만들기·저장 */
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (e.key !== 'Enter' || e.isComposing || !t || (t.id !== 'vgnm' && t.id !== 'vgbn')) return;
+    var go = document.querySelector(
+      t.id === 'vgnm' ? '[data-act=vgmk],[data-act=vgsave]' : '[data-act=vgbmk],[data-act=vgbno]',
+    );
+    if (go) go.click();
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'vgnm' && M.form) M.form.name = t.value;
+    if (t.id === 'vgnm' && M.form) M.form.no = t.value;
+    if (t.id === 'vgbn') M.bno = t.value;
     if (t.id === 'vgq') {
       M.q = t.value;
       var q = t.value.replace(/\s+/g, '').toLowerCase();
@@ -764,9 +775,7 @@ function mapActs(a, b, id, v) {
         var f0 = P.findFx(M.map, v);
         M.fx = v;
         M.sel = null;
-        M.form = f0
-          ? { name: f0.fx.name, kind: f0.fx.kind, cats: f0.fx.cats.slice(), faces: f0.fx.faces.map((x) => x.id) }
-          : null;
+        M.form = f0 ? { no: f0.fx.no, faces: f0.fx.faces.map((x) => x.id) } : null;
         render();
         return true;
       }
@@ -789,7 +798,9 @@ function mapActs(a, b, id, v) {
       return true;
     case 'vgbl':
       if (edit) {
+        var b0 = P.findBl(M.map, v);
         M.bl = v;
+        M.bno = b0 ? b0.bl.no : '';
         M.sel = null;
         render();
         return true;
@@ -852,14 +863,6 @@ function mapActs(a, b, id, v) {
       if (!M.fx) M.form = null;
       render();
       return true;
-    case 'vgkind':
-      M.form.kind = v;
-      render();
-      return true;
-    case 'vgcat':
-      toggle(M.form.cats, v);
-      render();
-      return true;
     case 'vgfc':
       toggle(M.form.faces, v);
       if (!M.form.faces.length) M.form.faces.push('f');
@@ -870,17 +873,13 @@ function mapActs(a, b, id, v) {
         fl = M.fl,
         F = Object.assign({}, M.form),
         nid = 'x' + uid();
-      if (F.kind === 'cat' && !F.cats.length) {
-        toast('카테고리를 하나 이상 골라 주세요 (아무 카테고리나 놓이면 공용)');
-        return true;
-      }
       tx(
         function (m) {
           return { err: P.addFx(m, fl, r, F, nid) };
         },
         function (m) {
           var x = P.findFx(m, nid);
-          return fl + ' 진열대 ' + (x ? P.fxName(x.fx) : '') + ' 만듦';
+          return fl + ' ' + (x ? P.fxName(x.fx) : '구역') + ' 만듦';
         },
       ).then(
         function () {
@@ -894,14 +893,10 @@ function mapActs(a, b, id, v) {
     case 'vgsave':
       var fid = M.fx,
         F2 = Object.assign({}, M.form);
-      if (F2.kind === 'cat' && !F2.cats.length) {
-        toast('카테고리를 하나 이상 골라 주세요');
-        return true;
-      }
       tx(
         function (m, pl) {
           var f = P.findFx(m, fid);
-          if (!f) return { err: '진열대가 없어요' };
+          if (!f) return { err: '구역이 없어요' };
           var before = P.fxBlocks(f.fx),
             e = P.setFx(m, fid, F2);
           if (e) return { err: e };
@@ -911,7 +906,7 @@ function mapActs(a, b, id, v) {
         },
         function (m) {
           var x = P.findFx(m, fid);
-          return '진열대 ' + (x ? P.fxName(x.fx) : '') + ' 수정';
+          return (x ? P.fxName(x.fx) : '구역') + ' 수정';
         },
       ).then(
         function () {
@@ -935,7 +930,7 @@ function mapActs(a, b, id, v) {
             var f = P.findFx(m, did),
               nm = f ? P.fxName(f.fx) : '';
             var ids = P.delFx(m, did);
-            M._lg = '진열대 ' + nm + ' 삭제';
+            M._lg = nm + ' 삭제';
             return ids.length ? { place: P.dropBlocks(pl, ids).m } : {};
           },
           () => M._lg,
@@ -1004,10 +999,11 @@ function mapActs(a, b, id, v) {
         fx4 = M.fx,
         fc4 = M.face,
         t4 = M.bt,
+        n4 = M.bno,
         bid4 = 'b' + uid();
       tx(
         function (m) {
-          return { err: P.addBlock(m, fx4, fc4, r2, t4, bid4) };
+          return { err: P.addBlock(m, fx4, fc4, r2, t4, bid4, n4) };
         },
         function (m) {
           var x = P.findBl(m, bid4);
@@ -1017,6 +1013,28 @@ function mapActs(a, b, id, v) {
         function () {
           M.sel = null;
           M.bl = bid4;
+          render();
+        },
+        function () {},
+      );
+      return true;
+    case 'vgbno':
+      var bid6 = M.bl,
+        n6 = M.bno;
+      tx(
+        function (m) {
+          var x = P.findBl(m, bid6),
+            was = x ? P.blLabel(x.fx, x.bl) : '',
+            e = P.setBlockNo(m, bid6, n6);
+          M._lg = '블록 ' + was + ' → ' + (x ? P.blLabel(x.fx, x.bl) : '');
+          return { err: e };
+        },
+        () => M._lg,
+      ).then(
+        function () {
+          var x = P.findBl(M.map, bid6);
+          if (x && M.bl === bid6) M.bno = x.bl.no;
+          toast('저장했어요');
           render();
         },
         function () {},

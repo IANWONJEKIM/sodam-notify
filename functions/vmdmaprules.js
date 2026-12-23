@@ -1,7 +1,7 @@
 /* 🗺 VMD 플라노그램 계산 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
    화면(web/src/vmdmap.js)과 테스트(tests/vmdmap.test.js)가 같이 써요. 다른 파일을 가져오지 않아요.
-   - vmd/map {v:1, fl{'1F':{w,h,fx[]}}, n(다음 진열대 번호), log[{t,byN,at}], by, at}
-     fx {id, no, name, x,y,w,h, kind 'cat'|'pub', cats[], faces[{id 'f'|'b'|'l'|'r', w,h, eye[줄], bn(다음 블록 번호), bl[{id, no, x,y,w,h, t 'n'|'led'|'st'}]}]}
+   - vmd/map {v:1, fl{'1F':{w,h,fx[]}}, log[{t,byN,at}], by, at}
+     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), x,y,w,h, faces[{id 'f'|'b'|'l'|'r', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
      칸 좌표는 0부터, 정면의 줄 0 = 맨 위.
    - vmd/place {m{브랜드: [블록 id]}, by, at} — 지금 배치(배치만 수정 · 처음 배치 · 나중엔 DP 옮기기) */
 
@@ -16,13 +16,12 @@ var BT = { n: '일반', led: 'LED', st: '적재' };
 var LIM = { fw: [4, 40], fh: [4, 30], cw: [1, 30], ch: [1, 12] }; /* 바닥 가로·세로 · 정면 칸·줄 */
 
 function emptyMap() {
-  return { v: 1, n: 1, fl: { '1F': { w: 16, h: 10, fx: [] }, '2F': { w: 16, h: 10, fx: [] } }, log: [] };
+  return { v: 1, fl: { '1F': { w: 16, h: 10, fx: [] }, '2F': { w: 16, h: 10, fx: [] } }, log: [] };
 }
 /* 저장된 문서를 늘 같은 모양으로 (빈 칸 채움) */
 function normMap(m) {
   var o = emptyMap();
   if (!m || !m.fl) return o;
-  o.n = +m.n || 1;
   o.log = (m.log || []).slice(-50);
   FLOORS.forEach(function (f) {
     var x = m.fl[f] || {};
@@ -32,25 +31,21 @@ function normMap(m) {
       fx: (x.fx || []).map(function (q) {
         return {
           id: q.id,
-          no: +q.no || 0,
-          name: q.name || '',
+          no: String(q.no || '?'),
           x: +q.x || 0,
           y: +q.y || 0,
           w: +q.w || 1,
           h: +q.h || 1,
-          kind: q.kind === 'pub' ? 'pub' : 'cat',
-          cats: (q.cats || []).slice(),
           faces: (q.faces || []).map(function (fc) {
             return {
               id: fc.id,
               w: +fc.w || 6,
               h: +fc.h || 5,
               eye: (fc.eye || []).map(Number),
-              bn: +fc.bn || 1,
               bl: (fc.bl || []).map(function (b) {
                 return {
                   id: b.id,
-                  no: +b.no || 0,
+                  no: String(b.no || '?'),
                   x: +b.x || 0,
                   y: +b.y || 0,
                   w: +b.w || 1,
@@ -96,7 +91,42 @@ function faceOf(fx, id) {
   return (fx.faces || []).filter((f) => f.id === id)[0] || null;
 }
 function fxName(fx) {
-  return fx.name ? fx.no + ' ' + fx.name : '진열대 ' + fx.no;
+  return fx.no + ' 구역';
+}
+function cleanNo(v) {
+  return String(v == null ? '' : v)
+    .trim()
+    .toUpperCase();
+}
+/* 기호·번호로 쓸 수 있나: '' 또는 까닭 (자동으로 매기지 않음 — 만든 순서대로 붙으면 꼬여서) */
+function noBad(no, what) {
+  return !no
+    ? what + ' 입력해 주세요'
+    : /^[0-9A-Z가-힣]{1,4}$/.test(no)
+      ? ''
+      : what + ' 글자·숫자 1~4자로 입력해 주세요 (예: A, B, 1)';
+}
+function noErr(m, no, except) {
+  return (
+    noBad(no, '구역 기호를') ||
+    (allFx(m).some((q) => q.fx.no === no && q.fx.id !== except) ? '이미 쓰는 구역 기호예요: ' + no : '')
+  );
+}
+function blNoErr(fx, no, except) {
+  return (
+    noBad(no, '블록 번호를') ||
+    (blNos(fx, except).indexOf(no) >= 0 ? '이 구역에서 이미 쓰는 번호예요: ' + fx.no + '-' + no : '')
+  );
+}
+/* 번호 순서: 1, 2, 10, A … */
+function byNo(a, b) {
+  return String(a).localeCompare(String(b), 'ko', { numeric: true });
+}
+/* 그 구역에서 쓰는 블록 번호 (면을 통틀어) */
+function blNos(fx, except) {
+  var o = [];
+  fx.faces.forEach((f) => f.bl.forEach((b) => b.id !== except && o.push(b.no)));
+  return o.sort(byNo);
 }
 function blLabel(fx, bl) {
   return fx.no + '-' + bl.no;
@@ -114,35 +144,35 @@ var HT = { eye: '눈높이', up: '위', down: '아래' };
 function addFx(m, fl, r, p, id) {
   var F = m.fl[fl],
     e = fitErr(r, F.w, F.h, F.fx);
+  var no = cleanNo(p.no);
+  e = e || noErr(m, no);
   if (e) return e;
   var fx = {
     id: id,
-    no: m.n || 1,
-    name: String(p.name || '').slice(0, 30),
+    no: no,
     x: r.x,
     y: r.y,
     w: r.w,
     h: r.h,
-    kind: p.kind === 'pub' ? 'pub' : 'cat',
-    cats: p.kind === 'pub' ? [] : (p.cats || []).slice(0, 10),
     faces: [],
   };
   (p.faces && p.faces.length ? p.faces : ['f']).forEach((f) => fx.faces.push(newFace(f)));
-  m.n = fx.no + 1;
   F.fx.push(fx);
   return '';
 }
 function newFace(id) {
-  return { id: id, w: 6, h: 5, eye: [1, 2], bn: 1, bl: [] };
+  return { id: id, w: 6, h: 5, eye: [1, 2], bl: [] };
 }
 function setFx(m, id, p) {
   var f = findFx(m, id);
-  if (!f) return '진열대가 없어요';
+  if (!f) return '구역이 없어요';
   var fx = f.fx;
-  if (p.name != null) fx.name = String(p.name).slice(0, 30);
-  if (p.kind) fx.kind = p.kind === 'pub' ? 'pub' : 'cat';
-  if (p.cats) fx.cats = p.cats.slice(0, 10);
-  if (fx.kind === 'pub') fx.cats = [];
+  if (p.no != null) {
+    var no = cleanNo(p.no),
+      e = noErr(m, no, id);
+    if (e) return e;
+    fx.no = no;
+  }
   if (p.faces) {
     var keep = fx.faces.filter((x) => p.faces.indexOf(x.id) >= 0);
     p.faces.forEach(function (k) {
@@ -167,12 +197,12 @@ function delFx(m, id) {
   m.fl[f.fl].fx = m.fl[f.fl].fx.filter((x) => x.id !== id);
   return ids;
 }
-/* 바닥 크기: 진열대가 밖으로 나가면 못 줄임 */
+/* 바닥 크기: 구역이 밖으로 나가면 못 줄임 */
 function setFloor(m, fl, w, h) {
   var F = m.fl[fl];
   w = clamp(w, LIM.fw);
   h = clamp(h, LIM.fh);
-  if (F.fx.some((x) => x.x + x.w > w || x.y + x.h > h)) return '진열대가 밖으로 나가서 줄일 수 없어요';
+  if (F.fx.some((x) => x.x + x.w > w || x.y + x.h > h)) return '구역이 밖으로 나가서 줄일 수 없어요';
   F.w = w;
   F.h = h;
   return '';
@@ -199,15 +229,13 @@ function toggleEye(m, fxId, faceId, y) {
   fc.eye.sort((a, b) => a - b);
   return '';
 }
-function addBlock(m, fxId, faceId, r, t, id) {
+function addBlock(m, fxId, faceId, r, t, id, no) {
   var f = findFx(m, fxId),
     fc = f && faceOf(f.fx, faceId);
   if (!fc) return '면이 없어요';
-  var e = fitErr(r, fc.w, fc.h, fc.bl);
+  no = cleanNo(no);
+  var e = fitErr(r, fc.w, fc.h, fc.bl) || blNoErr(f.fx, no);
   if (e) return e;
-  /* 블록 번호 = 진열대 안에서 면을 통틀어 이어서 (3-1, 3-2 …) */
-  var no = 1;
-  f.fx.faces.forEach((x) => x.bl.forEach((b) => (no = Math.max(no, b.no + 1))));
   fc.bl.push({ id: id, no: no, x: r.x, y: r.y, w: r.w, h: r.h, t: BT[t] ? t : 'n' });
   return '';
 }
@@ -216,6 +244,14 @@ function setBlock(m, blId, t) {
   if (!b) return '블록이 없어요';
   b.bl.t = BT[t] ? t : 'n';
   return '';
+}
+function setBlockNo(m, blId, no) {
+  var b = findBl(m, blId);
+  if (!b) return '블록이 없어요';
+  no = cleanNo(no);
+  var e = blNoErr(b.fx, no, blId);
+  if (!e) b.bl.no = no;
+  return e;
 }
 function delBlock(m, blId) {
   var b = findBl(m, blId);
@@ -331,7 +367,7 @@ function brandLoc(m, place, br) {
 /* ── 3단계 연결 (DP 기록 v3 · 자리 효과) ── */
 var HRANK = { eye: 3, up: 2, down: 1, '': 0 };
 /* 블록들 → 그때 모습 사본 (DP 기록에 남김, 나중에 지도를 고쳐도 안 바뀜)
-   {fx, fl, name, kind, cats, bl[id], lb[이름표], t 'led'|'n', h 가장 좋은 높이} · 적재 블록은 뺌 · 여러 진열대면 블록이 가장 많은 진열대 */
+   {fx, fl, name, bl[id], lb[이름표], t 'led'|'n', h 가장 좋은 높이} · 적재 블록은 뺌 · 여러 구역이면 블록이 가장 많은 구역 */
 function snapOf(m, ids) {
   var B = {},
     L = [],
@@ -351,8 +387,6 @@ function snapOf(m, ids) {
     fx: top,
     fl: fx.fl,
     name: fxName(fx.fx),
-    kind: fx.fx.kind,
-    cats: fx.fx.cats.slice(),
     bl: L.map((x) => x.id),
     lb: L.map((x) => x.label),
     t: L.some((x) => x.t === 'led') ? 'led' : 'n',
@@ -379,7 +413,7 @@ function moveBrand(m, place, br, toIds, keep) {
   else delete M[br];
   return M;
 }
-/* 지금 배치 → 브랜드마다 진열 자리 {진열대 id: {fl, name, kind, cats, good(LED·눈높이 블록이 있나), lb[]}} · 적재 {브랜드: [이름표]} */
+/* 지금 배치 → 브랜드마다 진열 자리 {구역 id: {fl, name, good(LED·눈높이 블록이 있나), lb[]}} · 적재 {브랜드: [이름표]} */
 function placeIndex(m, place) {
   var B = {},
     show = {},
@@ -398,8 +432,6 @@ function placeIndex(m, place) {
             fx: x.fx.id,
             fl: x.fl,
             name: fxName(x.fx),
-            kind: x.fx.kind,
-            cats: x.fx.cats,
             good: false,
             lb: [],
           });
@@ -409,14 +441,14 @@ function placeIndex(m, place) {
   });
   return { show: show, st: st };
 }
-/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [진열대 id]}, fx{진열대 id: {fl, name, kind, cats, led, eye}}} · 적재는 뺌 · 진열대가 없으면 null */
+/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [구역 id]}, fx{구역 id: {fl, name, led, eye}}} · 적재는 뺌 · 구역이 없으면 null */
 function daySnap(m, place) {
   var o = { b: {}, fx: {} },
     show = placeIndex(m, place).show;
   Object.keys(show).forEach((br) => (o.b[br] = Object.keys(show[br]).sort()));
   if (!Object.keys(o.b).length) return null;
   allFx(m).forEach(function (q) {
-    o.fx[q.fx.id] = { fl: q.fl, name: fxName(q.fx), kind: q.fx.kind, cats: q.fx.cats.slice(), led: false, eye: false };
+    o.fx[q.fx.id] = { fl: q.fl, name: fxName(q.fx), led: false, eye: false };
   });
   allBlocks(m).forEach(function (x) {
     if (x.t === 'led') o.fx[x.fx.id].led = true;
@@ -443,7 +475,7 @@ function snapsOf(docs) {
   });
   return o;
 }
-/* 진열대 목록 (지도 순서) */
+/* 구역 목록 (지도 순서) */
 function allFx(m) {
   var o = [];
   FLOORS.forEach((fl) => m.fl[fl].fx.forEach((fx) => o.push({ fl: fl, fx: fx })));
@@ -473,6 +505,9 @@ export {
   findBl,
   faceOf,
   fxName,
+  byNo,
+  blNos,
+  setBlockNo,
   blLabel,
   heightOf,
   addFx,

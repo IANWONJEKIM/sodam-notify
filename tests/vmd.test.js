@@ -125,32 +125,32 @@ describe('자리 지키기', () => {
 /* 1F: a(카테고리 잡화) · b(공용) · c(카테고리 잡화) · d(뷰티) */
 function map() {
   const m = P.emptyMap();
-  P.addFx(m, '1F', { x: 0, y: 0, w: 2, h: 1 }, { name: '벽', cats: ['잡화'] }, 'a');
-  P.addFx(m, '1F', { x: 3, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'b');
-  P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { name: '창가', cats: ['잡화'] }, 'c');
-  P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { cats: ['뷰티'] }, 'd');
+  P.addFx(m, '1F', { x: 0, y: 0, w: 2, h: 1 }, { no: 'A' }, 'a');
+  P.addFx(m, '1F', { x: 3, y: 0, w: 2, h: 1 }, { no: 'B' }, 'b');
+  P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { no: 'C' }, 'c');
+  P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { no: 'D' }, 'd');
   m.fl['1F'].fx[0].faces[0].eye = [1];
-  P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1');
-  P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2');
-  P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3');
-  P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1');
-  P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1');
-  P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1', '1');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2', '2');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3', '3');
+  P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1', '1');
+  P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1', '1');
+  P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1', '1');
   return m;
 }
-/* 며칠 치 하루 배치 at(며칠 전) = {브랜드: [진열대]} */
+/* 며칠 치 하루 배치 at(며칠 전) = {브랜드: [구역]} */
 const snaps = (from, to, at) => {
   const o = {};
   for (let d = from; d <= to; d++)
-    o[day(d)] = { b: at(d), fx: { a: { fl: '1F', name: '1 벽' }, z: { fl: '2F', name: '옛것' } } };
+    o[day(d)] = { b: at(d), fx: { a: { fl: '1F', name: 'A 구역' }, z: { fl: '2F', name: '옛것' } } };
   return o;
 };
 
 describe('하루 배치 기록', () => {
-  it('한 장 = 브랜드마다 진열대 (적재는 뺌) · LED·눈높이 있는 진열대 · 배치가 없으면 null', () => {
+  it('한 장 = 브랜드마다 구역 (적재는 뺌) · LED·눈높이 있는 구역 · 배치가 없으면 null', () => {
     const s = P.daySnap(map(), { m: { X: ['a1', 'a2', 'b1'], Y: ['a3'] } });
     expect(s.b).toEqual({ X: ['a', 'b'] });
-    expect(s.fx.a).toMatchObject({ fl: '1F', name: '1 벽', led: true, eye: true });
+    expect(s.fx.a).toMatchObject({ fl: '1F', name: 'A 구역', led: true, eye: true });
     expect(s.fx.c.led).toBe(false);
     expect(P.daySnap(map(), { m: {} })).toBe(null);
     expect(P.daySnap(P.emptyMap(), undefined)).toBe(null);
@@ -197,7 +197,7 @@ describe('자리별 판매', () => {
     expect(R.fx.c.lv).toBe('lo');
     /* 뷰티는 다른 자리가 없어서 비교 안 함 (카테고리마다 원래 팔리는 양이 다름) */
     expect([R.fx.d.nd, R.fx.d.rel, R.fx.d.lv]).toEqual([5, null, '']);
-    expect(R.brands.가.st).toEqual(['1-3']);
+    expect(R.brands.가.st).toEqual(['A-3']);
     expect(R.fx.a.now.sort()).toEqual(['가', '나']);
   });
   it('한 브랜드가 혼자 끌어올린 차이는 우연일 수 있음 → 잘 팔리는 자리라고 안 함', () => {
@@ -227,7 +227,7 @@ describe('자리별 판매', () => {
     });
     expect(R.brands.가.path.map((x) => [x.name, x.days, x.nd])).toEqual([
       ['2F 옛것', 10, 2],
-      ['1F 1 벽', 9, 4],
+      ['1F A 구역', 9, 4],
     ]);
     expect(R.fx.a.same).toEqual({ n: 1, rel: 1, sure: false });
   });
@@ -328,7 +328,7 @@ describe('작은 도우미', () => {
     expect(per10(0.08)).toBe('10일에 0.8건');
     expect([qty1(0.234), qty1(2.34), qty1(0)]).toEqual(['0.23', '2.3', '0']);
   });
-  it('사본 = 진열대·LED·가장 좋은 높이 (적재는 뺌) · 옮기면 적재는 남음', () => {
+  it('사본 = 구역·LED·가장 좋은 높이 (적재는 뺌) · 옮기면 적재는 남음', () => {
     const m = map();
     const s = P.snapOf(m, ['a2', 'a1', 'a3']);
     expect([s.fx, s.t, s.h, s.bl]).toEqual(['a', 'led', 'eye', ['a2', 'a1']]);

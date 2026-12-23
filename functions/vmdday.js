@@ -1,5 +1,5 @@
 /* 📸 하루 배치 기록 (원제님 2026-12-23, docs/plan-vmd-simple.md) — 매일 밤 11시 50분 그날 진열 배치를 한 장 남겨요 (tick 안에서)
-   vmdday/{YYYY-MM} {d{날짜: JSON {b{브랜드:[진열대 id]}, fx{진열대 id:{fl,name,kind,cats,led,eye}}}}} · 직원 읽기, 서버만 쓰기
+   vmdday/{YYYY-MM} {d{날짜: JSON {b{브랜드:[구역 id]}, fx{구역 id:{fl,name,led,eye}}}}} · 직원 읽기, 서버만 쓰기
    '어느 자리에서 며칠 동안 얼마나 팔렸나'를 세는 재료예요. 지도나 배치가 없으면 안 남겨요. 모양은 vmdmaprules.daySnap */
 import { getFirestore } from 'firebase-admin/firestore';
 import { dataPath } from './sheets.js';
