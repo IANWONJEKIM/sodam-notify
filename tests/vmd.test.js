@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vmdCalc, perfOf, guessZone, locOf, wonK, pct } from '../functions/vmdrules.js';
+import { vmdCalc, perfOf, guessZone, locOf, wonK, pct, DISP } from '../functions/vmdrules.js';
 import { addDay } from '../functions/calrules.js';
 import * as P from '../functions/vmdmaprules.js';
 
@@ -15,23 +15,23 @@ const CFG = {
   ex: { c: [], m: [], n: [] },
   rule: { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5 },
 };
-/* brands: 브랜드 이름들 · qty(브랜드, 며칠 전(음수)) = 그날 판매 수량 · stock{브랜드: 재고} · cats{브랜드: 카테고리}(기본 잡화) */
-function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {}, map, place }) {
-  const items = brands.map((b) => ({
-    n: b + ' 상품',
-    nn: nn(b + ' 상품'),
-    br: b,
-    c: cats[b] || '잡화',
-    m: true,
-    q: stock[b] ?? 99,
-    p: 1000,
-  }));
+/* brands: 브랜드 이름들 · qty(브랜드, 며칠 전(음수)) = 그날 판매 수량 · stock{브랜드: 재고} · cats{브랜드: 카테고리}(기본 잡화)
+   np = 브랜드마다 상품 수(기본 1) — 그날 수량을 상품마다 1개씩 나눠 팔아서 판매 건수 = min(수량, np) (DP 판정은 건수로) */
+function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {}, map, place, np = 1 }) {
+  const items = [];
+  brands.forEach((b) => {
+    for (let i = 0; i < np; i++) {
+      const n = b + ' 상품' + (i ? i + 1 : '');
+      items.push({ n, nn: nn(n), br: b, c: cats[b] || '잡화', m: true, q: i ? 0 : (stock[b] ?? 99), p: 1000, i });
+    }
+  });
   const sd = {};
   for (let o = -90; o <= -1; o++) {
     const p = {};
     let t = 100000;
     items.forEach((it) => {
-      const q = qty(it.br, o) || 0;
+      const Q = qty(it.br, o) || 0,
+        q = Math.floor(Q / np) + (it.i < Q % np ? 1 : 0);
       if (q) {
         p[it.nn] = [q * 1000, q, it.c];
         t += q * 1000;
@@ -125,19 +125,37 @@ describe('DP 전후 14일 성과', () => {
       brands: ['P', '다른'],
       qty: (b, o) => (b === '다른' ? 3 : o < d0 ? before : o > d0 ? after : 0),
       logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      np: 10,
     }).perf.p;
 
-  it('하루 매출이 두 배가 되면 +100% · 오름', () => {
+  it('하루 판매 건수가 두 배가 되면 +100% · 오름', () => {
     const p = run(-20, 2, 4);
     expect(p.fin).toBe(true);
     expect(p.st).toBe('up');
     expect(p.rel).toBeCloseTo(1, 6);
     expect(p.bq).toBe(28);
     expect(p.aq).toBe(56);
+    expect(p.bn).toBe(28);
+    expect(p.an).toBe(56);
   });
-  it('그대로면 보합 · 반으로 줄면 내림', () => {
+  it('그대로면 보합 · 반으로 줄면 내림 · 판매가 적으면 반으로 줄어도 내림 경향', () => {
     expect(run(-20, 2, 2).st).toBe('flat');
-    expect(run(-20, 2, 1).st).toBe('down');
+    expect(run(-20, 4, 2).st).toBe('down');
+    expect(run(-20, 2, 1).st).toBe('downish');
+  });
+  it('대량 구매 = 1건: 상품 하나가 하루 10개씩 팔려도 하루 1건이라 두 배 수량이 효과로 안 잡힘', () => {
+    const p = mk({
+      brands: ['P', '다른'],
+      qty: (b, o) => (b === '다른' ? 3 : o < -20 ? 5 : o > -20 ? 10 : 0),
+      logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+    }).perf.p;
+    expect(p.aq).toBe(2 * p.bq);
+    expect(p.bn).toBe(14);
+    expect(p.an).toBe(14);
+    expect(p.st).toBe('flat');
+  });
+  it('후 14일에 하나도 안 팔림 = 판매 멈춤(품절·종료일 수 있음) → 판정·표에서 빠짐', () => {
+    expect(run(-20, 2, 0).st).toBe('gone');
   });
   it('14일이 안 지났으면 기다림 · 전에 안 팔렸으면 신상 · 너무 적으면 판단 보류', () => {
     expect(run(-5, 2, 4).st).toBe('wait');
@@ -148,7 +166,7 @@ describe('DP 전후 14일 성과', () => {
       cat: '잡화',
       d0: day(-20),
       days: D6,
-      BC: Object.fromEntries(D6.map((d) => [d, { 'P\u0001잡화': [1000, 1] }])),
+      BC: Object.fromEntries(D6.map((d) => [d, { 'P\u0001잡화': [1000, 1, 1] }])),
       BD: {
         [day(-23)]: { P: [1000, 1] },
         [day(-22)]: { P: [1000, 1] },
@@ -157,8 +175,7 @@ describe('DP 전후 14일 성과', () => {
         [day(-18)]: { P: [1000, 1] },
         [day(-17)]: { P: [1000, 1] },
       },
-      CQ: Object.fromEntries(D6.map((d) => [d, { 잡화: 1 }])),
-      TQ: Object.fromEntries(D6.map((d) => [d, 50])),
+      CN: Object.fromEntries(D6.map((d) => [d, { 잡화: 1 }])),
       moved: ['P'],
       overlap: false,
       T,
@@ -176,15 +193,16 @@ describe('구역 효과·등급', () => {
   const qty = (b, o) => (b === '고정' ? 10 : o <= -20 ? 2 : zoneOf(b) === 'Z1' ? 4 : zoneOf(b) === 'Z2' ? 2 : 1);
 
   it('5표 이상인 구역 3곳 → A·B·C (효과 순)', () => {
-    const R = mk({ brands, qty, logs });
+    const R = mk({ brands, qty, logs, np: 10 });
     const Z = R.zones;
     expect([Z['1F Z1'].grade, Z['1F Z2'].grade, Z['1F Z3'].grade]).toEqual(['A', 'B', 'C']);
     expect(Z['1F Z1'].n).toBe(5);
     expect(Z['1F Z1'].conf).toBe('참고');
-    /* 표 무게 = 1 ÷ (1/전 수량 + 1/후 수량): Z1 28·56 · Z2 28·28 · Z3 28·14 */
-    const w1 = 1 / (1 / 28 + 1 / 56),
-      w2 = 14,
-      w3 = 1 / (1 / 28 + 1 / 14),
+    /* 표 무게 = 1 ÷ 오차² = 1 ÷ (배수² × (1/전 건수 + 1/후 건수)): Z1 28·56 · Z2 28·28 · Z3 28·14 */
+    const D2 = DISP * DISP,
+      w1 = 1 / D2 / (1 / 28 + 1 / 56),
+      w2 = 14 / D2,
+      w3 = 1 / D2 / (1 / 28 + 1 / 14),
       L2 = Math.log(2),
       M = (5 * w1 * L2 - 5 * w3 * L2) / (5 * (w1 + w2 + w3));
     expect(Math.log(1 + R.zmean)).toBeCloseTo(M, 6);
@@ -198,7 +216,7 @@ describe('구역 효과·등급', () => {
     const L2 = logs.map((l, i) =>
       i === 0 ? { ...l, rs: ['진열 손봄'] } : i === 1 ? { ...l, from: { fl: '1F', z: 'Z1' } } : l,
     );
-    const R = mk({ brands, qty, logs: L2 });
+    const R = mk({ brands, qty, logs: L2, np: 10 });
     expect(R.skip.why).toBe(1);
     expect(R.skip.same).toBe(1);
     expect(R.zones['1F Z1'].n).toBe(3);
@@ -212,6 +230,7 @@ describe('새 기준 (원제님 2026-12-21 · docs/vmd-formulas.md)', () => {
       brands: ['P', '다른'],
       qty: (b, o) => (b === '다른' ? 3 : o < d0 ? qb(o) : o > d0 ? qa(o) : 0),
       logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      np: 10,
       ...extra,
     });
   it('판매가 적으면 같은 +100% 라도 오차 안 → 오름 경향(참고)', () => {
@@ -223,7 +242,7 @@ describe('새 기준 (원제님 2026-12-21 · docs/vmd-formulas.md)', () => {
     expect(p.bq).toBe(7);
     expect(p.aq).toBe(14);
     expect(p.rel).toBeCloseTo(1, 6);
-    expect(p.e).toBeCloseTo(Math.sqrt(1 / 7 + 1 / 14), 6);
+    expect(p.e).toBeCloseTo(DISP * Math.sqrt(1 / 7 + 1 / 14), 6);
     expect(p.st).toBe('upish');
     expect(
       one(
@@ -239,17 +258,19 @@ describe('새 기준 (원제님 2026-12-21 · docs/vmd-formulas.md)', () => {
       cats: { P: '뷰티', 뷰티2: '뷰티', 식품: '식품' },
       qty: (b, o) => (b === '식품' ? 3 : o < -20 ? 3 : o > -20 ? 6 : 0),
       logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      np: 10,
     });
     expect(R.perf.p.fb).toBe(false);
     expect(R.perf.p.rel).toBeCloseTo(0, 6);
     expect(R.perf.p.st).toBe('flat');
   });
-  it('같은 카테고리 비교 수량이 30개 미만이면 매장 전체 흐름으로 (fb 표시)', () => {
+  it('같은 카테고리 비교 건수가 30건 미만이면 보정 없이 (매장 전체 흐름 안 씀 · fb 표시)', () => {
     const R = mk({
       brands: ['P', '식품'],
       cats: { P: '뷰티', 식품: '식품' },
-      qty: (b, o) => (b === '식품' ? 3 : o < -20 ? 2 : o > -20 ? 4 : 0),
+      qty: (b, o) => (b === '식품' ? (o > -20 ? 9 : 3) : o < -20 ? 2 : o > -20 ? 4 : 0),
       logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      np: 10,
     });
     expect(R.perf.p.fb).toBe(true);
     expect(R.perf.p.rel).toBeCloseTo(1, 6);
@@ -334,7 +355,7 @@ describe('지도 연결 (3단계 · 원제님 2026-12-21)', () => {
       .map((b) => ({ id: b, brand: b, date: day(-20), v: 3, to: to(b), rs: [] }))
       .concat([{ id: 'old', brand: '예전', date: day(-60), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }]);
     const qty = (b, o) => (b === '고정' || b === '예전' ? 10 : o <= -20 ? 2 : +b.slice(1) < 5 ? 4 : 2);
-    const R = mk({ brands, qty, logs, map: m, place: { m: { K0: ['b1', 'a3'] } } });
+    const R = mk({ brands, qty, logs, map: m, place: { m: { K0: ['b1', 'a3'] } }, np: 10 });
     expect(R.hasMap).toBe(true);
     expect(R.zones['fx:b'].n).toBe(5);
     expect(R.zones['fx:c'].n).toBe(5);
@@ -347,13 +368,13 @@ describe('지도 연결 (3단계 · 원제님 2026-12-21)', () => {
     expect(R.brands.K0.st).toEqual(['1-3']);
     /* 같은 진열대 안에서 일반 → LED 로 옮기면 진열대 표에선 빠지고 자리 효과로만 */
     const L3 = logs.map((l) => (l.id === 'K0' ? { ...l, from: P.snapOf(m, ['b1']), to: P.snapOf(m, ['b1']) } : l));
-    const R2 = mk({ brands, qty, logs: L3, map: m });
+    const R2 = mk({ brands, qty, logs: L3, map: m, np: 10 });
     expect(R2.skip.same).toBe(1);
     expect(R2.zones['fx:b'].n).toBe(4);
     const L4 = logs.map((l) =>
       l.id === 'K0' ? { ...l, from: { ...P.snapOf(m, ['b1']), t: 'led' }, to: P.snapOf(m, ['b1']) } : l,
     );
-    const R3 = mk({ brands, qty, logs: L4, map: m });
+    const R3 = mk({ brands, qty, logs: L4, map: m, np: 10 });
     expect(R3.skip.same).toBe(1);
     expect(R3.zones['fx:b'].n).toBe(4);
     expect(R3.pos[''].n.n).toBe(10);

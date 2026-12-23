@@ -1,5 +1,6 @@
 /* 🧮 VMD 계산 (검수 4단계 2026-12-20, web/src/vmd.js 에서 옮김) — 화면(vmd.js)과 테스트(tests/vmd.test.js)가 같이 써요
-   새 기준(원제님 2026-12-21, 공식 전체 = docs/vmd-formulas.md): 모두 판매 수량 · 같은 카테고리 흐름으로 보정(모자라면 매장)
+   새 기준(원제님 2026-12-21, 공식 전체 = docs/vmd-formulas.md): 모두 판매 수량 · 같은 카테고리 흐름으로 보정(모자라면 보정 없이)
+   DP 판정은 판매 건수(하루 한 상품 1건 — 대량 구매 한 번 = 1건)로 (가짜 날짜 검사 2026-12-23, 문서 10·11장)
    브랜드 ABC(카테고리 안 30일 수량 상위 20%/30%/나머지) · 추세(최근 7일 vs 이전 4주) · DP 전후 14일 효과(오차로 판정) · 구역 효과(표 무게·로그 평균·당기기)·등급 · 오늘 할 일
    vmdCalc({cfg, items, sd, logs, today, nn}) → {ok, brands, zones, perf, todo, sr, …} · 날짜는 'YYYY-MM-DD' 글로만 셈(기기 시간대와 상관없이)
    다른 규칙 파일(calrules·vmdmaprules)만 써요 (CI 는 functions 패키지를 안 깔아요) */
@@ -56,6 +57,7 @@ export const CMIN = 30; /* 카테고리 흐름으로 보정하는 최소 비교 
 export const BMIN = 5; /* 브랜드 A·B·C 를 카테고리 안에서 매기는 최소 브랜드 수 — 모자라면 매장 전체 순위 */
 export const WCAP = 25; /* 한 표 무게 한도 = 전·후 50개씩 판 브랜드 (1 ÷ (1/50 + 1/50)) */
 export const KMUL = 3; /* 당기기 세기 = 표 무게 중간값 × 3 (실제 기록으로 다시 정할 값) */
+export const DISP = 1.25; /* DP 판정 오차 배수 — 가짜 날짜 검사(2026-12-23)에서 1 이면 거짓 확실 10~14% → 조금 넉넉히, 기록이 쌓이면 다시 잼 */
 const SEP = '\u0001';
 const Z0 = [0, 0];
 /* 하루 수량 글 (소수 한 자리) */
@@ -106,11 +108,13 @@ export function vmdCalc(I) {
     BD = {},
     BC = {},
     CQ = {},
+    CN = {},
     TQ = {};
   days.forEach(function (d) {
     var o = (BD[d] = {}),
       oc = (BC[d] = {}),
       q = (CQ[d] = {}),
+      qn = (CN[d] = {}),
       t = 0;
     Object.keys(SD[d].p).forEach(function (n) {
       var b = n2b[n]; /* 옛 이름 매출은 vSales 가 이미 지금 이름으로 합쳐 둠 */
@@ -121,11 +125,13 @@ export function vmdCalc(I) {
         k = +v[1] || 0,
         cat = n2c[n],
         x = o[b] || (o[b] = [0, 0]),
-        y = oc[b + SEP + cat] || (oc[b + SEP + cat] = [0, 0]);
+        y = oc[b + SEP + cat] || (oc[b + SEP + cat] = [0, 0, 0]);
       x[0] += a;
       x[1] += k;
       y[0] += a;
       y[1] += k;
+      /* 판매 건수: 그날 팔린 상품마다 1 (대량 구매가 한 번에 숫자를 흔들지 않게) */
+      if (k > 0) ((y[2] += 1), (qn[cat] = (qn[cat] || 0) + 1));
       q[cat] = (q[cat] || 0) + k;
       B[b].cq[cat] = (B[b].cq[cat] || 0) + k;
       if (!B[b].first && k > 0) B[b].first = d;
@@ -161,7 +167,7 @@ export function vmdCalc(I) {
   R.sr = base.length && rec.length && stQ(base) > 0 ? stQ(rec) / rec.length / (stQ(base) / base.length) : 1;
   R.nBase = base.length;
   R.nRec = rec.length;
-  /* 비교 흐름: 그 카테고리 수량 − 뺄 브랜드들 (모자라면 매장 전체 수량 − 뺄 브랜드들) */
+  /* 비교 흐름: 그 카테고리 수량 − 뺄 브랜드들 (모자라면 보정 없이 — 매장 전체 흐름은 가짜 날짜 검사에서 더 나빴음) */
   var flowOf = function (cat, excl, Lb, La) {
     var cc = (L) =>
         L.reduce(function (a, d) {
@@ -169,16 +175,9 @@ export function vmdCalc(I) {
           excl.forEach((b) => (v -= (BC[d][b + SEP + cat] || Z0)[1] || 0));
           return a + Math.max(0, v);
         }, 0),
-      cs = (L) =>
-        L.reduce(function (a, d) {
-          var v = TQ[d];
-          excl.forEach((b) => (v -= (BD[d][b] || Z0)[1] || 0));
-          return a + Math.max(0, v);
-        }, 0),
       fb = cc(Lb) < CMIN,
-      f = fb ? cs : cc,
-      xb = f(Lb),
-      xa = f(La);
+      xb = fb ? 0 : cc(Lb),
+      xa = fb ? 0 : cc(La);
     return { fb: fb, b: xb, a: xa, s: xb > 0 && Lb.length && La.length ? xa / La.length / (xb / Lb.length) : null };
   };
   /* 마지막 DP (자리) */
@@ -268,8 +267,7 @@ export function vmdCalc(I) {
       days: days,
       BD: BD,
       BC: BC,
-      CQ: CQ,
-      TQ: TQ,
+      CN: CN,
       moved: movedAround(l),
       overlap: overlaps(l),
       T: T,
@@ -460,15 +458,15 @@ function zoneCalc(perf, LOGS, init) {
     pos: pos,
   };
 }
-/* DP 한 건 (수량 · 같은 카테고리 흐름 보정 · 오차로 판정) — a = {brand, cat, d0, days, BD, BC, CQ, TQ, moved[], overlap, T} */
+/* DP 한 건 (판매 건수 · 같은 카테고리 흐름 보정 · 오차로 판정) — a = {brand, cat, d0, days, BC, CN, moved[], overlap, T}
+   건수 = 그날 팔린 상품마다 1 (대량 구매 한 번이 숫자를 흔들지 않게) · 수량·금액은 화면 참고용으로 같이 남겨요
+   가짜 날짜 검사(2026-12-23, docs/vmd-formulas.md 10·11장): 수량·매장 흐름으로 세면 아무 일 없어도 '확실' 56% */
 export function perfOf(a) {
   var T = a.T,
     d0 = a.d0,
     days = a.days,
-    BD = a.BD,
     BC = a.BC,
-    CQ = a.CQ,
-    TQ = a.TQ,
+    CN = a.CN || {},
     cat = a.cat || '',
     key = a.brand + SEP + cat,
     moved = a.moved || [a.brand],
@@ -478,45 +476,43 @@ export function perfOf(a) {
     Ad = days.filter((d) => d >= addDay(d0, 1) && d <= aT),
     Pd = days.filter((d) => d >= addDay(d0, -28) && d <= addDay(d0, -15)),
     g = (L, i) => L.reduce((s, d) => s + (((BC[d] || {})[key] || Z0)[i] || 0), 0),
-    cc = (L) =>
+    /* 같은 카테고리에서 이 기간에 옮기지 않은 브랜드들의 판매 건수 */
+    ctl = (L) =>
       L.reduce(function (s, d) {
-        var v = (CQ[d] || {})[cat] || 0;
-        moved.forEach((b) => (v -= ((BC[d] || {})[b + SEP + cat] || Z0)[1] || 0));
-        return s + Math.max(0, v);
-      }, 0),
-    cs = (L) =>
-      L.reduce(function (s, d) {
-        var v = TQ[d] || 0;
-        moved.forEach((b) => (v -= ((BD[d] || {})[b] || Z0)[1] || 0));
+        var v = (CN[d] || {})[cat] || 0;
+        moved.forEach((b) => (v -= ((BC[d] || {})[b + SEP + cat] || Z0)[2] || 0));
         return s + Math.max(0, v);
       }, 0),
     o = { nb: Bd.length, na: Ad.length, fin: addDay(d0, 14) <= yd, overlap: !!a.overlap, cat: cat };
   o.bq = g(Bd, 1);
   o.aq = g(Ad, 1);
+  o.bn = g(Bd, 2);
+  o.an = g(Ad, 2);
   o.ba = Bd.length ? g(Bd, 0) / Bd.length : 0;
   o.aa = Ad.length ? g(Ad, 0) / Ad.length : 0;
   o.bqd = Bd.length ? o.bq / Bd.length : 0;
   o.aqd = Ad.length ? o.aq / Ad.length : 0;
   if (!o.fin || Ad.length < 3) return ((o.st = 'wait'), o);
   if (Bd.length < 3) return ((o.st = 'nobase'), o);
-  if (o.bq === 0) return ((o.st = 'new'), o);
-  if (o.bq < 5 || o.bq + o.aq < 10) return ((o.st = 'few'), o);
-  /* 비교 흐름: 같은 카테고리에서 이 기간에 옮기지 않은 브랜드들 (모자라면 매장 전체) */
-  o.fb = cc(Bd) < CMIN;
-  var ctl = o.fb ? cs : cc,
-    cb = ctl(Bd),
-    ca = ctl(Ad);
-  if (!(cb > 0) || !(ca > 0)) return ((o.st = 'nobase'), o);
-  var s = ca / Ad.length / (cb / Bd.length);
-  o.rel = o.aqd / o.bqd / s - 1;
-  /* 오차(로그 비율의 표준오차) · 표 무게 */
-  o.e = Math.sqrt(1 / o.bq + 1 / Math.max(o.aq, 0.5));
+  if (o.bn === 0) return ((o.st = 'new'), o);
+  if (o.bn < 5 || o.bn + o.an < 10) return ((o.st = 'few'), o);
+  /* 후 14일에 하나도 안 팔림 = 품절·판매 종료일 때가 많아 진열 효과로 보지 않아요 */
+  if (o.an === 0) return ((o.st = 'gone'), o);
+  /* 비교 흐름: 같은 카테고리 건수가 모자라면 보정 없이 (매장 전체 흐름은 가짜 날짜 검사에서 더 나빴음) */
+  var cb = ctl(Bd),
+    ca = ctl(Ad),
+    s = 1;
+  o.fb = cb < CMIN || !(ca > 0);
+  if (!o.fb) s = ca / Ad.length / (cb / Bd.length);
+  o.rel = o.an / Ad.length / (o.bn / Bd.length) / s - 1;
+  /* 오차(로그 비율의 표준오차 × 검사로 잰 배수) · 표 무게 */
+  o.e = DISP * Math.sqrt(1 / o.bn + 1 / o.an);
   o.w = Math.min(1 / (o.e * o.e), WCAP);
   /* 이동 전부터 오르내리던 중: 이동 전 28일의 앞 14일 → 뒤 14일 변화가 ±50% 넘으면 구역 점수에서 빼요 */
-  var pq = g(Pd, 1),
-    cp = ctl(Pd);
-  if (Pd.length >= 7 && pq >= 3 && cp > 0) {
-    o.pre = o.bqd / (pq / Pd.length) / (cb / Bd.length / (cp / Pd.length)) - 1;
+  var pn = g(Pd, 2),
+    cp = o.fb ? 0 : ctl(Pd);
+  if (Pd.length >= 7 && pn >= 3) {
+    o.pre = o.bn / Bd.length / (pn / Pd.length) / (cp > 0 ? cb / Bd.length / (cp / Pd.length) : 1) - 1;
     o.trendy = Math.abs(o.pre) > 0.5;
   }
   var lr = Math.log(Math.max(1e-9, 1 + o.rel)),

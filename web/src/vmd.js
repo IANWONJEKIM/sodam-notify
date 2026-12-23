@@ -400,8 +400,9 @@ var PST = {
   flat: ['', '비슷'],
   down: ['bad', '떨어짐'],
   wait: ['info', '측정 중'],
-  upish: ['', '오름 경향'],
-  downish: ['', '내림 경향'],
+  upish: ['', '오름 · 불확실'],
+  downish: ['', '내림 · 불확실'],
+  gone: ['', '판매 멈춤'],
   nobase: ['', '비교 불가'],
   new: ['info', '새 진열'],
   few: ['', '판매 적음'],
@@ -467,7 +468,7 @@ function cntOf(R, L) {
 function cntTxt(c) {
   return [
     ['up', '효과'],
-    ['ish', '경향'],
+    ['ish', '불확실'],
     ['flat', '비슷'],
     ['down', '떨어짐'],
     ['wait', '측정 중'],
@@ -495,10 +496,10 @@ function perfCard(R, l) {
     ' · ' +
     esc(moveTxt(l)) +
     '</small><small>하루 ' +
-    (o.nb ? qty1(o.bqd) + '개 → ' : '') +
-    (o.na ? qty1(o.aqd) + '개' : '—') +
+    (o.nb ? qty1(o.bn / o.nb) + '건 → ' : '') +
+    (o.na ? qty1(o.an / o.na) + '건' : '—') +
     (o.nb && o.na ? ' · ' + wonK(o.ba) + ' → ' + wonK(o.aa) : '') +
-    (o.fb ? ' · 매장 흐름 보정' : '') +
+    (o.fb ? ' · 보정 없이' : '') +
     '</small></span></button>'
   );
 }
@@ -513,7 +514,7 @@ function perfHTML(R) {
   var L = perfLogs(R),
     mode = V.pv || 'cat',
     h =
-      '<p class="small muted rhelp">DP 전 14일과 후 14일의 하루 <b>판매 수량</b>을 비교해요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼요(판매가 적은 카테고리는 매장 전체). ±15%를 넘고 판매량에 비해 확실하면 효과 있음·떨어짐, ±15%만 넘으면 경향(참고)이에요. 금액은 참고로 옆에 보여요.</p>' +
+      '<p class="small muted rhelp">DP 전 14일과 후 14일의 하루 <b>판매 건수</b>(그날 팔린 상품마다 1건 · 대량 구매 한 번 = 1건)를 비교해요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼요(판매가 적은 카테고리는 보정 없이). ±15%를 넘고 판매량에 비해 확실할 때만 효과 있음·떨어짐이에요. 불확실은 평소에도 흔히 생기는 변화라 효과로 보지 않아요. 후 14일에 하나도 안 팔리면 품절·판매 종료일 수 있어 판매 멈춤으로 따로 둬요.</p>' +
       '<div class="stf">' +
       [
         ['cat', '카테고리별'],
@@ -563,7 +564,7 @@ function perfDpHTML(R, L) {
     [
       ['all', '전체'],
       ['up', '효과 있음'],
-      ['ish', '경향'],
+      ['ish', '불확실'],
       ['flat', '비슷'],
       ['down', '떨어짐'],
       ['wait', '측정 중'],
@@ -805,7 +806,7 @@ function zoneHTML(R) {
     ks = Object.keys(Z).sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff),
     sk = R.oskip || {};
   var h =
-    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 <b>판매 수량</b> 변화예요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 많이 팔리는 브랜드의 표일수록 무게가 커요. 표가 적으면 평균(' +
+    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 <b>판매 건수</b> 변화예요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 많이 팔리는 브랜드의 표일수록 무게가 커요. 표가 적으면 평균(' +
     pct(R.ozmean) +
     ') 쪽으로 당기고, <b>' +
     ZMIN +
