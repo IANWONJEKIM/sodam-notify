@@ -1,3 +1,10 @@
+/* 아이폰 아래 홈 막대 자리. 키보드가 떠 있으면 0 (원제님 2026-12-23: 입력칸과 키보드 사이 1cm 틈) — vv.js html.kbo */
+:root {
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+html.kbo {
+  --sab: 0px;
+}
 /* 소담상회 올인원 · 왼쪽 목록(채널·DM) + 가운데 대화 + 오른쪽 스레드. 휴대폰에서는 한 화면씩 넘겨 봐요 */
 /* 다크: 시스템 설정을 따르거나(설정 = 시스템), 설정에서 고르면 data-theme 로 정해요 */
 @media (prefers-color-scheme: dark) {
@@ -87,7 +94,7 @@ button {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(24px + var(--sab));
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--surface);
@@ -226,6 +233,34 @@ html.kbm .shell {
   background: #fff;
   flex: none;
 }
+/* 새 스레드 답글 (누르면 그 스레드) */
+.si .thn {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  cursor: pointer;
+}
+.si .thn span {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  line-height: 1.5;
+}
+@media (max-width: 767px) {
+  .si .thn {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -8px 0;
+  }
+}
 .si .cnt {
   background: var(--bad);
   color: #fff;
@@ -236,7 +271,7 @@ html.kbm .shell {
   flex: none;
 }
 .me {
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 14px calc(10px + var(--sab));
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
@@ -480,7 +515,7 @@ html.kbm .shell {
   font-size: 13px;
 }
 .comp {
-  padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 14px calc(12px + var(--sab));
   position: relative;
 }
 .cbox textarea {
@@ -886,7 +921,7 @@ html.kbm .shell {
 }
 .joinbar {
   border-top: 1px solid var(--line);
-  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  padding: 14px 16px calc(14px + var(--sab));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -919,7 +954,7 @@ html.kbm .shell {
   display: flex;
   justify-content: space-around;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 4px calc(6px + var(--sab));
   background: var(--side);
 }
 .bt {
@@ -1173,7 +1208,7 @@ button.trow:hover,
   bottom: 0;
   background: var(--surface);
   border-radius: 16px 16px 0 0;
-  padding: 6px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 12px calc(12px + var(--sab));
   max-height: 85vh;
   overflow-y: auto;
   display: flex;
@@ -1283,7 +1318,7 @@ button.trow:hover,
     width: 100%;
     max-height: 92vh;
     border-radius: 16px 16px 0 0;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(16px + var(--sab));
   }
   .sh button {
     min-width: 40px;
@@ -2053,7 +2088,7 @@ div.si {
 }
 .page.canvas {
   gap: 2px;
-  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(40px + var(--sab));
 }
 .cvlast {
   min-height: 18px;
@@ -3419,7 +3454,7 @@ body.dropping .thread {
   min-height: 0;
   display: grid;
   place-items: center;
-  padding: 8px 8px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 8px calc(16px + var(--sab));
 }
 #lb,
 .lbimg {
@@ -3477,7 +3512,7 @@ body.dropping .thread {
   touch-action: none;
   transform-origin: center center;
   will-change: transform;
-  max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - var(--sab));
 }
 .lbp,
 .lbn {
@@ -4144,7 +4179,7 @@ body.dropping .thread {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(10px + var(--sab));
   background: linear-gradient(transparent, var(--bg) 35%);
 }
 .calfab .btn {
@@ -4461,7 +4496,7 @@ body.dropping .thread {
   bottom: 0;
   display: flex;
   gap: 8px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(10px + var(--sab));
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
@@ -5048,7 +5083,7 @@ body.dropping .thread {
 }
 @media (max-width: 899px) {
   .stmain {
-    padding: 10px 12px calc(80px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px calc(80px + var(--sab));
   }
   .stsel {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5388,7 +5423,7 @@ body.dropping .thread {
     min-height: 44px;
   }
   .stcart {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(64px + var(--sab));
   }
 }
 /* ══ 🚚 STOCK 입고 ══ */
@@ -5707,34 +5742,130 @@ details.rhelp[open] {
   border-color: #932155;
 }
 /* ══ 🪟 VMD ══ */
-.vtodo .vrk {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--surface);
-  display: inline-grid;
-  place-items: center;
-  font-size: 12px;
-  flex: none;
+.vhint {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
-.vact {
+.vhb {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 767px) {
+  .vhb {
+    flex-basis: 100%;
+  }
+}
+.vhint .vq {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  line-height: 1.45;
 }
-.vact > span {
-  flex: 1;
-  min-width: 0;
+.vhint p.small {
+  margin: 0;
 }
-.vact .btn {
-  flex-shrink: 0;
+.vhint .btn,
+.vrec .btn {
   min-height: 44px;
 }
-/* VMD 성과 카테고리 → 브랜드 (원제님 2026-12-21) */
+.vrec {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.vrecb {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vbar {
+  flex: 1 1 120px;
+  max-width: 220px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.vbar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.vkeep {
+  gap: 0;
+}
+.vkr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  border-top: 1px solid var(--line);
+}
+.vkr:first-child {
+  border-top: 0;
+}
+.vkr b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vtops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vdet {
+  gap: 8px;
+}
+.vdet .lbl {
+  margin: 4px 0 0;
+}
+.vtbw {
+  overflow-x: auto;
+}
+.vtb {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.vtb th,
+.vtb td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.vtb th {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.vtb .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vlv {
+  font-weight: 600;
+}
+.vlv.hi {
+  color: var(--accent-text);
+}
+.vlv.lo {
+  color: var(--warn);
+}
+/* VMD 자리 분석 줄 */
 .vprow {
   flex-direction: row;
   align-items: center;
@@ -5743,17 +5874,12 @@ details.rhelp[open] {
   text-align: left;
   width: 100%;
 }
-.vprow.sub {
-  min-height: 48px;
-  margin-left: 12px;
-  width: calc(100% - 12px);
-}
 .vprow .vpb {
   flex: 1;
 }
 .vpe {
   flex: none;
-  width: 64px;
+  width: 76px;
   text-align: center;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -5761,13 +5887,19 @@ details.rhelp[open] {
   padding: 6px 2px;
   background: var(--soft);
 }
-.vpe.up {
+.vpe small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.vpe.hi {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.vpe.down {
-  background: color-mix(in srgb, var(--bad) 12%, transparent);
-  color: var(--bad);
+.vpe.lo {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 .vpch {
   flex: none;
@@ -5786,10 +5918,6 @@ details.rhelp[open] {
 }
 .vpsub.in {
   animation: vpIn 0.2s ease-out;
-}
-.vpsub .vperf {
-  margin-left: 24px;
-  width: calc(100% - 24px);
 }
 @keyframes vpIn {
   from {
@@ -5832,14 +5960,6 @@ details.rhelp[open] {
   font-size: 11.5px;
   font-weight: 700;
 }
-.vbig.up {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.vbig.down {
-  background: color-mix(in srgb, var(--bad) 12%, transparent);
-  color: var(--bad);
-}
 .vpb {
   min-width: 0;
   display: flex;
@@ -5850,29 +5970,6 @@ details.rhelp[open] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.vzg {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 14px;
-  flex: none;
-  background: var(--soft);
-  color: var(--muted);
-}
-.vzg.A {
-  background: var(--accent);
-  color: #fff;
-}
-.vzg.B {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.vzg.C {
-  background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
 }
 .vths {
   display: flex;
@@ -10532,29 +10629,42 @@ button.pgrow:hover {
     transition: none;
   }
 }
-/* 🗺 VMD 3단계 연결 (진열대 등급 · DP 기록 블록 고르기 · 자리 효과) */
-.pgfx em.vzg {
+/* 🗺 진열대 판매 진하기 (한 색, 연함 → 진함 · 숫자도 같이) */
+.pgfx.lv-lo,
+.pgkey.lv-lo {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.pgfx.lv-mid,
+.pgkey.lv-mid {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+.pgfx.lv-hi,
+.pgkey.lv-hi {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+}
+.pgkey.lv-lo,
+.pgkey.lv-mid,
+.pgkey.lv-hi {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--accent-text);
+  vertical-align: -2px;
+}
+.pgfx em {
   position: absolute;
   right: 4px;
-  bottom: 4px;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  bottom: 3px;
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
 }
-.pgfx.one em.vzg {
+.pgfx.one em {
   position: static;
   margin-left: auto;
 }
-.vgside .vzg,
-.vpos .vzg {
-  width: 22px;
-  height: 22px;
-  font-size: 12px;
-  vertical-align: middle;
-}
+/* DP 기록 블록 고르기 */
 .vtfx .chip[disabled] {
   opacity: 0.4;
 }
@@ -10576,28 +10686,6 @@ button.pgrow:hover {
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--soft);
-}
-.vpos table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.vpos th,
-.vpos td {
-  padding: 6px 4px;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-.vpos td.n {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.vpos .up {
-  color: var(--ok);
-}
-.vpos .down {
-  color: var(--bad);
 }
 @media (max-width: 767px) {
   .vtfx .chip,

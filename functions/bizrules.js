@@ -18,15 +18,29 @@ export const BIZ = [
   ['work', '작업 (검수 끝)', '입고'],
   ['rcv', '입고 완료', '입고'],
   ['dp', 'DP 요청', 'VMD'],
-  ['vmdt', '오늘 할 일 (매일 11시)', 'VMD'],
-  ['vmdp', 'VMD 성과 (매일 11시)', 'VMD'],
+  ['vmdw', '이번 주 생각거리 (매주 첫 영업일 11시)', 'VMD'],
   ['exp', '유통기한 (매일 11시)', '재고'],
   ['out', '품절 (매일 11시)', '재고'],
   ['low', '재고 부족 (매일 11시)', '재고'],
 ];
 export const DAILY_AT = 11 * 60; /* 오전 11시 (서울) */
 const EXP_DAYS = [30, 14, 7, 3, 0];
-export const PERF_DAYS = 14; /* DP 성과는 14일 지나면 판정 (vmd.js 와 같음) */
+/* 예전 두 알림(vmdt 오늘 할 일 · vmdp VMD 성과)은 '이번 주 생각거리' 하나로 (원제님 2026-12-23) — 골라 둔 채널을 이어 받아요 */
+export function bizCh(ch) {
+  const o = Object.assign({}, ch || {});
+  if (!('vmdw' in o) && (o.vmdt || o.vmdp)) o.vmdw = o.vmdt || o.vmdp;
+  delete o.vmdt;
+  delete o.vmdp;
+  return o;
+}
+/* 이번 주(월~일) 첫 영업일인가 · closed 정기 휴무 요일 · hol 임시 휴무 날짜 */
+export function weekFirst(date, closed, hol) {
+  const dow = (k) => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10))).getUTCDay(),
+    open = (k) => closed.indexOf(dow(k)) < 0 && hol.indexOf(k) < 0;
+  if (!open(date)) return false;
+  for (let i = (dow(date) + 6) % 7; i > 0; i--) if (open(addDay(date, -i))) return false;
+  return true;
+}
 
 /* 날짜 차이 (YYYY-MM-DD, b - a 일) */
 function dayDiff(a, b) {
@@ -43,18 +57,6 @@ export function names(L, n = 8) {
 
 /* 재고 목록 + 상품별 설정(stockx) → 품절·재고 부족·유통기한 (상품 목록 화면과 같은 기준 = opsrules.stockSt)
    items: [{id, n, q, m}] · xs: {xid: {min, exp[{d}]}} · today 'YYYY-MM-DD' */
-/* 상품이 전부 판매 중단인 브랜드 (VMD 성과 알림에서 빼요 · 원제님 2026-12-10) · 재고 목록에 없는 브랜드는 모름 → 안 뺌 */
-export function stoppedBrands(items, xs) {
-  const live = {},
-    seen = {};
-  for (const it of items || []) {
-    if (!it || !it.br) continue;
-    seen[it.br] = 1;
-    const x = (xs || {})[xid(it.id || 'n_' + it.n)] || {};
-    if (!x.stop) live[it.br] = 1;
-  }
-  return Object.keys(seen).filter((b) => !live[b]);
-}
 export function stockAlerts(items, xs, today) {
   const out = [],
     low = [],
@@ -100,8 +102,17 @@ export function dailyText(k, d) {
     );
     return L.length ? '⏳ 유통기한 알림\n' + L.join('\n') : '';
   }
-  if (k === 'vmdt') return d.closed ? '' : '🧭 오늘 VMD 할 일을 확인해 주세요 (VMD → 오늘 할 일)';
-  if (k === 'vmdp') return d.perf.length ? '📈 DP 성과가 나왔어요 · ' + names(d.perf, 5) + ' (VMD → 성과)' : '';
+  if (k === 'vmdw') {
+    const L = vmdRows(d.vmd);
+    return L.length
+      ? '🧭 이번 주 VMD 생각거리 · ' +
+          names(
+            L.map((r) => r.c[0]),
+            3,
+          ) +
+          ' (VMD → 진열 제안)'
+      : '';
+  }
   return '';
 }
 
@@ -122,6 +133,29 @@ function tblCard(t, th, al, rows, ft) {
   return c;
 }
 export const mdS = (d) => (/^\d{4}-\d\d-\d\d$/.test(d || '') ? +d.slice(5, 7) + '/' + +d.slice(8, 10) : d || '');
+/* 이번 주 VMD 생각거리 줄: 잘 팔리는 자리 2 · 덜 팔리는 자리 2 · 진열 제안 3 · 자리 지키는 브랜드 (R = vmdCalc 결과) */
+export function vmdRows(R) {
+  if (!R || !R.ok) return [];
+  const F = Object.keys(R.fx).map((k) => R.fx[k]),
+    pc = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%',
+    spot = (lv, ttl, dir) =>
+      F.filter((f) => f.lv === lv)
+        .sort((a, b) => (b.rel - a.rel) * dir)
+        .slice(0, 2)
+        .map((f) => ({
+          c: [
+            ttl + ' · ' + f.fl + ' ' + f.name,
+            '같은 카테고리 다른 자리보다 ' + pc(f.rel) + ' (' + f.days + '일 기록)',
+          ],
+        })),
+    rows = spot('hi', '잘 팔리는 자리', 1).concat(spot('lo', '덜 팔리는 자리', -1));
+  R.hints.slice(0, 3).forEach((h) => rows.push({ c: [h.hd, h.t + ' ' + h.q] }));
+  if (R.keep.length)
+    rows.push({
+      c: ['자리 지키는 중 ' + R.keep.length + '개', names(R.keep, 4) + ' · 데이터가 쌓이도록 그대로 두면 좋아요'],
+    });
+  return rows;
+}
 /* 매일 11시 표 (보낼 게 없으면 null) */
 export function dailyCard(k, d) {
   if (k === 'out' && (d.outL || []).length)
@@ -151,15 +185,19 @@ export function dailyCard(k, d) {
       })),
       'OPS → 상품 → 유통기한에서 보기',
     );
-  if (k === 'vmdt' && !d.closed) return kvCard('🧭 오늘 VMD 할 일', [['확인', 'VMD → 오늘 할 일']]);
-  if (k === 'vmdp' && (d.perf || []).length)
-    return tblCard(
-      '📈 DP 성과 ' + d.perf.length + '개 브랜드',
-      ['브랜드'],
-      'l',
-      d.perf.map((b) => ({ c: [b] })),
-      PERF_DAYS + '일 전 DP · VMD → 성과에서 보기',
-    );
+  if (k === 'vmdw') {
+    const L = vmdRows(d.vmd);
+    return L.length
+      ? tblCard(
+          '🧭 이번 주 VMD 생각거리',
+          ['자리·브랜드', '지금까지의 데이터로 보면'],
+          'll',
+          L,
+          (d.vmd.nrec ? '자리 기록 ' + d.vmd.nrec + '일째' : '자리 기록은 매장 지도에 배치를 넣으면 쌓여요') +
+            ' · VMD → 진열 제안에서 보기',
+        )
+      : null;
+  }
   return null;
 }
 /* 발주 요청 브랜드 (2개까지 + 외) */

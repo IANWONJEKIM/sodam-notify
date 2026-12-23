@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   stockAlerts,
-  stoppedBrands,
+  bizCh,
+  weekFirst,
   dailyText,
   dailyCard,
   kvCard,
@@ -50,10 +51,42 @@ describe('업무 알림 규칙', () => {
     expect(r.out).toEqual([]);
     expect(r.low).toEqual([]);
   });
-  it('보낼 게 없으면 빈 글 · 휴무일엔 VMD 오늘 할 일 안 보냄', () => {
-    const d = { out: [], low: [], exp: { 30: [], 14: [], 7: [], 3: [], 0: [] }, perf: [], closed: true };
-    for (const k of ['out', 'low', 'exp', 'vmdt', 'vmdp']) expect(dailyText(k, d)).toBe('');
-    expect(dailyText('vmdt', { ...d, closed: false })).toMatch(/오늘 VMD/);
+  it('보낼 게 없으면 빈 글', () => {
+    const d = { out: [], low: [], exp: { 30: [], 14: [], 7: [], 3: [], 0: [] }, vmd: null };
+    for (const k of ['out', 'low', 'exp', 'vmdw']) expect(dailyText(k, d)).toBe('');
+    for (const k of ['out', 'low', 'exp', 'vmdw']) expect(dailyCard(k, d)).toBe(null);
+  });
+  it('이번 주 VMD 생각거리: 매주 첫 영업일 한 번 · 자리·제안·지키는 브랜드 · 예전 채널 이어 받기', () => {
+    /* 2026-12-21 월(정기 휴무) → 22 화가 첫 영업일 */
+    expect(['21', '22', '23', '27'].map((x) => weekFirst('2026-12-' + x, [1], []))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(weekFirst('2026-12-23', [1], ['2026-12-22'])).toBe(true);
+    expect(weekFirst('2026-12-21', [], [])).toBe(true);
+    expect(bizCh({ vmdt: 'c1', vmdp: 'c2', out: 'c3' })).toEqual({ vmdw: 'c1', out: 'c3' });
+    expect(bizCh({ vmdp: 'c2', vmdw: '' })).toEqual({ vmdw: '' });
+    const f = (name, rel, lv) => ({ fl: '1F', name, rel, lv, days: 20 });
+    const R = {
+      ok: true,
+      nrec: 20,
+      fx: { a: f('벽', 0.3, 'hi'), b: f('창가', 0.5, 'hi'), c: f('섬', -0.4, 'lo'), d: f('문', 0, 'mid') },
+      hints: [{ hd: '가', t: '근거', q: '어떨까요?' }],
+      keep: ['나', '다'],
+    };
+    const c = dailyCard('vmdw', { vmd: R });
+    expect(c.rows.map((x) => x.c[0])).toEqual([
+      '잘 팔리는 자리 · 1F 창가',
+      '잘 팔리는 자리 · 1F 벽',
+      '덜 팔리는 자리 · 1F 섬',
+      '가',
+      '자리 지키는 중 2개',
+    ]);
+    expect(c.ft).toContain('20일째');
+    expect(dailyText('vmdw', { vmd: R })).toMatch(/이번 주 VMD 생각거리/);
+    expect(dailyCard('vmdw', { vmd: { ok: true, fx: {}, hints: [], keep: [] } })).toBe(null);
   });
   it('발주서 상태: 입고 완료 대기 → 작업 → 입고 완료', () => {
     expect(poChange({ st: 'issue' }, { st: 'wait' })).toBe('wait');
@@ -81,7 +114,6 @@ describe('업무 알림 규칙', () => {
     const ex = dailyCard('exp', r);
     expect(ex.rows.map((x) => x.c[0])).toEqual(['오늘 만료', 'D-3']);
     expect(ex.rows[1]).toEqual({ c: ['D-3', '배즙', '12/6', '4'], hot: true });
-    expect(dailyCard('vmdp', { perf: [] })).toBe(null);
     const many = { outL: Array.from({ length: 25 }, (_, i) => ({ n: 'p' + i, br: '', q: 0 })) };
     const m = dailyCard('out', many);
     expect(m.rows.length).toBe(20);
@@ -98,19 +130,6 @@ describe('업무 알림 규칙', () => {
   it('기타', () => {
     expect(names(['a', 'b', 'c'], 2)).toBe('a, b 외 1개');
     expect(addDay('2026-12-03', -14)).toBe('2026-11-19');
-    expect(BIZ.length).toBe(16);
-  });
-});
-
-describe('판매 중단 브랜드 (VMD 성과 알림에서 빼기)', () => {
-  it('상품이 전부 판매 중단인 브랜드만', () => {
-    const items = [
-      { id: 'a', n: 'A1', br: '가' },
-      { id: 'b', n: 'B1', br: '나' },
-      { id: 'c', n: 'B2', br: '나' },
-      { n: 'C1', br: '다' },
-    ];
-    const xs = { a: { stop: true }, b: { stop: true }, n_C1: { stop: true } };
-    expect(stoppedBrands(items, xs).sort()).toEqual(['가', '다']);
+    expect(BIZ.length).toBe(15);
   });
 });

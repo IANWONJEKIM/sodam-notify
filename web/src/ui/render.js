@@ -366,7 +366,8 @@ function restoreComposer(o) {
     e.value = o[id].v;
     if (e.tagName === 'TEXTAREA' && e.parentNode.classList.contains('cbox')) grow(e);
     if (o[id].f) {
-      e.focus();
+      /* 페이지를 밀지 않고 (휴대폰: 보낸 뒤 다시 그릴 때마다 화면이 위아래로 흔들렸음, 원제님 2026-12-23) */
+      e.focus({ preventScroll: true });
       try {
         e.setSelectionRange(o[id].s, o[id].s);
       } catch {}

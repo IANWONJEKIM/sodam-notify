@@ -10,6 +10,8 @@
    부드럽게(원제님 2026-12-17: '화면이 툭 튐'): 앱이 미리 줄이거나 늘릴 땐 키보드가 올라오고 내려가는 속도에 맞춰
    0.26초 동안 높이를 바꿔요(html.kbm). 맨 아래를 보던 큰 대화는 그동안 매 순간 맨 아래로. 내려갈 때도 키보드가 다 내려갈 때까지
    기다리지 않고 입력칸을 벗어나는 순간 함께 늘려요.
+   키보드 높이는 기종·키보드 앱마다 달라요: 기억한 높이는 처음 한순간만 쓰고, 키보드가 다 올라오면 실제 높이(visualViewport)로 맞춰요
+   (다르면 0.26초 동안 부드럽게 · 기억도 새 값으로, 원제님 2026-12-23). 키보드가 열린 채 높이가 바뀌어도(이모지 키보드 등) 바로 따라가요.
    안드로이드 크롬은 viewport 의 interactive-widget=resizes-content 로 처음부터 화면이 줄어요(밀어 올림 없음). */
 var vv = window.visualViewport;
 if (vv) {
@@ -49,13 +51,17 @@ if (vv) {
       }
     } else de.classList.remove('kbm');
     de.style.setProperty('--vvh', h + 'px');
+    /* 키보드가 떠 있으면 아래 홈 막대 자리(safe-area)를 비우지 않아요 — 입력칸이 키보드에 딱 붙게 */
+    de.classList.toggle('kbo', h < window.innerHeight - 150);
     if (atBot) m.scrollTop = m.scrollHeight;
   };
   var fit = function () {
     var h = Math.round(vv.height),
       kb = Math.round(window.innerHeight - vv.height);
+    var fix = false;
     if (kb > 150 && kb < window.innerHeight * 0.7) {
-      /* 키보드가 떠 있어요 → 높이 기억 */
+      /* 키보드가 떠 있어요 → 높이 기억 · 미리 줄인 높이가 이 키보드와 다르면(기종·키보드 앱·추천 줄) 부드럽게 맞춤 */
+      fix = !!pre;
       pre = 0;
       var a = kbAll();
       if (a[ori()] !== kb) {
@@ -71,7 +77,7 @@ if (vv) {
     /* 미리 늘려 둔 동안엔 키보드가 다 내려갈 때까지 그대로 */
     if (post && kb > 150 && Date.now() - post < 1000) h = lastH;
     else post = 0;
-    if (h !== lastH) setH(h);
+    if (h !== lastH) setH(h, fix);
     if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0);
   };
   var editable = function (t) {

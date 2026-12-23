@@ -5,12 +5,13 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
-import { BIZ, DAILY_AT, PERF_DAYS, stockAlerts, stoppedBrands, dailyText, dailyCard, addDay } from './bizrules.js';
+import { BIZ, DAILY_AT, bizCh, weekFirst, stockAlerts, dailyText, dailyCard } from './bizrules.js';
+import { vmdWeek } from './vmdweek.js';
 
 const db = () => getFirestore();
 
 async function cfg() {
-  return ((await db().doc(dataPath('bizn/cfg')).get()).data() || {}).ch || {};
+  return bizCh(((await db().doc(dataPath('bizn/cfg')).get()).data() || {}).ch);
 }
 /* 한 종류 글 올리기 (채널을 안 정했거나 지운 채널이면 안 보냄) */
 export async function bizPost(k, text, ch, card) {
@@ -69,7 +70,7 @@ export async function runBizDaily(ms) {
   const now = seoulNow(ms);
   if (now.min < DAILY_AT) return 0;
   const ch = await cfg();
-  const want = BIZ.filter((b) => /매일/.test(b[1]) && ch[b[0]]).map((b) => b[0]);
+  const want = BIZ.filter((b) => /매일|매주/.test(b[1]) && ch[b[0]]).map((b) => b[0]);
   const ref = db().doc(dataPath('bizn/day'));
   const go = await db().runTransaction(async (t) => {
     const d = (await t.get(ref)).data() || {};
@@ -78,27 +79,26 @@ export async function runBizDaily(ms) {
     return true;
   });
   if (!go || !want.length) return 0;
-  const d = { out: [], low: [], exp: {}, perf: [], closed: false };
+  const d = { out: [], low: [], exp: {}, vmd: null };
+  let vw = want.indexOf('vmdw') >= 0;
+  if (vw) {
+    const bc = (await db().doc(dataPath('board/cfg')).get()).data() || {};
+    vw = weekFirst(now.date, bc.closed || [1], bc.hol || []);
+  }
   let xs = null,
     items = null;
-  if (want.some((k) => k === 'out' || k === 'low' || k === 'exp' || k === 'vmdp')) {
+  if (vw || want.some((k) => k === 'out' || k === 'low' || k === 'exp')) {
     xs = {};
     (await db().collection(dataPath('stockx')).get()).docs.forEach((x) => (xs[x.id] = x.data()));
     items = await invItems();
   }
   if (want.some((k) => k === 'out' || k === 'low' || k === 'exp')) Object.assign(d, stockAlerts(items, xs, now.date));
-  if (want.indexOf('vmdp') >= 0) {
-    const stopB = stoppedBrands(items, xs); /* 판매 중단 브랜드는 VMD 가 안 챙겨요 */
-    const s = await db().collection(dataPath('dplog')).where('date', '==', addDay(now.date, -PERF_DAYS)).get();
-    s.docs.forEach((x) => {
-      const b = x.data().brand;
-      if (b && d.perf.indexOf(b) < 0 && stopB.indexOf(b) < 0) d.perf.push(b);
+  /* 계산이 실패해도 다른 알림은 그대로 */
+  if (vw)
+    d.vmd = await vmdWeek(items, xs, now.date).catch((e) => {
+      logger.error('VMD 생각거리 실패', { e: String(e) });
+      return null;
     });
-  }
-  if (want.indexOf('vmdt') >= 0) {
-    const bc = (await db().doc(dataPath('board/cfg')).get()).data() || {};
-    d.closed = (bc.closed || [1]).indexOf(now.dow) >= 0 || (bc.hol || []).indexOf(now.date) >= 0;
-  }
   let n = 0;
   for (const k of want) if (await bizPost(k, dailyText(k, d), ch, dailyCard(k, d))) n++;
   logger.info('업무 알림(매일)', { n });

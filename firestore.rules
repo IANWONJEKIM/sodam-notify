@@ -140,6 +140,11 @@ service cloud.firestore {
       allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
+    // VMD 하루 배치 기록(서버가 밤마다, functions/vmdday.js) — 직원 읽기, 앱에선 못 씀
+    match /vmdday/{mon} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
     // BOARD: 월 KPI 목표·설정(정기 휴무·공휴일) — 직원 읽기, 관리자 쓰기
     match /kpi/{mon} {
       allow read: if isStaff();

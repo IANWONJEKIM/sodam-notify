@@ -127,7 +127,8 @@ function cells(W, H, off) {
 }
 function fxTile(fx, edit, bb) {
   var nb = 0,
-    nf = 0;
+    nf = 0,
+    g = (!edit && CTX.fxg && CTX.fxg(fx.id)) || {};
   fx.faces.forEach((f) =>
     f.bl.forEach(function (b) {
       nb++;
@@ -139,6 +140,7 @@ function fxTile(fx, edit, bb) {
     '<button class="pgfx' +
     (fx.kind === 'pub' ? ' pub' : '') +
     (fx.h === 1 ? ' one' : '') +
+    (g.lv ? ' lv-' + g.lv : '') +
     (M.fx === fx.id ? ' on' : '') +
     '" style="' +
     area(fx) +
@@ -149,9 +151,7 @@ function fxTile(fx, edit, bb) {
     '"><b>' +
     fx.no +
     '</b>' +
-    (!edit && CTX.fxg && CTX.fxg(fx.id).grade
-      ? '<em class="vzg ' + CTX.fxg(fx.id).grade + '">' + CTX.fxg(fx.id).grade + '</em>'
-      : '') +
+    (g.rel ? '<em>' + g.rel + '</em>' : '') +
     (small
       ? ''
       : (fx.name ? '<span>' + esc(fx.name) + '</span>' : '') +
@@ -314,7 +314,7 @@ function viewHTML() {
     st.total +
     '</span></div>' +
     topGrid(false) +
-    '<p class="small muted">진열대를 누르면 정면을 봐요. 점선 = 공용 진열대 · <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음</p></div>'
+    '<p class="small muted">진열대를 누르면 정면을 봐요. 점선 = 공용 진열대 · <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
   );
 }
 /* 오른쪽 칸 (PC) */
@@ -367,17 +367,12 @@ function fxInfo(fx) {
     '</div>'
   );
 }
-/* 진열대 등급 + 효과 % (공용·카테고리 진열대 모두 한 줄로, 5건 이상) */
+/* 이 진열대에서 지금까지 팔린 만큼 (자리 분석과 같은 숫자) */
 function fxGradeHTML(id) {
   var z = CTX.fxg && CTX.fxg(id);
-  if (!z) return '';
-  return (
-    '<p class="small">' +
-    (z.grade
-      ? '진열대 등급 <b class="vzg ' + z.grade + '">' + z.grade + '</b> · ' + z.txt
-      : '<span class="muted">진열대 등급: ' + z.txt + '</span>') +
-    '</p>'
-  );
+  return z && z.txt
+    ? '<p class="small muted">지금까지의 기록: ' + esc((z.rel ? z.rel + ' · ' : '') + z.txt) + '</p>'
+    : '';
 }
 function blockScreen() {
   return (
@@ -409,7 +404,7 @@ function blockHTML() {
       (h ? '<span class="pill">' + P.HT[h] + '</span>' : '') +
       '</div>' +
       (x.bl.t === 'st'
-        ? '<p class="small muted">적재 블록이에요. 진열 자리로 치지 않고, 재고 보충 때 여기 있다고 알려 줘요.</p>'
+        ? '<p class="small muted">적재 블록이에요. 진열 자리로 치지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
         : '');
   if (M.pick) return head + pickHTML() + '</div>';
   return (
@@ -436,7 +431,7 @@ function blockHTML() {
       : '') +
     '<button class="btn ghost" data-act="vgpick">' +
     ic('edit') +
-    ' 배치 수정</button></div><p class="small muted">옮기기는 DP 기록으로 남아 효과를 재요. 배치 수정은 정리·바로잡기용이라 DP 효과로 세지 않아요.</p></div>'
+    ' 배치 수정</button></div><p class="small muted">옮기기는 DP 기록으로 남아 전후를 비교해요. 배치 수정은 정리·바로잡기용이에요. 둘 다 그날 밤 배치 기록에 남아요.</p></div>'
   );
 }
 function pickHTML() {

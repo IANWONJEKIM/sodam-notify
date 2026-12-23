@@ -1,21 +1,18 @@
-/* 🪟 VMD (2026-12-01) — 대형 유통 공간 관리 방식 · 구역 등급은 사람이 정하지 않고 데이터로
-   - 브랜드(상품 DB 제조사) 단위로 매일 계산: 매출 등급 ABC(30일, 상위 20%·다음 30%·나머지) · 추세(최근 7일 vs 8~35일 전, 매장 흐름 보정)
-     · 재고 일수 · 신상(이전 4주 판매 없음) · 지금 자리(마지막 DP 기록)
-   - 구역 효과 = 그 구역으로 옮긴 DP의 전후 14일 매출 변화(같은 기간 옮기지 않은 브랜드들 흐름으로 보정) · 한 브랜드 한 표 · 평균 쪽으로 당김(k=3) · 5표 이상만 A/B/C(1/3씩, 5~7 참고·8+ 확실)
-     빼는 이동: 이유 판매 부진·신상 입고·시즌·행사·진열 손봄 / 같은 구역 안 / 같은 브랜드 이동 겹침 / 옮기기 전부터 ±50% 오르내림 (전문가 검토 2026-12-01, docs/review-log.md)
-   - 오늘 할 일(우선순위): 재고 보충 → (14일 쿨다운 제외) 신상 노출 → 자리 맞바꾸기 → 급락(진열 손보기 → 그래도면 자리 옮기기) → 급증(키우기) → 재고 과다(행사·묶음) · 하루 최대 n건 + 시험 진열 1건
-   - dplog v3(지도, 2026-12-21): from·to = 그때 모습 사본 {fx, fl, name, kind, cats, bl[블록 id], lb[이름표], t 'led'|'n', h} · keep(원래 자리도 둠) — 새 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
-   - dplog/{id} {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to{fl,z,s}, out, rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
-     (예전 기록 v:1 은 zone·spot 글을 구역으로 맞춘 to 를 같이 저장)
-   - vmd/cfg {zones{'1F':[], '2F':[]}, ex{c[],m[],n[]}, rule{cool,newd,down,up,over,daily}} · dpreq (입고에서 넘어옴) */
+/* 🪟 VMD — 어느 자리가 잘 팔리는지 알고 진열에 참고 (단순하게 다시 만듦 · 원제님 2026-12-23, 계획 docs/plan-vmd-simple.md · 공식 docs/vmd-formulas.md)
+   - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 자리 분석(perf: 진열대 | 브랜드 | DP 기록) · 매장 지도(vmdmap.js) · DP 요청 · DP 기록 · 설정
+   - 계산은 functions/vmdrules.js (주간 알림 functions/vmdweek.js 도 같은 계산)
+   - 자리 기록 = vmdday/{YYYY-MM} {d{날짜: JSON 배치}} (서버가 매일 밤, functions/vmdday.js · 앱은 읽기만)
+   - dplog/{id} v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, kind, cats, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
+     v2(지도가 없을 때)는 from·to = {fl, z 구역, s} · v1(예전)은 zone·spot 글 — 새 v3 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
+   - vmd/cfg {zones{'1F':[], '2F':[]}(지도 전 구역), ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} · dpreq (입고에서 넘어옴) */
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
-import { ZMIN, wonK, pct, qty1, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
+import { DMIN, wonK, pct, qty1, per10, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S, UN, narrow } from './state.js';
-import { esc, safeUrl, toast, errMsg, dk, addD, today, md, nn, ddiff } from './util.js';
+import { esc, safeUrl, toast, errMsg, dk, addD, today, md, mdS, nn } from './util.js';
 import { dref, dcol } from './store.js';
-import { db } from './firebase.js';
+import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { who } from './order.js';
@@ -28,7 +25,7 @@ function vItems() {
 import { upStockPhotos, upProg } from './files.js';
 import { startMap, resetMap, mapPage, mapLeave, mapData } from './vmdmap.js';
 
-var V = { v: 'todo', pf: 'all', pv: 'cat', pspan: '30' };
+var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
 var ON = false;
 var ZDEF = {
   '1F': [
@@ -60,7 +57,7 @@ var ZDEF = {
     '인포메이션',
   ],
 };
-var RDEF = { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5, stk: 3 };
+var RDEF = { cool: 14, newd: 14, daily: 5 };
 var DPRS = [
   '판매 부진',
   '잘 팔려서 확대',
@@ -93,6 +90,7 @@ function startVmd() {
     unlistenAll('vmd:');
     ON = false;
     V.logs = V.req = V.cfg = null;
+    V.snaps = {};
     resetMap();
   });
   startMap();
@@ -107,6 +105,17 @@ function startVmd() {
       });
       V.ver = (V.ver || 0) + 1;
       loadSales();
+      soon();
+    },
+    noop,
+  );
+  /* 하루 배치 (최근 다섯 달 · 규칙 게시 전이면 비어 있음) */
+  listen(
+    'vmd:vmdday',
+    dcol('vmdday').where(firebase.firestore.FieldPath.documentId(), '>=', addD(today(), -120).slice(0, 7)),
+    function (s) {
+      V.snaps = P.snapsOf(s.docs.map((d) => d.data()));
+      V.ver = (V.ver || 0) + 1;
       soon();
     },
     noop,
@@ -143,9 +152,9 @@ function cfg() {
     rule: Object.assign({}, RDEF, c.rule || {}),
   };
 }
-/* 매출: 가장 이른 DP 기록 14일 전(또는 42일 전)부터 — 앱 공용 매출(salesdb) · 옛 이름은 fixProds 로 지금 이름에 (BOARD·OPS 와 같은 방법) */
+/* 매출: 최근 120일(신상 = 처음 팔린 날 + 그 전 4주) 또는 가장 이른 DP 기록 14일 전부터 — 앱 공용 매출(salesdb) · 옛 이름은 fixProds 로 지금 이름에 */
 function salesFrom() {
-  var from = addD(today(), -Math.max(42, (+cfg().rule.newd || 14) + 28)); /* 신상 = 처음 팔린 날 + 그 전 4주 기록 */
+  var from = addD(today(), -120);
   (V.logs || []).forEach(function (l) {
     if (l.date && addD(l.date, -15) < from) from = addD(l.date, -15);
   });
@@ -205,45 +214,40 @@ function calc() {
     nn: nn,
     map: md0.map,
     place: md0.place,
+    snaps: V.snaps,
   });
   return CALC;
 }
+/* 넘긴 제안은 이 기기에서 2주 동안 안 보임 {열쇠: 다시 보일 날} */
 function dismissed() {
   try {
-    var o = JSON.parse(localStorage.getItem('sodam_vmdskip') || '{}');
-    return o.d === today() ? o.k || {} : {};
+    return JSON.parse(localStorage.getItem('sodam_vmdskip2') || '{}');
   } catch {
     return {};
   }
 }
 function skip(key) {
-  var k = dismissed();
-  k[key] = 1;
+  var k = dismissed(),
+    t = today();
+  Object.keys(k).forEach((x) => k[x] <= t && delete k[x]);
+  k[key] = addD(t, 14);
   try {
-    localStorage.setItem('sodam_vmdskip', JSON.stringify({ d: today(), k: k }));
+    localStorage.setItem('sodam_vmdskip2', JSON.stringify(k));
   } catch {}
 }
-function todoList(R) {
+function hintList(R) {
   var sk = dismissed(),
-    L = R.todo.filter((x) => !sk[x.k + '|' + x.b]),
-    main = L.filter((x) => x.k !== 'test').slice(0, cfg().rule.daily),
-    t = L.filter((x) => x.k === 'test').slice(0, 1);
-  return main.concat(t);
-}
-function vmdBadge() {
-  if (!ON) return 0;
-  var R = calc();
-  return R.ok ? todoList(R).length : 0;
+    t = today();
+  return R.hints.filter((x) => !(sk[x.k + '|' + x.key] > t)).slice(0, cfg().rule.daily);
 }
 
 /* ── 그리기 ── */
 var MENU = [
-  ['todo', 'check', '오늘 할 일'],
+  ['todo', 'layout', '진열 제안'],
   ['map', 'layout', '매장 지도'],
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
-  ['perf', 'chart', '성과'],
-  ['zone', 'chart', '예전 구역'],
+  ['perf', 'chart', '자리 분석'],
 ];
 function vmdSide() {
   startVmd();
@@ -251,7 +255,7 @@ function vmdSide() {
     openReq = (V.req || []).filter((r) => r.st !== 'done').length,
     L = MENU.concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
   return L.map(function (m) {
-    var n = m[0] === 'todo' ? vmdBadge() : m[0] === 'req' ? openReq : 0;
+    var n = m[0] === 'req' ? openReq : 0;
     return (
       '<button class="si' +
       (on && V.v === m[0] ? ' on' : '') +
@@ -298,8 +302,7 @@ function vmdHTML() {
   else if (V.v === 'set') body = setHTML();
   else if (!R.ok) body = '<p class="muted stempty">매출·재고·DP 기록을 불러오는 중…</p>';
   else if (V.v === 'perf') body = perfHTML(R);
-  else if (V.v === 'zone') body = zoneHTML(R);
-  else body = todoHTML(R);
+  else body = hintHTML(R);
   return (
     top(title, V.v === 'log' || V.v === 'todo' ? newBtn : '') +
     '<div class="stwrap"><div class="stmain ord">' +
@@ -326,12 +329,9 @@ function mapView() {
         cats: Object.keys(cs).sort((a, b) => a.localeCompare(b, 'ko')),
         grade: (b) => (R.ok && R.brands[b] ? R.brands[b].grade : ''),
         fxg: function (id) {
-          var z = R.ok && R.hasMap && R.zones['fx:' + id];
-          if (!z) return {};
-          return {
-            grade: z.grade,
-            txt: z.n >= ZMIN ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf : '측정 중 · ' + z.n + '/' + ZMIN + '건',
-          };
+          var f = R.ok && R.fx[id];
+          if (!f) return {};
+          return { lv: f.lv, rel: f.enough ? pct(f.rel) : '', txt: fxTxt(f) + ' · ' + fxSt(f)[1] };
         },
         dpTo: function (id) {
           var x = P.findBl(mapData().map, id);
@@ -346,67 +346,140 @@ function mapView() {
     )
   );
 }
+/* ── 진열 제안 (생각거리) ── */
 var KIND = {
-  stock: ['재고', 'bad'],
-  new: ['신상', 'info'],
-  swap: ['자리', 'warn'],
-  down: ['급락', 'bad'],
-  up: ['급증', 'ok'],
-  over: ['재고 과다', 'warn'],
-  spot: ['자리', 'warn'],
-  test: ['시험', 'info'],
+  lift: ['잘 팔리는 자리', 'ok'],
+  try: ['덜 팔리는 자리', 'warn'],
+  after: ['옮긴 뒤', 'info'],
+  long: ['비교해 보기', ''],
 };
-function todoHTML(R) {
-  var L = todoList(R),
+/* 자리 기록이 얼마나 쌓였나 (지도·배치가 없으면 무엇부터 할지) */
+function recHTML(R) {
+  var md0 = mapData(),
+    st = R.hasMap ? P.placeStats(md0.map, md0.place) : null,
+    h = '<div class="ocard vrec"><div class="vrecb"><b>';
+  if (!R.hasMap)
+    h +=
+      '자리 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 넣으면, 그날부터 매일 밤 배치가 기록돼요.' +
+      (narrow() ? ' 지도는 PC에서 만들어요.' : '') +
+      '</small></div>' +
+      (narrow() ? '' : '<button class="btn sm" data-act="vgedit">매장 지도 만들기</button>');
+  else if (!st.done)
+    h +=
+      '지도에 브랜드를 넣어 주세요</b><small class="muted">배치를 넣은 날부터 어느 자리에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
+  else
+    h +=
+      '자리 기록 ' +
+      R.nrec +
+      '일' +
+      (R.nrec < DMIN ? ' / ' + DMIN + '일' : '') +
+      '</b><small class="muted">' +
+      (R.nrec < DMIN
+        ? DMIN + '일이 쌓이면 자리끼리 비교하기 시작해요. 오래 쌓일수록 믿을 만해져요.'
+        : '오래 쌓일수록 믿을 만해져요.') +
+      (st.done < st.total ? ' 배치를 넣은 블록 ' + st.done + '/' + st.total : '') +
+      '</small></div>' +
+      (R.nrec < DMIN
+        ? '<i class="vbar"><i style="width:' + Math.round((100 * R.nrec) / DMIN) + '%"></i></i>'
+        : V.v === 'perf'
+          ? ''
+          : '<button class="btn sm ghost" data-act="vsub" data-v="perf">자리 분석</button>');
+  return h + '</div>';
+}
+function hintHTML(R) {
+  var L = hintList(R),
     h =
-      '<p class="small muted rhelp">브랜드 판매 수량(최근 30일, 같은 카테고리 안 순위)·추세(최근 7일 vs 이전 4주, 같은 카테고리 흐름 보정)·재고·구역 효과로 매일 다시 계산해요. DP를 바꾼 브랜드는 ' +
-      cfg().rule.cool +
-      '일 동안 판정만 해요.</p>';
-  if (!L.length) return h + '<p class="muted stempty">오늘 손볼 곳이 없어요. 👍</p>';
+      '<p class="small muted rhelp">지금까지의 데이터로 본 <b>생각거리</b>예요. 정답이 아니니 매장을 함께 보고 판단해 주세요.</p>' +
+      recHTML(R);
+  h += L.map(function (x, i) {
+    var kd = KIND[x.k];
+    return (
+      '<div class="ocard vhint"><div class="vhb"><div class="ohd"><b class="pill ' +
+      kd[1] +
+      '">' +
+      kd[0] +
+      '</b><span class="otl">' +
+      esc(x.hd) +
+      '</span></div><p class="vq">' +
+      esc(x.q) +
+      '</p><p class="small muted">' +
+      esc(x.t) +
+      '</p></div><div class="oact">' +
+      (x.k === 'after'
+        ? '<button class="btn sm ghost" data-act="vopen" data-v="' + x.log + '">DP 기록 보기</button>'
+        : x.mv
+          ? '<button class="btn sm" data-act="vdo" data-v="' + i + '">옮기기 · DP 기록</button>'
+          : '') +
+      '<button class="btn sm ghost" data-act="vskip" data-v="' +
+      esc(x.k + '|' + x.key) +
+      '">넘기기</button></div></div>'
+    );
+  }).join('');
+  if (!L.length)
+    h +=
+      '<p class="muted stempty">지금 데이터로는 따로 제안할 것이 없어요.<br>그대로 두고 데이터를 쌓아도 좋은 날이에요.</p>';
+  return h + keepHTML(R) + topHTML(R);
+}
+/* 자리 지키기: 처음 팔렸거나 옮긴 지 얼마 안 된 브랜드 */
+function keepHTML(R) {
+  if (!R.keep.length) return '';
   return (
-    h +
-    L.map(function (x, i) {
-      var kd = KIND[x.k],
-        b = R.brands[x.b] || {};
-      return (
-        '<div class="ocard vtodo"><div class="ohd"><b class="vrk">' +
-        (x.k === 'test' ? '?' : i + 1) +
-        '</b><b class="pill ' +
-        kd[1] +
+    '<button class="ocard vprow' +
+    (V.kopen ? ' on' : '') +
+    '" data-act="vkeep" aria-expanded="' +
+    !!V.kopen +
+    '"><span class="vpb"><b>자리 지키는 중 ' +
+    R.keep.length +
+    '</b><small class="muted">막 팔리기 시작했거나 옮긴 지 얼마 안 됐어요. 데이터가 쌓이도록 그대로 두면 좋아요.</small></span><span class="vpch">' +
+    ic('chev') +
+    '</span></button>' +
+    (V.kopen
+      ? '<div class="ocard vkeep' +
+        (V.pjust === 'keep' ? ' vpsub in' : '') +
         '">' +
-        kd[0] +
-        '</b><span class="otl">' +
-        esc(x.b) +
-        (x.b2 ? ' ↔ ' + esc(x.b2) : '') +
-        '</span>' +
-        (b.grade ? '<b class="pill">판매 ' + b.grade + '</b>' : '') +
-        '</div><div class="vact"><span>' +
-        esc(x.t) +
-        (x.to ? ' → <b>' + esc(x.toN || x.to) + '</b>' : '') +
-        '</span>' +
-        (x.k === 'stock' ? '' : '<button class="btn sm" data-act="vdo" data-v="' + i + '">실행</button>') +
-        '<button class="btn sm ghost" data-act="vskip" data-v="' +
-        esc(x.k + '|' + x.b) +
-        '">넘기기</button></div><p class="small muted" style="margin:0">' +
-        esc(x.why) +
-        (x.gain ? ' · 하루 약 ' + wonK(x.gain) + ' 영향' : '') +
-        '</p></div>'
-      );
-    }).join('')
+        R.keep
+          .map(function (b) {
+            var k = R.brands[b].keep;
+            return (
+              '<div class="vkr"><b>' +
+              esc(b) +
+              '</b><span class="small muted">' +
+              md(k.d) +
+              (k.why === 'new' ? ' 처음 팔림' : ' 옮김') +
+              '</span><span class="small">' +
+              md(k.until) +
+              '까지</span></div>'
+            );
+          })
+          .join('') +
+        '</div>'
+      : '')
   );
 }
-var PST = {
-  up: ['ok', '효과 있음'],
-  flat: ['', '비슷'],
-  down: ['bad', '떨어짐'],
-  wait: ['info', '측정 중'],
-  upish: ['', '오름 · 불확실'],
-  downish: ['', '내림 · 불확실'],
-  gone: ['', '판매 멈춤'],
-  nobase: ['', '비교 불가'],
-  new: ['info', '새 진열'],
-  few: ['', '판매 적음'],
-};
+/* 자리와 상관없이 요즘 판매 (기록이 쌓이기 전에도 볼 것) */
+function topHTML(R) {
+  var L = Object.keys(R.brands).map((b) => R.brands[b]),
+    S0 = L.filter((b) => b.n30).sort((a, b) => b.n30 - a.n30 || b.q30 - a.q30),
+    zero = L.filter((b) => !b.n30 && b.stock > 0).length;
+  return (
+    '<div class="ocard"><div class="ohd"><b class="otl">요즘 많이 팔린 브랜드</b><span class="small muted">최근 30일 판매 건수</span></div><div class="vtops">' +
+    S0.slice(0, 6)
+      .map(
+        (b) =>
+          '<button class="chip" data-act="vbrgo" data-v="' +
+          esc(b.name) +
+          '">' +
+          esc(b.name) +
+          ' <b>' +
+          b.n30 +
+          '</b></button>',
+      )
+      .join('') +
+    '</div>' +
+    (zero ? '<p class="small muted" style="margin:0">재고가 있는데 30일 동안 안 팔린 브랜드 ' + zero + '개</p>' : '') +
+    '<div class="oact"><button class="btn sm ghost" data-act="vbrgo" data-v="">브랜드별로 보기</button></div></div>'
+  );
+}
 function moveTxt(l) {
   if (l.v === 3) {
     var f3 = l.fromNew ? '신규 진열' : l.from && l.from.fx ? l.from.fl + ' ' + l.from.name : '',
@@ -431,77 +504,27 @@ function moveTxt(l) {
           : '';
   return (f ? f + ' → ' : '') + t;
 }
-/* 성과 (원제님 2026-12-21): [카테고리별 | DP별] · 기간 30일·90일·전체 · 판정 = 수량(오차 고려), 금액은 옆에 */
+/* ── 자리 분석: [진열대 | 브랜드 | DP 기록] ── */
 var PSPAN = [
   ['30', '최근 30일'],
   ['90', '90일'],
   ['all', '전체'],
 ];
-var PDONE = { up: 1, upish: 1, flat: 1, downish: 1, down: 1 };
-function perfLogs(R) {
-  var since = V.pspan === 'all' ? '' : addD(today(), -(+V.pspan || 30));
-  return (V.logs || []).filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand]);
-}
-/* 효과 평균 (수량 무게 · 로그) — 끝난 판정만 */
-function avgEff(R, L) {
-  var sw = 0,
-    sv = 0;
-  L.forEach(function (l) {
-    var o = R.perf[l.id] || {};
-    if (!PDONE[o.st]) return;
-    var w = o.w || 1;
-    sw += w;
-    sv += w * Math.log(1 + Math.max(-0.9, Math.min(3, o.rel)));
-  });
-  return sw ? Math.exp(sv / sw) - 1 : null;
-}
-function cntOf(R, L) {
-  var c = { all: L.length, up: 0, ish: 0, flat: 0, down: 0, wait: 0, etc: 0 };
-  L.forEach(function (l) {
-    var s = (R.perf[l.id] || {}).st;
-    if (s === 'upish' || s === 'downish') c.ish++;
-    else if (c[s] != null) c[s]++;
-    else c.etc++;
-  });
-  return c;
-}
-function cntTxt(c) {
-  return [
-    ['up', '효과'],
-    ['ish', '불확실'],
-    ['flat', '비슷'],
-    ['down', '떨어짐'],
-    ['wait', '측정 중'],
-  ]
-    .filter((x) => c[x[0]])
-    .map((x) => x[1] + ' ' + c[x[0]])
-    .join(' · ');
-}
-function perfCard(R, l) {
-  var o = R.perf[l.id] || {},
-    c = PST[o.st] || ['', ''];
-  return (
-    '<button class="ocard vperf" data-act="vopen" data-v="' +
-    l.id +
-    '"><span class="vbig ' +
-    (o.st || '') +
-    '"><b>' +
-    (o.rel != null ? pct(o.rel) : o.st === 'wait' ? 'D+' + -ddiff(l.date) : '—') +
-    '</b><small>' +
-    c[1] +
-    '</small></span><span class="vpb"><b>' +
-    esc(l.brand) +
-    '</b><small class="muted">' +
-    md(l.date) +
-    ' · ' +
-    esc(moveTxt(l)) +
-    '</small><small>하루 ' +
-    (o.nb ? qty1(o.bn / o.nb) + '건 → ' : '') +
-    (o.na ? qty1(o.an / o.na) + '건' : '—') +
-    (o.nb && o.na ? ' · ' + wonK(o.ba) + ' → ' + wonK(o.aa) : '') +
-    (o.fb ? ' · 보정 없이' : '') +
-    '</small></span></button>'
-  );
+function chips(act, list, cur) {
+  return list
+    .map(
+      (x) =>
+        '<button class="chip" data-act="' +
+        act +
+        '" data-v="' +
+        esc(x[0]) +
+        '" aria-pressed="' +
+        (cur === x[0]) +
+        '">' +
+        esc(x[1]) +
+        '</button>',
+    )
+    .join('');
 }
 /* 방금 펼친 것만 움직임 (데이터가 와서 다시 그릴 땐 그대로) */
 function pJust(k) {
@@ -511,320 +534,313 @@ function pJust(k) {
   }, 400);
 }
 function perfHTML(R) {
-  var L = perfLogs(R),
-    mode = V.pv || 'cat',
+  var mode = V.pv,
     h =
-      '<p class="small muted rhelp">DP 전 14일과 후 14일의 하루 <b>판매 건수</b>(그날 팔린 상품마다 1건 · 대량 구매 한 번 = 1건)를 비교해요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼요(판매가 적은 카테고리는 보정 없이). ±15%를 넘고 판매량에 비해 확실할 때만 효과 있음·떨어짐이에요. 불확실은 평소에도 흔히 생기는 변화라 효과로 보지 않아요. 후 14일에 하나도 안 팔리면 품절·판매 종료일 수 있어 판매 멈춤으로 따로 둬요.</p>' +
       '<div class="stf">' +
-      [
-        ['cat', '카테고리별'],
-        ['pos', '자리별'],
-        ['dp', 'DP별'],
-      ]
-        .map(
-          (x) =>
-            '<button class="chip" data-act="vpv" data-v="' +
-            x[0] +
-            '" aria-pressed="' +
-            (mode === x[0]) +
-            '">' +
-            x[1] +
-            '</button>',
-        )
-        .join('') +
-      '<span class="sp"></span>' +
-      PSPAN.map(
-        (x) =>
-          '<button class="chip" data-act="vpspan" data-v="' +
-          x[0] +
-          '" aria-pressed="' +
-          ((V.pspan || '30') === x[0]) +
-          '">' +
-          x[1] +
-          '</button>',
-      ).join('') +
+      chips(
+        'vpv',
+        [
+          ['fx', '진열대'],
+          ['br', '브랜드'],
+          ['dp', 'DP 전후'],
+        ],
+        mode,
+      ) +
       '</div>';
-  if (mode === 'dp') return h + perfDpHTML(R, L);
-  if (mode === 'pos') return h + posHTML(R);
-  return h + perfCatHTML(R, L);
+  return h + (mode === 'br' ? brandHTML(R) : mode === 'dp' ? dpHTML(R) : fixHTML(R));
 }
-function perfDpHTML(R, L) {
-  var cnt = cntOf(R, L),
-    F = L.filter(function (l) {
-      var s = (R.perf[l.id] || {}).st;
-      return (
-        V.pf === 'all' ||
-        s === V.pf ||
-        (V.pf === 'ish' && (s === 'upish' || s === 'downish')) ||
-        (V.pf === 'etc' && !(s in PDONE) && s !== 'wait')
-      );
-    }).sort((a, b) => b.date.localeCompare(a.date));
-  var h =
-    '<div class="stf">' +
-    [
-      ['all', '전체'],
-      ['up', '효과 있음'],
-      ['ish', '불확실'],
-      ['flat', '비슷'],
-      ['down', '떨어짐'],
-      ['wait', '측정 중'],
-      ['etc', '판단 보류'],
-    ]
-      .map(
-        (x) =>
-          '<button class="chip" data-act="vpf" data-v="' +
-          x[0] +
-          '" aria-pressed="' +
-          (V.pf === x[0]) +
-          '">' +
-          x[1] +
-          ' <b>' +
-          cnt[x[0]] +
-          '</b></button>',
-      )
-      .join('') +
-    '</div>';
-  if (!F.length) return h + '<p class="muted stempty">해당하는 DP가 없어요.</p>';
-  return h + F.map((l) => perfCard(R, l)).join('');
-}
-/* 카테고리 → 브랜드 → DP (PC 그 자리에서 펼침 · 휴대폰 한 화면씩) */
-function perfCatHTML(R, L) {
-  var byC = {};
-  L.forEach(function (l) {
-    var c = (R.perf[l.id] || {}).cat || R.brands[l.brand].cat || '기타';
-    (byC[c] = byC[c] || []).push(l);
-  });
-  var cats = Object.keys(byC).sort((a, b) => byC[b].length - byC[a].length || a.localeCompare(b, 'ko'));
-  if (!cats.length) return '<p class="muted stempty">이 기간에 DP 기록이 없어요.</p>';
-  var phone = narrow();
-  if (phone && V.pcat && byC[V.pcat])
-    return (
-      '<button class="btn ghost sm vpback" data-act="vpcat" data-v="">' +
-      ic('back') +
-      ' 카테고리</button>' +
-      catRow(R, V.pcat, byC[V.pcat], true) +
-      brandRows(R, byC[V.pcat])
-    );
-  return cats
-    .map(function (c) {
-      var open = !phone && V.pcat === c;
-      return (
-        catRow(R, c, byC[c], open) +
-        (open ? '<div class="vpsub' + (V.pjust === 'c:' + c ? ' in' : '') + '">' + brandRows(R, byC[c]) + '</div>' : '')
-      );
-    })
-    .join('');
-}
-function catRow(R, c, L, open) {
-  var e = avgEff(R, L),
-    cnt = cntOf(R, L),
-    fin = L.filter((l) => PDONE[(R.perf[l.id] || {}).st]),
-    ba = fin.reduce((a, l) => a + (R.perf[l.id].ba || 0), 0),
-    aa = fin.reduce((a, l) => a + (R.perf[l.id].aa || 0), 0);
+/* 펼치는 한 줄: PC 는 그 자리에서, 휴대폰은 한 화면 */
+function openRow(o) {
   return (
     '<button class="ocard vprow' +
-    (open ? ' on' : '') +
-    '" data-act="vpcat" data-v="' +
-    esc(c) +
+    (o.open ? ' on' : '') +
+    '" data-act="' +
+    o.act +
+    '" data-v="' +
+    esc(o.v) +
     '" aria-expanded="' +
-    !!open +
-    '"><span class="vpe ' +
-    (e == null ? '' : e >= 0.15 ? 'up' : e <= -0.15 ? 'down' : '') +
+    !!o.open +
+    '"><span class="vpe' +
+    (o.cls ? ' ' + o.cls : '') +
     '">' +
-    (e == null ? '—' : pct(e)) +
-    '</span><span class="vpb"><b>' +
-    esc(c) +
-    ' <span class="small muted">DP ' +
-    L.length +
-    '건</span></b><small class="muted">' +
-    (cntTxt(cnt) || '판단 보류') +
-    (fin.length ? ' · 하루 금액 ' + wonK(ba) + ' → ' + wonK(aa) : '') +
-    '</small></span>' +
-    '<span class="vpch">' +
+    o.num +
+    '<small>' +
+    o.unit +
+    '</small></span><span class="vpb"><b>' +
+    o.ttl +
+    '</b><small class="muted">' +
+    o.sub +
+    '</small></span><span class="vpch">' +
     ic('chev') +
-    '</span>' +
-    '</button>'
+    '</span></button>' +
+    (o.open ? '<div class="ocard vdet' + (V.pjust === o.v ? ' vpsub in' : '') + '">' + o.body() + '</div>' : '')
   );
 }
-/* 브랜드 지금 자리 (지도) · 적재 */
-function locTxt(b) {
-  if (!b || !b.locs) return '';
-  var s = b.locs.map((o) => o.lb.join(', ')).join(', ');
-  return (s ? '자리 ' + s + ' · ' : '') + (b.st && b.st.length ? '적재 ' + b.st.join(', ') + ' · ' : '');
-}
-function brandRows(R, L) {
-  var byB = {};
-  L.forEach((l) => (byB[l.brand] = byB[l.brand] || []).push(l));
-  return Object.keys(byB)
-    .sort((a, b) => byB[b].length - byB[a].length || a.localeCompare(b, 'ko'))
-    .map(function (bn) {
-      var BL = byB[bn].sort((a, b) => b.date.localeCompare(a.date)),
-        e = avgEff(R, BL),
-        o = R.perf[BL[0].id] || {},
-        open = V.pbr === bn,
-        g = R.brands[bn] && R.brands[bn].grade;
-      return (
-        '<button class="ocard vprow sub' +
-        (open ? ' on' : '') +
-        '" data-act="vpbr" data-v="' +
-        esc(bn) +
-        '" aria-expanded="' +
-        open +
-        '"><span class="vpe ' +
-        (e == null ? '' : e >= 0.15 ? 'up' : e <= -0.15 ? 'down' : '') +
-        '">' +
-        (e == null ? '—' : pct(e)) +
-        '</span><span class="vpb"><b>' +
-        esc(bn) +
-        (g ? ' <span class="small muted">판매 ' + g + '</span>' : '') +
-        '</b><small class="muted">' +
-        locTxt(R.brands[bn]) +
-        'DP ' +
-        BL.length +
-        '번 · 마지막 ' +
-        md(BL[0].date) +
-        ' ' +
-        ((PST[o.st] || [])[1] || '') +
-        '</small></span>' +
-        '<span class="vpch">' +
-        ic('chev') +
-        '</span>' +
-        '</button>' +
-        (open
-          ? '<div class="vpsub' +
-            (V.pjust === 'b:' + bn ? ' in' : '') +
-            '">' +
-            BL.map((l) => perfCard(R, l)).join('') +
-            '</div>'
-          : '')
-      );
-    })
-    .join('');
-}
-/* 자리별 (지도): 자리 효과(LED·높이) + 진열대 등급 — 기간과 상관없이 지도를 만든 뒤 DP 전부 */
-var PG = [
-  ['led', 'LED 블록'],
-  ['n', '일반 블록'],
-  ['eye', '눈높이'],
-  ['up', '눈높이 위'],
-  ['down', '눈높이 아래'],
-];
-function posHTML(R) {
-  if (!R.hasMap)
-    return '<p class="muted stempty">매장 지도(VMD 설정 → 플라노그램 편집)를 만들면 진열대 등급과 자리 효과가 보여요.</p>';
-  var pos = R.pos || {},
-    cats = Object.keys(pos)
-      .filter((k) => k)
-      .sort((a, b) => a.localeCompare(b, 'ko')),
-    pc = V.pcatp && pos[V.pcatp] ? V.pcatp : '',
-    G = pos[pc] || {},
-    Z = R.zones,
-    fl = V.pfl || '1F',
-    ks = Object.keys(Z)
-      .filter((k) => Z[k].fl === fl)
-      .sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff);
-  var h =
-    '<div class="ocard vpos"><h3>자리 효과</h3><p class="small muted" style="margin:0">매장 지도를 만든 뒤 옮긴 DP의 전후 14일 판매 수량 변화를 자리 종류별로 모았어요. 여러 블록에 걸치면 가장 좋은 자리(LED·눈높이)로 셈 · 기간과 상관없이 전부 · ' +
-    ZMIN +
-    '건부터 숫자를 믿어요.</p>' +
-    (cats.length
-      ? '<div class="stf"><button class="chip" data-act="vpcp" data-v="" aria-pressed="' +
-        !pc +
-        '">전체</button>' +
-        cats
-          .map(
-            (k) =>
-              '<button class="chip" data-act="vpcp" data-v="' +
-              esc(k) +
-              '" aria-pressed="' +
-              (pc === k) +
-              '">' +
-              esc(k) +
-              '</button>',
-          )
-          .join('') +
-        '</div>'
-      : '') +
-    '<table><tbody>' +
-    PG.map(function (g) {
-      var o = G[g[0]];
-      return (
-        '<tr><th>' +
-        g[1] +
-        '</th><td class="n ' +
-        (o && o.n >= ZMIN ? (o.eff >= 0.15 ? 'up' : o.eff <= -0.15 ? 'down' : '') : '') +
-        '">' +
-        (o ? pct(o.eff) : '—') +
-        '</td><td class="n small muted">' +
-        (!o ? '0건' : o.n >= ZMIN ? o.n + '건' : '측정 중 ' + o.n + '/' + ZMIN) +
-        '</td></tr>'
-      );
-    }).join('') +
-    '</tbody></table></div>' +
-    '<div class="stf">' +
-    P.FLOORS.map(
-      (x) =>
-        '<button class="chip" data-act="vpfl" data-v="' + x + '" aria-pressed="' + (fl === x) + '">' + x + '</button>',
-    ).join('') +
-    '<span class="sp"></span><span class="small muted">진열대 등급 · 공용·카테고리 진열대 한 줄로</span></div>' +
-    (R.nodiff ? '<p class="small rhelp"><b>지금은 진열대 사이에 뚜렷한 차이가 없어요.</b></p>' : '');
-  if (!ks.length) return h + '<p class="muted stempty">이 층에는 진열대가 없어요.</p>';
-  return h + ks.map((k) => zcard(R, Z[k], Z[k].z + (Z[k].kind === 'pub' ? ' · 공용' : ''))).join('');
-}
-function zcard(R, z, name) {
+function one(act, label, rows, key) {
+  /* 휴대폰: 고른 것만 한 화면 */
+  if (!narrow() || !key || !rows[key]) return '';
   return (
-    '<div class="ocard vzone"><div class="ohd"><b class="vzg ' +
-    (z.grade || 'n') +
-    '">' +
-    (z.grade || '–') +
-    '</b><span class="otl">' +
-    esc(name) +
-    '</span><span class="small muted">' +
-    (z.n >= ZMIN
-      ? pct(z.eff) + ' · ' + z.n + '표 · ' + z.conf
-      : z.n
-        ? pct(z.eff) + ' · 측정 중 ' + z.n + '/' + ZMIN + '표'
-        : '측정 중 · 0/' + ZMIN + '표') +
-    '</span></div>' +
-    (z.brands.length
-      ? '<p class="small muted" style="margin:0">지금 ' +
-        z.brands.length +
-        '개 브랜드: ' +
-        z.brands
-          .slice(0, 8)
-          .map((b) => esc(b) + (R.brands[b].grade ? '(' + R.brands[b].grade + ')' : ''))
-          .join(', ') +
-        (z.brands.length > 8 ? ' 외' : '') +
-        '</p>'
-      : '') +
-    '</div>'
+    '<button class="btn ghost sm vpback" data-act="' +
+    act +
+    '" data-v="">' +
+    ic('back') +
+    ' ' +
+    label +
+    '</button>' +
+    rows[key]()
   );
 }
-/* 예전 구역 (설정 구역 이름 · 지도 전 DP 기록) */
-function zoneHTML(R) {
-  var Z = R.ozones,
-    ks = Object.keys(Z).sort((a, b) => (Z[b].n >= ZMIN) - (Z[a].n >= ZMIN) || Z[b].eff - Z[a].eff),
-    sk = R.oskip || {};
-  var h =
-    '<p class="small muted rhelp">구역 효과 = 그 구역으로 옮긴 DP들의 전후 14일 <b>판매 건수</b> 변화예요. 같은 카테고리에서 옮기지 않은 브랜드들의 흐름만큼 빼고, 한 브랜드는 구역마다 한 표예요. 많이 팔리는 브랜드의 표일수록 무게가 커요. 표가 적으면 평균(' +
-    pct(R.ozmean) +
-    ') 쪽으로 당기고, <b>' +
-    ZMIN +
-    '표 이상</b>인 구역만 등급을 매겨요. 평균과 확실히 차이 나야 A·C예요. 사람이 정하지 않아요.</p>' +
-    (R.hasMap
-      ? '<p class="small rhelp">매장 지도가 생겨서 새 DP는 진열대로 재요(성과 → 자리별). 여기는 지도 전 기록이에요.</p>'
+function table(th, rows) {
+  return (
+    '<div class="vtbw"><table class="vtb"><thead><tr>' +
+    th.map((x, i) => '<th' + (i ? ' class="n"' : '') + '>' + x + '</th>').join('') +
+    '</tr></thead><tbody>' +
+    rows
+      .map((r) => '<tr>' + r.map((x, i) => '<td' + (i ? ' class="n"' : '') + '>' + x + '</td>').join('') + '</tr>')
+      .join('') +
+    '</tbody></table></div>'
+  );
+}
+/* 진열대 상태 [색, 글] */
+function fxSt(f) {
+  return !f.bd
+    ? ['', '아직 기록이 없어요']
+    : f.lv === 'hi'
+      ? ['ok', '잘 팔리는 자리']
+      : f.lv === 'lo'
+        ? ['warn', '덜 팔리는 자리']
+        : !f.cmp
+          ? ['', '비교할 같은 카테고리 자리가 없어요']
+          : !f.enough
+            ? ['', '쌓이는 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
+            : Math.abs(f.rel) >= 0.2
+              ? ['', '차이가 있지만 아직 우연일 수 있어요']
+              : ['', '다른 자리와 비슷해요'];
+}
+function fxTxt(f) {
+  return f.bd ? '브랜드 하나당 ' + per10(f.nd) + ' · ' + f.days + '일 · 브랜드 ' + f.nb + '개 기록' : '기록 0일';
+}
+function fixHTML(R) {
+  if (!R.hasMap) return recHTML(R);
+  var fl = V.pfl || '',
+    rows = {},
+    L = Object.keys(R.fx)
+      .map((k) => R.fx[k])
+      .filter((f) => !fl || f.fl === fl)
+      .sort((a, b) => b.enough - a.enough || (a.enough ? b.rel - a.rel : (b.nd || 0) - (a.nd || 0)));
+  L.forEach(function (f) {
+    rows[f.id] = function () {
+      return openRow({
+        act: 'vpfx',
+        v: f.id,
+        open: V.pfx === f.id,
+        cls: f.lv,
+        num: f.rel == null || !f.enough ? '—' : pct(f.rel),
+        unit: '다른 자리보다',
+        ttl:
+          esc(f.fl + ' ' + f.name) +
+          ' <span class="small muted">' +
+          (f.kind === 'pub' ? '공용' : esc(f.cats.join(' · '))) +
+          '</span>',
+        sub: '<b class="' + (f.lv ? 'vlv ' + f.lv : 'vlv') + '">' + fxSt(f)[1] + '</b> · ' + fxTxt(f),
+        body: () => fixDetail(f),
+      });
+    };
+  });
+  return (
+    one('vpfx', '진열대', rows, V.pfx) ||
+    recHTML(R) +
+      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 자리</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요.</p><div class="stf">' +
+      chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
+      '</div>' +
+      (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 진열대가 없어요.</p>')
+  );
+}
+function fixDetail(f) {
+  return (
+    '<p class="small" style="margin:0">' +
+    (f.same
+      ? '<b>같은 브랜드끼리 비교</b> · 여기와 다른 자리에 모두 있던 브랜드 ' +
+        f.same.n +
+        '개는 여기서 ' +
+        pct(f.same.rel) +
+        (f.same.sure ? '' : ' (아직 우연일 수 있어요)')
+      : '<span class="muted">여기와 다른 자리에 7일 이상씩 있던 브랜드가 생기면 같은 브랜드끼리도 비교해요.</span>') +
+    '</p>' +
+    (f.brs.length
+      ? table(
+          ['브랜드', '있던 날', '팔린 건수', '10일에'],
+          f.brs.map((x) => [
+            esc(x.b) + (f.now.indexOf(x.b) >= 0 ? ' <span class="small muted">지금</span>' : ''),
+            x.days + '일',
+            x.n + '건',
+            qty1(x.nd * 10) + '건',
+          ]),
+        )
+      : '<p class="small muted" style="margin:0">' +
+        (f.now.length ? '지금 놓인 브랜드: ' + esc(f.now.join(', ')) : '아직 놓인 브랜드가 없어요.') +
+        '</p>')
+  );
+}
+/* 브랜드 지금 자리 · 적재 */
+function locTxt(b) {
+  if (!b.locs) return '';
+  var s = b.locs.map((o) => o.fl + ' ' + o.lb.join(', ')).join(' · ');
+  return s ? '자리 ' + s : '자리 미등록';
+}
+function brandHTML(R) {
+  var q = nn(V.bq || ''),
+    cats = {},
+    rows = {},
+    all = Object.keys(R.brands).map((k) => R.brands[k]);
+  all.forEach((b) => (cats[b.cat] = 1));
+  if (V.bcat && !cats[V.bcat]) V.bcat = '';
+  var L = all
+    .filter((b) => (!V.bcat || b.cat === V.bcat) && (!q || nn(b.name).indexOf(q) >= 0))
+    .sort((a, b) => b.n30 - a.n30 || b.q30 - a.q30 || a.name.localeCompare(b.name, 'ko'));
+  all.forEach(function (b) {
+    rows[b.name] = function () {
+      return openRow({
+        act: 'vpbr',
+        v: b.name,
+        open: V.pbr === b.name,
+        num: b.n30,
+        unit: '30일 건수',
+        ttl:
+          esc(b.name) +
+          ' <span class="small muted">' +
+          esc(b.cat) +
+          (b.grade ? ' · 판매 ' + b.grade : '') +
+          (b.keep ? ' · 자리 지키는 중' : '') +
+          '</span>',
+        sub:
+          '하루 평균 ' +
+          qty1(b.qd) +
+          '개 · ' +
+          wonK(b.rd) +
+          ' · 재고 ' +
+          b.stock +
+          (locTxt(b) ? ' · ' + esc(locTxt(b)) : ''),
+        body: () => brandDetail(R, b),
+      });
+    };
+  });
+  return (
+    one('vpbr', '브랜드', rows, V.pbr) ||
+    '<p class="small muted rhelp">자리와 상관없이 최근 30일 판매예요. 건수 = 그날 팔린 상품마다 1건(많이 사 간 한 번도 1건) · 판매 A·B·C는 같은 카테고리 안 순위예요.</p>' +
+      '<input class="inp stq" id="v-bq" type="search" placeholder="브랜드 검색" autocomplete="off" value="' +
+      esc(V.bq || '') +
+      '"><div class="stf">' +
+      chips(
+        'vbcat',
+        [['', '전체']].concat(
+          Object.keys(cats)
+            .sort((a, b) => a.localeCompare(b, 'ko'))
+            .map((c) => [c, c]),
+        ),
+        V.bcat || '',
+      ) +
+      '</div>' +
+      (L.length
+        ? L.slice(0, V.more || 40)
+            .map((b) => rows[b.name]())
+            .join('')
+        : '<p class="muted stempty">맞는 브랜드가 없어요.</p>') +
+      (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
+  );
+}
+function brandDetail(R, b) {
+  var logs = (V.logs || []).filter((l) => l.brand === b.name && l.date).sort((x, y) => y.date.localeCompare(x.date)),
+    ps = b.prods.slice(0, 15);
+  return (
+    (b.keep
+      ? '<p class="small" style="margin:0"><b>자리 지키는 중</b> · ' +
+        md(b.keep.d) +
+        (b.keep.why === 'new' ? ' 처음 팔렸어요. ' : ' 옮겼어요. ') +
+        md(b.keep.until) +
+        '까지 그대로 두면 데이터가 쌓여요.</p>'
       : '') +
-    (R.onodiff ? '<p class="small rhelp"><b>지금은 구역 사이에 뚜렷한 차이가 없어요.</b></p>' : '') +
-    '<p class="small muted rhelp">구역 점수에서 뺀 이동: 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 ' +
-    (sk.why || 0) +
-    '건 · 같은 구역 안 ' +
-    (sk.same || 0) +
-    '건 · 같은 브랜드 이동이 겹침 ' +
-    (sk.overlap || 0) +
-    '건 · 옮기기 전부터 크게 오르내리던 중 ' +
-    (sk.trend || 0) +
-    '건</p>';
-  return h + ks.map((k) => zcard(R, Z[k], k)).join('');
+    '<p class="lbl">지나온 자리</p>' +
+    (b.path && b.path.length
+      ? table(
+          ['자리', '기간', '있던 날', '10일에'],
+          b.path.map((x) => [esc(x.name), mdS(x.a) + '~' + mdS(x.z), x.days + '일', qty1(x.nd * 10) + '건']),
+        )
+      : '<p class="small muted" style="margin:0">아직 자리 기록이 없어요. 지도에 배치를 넣은 날부터 쌓여요.</p>') +
+    (b.st && b.st.length ? '<p class="small muted" style="margin:0">적재 ' + esc(b.st.join(', ')) + '</p>' : '') +
+    '<p class="lbl">상품별 최근 30일</p>' +
+    table(
+      ['상품', '건수', '수량', '금액', '재고'],
+      ps.map((p) => [esc(p.n), p.c, p.q, wonK(p.r), p.stock == null ? '—' : p.stock]),
+    ) +
+    (b.prods.length > 15 ? '<p class="small muted" style="margin:0">외 ' + (b.prods.length - 15) + '개</p>' : '') +
+    (logs.length
+      ? '<p class="lbl">DP 전후 ' +
+        logs.length +
+        '번</p>' +
+        logs
+          .slice(0, 5)
+          .map((l) => dpCard(R, l))
+          .join('')
+      : '')
+  );
+}
+/* DP 전후: 판정하지 않고 숫자와 데이터 양만 */
+function dpHTML(R) {
+  var since = V.pspan === 'all' ? '' : addD(today(), -V.pspan),
+    L = (V.logs || [])
+      .filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand])
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+  return (
+    '<p class="small muted rhelp">진열을 바꾸기 전 14일과 뒤 14일의 판매예요. 행사·계절·재고 때문에도, 우연히도 크게 달라질 수 있어서 효과라고 단정하지 않아요. 같은 카테고리의 변화와 함께 봐 주세요.</p><div class="stf">' +
+    chips('vpspan', PSPAN, V.pspan) +
+    '<span class="small muted">' +
+    L.length +
+    '건</span></div>' +
+    (L.length
+      ? L.slice(0, V.more || 40)
+          .map((l) => dpCard(R, l))
+          .join('')
+      : '<p class="muted stempty">이 기간에 DP 기록이 없어요.</p>') +
+    (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
+  );
+}
+/* [큰 글, 작은 글] */
+function dpNum(o) {
+  if (!o.fin) return ['D+' + Math.min(14, o.dn), '쌓이는 중'];
+  if (o.rel == null) return ['—', o.bn ? '기록 모자람' : o.an ? '전 판매 없음' : '판매 없음'];
+  return [pct(o.rel), o.few ? '판매 적음' : '건수 변화'];
+}
+function dpCard(R, l) {
+  var o = R.perf[l.id],
+    c = dpNum(o),
+    b = R.brands[l.brand];
+  return (
+    '<button class="ocard vperf" data-act="vopen" data-v="' +
+    l.id +
+    '"><span class="vbig"><b>' +
+    c[0] +
+    '</b><small>' +
+    c[1] +
+    '</small></span><span class="vpb"><b>' +
+    esc(l.brand) +
+    '</b><small class="muted">' +
+    md(l.date) +
+    (moveTxt(l) ? ' · ' + esc(moveTxt(l)) : '') +
+    '</small><small>전 ' +
+    o.bn +
+    '건 → 뒤 ' +
+    o.an +
+    '건 · 하루 ' +
+    wonK(o.ba) +
+    ' → ' +
+    wonK(o.aa) +
+    '</small><small class="muted">' +
+    (o.cf != null ? '같은 카테고리 ' + pct(o.cf) + ' · ' : '') +
+    '요즘 평소 ' +
+    per10(b.nd) +
+    '</small></span></button>'
+  );
 }
 function thumbs(l) {
   var b = (l.bf || [])[0],
@@ -864,14 +880,14 @@ function logHTML(R) {
     L.slice(0, V.more || 40)
       .map(function (l) {
         var o = R.ok ? R.perf[l.id] : null,
-          c = o ? PST[o.st] : null;
+          c = o ? dpNum(o) : null;
         return (
           '<button class="ocard vlog" data-act="vopen" data-v="' +
           l.id +
           '"><span class="ohd"><b class="small">' +
           md(l.date) +
           '</b>' +
-          (c && c[1] ? '<b class="pill ' + c[0] + '">' + c[1] + (o.rel != null ? ' ' + pct(o.rel) : '') + '</b>' : '') +
+          (c && (o.rel != null || !o.fin) ? '<b class="pill">' + c[1] + ' ' + c[0] + '</b>' : '') +
           (l.rs || []).map((r) => '<b class="pill">' + esc(r) + '</b>').join('') +
           '<span class="otl">' +
           esc(l.brand || '(브랜드 없음)') +
@@ -943,8 +959,11 @@ function setHTML() {
       (narrow()
         ? '<p class="small" style="margin:0">편집은 PC에서 해요.</p>'
         : '<div class="row"><button class="btn" data-act="vgedit">플라노그램 편집</button></div>') +
-      '</div><div class="ocard"><h3>예전 구역 목록</h3><p class="small muted" style="margin:0">DP 기록에서 고르는 구역이에요. 등급은 데이터로 매겨요.</p>';
-  ['1F', '2F'].forEach(function (fl) {
+      '</div>' +
+      (hasMap()
+        ? '<div>'
+        : '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">매장 지도를 만들기 전까지 DP 기록에서 고르는 구역이에요.</p>');
+  (hasMap() ? [] : ['1F', '2F']).forEach(function (fl) {
     h +=
       '<p class="lbl">' +
       fl +
@@ -972,7 +991,7 @@ function setHTML() {
       '">추가</button></div>';
   });
   h +=
-    '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">지시·성과 계산에서 빼요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
+    '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">제안·분석 계산에서 빼요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
   [
     ['c', '카테고리'],
     ['m', '브랜드'],
@@ -1011,15 +1030,11 @@ function setHTML() {
   });
   var r = c.rule;
   h +=
-    '</div><div class="ocard"><h3>규칙 숫자</h3><div class="ogrid">' +
+    '</div><div class="ocard"><h3>제안 기준</h3><div class="ogrid">' +
     [
-      ['cool', 'DP 후 판정 기간(일)', r.cool],
-      ['newd', '신상 기간(일)', r.newd],
-      ['down', '급락 기준(%)', Math.round(r.down * 100)],
-      ['up', '급증 기준(%)', Math.round(r.up * 100)],
-      ['over', '재고 과다(일분)', r.over],
-      ['stk', '재고 보충 기준(일분)', r.stk],
-      ['daily', '하루 지시 수', r.daily],
+      ['cool', '옮긴 뒤 자리 지키기(일)', r.cool],
+      ['newd', '처음 팔린 뒤 자리 지키기(일)', r.newd],
+      ['daily', '한 번에 보여 줄 제안 수', r.daily],
     ]
       .map(
         (x) =>
@@ -1272,7 +1287,8 @@ function formHTML() {
             '</button>',
         )
         .join('') +
-      '</div>';
+      '</div>' +
+      keepNote(f);
   }
   h += '</div></div>';
   /* 2 원래 자리 */
@@ -1347,6 +1363,19 @@ function formHTML() {
     (f.up ? ' disabled' : '') +
     '>저장</button></div>';
   return h + '</div>';
+}
+/* 막 팔리기 시작했거나 옮긴 지 얼마 안 된 브랜드를 또 옮길 때 (막지는 않고 알려만 줌) */
+function keepNote(f) {
+  var R = f.id ? {} : calc(),
+    k = R.ok && R.brands[f.brand] && R.brands[f.brand].keep;
+  return k
+    ? '<p class="small rhelp">' +
+        md(k.d) +
+        (k.why === 'new' ? ' 처음 팔리기 시작한 브랜드예요. ' : ' 옮긴 브랜드예요. ') +
+        '<b>' +
+        md(k.until) +
+        '까지</b> 그대로 두면 이 자리의 데이터가 쌓여요. 그래도 옮길 까닭이 있으면 옮겨도 돼요.</p>'
+    : '';
 }
 function brandRes(q) {
   q = String(q || '')
@@ -1491,7 +1520,7 @@ function saveF(btn) {
     function () {
       V.f = null;
       V.v = f.reqId ? 'req' : 'log';
-      toast('DP 기록을 저장했어요 · 14일 뒤 성과가 나와요');
+      toast('DP 기록을 저장했어요 · 14일 뒤 전후를 비교해 봐요');
       render();
     },
     function (e) {
@@ -1554,7 +1583,7 @@ function saveF3(btn) {
     function () {
       V.f = null;
       V.v = f.reqId ? 'req' : V.v === 'map' ? 'map' : 'log';
-      toast('DP 기록을 저장했어요 · 매장 지도 배치도 바꿨어요 · 14일 뒤 성과가 나와요');
+      toast('DP 기록을 저장했어요 · 매장 지도 배치도 바꿨어요');
       render();
     },
     function (e) {
@@ -1595,30 +1624,37 @@ function vmdActs(a, b, id, v) {
   }
   if (a === 'vpv' || a === 'vpspan') {
     V[a === 'vpv' ? 'pv' : 'pspan'] = v;
-    V.pcat = V.pbr = '';
+    V.pfx = V.pbr = '';
+    V.more = 0;
     render();
     return true;
   }
-  if (a === 'vpcat') {
-    V.pcat = V.pcat === v && !narrow() ? '' : v;
-    V.pbr = '';
-    pJust('c:' + v);
+  if (a === 'vpfx' || a === 'vpbr') {
+    var pk = a === 'vpfx' ? 'pfx' : 'pbr';
+    V[pk] = V[pk] === v ? '' : v;
+    pJust(v);
     render();
     return true;
   }
-  if (a === 'vpcp' || a === 'vpfl') {
-    V[a === 'vpcp' ? 'pcatp' : 'pfl'] = v;
+  if (a === 'vpfl' || a === 'vbcat') {
+    V[a === 'vpfl' ? 'pfl' : 'bcat'] = v;
+    V.more = 0;
     render();
     return true;
   }
-  if (a === 'vpbr') {
-    V.pbr = V.pbr === v ? '' : v;
-    pJust('b:' + v);
+  if (a === 'vbrgo') {
+    V.v = 'perf';
+    V.pv = 'br';
+    V.pbr = v;
+    V.bq = v;
+    V.bcat = '';
+    V.more = 0;
     render();
     return true;
   }
-  if (a === 'vpf') {
-    V.pf = v;
+  if (a === 'vkeep') {
+    V.kopen = !V.kopen;
+    pJust('keep');
     render();
     return true;
   }
@@ -1638,20 +1674,12 @@ function vmdActs(a, b, id, v) {
     return true;
   }
   if (a === 'vdo') {
-    var x = todoList(calc())[+v];
-    if (!x) return true;
-    var f = newForm();
-    f.rs = x.rs ? [x.rs] : [];
-    setBrand(f, x.b);
-    if (f.v3) {
-      var q0 = x.to && x.to.indexOf('fx:') === 0 && P.findFx(mapData().map, x.to.slice(3));
-      if (x.same && f.from && f.from.fx) f.to = { fl: f.from.fl, fx: f.from.fx, bl: f.from.bl.slice() };
-      else if (q0) f.to = { fl: q0.fl, fx: q0.fx.id, bl: [] };
-    } else if (x.same && f.from && f.from.z) f.to = Object.assign({}, f.from);
-    else if (x.to) {
-      var sp = x.to.split(' ');
-      f.to = { fl: sp[0], z: sp.slice(1).join(' ') };
-    }
+    var x = hintList(calc())[+v];
+    if (!x || !x.mv) return true;
+    var f = newForm(),
+      q0 = x.mv.to && P.findFx(mapData().map, x.mv.to);
+    setBrand(f, x.mv.b);
+    if (q0) f.to = { fl: q0.fl, fx: q0.fx.id, bl: [] };
     V.f = f;
     render();
     return true;
@@ -1835,11 +1863,11 @@ document.addEventListener('input', function (ev) {
     var r = document.getElementById('vf-bres');
     if (r) r.innerHTML = brandRes(t.value);
   }
-  if (t.id === 'v-q') {
-    V.q = t.value;
+  if (t.id === 'v-q' || t.id === 'v-bq') {
+    V[t.id === 'v-q' ? 'q' : 'bq'] = t.value;
     var k = t.selectionStart;
     render();
-    var e = document.getElementById('v-q');
+    var e = document.getElementById(t.id);
     if (e) {
       e.focus();
       try {
@@ -1859,7 +1887,7 @@ document.addEventListener('change', function (ev) {
     var k = t.getAttribute('data-vrule'),
       v = +t.value,
       rule = Object.assign({}, cfg().rule);
-    rule[k] = k === 'down' || k === 'up' ? v / 100 : Math.max(1, Math.round(v));
+    rule[k] = Math.max(1, Math.round(v) || RDEF[k]);
     saveCfg({ rule: rule });
   }
 });

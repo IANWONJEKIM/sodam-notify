@@ -759,6 +759,12 @@ describe('VMD', () => {
     await assertFails(deleteDoc(doc(as(P.a), 'vmd', 'cfg')));
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'vmd', 'cfg')));
   });
+  it('하루 배치 기록은 직원 읽기만 (쓰기는 서버만, 관리자도 못 씀)', async () => {
+    await assertSucceeds(getDoc(doc(as(P.a), 'vmdday', '2026-12')));
+    await assertFails(getDoc(doc(as(P.gone), 'vmdday', '2026-12')));
+    await assertFails(setDoc(doc(as(P.a), 'vmdday', '2026-12'), { d: {} }));
+    await assertFails(setDoc(doc(as(P.boss), 'vmdday', '2026-12'), { d: {} }));
+  });
 });
 
 describe('BOARD', () => {

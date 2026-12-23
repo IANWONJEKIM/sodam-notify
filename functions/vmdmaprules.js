@@ -409,6 +409,40 @@ function placeIndex(m, place) {
   });
   return { show: show, st: st };
 }
+/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [진열대 id]}, fx{진열대 id: {fl, name, kind, cats, led, eye}}} · 적재는 뺌 · 진열대가 없으면 null */
+function daySnap(m, place) {
+  var o = { b: {}, fx: {} },
+    show = placeIndex(m, place).show;
+  Object.keys(show).forEach((br) => (o.b[br] = Object.keys(show[br]).sort()));
+  if (!Object.keys(o.b).length) return null;
+  allFx(m).forEach(function (q) {
+    o.fx[q.fx.id] = { fl: q.fl, name: fxName(q.fx), kind: q.fx.kind, cats: q.fx.cats.slice(), led: false, eye: false };
+  });
+  allBlocks(m).forEach(function (x) {
+    if (x.t === 'led') o.fx[x.fx.id].led = true;
+    if (x.t !== 'st' && x.h === 'eye') o.fx[x.fx.id].eye = true;
+  });
+  return o;
+}
+/* 지금 남길 날: 밤 11시 50분부터 = 오늘 · 자정 뒤 30분까지 = 어제(못 남겼으면) · 그 밖 '' (min = 서울 시각 분) */
+function snapDay(date, min, prev) {
+  return min >= 1430 ? date : min < 30 ? prev : '';
+}
+/* 저장 문서들 vmdday/{YYYY-MM} {d{날짜: JSON}} → {날짜: 배치} (글이 깨진 날은 없는 날로) */
+function snapsOf(docs) {
+  var o = {};
+  docs.forEach(function (x) {
+    var d = (x && x.d) || {};
+    Object.keys(d).forEach(function (k) {
+      try {
+        o[k] = JSON.parse(d[k]);
+      } catch {
+        /* 그 날은 건너뜀 */
+      }
+    });
+  });
+  return o;
+}
 /* 진열대 목록 (지도 순서) */
 function allFx(m) {
   var o = [];
@@ -417,6 +451,9 @@ function allFx(m) {
 }
 
 export {
+  daySnap,
+  snapDay,
+  snapsOf,
   snapOf,
   brandIds,
   moveBrand,

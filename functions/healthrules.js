@@ -10,6 +10,7 @@ export const JOB_NAMES = {
   rem: '나중에 알려줘',
   wf: '워크플로(정해진 시각)',
   biz: '업무 알림(매일 11시)',
+  vmdday: 'VMD 하루 배치 기록',
   gcal: '구글 캘린더 가져오기',
   toss: '토스 매출 대조',
   pv: '하루 요약 다시 계산',

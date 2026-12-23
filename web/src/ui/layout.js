@@ -23,6 +23,7 @@ import {
   S,
 } from '../state.js';
 import { ucount, cntHTML } from '../unread.js';
+import { threadList } from '../threads.js';
 import { av, pav, gav } from '../ui/common.js';
 import { compHTML } from '../ui/compose.js';
 import { boardHTML } from '../ui/board.js';
@@ -147,6 +148,14 @@ function sideHTML() {
     /* 닫아 둔 DM은 새 메시지가 올 때까지 숨겨요 */
     if ((d.lastAt || on) && (on || !isClosed('d_' + d.id, ms(d.lastAt)))) INFO['d_' + d.id] = { t: 'dm', d: d };
   });
+  /* 내가 참여한 스레드(내 글 포함)에 새 답글이 온 대화 → 줄에 🧵 (누르면 그 스레드, 원제님 2026-12-23) */
+  var TN = {};
+  threadList().forEach(function (x) {
+    if (!x.nw) return;
+    var tk = (x.t.k === 'c' ? 'c_' : 'd_') + x.t.cid;
+    if (!TN[tk]) TN[tk] = { n: 0, v: [x.t.k, x.t.cid, x.t.mid].join('/') };
+    TN[tk].n++;
+  });
   function itemHTML(key, g) {
     var x = INFO[key],
       mu = sd.mute.indexOf(key) >= 0,
@@ -169,11 +178,12 @@ function sideHTML() {
       icon = d.g ? gav(os) : av(o, 1);
       name = esc(d.g ? dmName(d) : nameOf(o)) + (d.g ? '' : stBadge(o)) + (!d.g && o === S.u.uid ? ' (나)' : '');
     }
-    var re = S.reord === g;
+    var re = S.reord === g,
+      tn = TN[key];
     return (
       '<div class="si' +
       (on ? ' on' : '') +
-      (n ? ' un' : '') +
+      (n || tn ? ' un' : '') +
       (mu ? ' mu' : '') +
       '" role="button" tabindex="0" data-act="open" data-k="' +
       (x.c ? 'c' : 'd') +
@@ -191,6 +201,15 @@ function sideHTML() {
       name +
       '</span>' +
       (mu ? '<span class="mui" aria-label="음소거">🔕</span>' : '') +
+      (tn
+        ? '<button class="thn" data-act="gothread" data-v="' +
+          esc(tn.v) +
+          '" aria-label="새 스레드 답글 ' +
+          tn.n +
+          '개 보기" title="새 스레드 답글"><span>🧵' +
+          (tn.n > 1 ? tn.n : '') +
+          '</span></button>'
+        : '') +
       cntHTML(n) +
       (re
         ? '<span class="mv"><button data-act="mvup" data-v="' +

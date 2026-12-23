@@ -11,6 +11,7 @@ import { dataPath } from './sheets.js';
 import { runSchedWfs } from './wf.js';
 import { pollDue } from './poll.js';
 import { runBizDaily } from './biz.js';
+import { vmdDayDue } from './vmdday.js';
 import { gcalDue } from './gcalin.js';
 import { tossDue, pvDue, oldListDue } from './toss.js';
 import { dayoutDue } from './dayout.js';
@@ -195,6 +196,7 @@ async function runDue(now, tk) {
     ['rem', () => runRem(now)],
     ['wf', () => runSchedWfs(sendTo, APP)],
     ['biz', () => runBizDaily(now)],
+    ['vmdday', () => vmdDayDue(now, EMU)],
     ['gcal', () => gcalDue(now)],
     ['toss', () => tossDue(now, tk)],
     ['pv', () => pvDue()],

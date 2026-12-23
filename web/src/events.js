@@ -438,7 +438,7 @@ document.addEventListener('click', function (ev) {
       queueSend(v, t.value);
       t.value = '';
       grow(t);
-      t.focus();
+      t.focus({ preventScroll: true });
       return;
     }
     var val = t.value;
@@ -446,7 +446,7 @@ document.addEventListener('click', function (ev) {
     grow(t);
     S.cmScroll = v === 'tkc';
     send(val, v);
-    t.focus();
+    t.focus({ preventScroll: true });
     return;
   }
   if (a === 'cset') {

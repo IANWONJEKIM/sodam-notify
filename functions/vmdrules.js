@@ -1,15 +1,26 @@
-/* 🧮 VMD 계산 (검수 4단계 2026-12-20, web/src/vmd.js 에서 옮김) — 화면(vmd.js)과 테스트(tests/vmd.test.js)가 같이 써요
-   새 기준(원제님 2026-12-21, 공식 전체 = docs/vmd-formulas.md): 모두 판매 수량 · 같은 카테고리 흐름으로 보정(모자라면 보정 없이)
-   DP 판정은 판매 건수(하루 한 상품 1건 — 대량 구매 한 번 = 1건)로 (가짜 날짜 검사 2026-12-23, 문서 10·11장)
-   브랜드 ABC(카테고리 안 30일 수량 상위 20%/30%/나머지) · 추세(최근 7일 vs 이전 4주) · DP 전후 14일 효과(오차로 판정) · 구역 효과(표 무게·로그 평균·당기기)·등급 · 오늘 할 일
-   vmdCalc({cfg, items, sd, logs, today, nn}) → {ok, brands, zones, perf, todo, sr, …} · 날짜는 'YYYY-MM-DD' 글로만 셈(기기 시간대와 상관없이)
+/* 🧮 VMD 계산 — 화면(web/src/vmd.js)·주간 생각거리 알림(functions/vmdweek.js)·테스트(tests/vmd.test.js)가 같이 써요
+   단순하게 다시 씀 (원제님 2026-12-23 "simple is the best", 계획 docs/plan-vmd-simple.md · 공식 docs/vmd-formulas.md)
+   목적 = 어느 자리가 잘 팔리는지 알고 진열에 참고. 판정·지시 대신 근거(며칠·몇 건)와 생각거리를 보여 줘요.
+   - 판매 건수 = 그날 팔린 상품마다 1 (대량 구매 한 번 = 1건)
+   - 자리 기록 = 하루 배치(vmdday, 서버 functions/vmdday.js) + 그 전 날은 DP 기록 v3 로 아는 만큼만 · 자리를 바꾼 날은 안 셈
+   vmdCalc({cfg, items, sd, logs, today, nn, map, place, snaps}) → {ok, brands, fx, perf, hints, keep, nrec, …} · 날짜는 'YYYY-MM-DD' 글로만
    다른 규칙 파일(calrules·vmdmaprules)만 써요 (CI 는 functions 패키지를 안 깔아요) */
 import { addDay } from './calrules.js';
 import { allFx, fxName, placeIndex } from './vmdmaprules.js';
 
-export const ZMIN = 5; /* 구역 등급을 매기는 최소 표(브랜드) 수 */
+export const SPAN = 90; /* 자리·브랜드를 볼 때 거슬러 가는 날 수 */
+export const DMIN = 14; /* 자리를 비교하는 최소 기록 일수 */
+export const BRMIN = 2; /* 자리를 비교하는 최소 브랜드 수 */
+export const NMIN = 20; /* 자리를 비교하는 최소 건수 (실제 + 기대) */
+export const GAP = 0.2; /* 다른 자리보다 이만큼 높거나 낮으면 '잘 팔리는·덜 팔리는 자리' */
+export const LONG = 60; /* 같은 자리에 이만큼 있으면 '한번 비교해 볼까요' */
+export const BMIN = 5; /* 브랜드 A·B·C 를 카테고리 안에서 매기는 최소 브랜드 수 — 모자라면 매장 전체 순위 */
+export const CMIN = 30; /* 카테고리 흐름을 같이 보여 줄 최소 건수 (전 14일) */
+const SEP = '\u0001';
+const Z0 = [0, 0, 0];
+
 /* 두 날짜 사이 날 수 (b − a) */
-function dayDiff(a, b) {
+export function dayDiff(a, b) {
   const p = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
   return Math.round((p(b) - p(a)) / 86400000);
 }
@@ -21,8 +32,18 @@ export function pct(v) {
   var n = Math.round(v * 100);
   return (n > 0 ? '+' : '') + n + '%';
 }
-export function zoneKey(fl, z) {
-  return fl && z ? fl + ' ' + z : '';
+/* 하루 평균 글 (소수 한 자리, 1 아래는 두 자리) */
+export function qty1(v) {
+  v = v || 0;
+  v = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10;
+  return String(v);
+}
+/* 판매 건수 글: 영업일 10일에 몇 건 (하루로 쓰면 0.08건처럼 읽기 어려워서) */
+export function per10(v) {
+  return '10일에 ' + qty1((v || 0) * 10) + '건';
+}
+function mdS(k) {
+  return +k.slice(5, 7) + '/' + +k.slice(8, 10);
 }
 /* 예전 기록(v1)의 자유 글 위치 → 구역 */
 export function guessZone(zone, spot) {
@@ -53,740 +74,453 @@ export function locOf(l) {
   if (l.v !== 2) return guessZone(l.zone, l.spot);
   return null;
 }
-export const CMIN = 30; /* 카테고리 흐름으로 보정하는 최소 비교 수량(전 14일) — 모자라면 매장 전체 흐름 */
-export const BMIN = 5; /* 브랜드 A·B·C 를 카테고리 안에서 매기는 최소 브랜드 수 — 모자라면 매장 전체 순위 */
-export const WCAP = 25; /* 한 표 무게 한도 = 전·후 50개씩 판 브랜드 (1 ÷ (1/50 + 1/50)) */
-export const KMUL = 3; /* 당기기 세기 = 표 무게 중간값 × 3 (실제 기록으로 다시 정할 값) */
-export const DISP = 1.25; /* DP 판정 오차 배수 — 가짜 날짜 검사(2026-12-23)에서 1 이면 거짓 확실 10~14% → 조금 넉넉히, 기록이 쌓이면 다시 잼 */
-const SEP = '\u0001';
-const Z0 = [0, 0];
-/* 하루 수량 글 (소수 한 자리) */
-export function qty1(v) {
-  v = Math.round((v || 0) * 10) / 10;
-  return String(v);
-}
-function clamp(v, a, b) {
-  return Math.max(a, Math.min(b, v));
+/* 하루 매출 문서 → {t 매출, p{상품 이름(nn): [금액, 수량]}} · al {옛 이름(nn): 지금 이름(nn)} */
+export function dayProds(x, al, nn) {
+  var p = {};
+  Object.keys(x.prods || {}).forEach(function (n) {
+    var k = al[nn(n)] || nn(n),
+      a = x.prods[n] || [],
+      o = p[k] || (p[k] = [0, 0]);
+    o[0] += +a[0] || 0;
+    o[1] += +a[1] || 0;
+  });
+  return { t: +x.sales || 0, p: p };
 }
 export function vmdCalc(I) {
-  var c = I.cfg,
-    items = I.items,
-    SD0 = I.sd,
-    LOGS = I.logs || [],
+  var items = I.items,
+    LOGS = (I.logs || []).filter((l) => l.brand && l.date),
     T = I.today,
     nn = I.nn,
-    rule = c.rule || {};
-  var R = { ok: !!(SD0 && I.logs && items.length), brands: {}, zones: {}, todo: [] };
+    rule = I.cfg.rule || {},
+    ex = I.cfg.ex,
+    cool = +rule.cool || 14,
+    newd = +rule.newd || 14;
+  var R = { ok: !!(I.sd && I.logs && items.length), brands: {}, fx: {}, perf: {}, hints: [], keep: [], nrec: 0 };
   if (!R.ok) return R;
-  var ex = c.ex,
-    exC = {},
-    exM = {},
-    exN = {};
-  ex.c.forEach((x) => (exC[x] = 1));
-  ex.m.forEach((x) => (exM[x] = 1));
-  ex.n.forEach((x) => (exN[nn(x)] = 1));
   /* 상품 → 브랜드·카테고리 (VMD 제외는 뺌) */
-  var n2b = {},
-    n2c = {},
+  var has = (L) => L.reduce((o, x) => ((o[x] = 1), o), {}),
+    exC = has(ex.c),
+    exM = has(ex.m),
+    exN = has(ex.n.map(nn)),
+    n2 = {},
     B = R.brands;
   items.forEach(function (it) {
     if (!it.br || exM[it.br] || exC[it.c] || exN[it.nn]) return;
-    n2b[it.nn] = it.br;
-    n2c[it.nn] = it.c || '기타';
-    var b = B[it.br] || (B[it.br] = { name: it.br, items: [], stock: 0, val: 0, cq: {} });
+    var b = B[it.br] || (B[it.br] = { name: it.br, items: [], stock: 0, cq: {}, pd: {}, r30: 0, q30: 0, n30: 0 });
+    n2[it.nn] = { b: it.br, c: it.c || '기타' };
     b.items.push(it);
-    if (it.m) {
-      b.stock += Math.max(0, it.q);
-      b.val += Math.max(0, it.q) * (it.p || 0);
-    }
+    if (it.m) b.stock += Math.max(0, it.q);
   });
-  /* 날짜별: BD 브랜드 [금액, 수량] · BC 브랜드×카테고리 · CQ 카테고리 수량(VMD 대상 상품) · TQ 매장 전체 수량(모든 상품) */
-  var SD = SD0,
-    days = Object.keys(SD)
-      .filter((d) => SD[d].t > 0)
+  /* 날짜별: BD 브랜드 [금액, 수량, 건수] · BC 브랜드×카테고리 건수 · CN 카테고리 건수 (영업일 = 매출이 있는 날) */
+  var days = Object.keys(I.sd)
+      .filter((d) => I.sd[d].t > 0 && d < T)
       .sort(),
+    from30 = addDay(T, -30),
+    fromS = addDay(T, -SPAN),
     BD = {},
     BC = {},
-    CQ = {},
-    CN = {},
-    TQ = {};
+    CN = {};
   days.forEach(function (d) {
     var o = (BD[d] = {}),
       oc = (BC[d] = {}),
-      q = (CQ[d] = {}),
-      qn = (CN[d] = {}),
-      t = 0;
-    Object.keys(SD[d].p).forEach(function (n) {
-      var b = n2b[n]; /* 옛 이름 매출은 vSales 가 이미 지금 이름으로 합쳐 둠 */
-      t += +SD[d].p[n][1] || 0;
-      if (!b) return;
-      var v = SD[d].p[n],
+      cn = (CN[d] = {});
+    Object.keys(I.sd[d].p).forEach(function (n) {
+      var w = n2[n]; /* 옛 이름 매출은 부르는 쪽이 이미 지금 이름으로 합쳐 둠 */
+      if (!w) return;
+      var v = I.sd[d].p[n],
         a = +v[0] || 0,
         k = +v[1] || 0,
-        cat = n2c[n],
-        x = o[b] || (o[b] = [0, 0]),
-        y = oc[b + SEP + cat] || (oc[b + SEP + cat] = [0, 0, 0]);
-      x[0] += a;
-      x[1] += k;
-      y[0] += a;
-      y[1] += k;
-      /* 판매 건수: 그날 팔린 상품마다 1 (대량 구매가 한 번에 숫자를 흔들지 않게) */
-      if (k > 0) ((y[2] += 1), (qn[cat] = (qn[cat] || 0) + 1));
-      q[cat] = (q[cat] || 0) + k;
-      B[b].cq[cat] = (B[b].cq[cat] || 0) + k;
-      if (!B[b].first && k > 0) B[b].first = d;
+        b = B[w.b],
+        one = k > 0 ? 1 : 0,
+        x = o[w.b] || (o[w.b] = [0, 0, 0]),
+        kk = w.b + SEP + w.c;
+      ((x[0] += a), (x[1] += k), (x[2] += one));
+      oc[kk] = (oc[kk] || 0) + one;
+      cn[w.c] = (cn[w.c] || 0) + one;
+      if (d >= fromS) b.cq[w.c] = (b.cq[w.c] || 0) + k;
+      if (one && !b.first) b.first = d;
+      if (d >= from30) {
+        ((b.r30 += a), (b.q30 += k), (b.n30 += one));
+        var p = b.pd[n] || (b.pd[n] = [0, 0, 0]);
+        ((p[0] += a), (p[1] += k), (p[2] += one));
+      }
     });
-    TQ[d] = t;
   });
-  R.BD = BD;
-  R.SD = SD;
-  /* 브랜드 대표 카테고리 = 불러온 기간 판매 수량이 가장 많은 카테고리 (안 팔렸으면 상품이 가장 많은 카테고리) */
+  /* 브랜드: 대표 카테고리(최근 90일 판매 수량 최다, 안 팔렸으면 상품 최다) · 평소 하루 판매(최근 30일 영업일 평균) · 재고 일수 */
+  var top = function (o) {
+      return Object.keys(o).sort((a, b) => o[b] - o[a] || (a < b ? -1 : 1))[0];
+    },
+    D30 = days.filter((d) => d >= from30).length;
+  R.d30 = D30;
   Object.keys(B).forEach(function (bn) {
     var b = B[bn],
-      best = '',
-      m = -1,
-      cnt = {};
-    Object.keys(b.cq).forEach(function (k) {
-      if (b.cq[k] > m) ((m = b.cq[k]), (best = k));
-    });
-    if (!(m > 0)) {
-      b.items.forEach((it) => (cnt[it.c || '기타'] = (cnt[it.c || '기타'] || 0) + 1));
-      Object.keys(cnt).forEach(function (k) {
-        if (!best || cnt[k] > cnt[best]) best = k;
-      });
-    }
-    b.cat = best || '기타';
+      cnt = {},
+      m = top(b.cq);
+    b.items.forEach((it) => (cnt[it.c || '기타'] = (cnt[it.c || '기타'] || 0) + 1));
+    b.cat = m && b.cq[m] > 0 ? m : top(cnt);
+    b.nd = D30 ? b.n30 / D30 : 0;
+    b.qd = D30 ? b.q30 / D30 : 0;
+    b.rd = D30 ? b.r30 / D30 : 0;
+    b.sdays = b.qd > 0 ? b.stock / b.qd : Infinity;
+    b.prods = b.items
+      .map(function (it) {
+        var p = b.pd[it.nn] || Z0;
+        return { n: it.n, r: p[0], q: p[1], c: p[2], stock: it.m ? it.q : null };
+      })
+      .sort((x, y) => y.c - x.c || y.q - x.q || (x.n < y.n ? -1 : 1));
   });
-  var t = T,
-    inR = (d, a, z) => d >= a && d <= z,
-    base = days.filter((d) => inR(d, addDay(t, -35), addDay(t, -8))),
-    rec = days.filter((d) => inR(d, addDay(t, -7), addDay(t, -1))),
-    m30 = days.filter((d) => inR(d, addDay(t, -30), addDay(t, -1))),
-    sum = (L, b, i) => L.reduce((a, d) => a + ((BD[d][b] || Z0)[i] || 0), 0),
-    stQ = (L) => L.reduce((a, d) => a + TQ[d], 0);
-  R.sr = base.length && rec.length && stQ(base) > 0 ? stQ(rec) / rec.length / (stQ(base) / base.length) : 1;
-  R.nBase = base.length;
-  R.nRec = rec.length;
-  /* 비교 흐름: 그 카테고리 수량 − 뺄 브랜드들 (모자라면 보정 없이 — 매장 전체 흐름은 가짜 날짜 검사에서 더 나빴음) */
-  var flowOf = function (cat, excl, Lb, La) {
-    var cc = (L) =>
-        L.reduce(function (a, d) {
-          var v = CQ[d][cat] || 0;
-          excl.forEach((b) => (v -= (BC[d][b + SEP + cat] || Z0)[1] || 0));
-          return a + Math.max(0, v);
-        }, 0),
-      fb = cc(Lb) < CMIN,
-      xb = fb ? 0 : cc(Lb),
-      xa = fb ? 0 : cc(La);
-    return { fb: fb, b: xb, a: xa, s: xb > 0 && Lb.length && La.length ? xa / La.length / (xb / Lb.length) : null };
-  };
-  /* 마지막 DP (자리) */
+  gradeABC(B);
+
+  /* DP 전/후 */
   var last = {};
   LOGS.forEach(function (l) {
-    if (!l.brand || !l.date) return;
-    var k = l.date + (l.at || 0);
-    if (!last[l.brand] || last[l.brand].k < k) last[l.brand] = { k: k, l: l };
+    R.perf[l.id] = perfOf({ brand: l.brand, cat: (B[l.brand] || {}).cat, d0: l.date, days, BD, BC, CN, T });
+    var o = last[l.brand];
+    if (l.date <= T && (!o || o.date < l.date || (o.date === l.date && (o.at || 0) < (l.at || 0)))) last[l.brand] = l;
   });
-  var newd = +rule.newd || 14;
+  /* 자리 지키기: 처음 팔린 지(그 전 4주 기록이 있을 때) · 옮긴 지 얼마 안 된 브랜드 = 데이터가 쌓이게 그대로 */
   Object.keys(B).forEach(function (bn) {
-    var b = B[bn];
-    b.r30 = sum(m30, bn, 0);
-    b.q30 = sum(m30, bn, 1);
-    b.rb = base.length ? sum(base, bn, 0) / base.length : 0;
-    b.qb28 = sum(base, bn, 1);
-    b.rr = rec.length ? sum(rec, bn, 0) / rec.length : 0;
-    b.qr7 = sum(rec, bn, 1);
-    b.qbd = base.length ? b.qb28 / base.length : 0;
-    b.qrd = rec.length ? b.qr7 / rec.length : 0;
-    /* 추세: 최근 7일 vs 기준 4주 하루 수량, 같은 카테고리(이 브랜드 빼고) 흐름으로 보정 */
-    var fl = flowOf(b.cat, [bn], base, rec);
-    b.fb = fl.fb;
-    b.f = fl.s || 1;
-    b.exp = b.qbd * b.f;
-    b.expA = b.rb * b.f;
-    b.rel = b.qbd > 0 && b.exp > 0 ? b.qrd / b.exp - 1 : null;
-    b.rate = Math.max(b.q30 / 30, rec.length ? b.qr7 / rec.length : 0);
-    b.sdays = b.rate > 0 ? b.stock / b.rate : Infinity;
-    /* 신상: 처음 팔린 날이 신상 기간 안 (그 전 4주 이상 기록이 있을 때) */
-    b.isNew = !!(b.first && b.first >= addDay(T, -newd) && days[0] <= addDay(b.first, -28));
-    var L = last[bn] && last[bn].l;
-    b.last = L || null;
-    b.loc = L ? locOf(L) : null;
-    b.cool = L ? -dayDiff(T, L.date) < (+rule.cool || 14) : false;
-  });
-  /* 브랜드 A·B·C: 같은 카테고리 안 30일 판매 수량 순 (팔린 브랜드가 BMIN 개 미만인 카테고리는 매장 전체 순위) */
-  var sold = Object.keys(B).filter((bn) => B[bn].q30 > 0),
-    byCat = {},
-    rank = function (L, scope) {
-      L.sort((a, b) => B[b].q30 - B[a].q30 || B[b].r30 - B[a].r30);
-      L.forEach(function (bn, i) {
-        var p = (i + 1) / L.length;
-        B[bn].grade = p <= 0.2 ? 'A' : p <= 0.5 ? 'B' : 'C';
-        B[bn].gs = scope;
-      });
-    };
-  sold.forEach((bn) => (byCat[B[bn].cat] = byCat[B[bn].cat] || []).push(bn));
-  var small = [];
-  Object.keys(byCat).forEach(function (k) {
-    if (byCat[k].length >= BMIN) rank(byCat[k], 'cat');
-    else small = small.concat(byCat[k]);
-  });
-  if (small.length) {
-    var gradeAll = {};
-    rank(sold.slice(), 'all');
-    sold.forEach((bn) => (gradeAll[bn] = B[bn].grade));
-    Object.keys(byCat).forEach((k) => byCat[k].length >= BMIN && rank(byCat[k], 'cat'));
-    small.forEach((bn) => ((B[bn].grade = gradeAll[bn]), (B[bn].gs = 'all')));
-  }
-  /* DP 전후 14일 */
-  R.perf = {};
-  var byBrand = {};
-  LOGS.forEach(function (l) {
-    if (l.brand && l.date) (byBrand[l.brand] = byBrand[l.brand] || []).push(l);
-  });
-  var movedAround = function (l) {
-    var a = addDay(l.date, -14),
-      z = addDay(l.date, 14),
-      o = {};
-    LOGS.forEach(function (x) {
-      if (x.brand && x.date >= a && x.date <= z) o[x.brand] = 1;
-    });
-    return Object.keys(o);
-  };
-  var overlaps = function (l) {
-    var a = addDay(l.date, -14),
-      z = addDay(l.date, 14);
-    return (byBrand[l.brand] || []).some((x) => x !== l && x.id !== l.id && x.date >= a && x.date <= z);
-  };
-  LOGS.forEach(function (l) {
-    if (!l.brand || !l.date) return;
-    R.perf[l.id] = perfOf({
-      brand: l.brand,
-      cat: B[l.brand] ? B[l.brand].cat : '',
-      d0: l.date,
-      days: days,
-      BD: BD,
-      BC: BC,
-      CN: CN,
-      moved: movedAround(l),
-      overlap: overlaps(l),
-      T: T,
-    });
-  });
-  /* 구역 효과: 예전 구역(설정, v1·v2 기록) · 지도가 있으면 진열대(v3 기록부터 — 원제님 2026-12-21 '새로 시작') */
-  var hasMap = !!(I.map && allFx(I.map).length);
-  R.hasMap = hasMap;
-  var old = zoneCalc(
-    R.perf,
-    LOGS.filter((l) => l.v !== 3),
-    function (Z) {
-      Object.keys(c.zones).forEach(function (fl) {
-        c.zones[fl].forEach(function (z) {
-          Z[zoneKey(fl, z)] = { fl: fl, z: z, votes: [], brands: [], cats: {} };
-        });
-      });
-    },
-  );
-  R.ozones = old.Z;
-  R.oskip = old.skip;
-  R.ozmean = old.zmean;
-  R.onodiff = old.nodiff;
-  var cur = old;
-  if (hasMap)
-    cur = zoneCalc(
-      R.perf,
-      LOGS.filter((l) => l.v === 3),
-      function (Z) {
-        allFx(I.map).forEach(function (q) {
-          Z['fx:' + q.fx.id] = {
-            fl: q.fl,
-            z: fxName(q.fx),
-            fx: q.fx.id,
-            kind: q.fx.kind,
-            fcats: q.fx.cats.slice(),
-            votes: [],
-            brands: [],
-            cats: {},
-          };
-        });
-      },
-    );
-  var Z = (R.zones = cur.Z);
-  R.skip = cur.skip;
-  R.zmean = cur.zmean;
-  R.K = cur.K;
-  R.nodiff = cur.nodiff;
-  R.pos = cur.pos;
-  /* 브랜드 → 예전 구역 (마지막 DP 기록) */
-  Object.keys(B).forEach(function (bn) {
-    var b = B[bn];
-    if (b.loc && b.loc.z && !b.loc.fx) {
-      var z = R.ozones[zoneKey(b.loc.fl, b.loc.z)];
-      if (z) {
-        z.brands.push(bn);
-        z.cats[b.cat] = (z.cats[b.cat] || 0) + 1;
-        if (!hasMap) b.zg = z.grade || null;
-      }
+    var b = B[bn],
+      L = last[bn] || null,
+      n = b.first && b.first >= addDay(T, -newd) && days[0] <= addDay(b.first, -28) ? addDay(b.first, newd) : '',
+      m = L && !L.out && dayDiff(L.date, T) < cool ? addDay(L.date, cool) : '';
+    b.last = L;
+    b.isNew = !!n;
+    if (n || m) {
+      b.keep = m > n ? { until: m, why: 'moved', d: L.date } : { until: n, why: 'new', d: b.first };
+      R.keep.push(bn);
     }
   });
-  /* 지도가 있으면 지금 자리 = 배치(vmd/place) 의 진열 블록 · 적재 블록은 따로 */
-  if (hasMap) {
-    var PI = placeIndex(I.map, I.place),
-      GV = { A: 3, B: 2, C: 1 },
-      gOf = (o) => GV[(Z['fx:' + o.fx] || {}).grade] || 0;
-    Object.keys(B).forEach(function (bn) {
-      var b = B[bn],
-        s = PI.show[bn] || {};
-      b.st = PI.st[bn] || [];
-      b.locs = Object.keys(s)
-        .map((k) => ({ fl: s[k].fl, z: s[k].name, fx: k, good: s[k].good, lb: s[k].lb }))
-        .sort((x, y) => gOf(y) - gOf(x));
-      b.loc = b.locs[0] || null;
-      b.zg = b.loc ? (Z['fx:' + b.loc.fx] || {}).grade || null : null;
-      b.locs.forEach(function (o) {
-        var z = Z['fx:' + o.fx];
-        if (z) {
-          z.brands.push(bn);
-          z.cats[b.cat] = (z.cats[b.cat] || 0) + 1;
-        }
-      });
-    });
-  }
-  R.todo = instructions(R, c, T);
+  R.keep.sort((a, b) => (B[a].keep.until < B[b].keep.until ? -1 : 1));
+
+  R.hasMap = !!(I.map && allFx(I.map).length);
+  if (R.hasMap)
+    places(
+      R,
+      I,
+      LOGS,
+      days.filter((d) => d >= fromS),
+      BD,
+    );
+  R.hints = hints(R, T);
   return R;
 }
-/* 자리 열쇠: 진열대 'fx:id' · 예전 구역 '1F 이름' */
-export function locKey(loc) {
-  return !loc ? '' : loc.fx ? 'fx:' + loc.fx : zoneKey(loc.fl, loc.z);
+/* 브랜드 A·B·C: 같은 카테고리 안 30일 판매 건수 순 상위 20% · 다음 30% · 나머지 (팔린 브랜드가 BMIN 개 미만인 카테고리는 매장 전체 순위) */
+function gradeABC(B) {
+  var sold = Object.keys(B)
+      .filter((bn) => B[bn].n30 > 0)
+      .sort((a, b) => B[b].n30 - B[a].n30 || B[b].q30 - B[a].q30 || B[b].r30 - B[a].r30),
+    byCat = {},
+    g = (i, n) => ((i + 1) / n <= 0.2 ? 'A' : (i + 1) / n <= 0.5 ? 'B' : 'C');
+  sold.forEach((bn, i) => ((B[bn].grade = g(i, sold.length)), (byCat[B[bn].cat] = byCat[B[bn].cat] || []).push(bn)));
+  Object.keys(byCat).forEach(function (k) {
+    if (byCat[k].length >= BMIN) byCat[k].forEach((bn, i) => (B[bn].grade = g(i, byCat[k].length)));
+  });
 }
-/* 구역(또는 진열대) 효과·등급 + 자리 효과(LED·높이, v3 기록만)
-   빼는 이동 (전문가 검토 2026-12-01): 이유가 판매 부진·신상 입고·시즌·행사·진열 손봄 / 같은 자리 안 / 같은 브랜드 이동 겹침 / 옮기기 전부터 ±50% 오르내림
-   한 자리에 같은 브랜드는 한 표(무게로 평균) · 표 무게 = 판매 수량이 많을수록 큼(한도 WCAP) · 평균은 로그로 */
-function zoneCalc(perf, LOGS, init) {
-  var Z = {},
-    EXR = { '판매 부진': 1, '신상 입고': 1, '시즌·행사': 1, '진열 손봄': 1 },
-    OKST = { up: 1, down: 1, flat: 1, upish: 1, downish: 1 },
-    votes = {},
-    pv = {},
-    skip = { why: 0, same: 0, overlap: 0, trend: 0 };
-  init(Z);
-  LOGS.forEach(function (l) {
-    var p = perf[l.id],
-      loc = locOf(l);
-    if (!loc || !loc.z || !p || !p.fin || !OKST[p.st]) return;
-    if ((l.rs || []).some((r) => EXR[r])) return void skip.why++;
-    var same = l.from && (loc.fx ? l.from.fx === loc.fx : l.from.z && l.from.z === loc.z && l.from.fl === loc.fl),
-      /* 같은 진열대 안이라도 LED·높이가 바뀐 이동은 자리 효과로 셈 */
-      spot = l.v === 3 && l.to && (!same || l.from.t !== l.to.t || l.from.h !== l.to.h);
-    if (same && !spot) return void skip.same++;
-    if (p.overlap) return void skip.overlap++;
-    if (p.trendy) return void skip.trend++;
-    var k = locKey(loc),
-      vk = k + '|' + l.brand,
-      e = [Math.log(1 + clamp(p.rel, -0.9, 3)), p.w];
-    /* 자리 효과: 옮겨 간 자리 종류별 (LED·일반 · 눈높이·위·아래 · 전체 · 카테고리별) */
-    if (spot) {
-      [l.to.t === 'led' ? 'led' : 'n', l.to.h].forEach(function (g) {
-        if (!g) return;
-        ['', p.cat || '기타'].forEach(function (cat) {
-          var kk = cat + SEP + g + SEP + l.brand;
-          (pv[kk] = pv[kk] || { cat: cat, g: g, L: [] }).L.push(e);
-        });
-      });
-    }
-    if (same) return void skip.same++;
-    if (!Z[k]) Z[k] = { fl: loc.fl, z: loc.z, fx: loc.fx, votes: [], brands: [], cats: {}, extra: true };
-    (votes[vk] = votes[vk] || { k: k, L: [] }).L.push(e);
-  });
-  var one = function (L) {
-      var sw = L.reduce((a, y) => a + y[1], 0);
-      return [L.reduce((a, y) => a + y[0] * y[1], 0) / sw, Math.min(sw, WCAP)];
-    },
-    all = [];
-  Object.keys(votes).forEach(function (vk) {
-    var x = votes[vk],
-      y = one(x.L);
-    Z[x.k].votes.push(y);
-    all.push(y);
-  });
-  var sw0 = all.reduce((a, y) => a + y[1], 0),
-    M = sw0 > 0 ? all.reduce((a, y) => a + y[0] * y[1], 0) / sw0 : 0,
-    ws = all.map((y) => y[1]).sort((a, b) => a - b),
-    med = ws.length ? (ws.length % 2 ? ws[(ws.length - 1) / 2] : (ws[ws.length / 2 - 1] + ws[ws.length / 2]) / 2) : 1,
-    K = KMUL * med,
-    graded = [];
-  Object.keys(Z).forEach(function (k) {
-    var z = Z[k],
-      sw = z.votes.reduce((a, y) => a + y[1], 0);
-    z.n = z.votes.length;
-    z.effL = (z.votes.reduce((a, y) => a + y[0] * y[1], 0) + K * M) / (sw + K);
-    z.eff = Math.exp(z.effL) - 1;
-    z.se = 1 / Math.sqrt(sw + K);
-    /* 신뢰도: 5표 아래 = 측정 중(등급 없음) · 5~7 = 참고 · 8 이상 = 확실 */
-    z.conf = z.n >= 8 ? '확실' : z.n >= 5 ? '참고' : '';
-    if (z.n >= ZMIN) graded.push(k);
-  });
-  graded.sort((a, b) => Z[b].effL - Z[a].effL);
-  /* 등급: 위 ⅓ 이면서 평균보다 오차 이상 높으면 A · 아래 ⅓ 이면서 오차 이상 낮으면 C · 나머지 B */
-  graded.forEach(function (k, i) {
-    var z = Z[k],
-      p = (i + 1) / graded.length;
-    z.grade =
-      graded.length < 3 ? null : p <= 1 / 3 && z.effL - M >= z.se ? 'A' : p > 2 / 3 && M - z.effL >= z.se ? 'C' : 'B';
-  });
-  /* 자리 효과: 묶음마다 브랜드 한 표 · 같은 당기기 (평균 쪽으로) · 5표 이상이면 숫자 확정 */
-  var pos = {},
-    pg = {};
-  Object.keys(pv).forEach(function (kk) {
-    var x = pv[kk],
-      gk = x.cat + SEP + x.g;
-    (pg[gk] = pg[gk] || { cat: x.cat, g: x.g, v: [] }).v.push(one(x.L));
-  });
-  Object.keys(pg).forEach(function (gk) {
-    var x = pg[gk],
-      sw = x.v.reduce((a, y) => a + y[1], 0),
-      L = (x.v.reduce((a, y) => a + y[0] * y[1], 0) + K * M) / (sw + K),
-      o = (pos[x.cat] = pos[x.cat] || {});
-    o[x.g] = { n: x.v.length, eff: Math.exp(L) - 1, se: 1 / Math.sqrt(sw + K), d: L - M };
-  });
-  return {
-    Z: Z,
-    skip: skip,
-    zmean: Math.exp(M) - 1,
-    K: K,
-    nodiff: graded.length >= 3 && graded.every((k) => Z[k].grade === 'B'),
-    pos: pos,
-  };
-}
-/* DP 한 건 (판매 건수 · 같은 카테고리 흐름 보정 · 오차로 판정) — a = {brand, cat, d0, days, BC, CN, moved[], overlap, T}
-   건수 = 그날 팔린 상품마다 1 (대량 구매 한 번이 숫자를 흔들지 않게) · 수량·금액은 화면 참고용으로 같이 남겨요
-   가짜 날짜 검사(2026-12-23, docs/vmd-formulas.md 10·11장): 수량·매장 흐름으로 세면 아무 일 없어도 '확실' 56% */
+/* DP 한 건의 전/후 14일 (DP 당일은 안 셈) — 판정하지 않고 숫자와 데이터 양만
+   a = {brand, cat, d0, days, BD, BC, CN, T} → {nb, na 영업일 수, dn 지난 날, fin 14일 지남, bn, an 건수, bq, aq 수량, ba, aa 하루 금액,
+   rel 하루 건수 변화(전에 팔렸을 때만), few 적음, cf 같은 카테고리 다른 브랜드들의 변화(참고)} */
 export function perfOf(a) {
-  var T = a.T,
-    d0 = a.d0,
-    days = a.days,
-    BC = a.BC,
-    CN = a.CN || {},
-    cat = a.cat || '',
-    key = a.brand + SEP + cat,
-    moved = a.moved || [a.brand],
-    yd = addDay(T, -1),
-    aT = addDay(d0, 14) < yd ? addDay(d0, 14) : yd,
-    Bd = days.filter((d) => d >= addDay(d0, -14) && d <= addDay(d0, -1)),
-    Ad = days.filter((d) => d >= addDay(d0, 1) && d <= aT),
-    Pd = days.filter((d) => d >= addDay(d0, -28) && d <= addDay(d0, -15)),
-    g = (L, i) => L.reduce((s, d) => s + (((BC[d] || {})[key] || Z0)[i] || 0), 0),
-    /* 같은 카테고리에서 이 기간에 옮기지 않은 브랜드들의 판매 건수 */
-    ctl = (L) =>
-      L.reduce(function (s, d) {
-        var v = (CN[d] || {})[cat] || 0;
-        moved.forEach((b) => (v -= ((BC[d] || {})[b + SEP + cat] || Z0)[2] || 0));
-        return s + Math.max(0, v);
-      }, 0),
-    o = { nb: Bd.length, na: Ad.length, fin: addDay(d0, 14) <= yd, overlap: !!a.overlap, cat: cat };
-  o.bq = g(Bd, 1);
-  o.aq = g(Ad, 1);
-  o.bn = g(Bd, 2);
-  o.an = g(Ad, 2);
-  o.ba = Bd.length ? g(Bd, 0) / Bd.length : 0;
-  o.aa = Ad.length ? g(Ad, 0) / Ad.length : 0;
-  o.bqd = Bd.length ? o.bq / Bd.length : 0;
-  o.aqd = Ad.length ? o.aq / Ad.length : 0;
-  if (!o.fin || Ad.length < 3) return ((o.st = 'wait'), o);
-  if (Bd.length < 3) return ((o.st = 'nobase'), o);
-  if (o.bn === 0) return ((o.st = 'new'), o);
-  if (o.bn < 5 || o.bn + o.an < 10) return ((o.st = 'few'), o);
-  /* 후 14일에 하나도 안 팔림 = 품절·판매 종료일 때가 많아 진열 효과로 보지 않아요 */
-  if (o.an === 0) return ((o.st = 'gone'), o);
-  /* 비교 흐름: 같은 카테고리 건수가 모자라면 보정 없이 (매장 전체 흐름은 가짜 날짜 검사에서 더 나빴음) */
-  var cb = ctl(Bd),
-    ca = ctl(Ad),
-    s = 1;
-  o.fb = cb < CMIN || !(ca > 0);
-  if (!o.fb) s = ca / Ad.length / (cb / Bd.length);
-  o.rel = o.an / Ad.length / (o.bn / Bd.length) / s - 1;
-  /* 오차(로그 비율의 표준오차 × 검사로 잰 배수) · 표 무게 */
-  o.e = DISP * Math.sqrt(1 / o.bn + 1 / o.an);
-  o.w = Math.min(1 / (o.e * o.e), WCAP);
-  /* 이동 전부터 오르내리던 중: 이동 전 28일의 앞 14일 → 뒤 14일 변화가 ±50% 넘으면 구역 점수에서 빼요 */
-  var pn = g(Pd, 2),
-    cp = o.fb ? 0 : ctl(Pd);
-  if (Pd.length >= 7 && pn >= 3) {
-    o.pre = o.bn / Bd.length / (pn / Pd.length) / (cp > 0 ? cb / Bd.length / (cp / Pd.length) : 1) - 1;
-    o.trendy = Math.abs(o.pre) > 0.5;
-  }
-  var lr = Math.log(Math.max(1e-9, 1 + o.rel)),
-    big = Math.abs(o.rel) >= 0.15,
-    sure = Math.abs(lr) >= 2 * o.e;
-  o.st = !big ? 'flat' : o.rel > 0 ? (sure ? 'up' : 'upish') : sure ? 'down' : 'downish';
+  var yd = addDay(a.T, -1),
+    end = addDay(a.d0, 14),
+    aT = end < yd ? end : yd,
+    Bd = a.days.filter((d) => d >= addDay(a.d0, -14) && d < a.d0),
+    Ad = a.days.filter((d) => d > a.d0 && d <= aT),
+    g = (L, i) => L.reduce((s, d) => s + ((a.BD[d][a.brand] || Z0)[i] || 0), 0),
+    ct = (L) => L.reduce((s, d) => s + (a.CN[d][a.cat] || 0) - (a.BC[d][a.brand + SEP + a.cat] || 0), 0),
+    nb = Bd.length,
+    na = Ad.length,
+    o = { nb: nb, na: na, dn: Math.max(0, dayDiff(a.d0, a.T)), fin: end <= yd, cat: a.cat || '' };
+  ((o.bn = g(Bd, 2)), (o.an = g(Ad, 2)), (o.bq = g(Bd, 1)), (o.aq = g(Ad, 1)));
+  o.ba = nb ? g(Bd, 0) / nb : 0;
+  o.aa = na ? g(Ad, 0) / na : 0;
+  o.few = o.bn + o.an < 10;
+  /* 우연히도 흔한 차이인가 (흔들림의 2배를 넘어야 제안에 올림) */
+  o.sure = !o.few && Math.abs(o.an - (o.bn * na) / nb) >= 2 * Math.sqrt(o.an + o.bn * (na / nb) * (na / nb));
+  o.rel = nb >= 3 && na >= 3 && o.bn > 0 ? o.an / na / (o.bn / nb) - 1 : null;
+  var cb = nb ? ct(Bd) : 0;
+  o.cf = o.rel != null && cb >= CMIN ? ct(Ad) / na / (cb / nb) - 1 : null;
   return o;
 }
-/* 오늘 할 일 */
-function instructions(R, c, T) {
-  var r = c.rule || {},
-    B = R.brands,
-    Z = R.zones,
-    out = [],
-    ups = {},
-    downs = {},
-    stk = +r.stk || 3,
-    flowTxt = (b) => (b.fb ? '매장 흐름 보정' : '카테고리 흐름 보정');
-  /* 그 자리에 둘 수 있나: 진열대 = 공용이거나 그 카테고리 진열대 · 예전 구역 = 지금 놓인 브랜드들 카테고리로 짐작 (비었거나 · 같은 카테고리가 있거나 · 3가지 이상 섞인 공용 자리) */
-  var fits = function (b, k) {
-    var z = Z[k];
-    if (!z) return false;
-    if (z.fx) return z.kind === 'pub' || (z.fcats || []).indexOf(b.cat) >= 0;
-    var cs = Object.keys(z.cats);
-    return !cs.length || !!z.cats[b.cat] || cs.length >= 3;
-  };
-  var bestA = Object.keys(Z)
-    .filter((k) => Z[k].grade === 'A')
-    .sort((a, b) => Z[b].eff - Z[a].eff);
-  var bestFor = function (b) {
-    var here = {};
-    (b.locs || (b.loc ? [b.loc] : [])).forEach((o) => (here[locKey(o)] = 1));
-    return bestA.filter((k) => !here[k] && fits(b, k))[0];
-  };
-  var zl = (b) => (b.loc ? b.loc.fl + ' ' + b.loc.z : '자리 기록 없음');
-  Object.keys(B).forEach(function (bn) {
-    var b = B[bn];
-    if (!b.r30 && !b.stock) return;
-    /* 1) 재고 */
-    if ((b.grade === 'A' || b.zg === 'A') && b.rate > 0 && b.sdays <= stk)
-      out.push({
-        p: 1,
-        k: 'stock',
-        b: bn,
-        gain: b.rr || b.r30 / 30,
-        t:
-          (b.stock <= 0 ? '품절 · 보충·발주 먼저' : '재고 ' + Math.floor(b.sdays) + '일분 · 보충·발주 먼저') +
-          (b.st && b.st.length ? ' · 적재 ' + b.st.join(', ') + ' 에 있음' : ''),
-        why: '좋은 자리·잘 팔리는 브랜드가 비면 손실이 커요. 자리는 그대로 두세요.',
-      });
-    if (b.cool) return;
-    /* 2) 신상 */
-    if (b.isNew && (!b.loc || b.zg === 'C'))
-      out.push({
-        p: 2,
-        k: 'new',
-        b: bn,
-        gain: b.rr * 0.5,
-        to: bestFor(b),
-        rs: '신상 입고',
-        t: '신상 · 좋은 구역에 노출',
-        why: '처음 팔리기 시작했어요(최근 7일 ' + b.qr7 + '개). 14일 노출 뒤 판정해요. 지금: ' + zl(b),
-      });
-    /* 3) 자리 불일치 (같은 카테고리끼리 짝) */
-    if (b.grade === 'A' && b.zg === 'C') (ups[b.cat] = ups[b.cat] || []).push(b);
-    if (b.grade === 'C' && b.zg === 'A') (downs[b.cat] = downs[b.cat] || []).push(b);
-    /* 4) 급락 */
-    if (b.rel != null && b.rel <= (r.down != null ? r.down : -0.4) && b.qb28 >= 10) {
-      var L = b.last,
-        refreshed = L && -dayDiff(T, L.date) <= 28 && (L.rs || []).indexOf('진열 손봄') >= 0;
-      out.push({
-        p: 4,
-        k: 'down',
-        b: bn,
-        gain: Math.max(0, b.expA - b.rr),
-        rs: refreshed ? '판매 부진' : '진열 손봄',
-        same: !refreshed,
-        to: refreshed ? bestFor(b) : undefined,
-        t: refreshed ? '판매 급락 · 자리 옮기기 (2차)' : '판매 급락 · 같은 자리에서 진열 손보기',
-        why:
-          '하루 ' +
-          qty1(b.exp) +
-          '개 기대 → ' +
-          qty1(b.qrd) +
-          '개 (' +
-          pct(b.rel) +
-          ', ' +
-          flowTxt(b) +
-          ') · ' +
-          zl(b) +
-          (refreshed ? ' · 진열을 손봤는데도 그대로예요' : ' · 눈높이·정면·POP·3·5·7 묶음'),
-      });
-    }
-    /* 5) 급증 */
-    if (b.rel != null && b.rel >= (r.up != null ? r.up : 0.5) && b.qr7 >= 7)
-      out.push({
-        p: 5,
-        k: 'up',
-        b: bn,
-        gain: Math.max(0, b.rr - b.expA),
-        rs: '잘 팔려서 확대',
-        to: b.zg === 'A' ? null : bestFor(b),
-        t: '판매 급증 · 진열 키우기' + (b.sdays < 14 ? ' + 발주' : ''),
-        why:
-          '하루 ' +
-          qty1(b.exp) +
-          '개 기대 → ' +
-          qty1(b.qrd) +
-          '개 (' +
-          pct(b.rel) +
-          ', ' +
-          flowTxt(b) +
-          ') · 재고 ' +
-          (isFinite(b.sdays) ? Math.floor(b.sdays) + '일분' : '-') +
-          ' · ' +
-          zl(b),
-      });
-    /* 6) 재고 과다 */
-    var over = +r.over || 60;
-    if (b.stock > 0 && b.sdays >= over && (b.rel == null || b.rel <= 0))
-      out.push({
-        p: 6,
-        k: 'over',
-        b: bn,
-        gain: b.val / Math.max(over, isFinite(b.sdays) ? b.sdays : 365),
-        rs: '재고 많음',
-        t: '재고 과다 · 행사·묶음 존으로',
-        why:
-          '재고 ' +
-          b.stock +
-          '개 (' +
-          (isFinite(b.sdays) ? Math.floor(b.sdays) + '일분' : '판매 없음') +
-          ') · ' +
-          zl(b),
-      });
+/* 자리: 진열대마다 판매 밀도(브랜드 하나당 하루 건수)와 같은 카테고리 다른 자리와의 비교 · 브랜드마다 지나온 자리 */
+function places(R, I, LOGS, days, BD) {
+  var B = R.brands,
+    F = R.fx,
+    NM = {},
+    cell = {} /* 브랜드|진열대 → {days, n, q, a 첫날, z 끝날} */,
+    catAll = {} /* 카테고리 → [브랜드·날, 건수] (여러 자리에 있어도 하루 한 번) */,
+    rec = {},
+    snaps = I.snaps || {};
+  allFx(I.map).forEach(function (q) {
+    F[q.fx.id] = {
+      id: q.fx.id,
+      fl: q.fl,
+      name: fxName(q.fx),
+      kind: q.fx.kind,
+      cats: q.fx.cats.slice(),
+      now: [],
+      bd: 0,
+      n: 0,
+      dset: {},
+      bset: {},
+      cat: {},
+    };
   });
-  /* 3) 맞바꾸기: 같은 카테고리 안에서 A등급인데 C구역 ↔ C등급인데 A구역 */
-  Object.keys(ups)
-    .concat(Object.keys(downs))
-    .filter((k, i, a) => a.indexOf(k) === i)
-    .forEach(function (cat) {
-      var U = (ups[cat] || []).sort((a, b) => b.rr - a.rr),
-        D = (downs[cat] || []).sort((a, b) => a.rr - b.rr),
-        nPair = Math.min(U.length, D.length);
-      for (var i = 0; i < Math.max(U.length, D.length); i++) {
-        var u = U[i],
-          d = D[i];
-        if (i < nPair)
-          out.push({
-            p: 3,
-            k: 'swap',
-            b: u.name,
-            b2: d.name,
-            gain: Math.max(0, u.rr - d.rr) * 0.3,
-            rs: '동선 개선',
-            to: locKey(d.loc),
-            t: '자리 맞바꾸기',
-            why:
-              u.name +
-              '(' +
-              cat +
-              ' A) ' +
-              u.loc.fl +
-              ' ' +
-              u.loc.z +
-              '(C구역) ↔ ' +
-              d.name +
-              '(' +
-              cat +
-              ' C) ' +
-              d.loc.fl +
-              ' ' +
-              d.loc.z +
-              '(A구역)',
-          });
-        else if (u)
-          out.push({
-            p: 3,
-            k: 'swap',
-            b: u.name,
-            gain: u.rr * 0.3,
-            rs: '동선 개선',
-            to: bestFor(u),
-            t: 'A·B 구역으로 올리기',
-            why: cat + ' 안 판매 A등급인데 C구역(' + u.loc.fl + ' ' + u.loc.z + ')에 있어요',
-          });
-        else if (d)
-          out.push({
-            p: 3,
-            k: 'swap',
-            b: d.name,
-            gain: d.rr * 0.1,
-            rs: '판매 부진',
-            t: 'A구역에서 내리기',
-            why: cat + ' 안 판매 C등급인데 A구역(' + d.loc.fl + ' ' + d.loc.z + ')을 쓰고 있어요',
-          });
-      }
-    });
-  /* 3-2) 같은 진열대 안 자리 바꾸기 (지도): 판매 A 인데 LED·눈높이가 아닌 자리 ↔ 판매 C 인데 LED·눈높이 자리 */
-  if (R.hasMap) {
-    var FX = {};
+  Object.keys(snaps)
+    .sort()
+    .forEach((d) => Object.keys(snaps[d].fx || {}).forEach((id) => (NM[id] = snaps[d].fx[id])));
+  /* 하루 배치가 없는 날 = DP 기록 v3 로 (옮긴 다음 날부터 다음 기록 전날까지) */
+  var L3 = {};
+  LOGS.filter((l) => l.v === 3)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)))
+    .forEach((l) => (L3[l.brand] = L3[l.brand] || []).push(l));
+  var fromLog = function (bn, d) {
+    var L = (L3[bn] || []).filter((l) => l.date <= d),
+      l = L[L.length - 1],
+      o = [];
+    if (!l || l.date === d) return [];
+    if (l.to && l.to.fx) ((o = [l.to.fx]), (NM[l.to.fx] = NM[l.to.fx] || l.to));
+    if (l.keep && l.from && l.from.fx && o.indexOf(l.from.fx) < 0)
+      (o.push(l.from.fx), (NM[l.from.fx] = NM[l.from.fx] || l.from));
+    return o;
+  };
+  var whereWas = function (bn, d) {
+    var s = snaps[d];
+    if (!s) return fromLog(bn, d);
+    var L = (s.b || {})[bn] || [],
+      p = snaps[addDay(d, -1)];
+    if ((L3[bn] || []).some((l) => l.date === d)) return [];
+    /* 어제와 자리가 다르면 = 옮긴 날 → 하루가 두 자리에 섞여서 안 셈 */
+    if (p && ((p.b || {})[bn] || []).slice().sort().join() !== L.slice().sort().join()) return [];
+    return L;
+  };
+  days.forEach(function (d) {
     Object.keys(B).forEach(function (bn) {
-      var b = B[bn];
-      if (b.cool || (b.grade !== 'A' && b.grade !== 'C')) return;
-      (b.locs || []).forEach(function (o) {
-        var x = (FX[o.fx] = FX[o.fx] || { o: o, up: [], dn: [] });
-        if (b.grade === 'A' && !o.good) x.up.push(b);
-        if (b.grade === 'C' && o.good) x.dn.push(b);
+      var W = whereWas(bn, d),
+        v = BD[d][bn] || Z0,
+        c = B[bn].cat;
+      if (!W.length) return;
+      rec[d] = 1;
+      var ca = (catAll[c] = catAll[c] || [0, 0]);
+      (ca[0]++, (ca[1] += v[2]));
+      W.forEach(function (id) {
+        var k = bn + SEP + id,
+          x = cell[k] || (cell[k] = { b: bn, fx: id, days: 0, n: 0, q: 0, a: d }),
+          f = F[id];
+        (x.days++, (x.n += v[2]), (x.q += v[1]), (x.z = d));
+        if (!f) return;
+        (f.bd++, (f.n += v[2]), (f.dset[d] = 1), (f.bset[bn] = 1));
+        var fc = (f.cat[c] = f.cat[c] || [0, 0]);
+        (fc[0]++, (fc[1] += v[2]));
       });
     });
-    Object.keys(FX).forEach(function (k) {
-      var x = FX[k],
-        U = x.up.sort((a, b) => b.rr - a.rr),
-        D = x.dn.sort((a, b) => a.rr - b.rr);
-      for (var i = 0; i < Math.min(U.length, D.length); i++)
-        out.push({
-          p: 3,
-          k: 'spot',
-          b: U[i].name,
-          b2: D[i].name,
-          gain: Math.max(0, U[i].rr - D[i].rr) * 0.2,
-          rs: '동선 개선',
-          to: 'fx:' + k,
-          t: '같은 진열대 안 자리 바꾸기',
-          why:
-            x.o.fl +
-            ' ' +
-            x.o.z +
-            ' · ' +
-            U[i].name +
-            '(판매 A)는 LED·눈높이가 아닌 자리, ' +
-            D[i].name +
-            '(판매 C)는 LED·눈높이 자리에 있어요',
-        });
+  });
+  var RD = Object.keys(rec).sort();
+  R.nrec = RD.length;
+  R.rec0 = RD[0] || '';
+  R.lastRec = RD[RD.length - 1] || '';
+  /* 지나온 자리 */
+  Object.keys(cell).forEach(function (k) {
+    var x = cell[k],
+      b = B[x.b],
+      f = F[x.fx] || NM[x.fx] || {};
+    x.name = (f.fl ? f.fl + ' ' : '') + (f.name || '없어진 진열대');
+    x.nd = x.n / x.days;
+    (b.path = b.path || []).push(x);
+  });
+  Object.keys(B).forEach((bn) => (B[bn].path || []).sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0)));
+  /* 지금 자리 = 배치 (적재는 따로) */
+  var PI = placeIndex(I.map, I.place);
+  Object.keys(B).forEach(function (bn) {
+    var b = B[bn],
+      s = PI.show[bn] || {};
+    b.st = PI.st[bn] || [];
+    b.locs = Object.keys(s).map((k) => ({ fl: s[k].fl, name: s[k].name, fx: k, lb: s[k].lb }));
+    b.locs.forEach((o) => F[o.fx] && F[o.fx].now.push(bn));
+    /* 지금 자리에 있은 지 며칠 (기록으로 아는 만큼만) */
+    b.locs.forEach(function (o) {
+      var x = cell[bn + SEP + o.fx];
+      o.stay = x && x.z >= addDay(R.lastRec, -7) ? dayDiff(x.a, x.z) + 1 : 0;
     });
-  }
-  out.sort((a, b) => a.p - b.p || b.gain - a.gain);
-  /* 시험 진열: 측정이 모자란 자리 1곳 (날짜마다 바뀜, 지도면 공용 진열대만) ← 그 자리에 둘 수 있는 B등급 브랜드 */
-  var unk = Object.keys(Z)
-    .filter((k) => !Z[k].extra && Z[k].n < ZMIN && (!Z[k].fx || Z[k].kind === 'pub'))
-    .sort();
-  if (unk.length) {
-    var zk = unk[+T.slice(8, 10) % unk.length],
-      cand = Object.keys(B)
+  });
+  /* 그 브랜드가 이 진열대 말고 다른 자리에서 */
+  var elseOf = (bn, id) =>
+    (B[bn].path || []).reduce((o, x) => (x.fx === id ? o : { days: o.days + x.days, n: o.n + x.n }), { days: 0, n: 0 });
+  Object.keys(F).forEach(function (id) {
+    var f = F[id];
+    f.days = Object.keys(f.dset).length;
+    f.nb = Object.keys(f.bset).length;
+    f.nd = f.bd ? f.n / f.bd : null;
+    /* 같은 카테고리의 다른 자리와 비교 (카테고리마다 원래 팔리는 양이 달라서) */
+    var act = 0,
+      exp = 0,
+      ve = 0 /* 기대값의 흔들림 */,
+      here = [],
+      sq = (x) => x * x;
+    Object.keys(f.cat).forEach(function (c) {
+      var od = catAll[c][0] - f.cat[c][0],
+        on = catAll[c][1] - f.cat[c][1],
+        r = on / od,
+        w = f.cat[c][0] / od,
+        v = 0;
+      if (od < DMIN || on <= 0) return;
+      act += f.cat[c][1];
+      exp += f.cat[c][0] * r;
+      Object.keys(B).forEach(function (bn) {
+        if (B[bn].cat !== c) return;
+        var me = cell[bn + SEP + id],
+          e = elseOf(bn, id);
+        if (me) here.push([me.n, me.days * r]);
+        v += sq(e.n - e.days * r);
+      });
+      ve += sq(w) * Math.max(v, on);
+    });
+    f.cmp = exp > 0;
+    f.rel = f.cmp ? act / exp - 1 : null;
+    f.enough = f.cmp && f.days >= DMIN && f.nb >= BRMIN && act + exp >= NMIN;
+    /* 우연이 아닌가: 브랜드마다 들쭉날쭉한 만큼을 오차로 잡고 그 2배를 넘을 때만 (섞은 배치 검사 docs/vmd-formulas.md 5) */
+    var k = here.length,
+      vh = here.reduce((a, x) => a + sq(x[0] - (x[1] * act) / exp), 0) * (k > 1 ? k / (k - 1) : 1);
+    f.sure = f.enough && Math.abs(act - exp) >= 2 * Math.sqrt(Math.max(vh, act, 1) + ve);
+    f.lv = !f.enough ? '' : f.sure && f.rel >= GAP ? 'hi' : f.sure && f.rel <= -GAP ? 'lo' : 'mid';
+    /* 같은 브랜드끼리: 여기서도 다른 자리에서도 7일 이상 있던 브랜드만 (브랜드 힘을 뺀 비교) */
+    var sa = 0,
+      se = 0,
+      sv = 0,
+      sn = 0;
+    Object.keys(f.bset).forEach(function (bn) {
+      var me = cell[bn + SEP + id],
+        e = elseOf(bn, id);
+      if (me.days < 7 || e.days < 7 || me.n + e.n < 5) return;
+      sn++;
+      sa += me.n;
+      se += (me.days * e.n) / e.days;
+      sv += sq(me.days / e.days) * e.n;
+    });
+    f.same = sn && se > 0 ? { n: sn, rel: sa / se - 1, sure: Math.abs(sa - se) >= 2.5 * Math.sqrt(sa + sv) } : null;
+    f.brs = Object.keys(f.bset)
+      .map((bn) => cell[bn + SEP + id])
+      .sort((x, y) => y.nd - x.nd);
+    delete f.dset;
+    delete f.bset;
+  });
+}
+/* 그 진열대에 둘 수 있나: 공용이거나 그 카테고리 진열대 */
+export function fits(b, f) {
+  return f.kind === 'pub' || f.cats.indexOf(b.cat) >= 0;
+}
+/* 진열 제안 = 생각거리: {k, key, b, fx, t 근거, q 질문, mv{b, to}|log}
+   종류를 번갈아 (lift 잘 팔리는 자리 · try 덜 팔리는 자리 · after 옮긴 뒤 · long 오래 같은 자리) */
+function hints(R, T) {
+  var B = R.brands,
+    F = R.fx,
+    G = { lift: [], after: [], try: [], long: [] },
+    N = (f) => f.fl + ' ' + f.name,
+    base = (f) => '같은 카테고리 다른 자리보다 ' + pct(f.rel) + ' (기록 ' + f.days + '일 · 브랜드 ' + f.nb + '개)',
+    at = (b, id) => (b.locs || []).some((o) => o.fx === id),
+    fl = Object.keys(F).map((k) => F[k]),
+    hi = fl.filter((f) => f.lv === 'hi').sort((a, b) => b.rel - a.rel),
+    lo = fl.filter((f) => f.lv === 'lo').sort((a, b) => a.rel - b.rel),
+    used = {};
+  hi.forEach(function (f) {
+    var weak = f.now
+        .map((bn) => B[bn])
+        .filter((b) => b.grade !== 'A' && b.grade !== 'B' && !b.keep)
+        .sort((a, b) => a.n30 - b.n30)[0],
+      strong = Object.keys(B)
         .map((bn) => B[bn])
         .filter(
           (b) =>
-            b.grade === 'B' &&
-            !b.cool &&
-            b.sdays > 7 &&
-            fits(b, zk) &&
-            !(b.locs || (b.loc ? [b.loc] : [])).some((o) => locKey(o) === zk),
+            b.grade === 'A' &&
+            !b.keep &&
+            !used[b.name] &&
+            fits(b, f) &&
+            !(b.locs || []).some((o) => o.fx === f.id || (F[o.fx] || {}).lv === 'hi'),
         )
-        .sort((a, b) => b.q30 - a.q30 || b.r30 - a.r30)[0];
-    if (cand)
-      out.push({
-        p: 9,
-        k: 'test',
-        b: cand.name,
-        gain: 0,
-        rs: '시험 진열',
-        to: zk,
-        t: '시험 진열',
-        why:
-          '이 ' +
-          (Z[zk].fx ? '진열대' : '구역') +
-          '는 아직 측정이 ' +
-          Z[zk].n +
-          '건뿐이에요. 판매 B등급 브랜드를 14일 놓아 효과를 재요.',
-      });
-  }
-  /* 화면 글: 자리 이름 */
-  out.forEach(function (x) {
-    if (x.to) x.toN = Z[x.to] ? Z[x.to].fl + ' ' + Z[x.to].z : x.to;
+        .sort((a, b) => b.n30 - a.n30)[0];
+    if (!weak) return;
+    if (strong) used[strong.name] = 1;
+    G.lift.push({
+      k: 'lift',
+      key: f.id + '|' + weak.name,
+      b: weak.name,
+      fx: f.id,
+      hd: N(f),
+      t: '잘 팔리는 자리예요. ' + base(f) + ' · 지금 ' + weak.name + ' ' + per10(weak.nd),
+      q: strong
+        ? '더 잘 팔리는 ' + strong.name + '(' + per10(strong.nd) + ')을 여기 놓아 보면 어떨까요?'
+        : '이 자리에 더 잘 맞는 브랜드가 있을까요?',
+      mv: strong ? { b: strong.name, to: f.id } : null,
+    });
   });
+  lo.forEach(function (f) {
+    var b = f.now
+        .map((bn) => B[bn])
+        .filter((x) => x.grade === 'A' && !x.keep && !used[x.name])
+        .sort((x, y) => y.n30 - x.n30)[0],
+      to = b && hi.filter((h) => fits(b, h) && !at(b, h.id))[0];
+    if (!b) return;
+    used[b.name] = 1;
+    G.try.push({
+      k: 'try',
+      key: b.name + '|' + f.id,
+      b: b.name,
+      fx: f.id,
+      hd: b.name,
+      t: '잘 팔리는 브랜드(' + per10(b.nd) + ')인데 덜 팔리는 자리 ' + N(f) + '에 있어요. ' + base(f),
+      q: to ? N(to) + ' 같은 다른 자리에서는 어떨까요?' : '다른 자리에서는 어떨까요?',
+      mv: { b: b.name, to: to ? to.id : '' },
+    });
+  });
+  Object.keys(B).forEach(function (bn) {
+    var b = B[bn],
+      l = b.last,
+      o = l && R.perf[l.id];
+    if (l && !l.out && o.fin && dayDiff(l.date, T) <= 28 && o.sure && o.rel != null && Math.abs(o.rel) >= 0.3)
+      G.after.push({
+        k: 'after',
+        key: l.id,
+        b: bn,
+        log: l.id,
+        hd: bn,
+        w: Math.abs(Math.log(Math.max(0.05, 1 + o.rel))) * Math.sqrt(o.bn + o.an),
+        t:
+          mdS(l.date) +
+          ' 진열을 바꾸기 전 14일 ' +
+          o.bn +
+          '건 → 뒤 14일 ' +
+          o.an +
+          '건 (' +
+          pct(o.rel) +
+          ')' +
+          (o.cf != null ? ' · 같은 카테고리는 ' + pct(o.cf) : ''),
+        q: !o.an
+          ? '14일 동안 안 팔렸어요. 품절이었을까요, 자리에서 잘 안 보였을까요?'
+          : o.rel > 0
+            ? '자리 덕분일까요, 행사·계절일까요, 우연일까요? 비슷한 브랜드에도 해 볼 만할까요?'
+            : '자리 때문일까요, 재고·계절일까요, 우연일까요? 전후 사진을 같이 보면 어떨까요?',
+      });
+    if (b.keep || used[bn]) return;
+    (b.locs || []).forEach(function (q) {
+      if (q.stay < LONG || (b.path || []).length > 1 || !b.n30) return;
+      used[bn] = 1;
+      G.long.push({
+        k: 'long',
+        key: bn + '|' + q.fx,
+        b: bn,
+        fx: q.fx,
+        hd: bn,
+        w: (b.grade === 'B' ? 1e6 : 0) + b.n30 /* 중간쯤 팔리는 브랜드가 부담 없이 비교하기 좋아요 */,
+        t: N(F[q.fx]) + '에만 ' + q.stay + '일째예요. ' + per10(b.nd),
+        q: '다른 자리에서 2주만 비교해 보면 어떨까요?',
+        mv: { b: bn, to: '' },
+      });
+    });
+  });
+  ['after', 'long'].forEach((k) => G[k].sort((a, b) => b.w - a.w || (a.b < b.b ? -1 : 1)));
+  /* 한꺼번에 여러 브랜드를 옮기면 비교가 안 돼요 → 비교해 보기는 한 번에 하나 */
+  G.long = G.long.slice(0, 1);
+  var out = [];
+  for (var i = 0; ['lift', 'after', 'try', 'long'].filter((k) => G[k][i] && out.push(G[k][i])).length; i++);
   return out;
 }

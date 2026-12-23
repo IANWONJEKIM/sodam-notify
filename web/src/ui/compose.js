@@ -131,14 +131,14 @@ function applyFmt(ta, kind) {
         .join('\n');
     ta.setRangeText(out, ls, le, 'select'); /* 줄들을 고른 채로 둬서 한 번 더 누르면 풀려요 */
   }
-  ta.focus();
+  ta.focus({ preventScroll: true });
   ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
 /* 커서 자리에 글(이모지) 넣기 */
 function insertAt(ta, text, pos) {
   var p = pos == null ? ta.selectionStart : pos;
   ta.setRangeText(text, p, p, 'end');
-  ta.focus();
+  ta.focus({ preventScroll: true });
   ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function grow(e) {

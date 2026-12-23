@@ -207,7 +207,7 @@ function colIdx(cols, names) {
   }
   return -1;
 }
-const normName = (s) =>
+export const normName = (s) =>
   String(s || '')
     .replace(/\s+/g, '')
     .toLowerCase();

@@ -1,304 +1,315 @@
 import { describe, it, expect } from 'vitest';
-import { vmdCalc, perfOf, guessZone, locOf, wonK, pct, DISP } from '../functions/vmdrules.js';
+import { vmdCalc, dayProds, guessZone, locOf, wonK, pct, qty1, per10 } from '../functions/vmdrules.js';
 import { addDay } from '../functions/calrules.js';
 import * as P from '../functions/vmdmaprules.js';
 
-/* VMD 계산 (web/src/vmd.js 화면이 그대로 씀) — 오늘 = 2026-12-20, 상품 한 개 1,000원, 매장 다른 매출은 하루 10만 원 고정 */
+/* VMD 계산 (화면·주간 알림이 그대로 씀) — 오늘 = 2026-12-20, 상품 한 개 1,000원 */
 const T = '2026-12-20';
 const day = (n) => addDay(T, n);
 const nn = (s) =>
   String(s || '')
     .replace(/\s+/g, '')
     .toLowerCase();
-const CFG = {
-  zones: { '1F': ['Z1', 'Z2', 'Z3'], '2F': [] },
-  ex: { c: [], m: [], n: [] },
-  rule: { cool: 14, newd: 14, down: -0.4, up: 0.5, over: 60, daily: 5 },
-};
-/* brands: 브랜드 이름들 · qty(브랜드, 며칠 전(음수)) = 그날 판매 수량 · stock{브랜드: 재고} · cats{브랜드: 카테고리}(기본 잡화)
-   np = 브랜드마다 상품 수(기본 1) — 그날 수량을 상품마다 1개씩 나눠 팔아서 판매 건수 = min(수량, np) (DP 판정은 건수로) */
-function mk({ brands, qty, logs = [], stock = {}, cfg = CFG, cats = {}, map, place, np = 1 }) {
+const CFG = { ex: { c: [], m: [], n: [] }, rule: { cool: 14, newd: 14, daily: 5 } };
+/* qty(브랜드, 며칠 전(음수)) = 그날 판매 수량 · np = 브랜드마다 상품 수 (수량을 상품마다 1개씩 나눠 팔아 건수 = min(수량, np)) */
+function mk({ brands, qty, logs = [], cfg = CFG, cats = {}, np = 1, stock = 99, ...rest }) {
   const items = [];
   brands.forEach((b) => {
     for (let i = 0; i < np; i++) {
       const n = b + ' 상품' + (i ? i + 1 : '');
-      items.push({ n, nn: nn(n), br: b, c: cats[b] || '잡화', m: true, q: i ? 0 : (stock[b] ?? 99), p: 1000, i });
+      items.push({ n, nn: nn(n), br: b, c: cats[b] || '잡화', m: true, q: i ? 0 : stock, p: 1000, i });
     }
   });
   const sd = {};
-  for (let o = -90; o <= -1; o++) {
+  for (let o = -120; o <= -1; o++) {
     const p = {};
-    let t = 100000;
     items.forEach((it) => {
       const Q = qty(it.br, o) || 0,
         q = Math.floor(Q / np) + (it.i < Q % np ? 1 : 0);
-      if (q) {
-        p[it.nn] = [q * 1000, q, it.c];
-        t += q * 1000;
-      }
+      if (q) p[it.nn] = [q * 1000, q];
     });
-    sd[day(o)] = { t, p };
+    sd[day(o)] = { t: 100000, p };
   }
-  return vmdCalc({ cfg, items, sd, logs, today: T, nn, map, place });
+  return vmdCalc({ cfg, items, sd, logs, today: T, nn, ...rest });
 }
 const B10 = Array.from({ length: 11 }, (_, i) => 'B' + i);
 
-describe('VMD 계산', () => {
+describe('브랜드 평소 판매', () => {
   it('데이터가 없으면 계산하지 않음', () => {
     expect(vmdCalc({ cfg: CFG, items: [], sd: {}, logs: [], today: T, nn }).ok).toBe(false);
     expect(vmdCalc({ cfg: CFG, items: [{ br: 'A', nn: 'a' }], sd: null, logs: [], today: T, nn }).ok).toBe(false);
   });
-
-  it('판매 등급 ABC = 같은 카테고리 안 최근 30일 수량 상위 20% · 다음 30% · 나머지, 안 팔린 브랜드는 등급 없음', () => {
-    const R = mk({ brands: B10, qty: (b) => 10 - +b.slice(1) });
-    const g = B10.map((b) => R.brands[b].grade || '-').join('');
-    expect(g).toBe('AABBBCCCCC-');
-    expect(R.brands.B0.r30).toBe(10 * 30 * 1000);
-    expect(R.brands.B0.q30).toBe(300);
+  it('최근 30일 하루 평균 (건수·수량·금액) · 상품별 · 재고 일수', () => {
+    const b = mk({ brands: ['가'], qty: () => 4, np: 2, stock: 40 }).brands.가;
+    expect([b.nd, b.qd, b.rd]).toEqual([2, 4, 4000]);
+    expect(b.sdays).toBe(10);
+    expect(b.prods.map((p) => [p.n, p.c, p.q])).toEqual([
+      ['가 상품', 30, 60],
+      ['가 상품2', 30, 60],
+    ]);
   });
-
-  it('VMD 제외(제조사·카테고리·상품)는 계산에서 빠짐', () => {
+  it('대량 구매 = 1건', () => {
+    const b = mk({ brands: ['가'], qty: (x, o) => (o === -3 ? 50 : 0) }).brands.가;
+    expect([b.n30, b.q30]).toEqual([1, 50]);
+  });
+  it('판매 등급 ABC = 같은 카테고리 안 건수 상위 20% · 다음 30% · 나머지, 안 팔린 브랜드는 등급 없음', () => {
+    const R = mk({ brands: B10, qty: (b) => 10 - +b.slice(1), np: 10 });
+    expect(B10.map((b) => R.brands[b].grade || '-').join('')).toBe('AABBBCCCCC-');
+  });
+  it('팔린 브랜드가 5개 미만인 카테고리는 매장 전체 순위로', () => {
+    const cats = { X: '꽃', Y: '꽃' };
+    const R = mk({ brands: B10.concat(['X', 'Y']), qty: (b) => (b === 'X' ? 2 : b === 'Y' ? 1 : 9), np: 9, cats });
+    expect([R.brands.X.grade, R.brands.Y.grade]).toEqual(['C', 'C']);
+  });
+  it('VMD 제외(브랜드·카테고리·상품)는 계산에서 빠짐', () => {
     const R = mk({ brands: B10, qty: () => 1, cfg: { ...CFG, ex: { c: [], m: ['B3'], n: ['B4 상품'] } } });
-    expect(R.brands.B3).toBeUndefined();
-    expect(R.brands.B4).toBeUndefined();
+    expect([R.brands.B3, R.brands.B4]).toEqual([undefined, undefined]);
     expect(R.brands.B5).toBeDefined();
     const R2 = mk({ brands: B10, qty: () => 1, cfg: { ...CFG, ex: { c: ['잡화'], m: [], n: [] } } });
     expect(Object.keys(R2.brands).length).toBe(0);
   });
-
-  it('추세 = 최근 7일 vs 8~35일 전 하루 수량 (같은 카테고리 다른 브랜드 흐름 보정) → 급락·급증 할 일', () => {
-    const R = mk({
-      brands: ['내림', '오름', '보통'],
-      qty: (b, o) => (b === '내림' ? (o >= -7 ? 1 : 4) : b === '오름' ? (o >= -7 ? 4 : 1) : 2),
+  it('하루 매출 문서 → 옛 이름은 지금 이름으로 합침', () => {
+    expect(dayProds({ sales: 9, prods: { '옛 것': [1, 2], '새 것': [3, 4] } }, { 옛것: '새것' }, nn)).toEqual({
+      t: 9,
+      p: { 새것: [4, 6] },
     });
-    expect(R.brands.내림.rel).toBeLessThan(-0.7);
-    expect(R.brands.오름.rel).toBeGreaterThan(2.5);
-    expect(Math.abs(R.brands.보통.rel)).toBeLessThan(0.05);
-    const k = (b) => R.todo.filter((x) => x.b === b).map((x) => x.k);
-    expect(k('내림')).toContain('down');
-    expect(R.todo.find((x) => x.b === '내림').t).toBe('판매 급락 · 같은 자리에서 진열 손보기');
-    expect(k('오름')).toContain('up');
-    expect(k('보통')).toEqual([]);
-  });
-
-  it('급락인데 28일 안에 진열을 손봤으면 2차 = 자리 옮기기', () => {
-    const R = mk({
-      brands: ['내림'],
-      qty: (b, o) => (o >= -7 ? 1 : 4),
-      logs: [{ id: 'a', brand: '내림', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: ['진열 손봄'] }],
-    });
-    expect(R.todo[0].t).toBe('판매 급락 · 자리 옮기기 (2차)');
-  });
-
-  it('DP 한 지 14일 안(쉬는 중)이면 재고 말고는 할 일을 안 냄', () => {
-    const R = mk({
-      brands: ['내림'],
-      qty: (b, o) => (o >= -7 ? 1 : 4),
-      logs: [{ id: 'a', brand: '내림', date: day(-5), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
-    });
-    expect(R.brands.내림.cool).toBe(true);
-    expect(R.todo).toEqual([]);
-  });
-
-  it('재고: 잘 팔리는 브랜드가 3일 안에 떨어지면 맨 먼저 · 안 팔리는 재고는 재고 과다', () => {
-    const R = mk({
-      brands: B10.concat(['남음']),
-      qty: (b) => (b === '남음' ? 0 : 10 - +b.slice(1)),
-      stock: { B0: 0, 남음: 50 },
-    });
-    expect(R.todo[0]).toMatchObject({ k: 'stock', b: 'B0', t: '품절 · 보충·발주 먼저' });
-    expect(R.todo.find((x) => x.b === '남음').k).toBe('over');
-    expect(R.brands.남음.sdays).toBe(Infinity);
-  });
-
-  it('신상 = 이전 4주 판매 없이 최근 7일에 팔림 → 노출', () => {
-    const R = mk({ brands: ['새것', '예전'], qty: (b, o) => (b === '예전' ? 2 : o >= -7 ? 2 : 0) });
-    expect(R.brands.새것.isNew).toBe(true);
-    expect(R.brands.예전.isNew).toBe(false);
-    expect(R.todo.find((x) => x.b === '새것').k).toBe('new');
   });
 });
 
-describe('DP 전후 14일 성과', () => {
-  const run = (d0, before, after) =>
+describe('DP 전/후 (판정 없이 숫자만)', () => {
+  const run = (d0, before, after, other = () => 3) =>
     mk({
       brands: ['P', '다른'],
-      qty: (b, o) => (b === '다른' ? 3 : o < d0 ? before : o > d0 ? after : 0),
-      logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      qty: (b, o) => (b === '다른' ? other(o) : o < d0 ? before : o > d0 ? after : 9),
+      logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2, rs: [] }],
       np: 10,
     }).perf.p;
-
-  it('하루 판매 건수가 두 배가 되면 +100% · 오름', () => {
+  it('전 14일·후 14일 하루 건수, DP 당일은 안 셈', () => {
     const p = run(-20, 2, 4);
-    expect(p.fin).toBe(true);
-    expect(p.st).toBe('up');
+    expect([p.nb, p.na, p.bn, p.an, p.fin]).toEqual([14, 14, 28, 56, true]);
     expect(p.rel).toBeCloseTo(1, 6);
-    expect(p.bq).toBe(28);
-    expect(p.aq).toBe(56);
-    expect(p.bn).toBe(28);
-    expect(p.an).toBe(56);
+    expect(p.st).toBeUndefined();
   });
-  it('그대로면 보합 · 반으로 줄면 내림 · 판매가 적으면 반으로 줄어도 내림 경향', () => {
-    expect(run(-20, 2, 2).st).toBe('flat');
-    expect(run(-20, 4, 2).st).toBe('down');
-    expect(run(-20, 2, 1).st).toBe('downish');
+  it('같은 카테고리 다른 브랜드들의 변화는 따로 보여 줌 (이 브랜드는 뺌)', () => {
+    const p = run(-20, 2, 2, (o) => (o < -20 ? 4 : 6));
+    expect(p.rel).toBeCloseTo(0, 6);
+    expect(p.cf).toBeCloseTo(0.5, 6);
+    expect(run(-20, 2, 2, () => 1).cf).toBe(null);
   });
-  it('대량 구매 = 1건: 상품 하나가 하루 10개씩 팔려도 하루 1건이라 두 배 수량이 효과로 안 잡힘', () => {
-    const p = mk({
-      brands: ['P', '다른'],
-      qty: (b, o) => (b === '다른' ? 3 : o < -20 ? 5 : o > -20 ? 10 : 0),
-      logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
-    }).perf.p;
-    expect(p.aq).toBe(2 * p.bq);
-    expect(p.bn).toBe(14);
-    expect(p.an).toBe(14);
-    expect(p.st).toBe('flat');
+  it('14일이 안 지났으면 쌓이는 중 · 전에 안 팔렸으면 변화 없음 · 10건 미만은 적음', () => {
+    const p = run(-5, 2, 4);
+    expect([p.fin, p.dn, p.na]).toEqual([false, 5, 4]);
+    expect(run(-20, 0, 4).rel).toBe(null);
+    expect(run(-20, 0, 0).few).toBe(true);
+    expect(run(0, 2, 2).rel).toBe(null);
   });
-  it('후 14일에 하나도 안 팔림 = 판매 멈춤(품절·종료일 수 있음) → 판정·표에서 빠짐', () => {
-    expect(run(-20, 2, 0).st).toBe('gone');
-  });
-  it('14일이 안 지났으면 기다림 · 전에 안 팔렸으면 신상 · 너무 적으면 판단 보류', () => {
-    expect(run(-5, 2, 4).st).toBe('wait');
-    expect(run(-20, 0, 4).st).toBe('new');
-    const D6 = [day(-23), day(-22), day(-21), day(-19), day(-18), day(-17)];
-    const few = perfOf({
-      brand: 'P',
-      cat: '잡화',
-      d0: day(-20),
-      days: D6,
-      BC: Object.fromEntries(D6.map((d) => [d, { 'P\u0001잡화': [1000, 1, 1] }])),
-      BD: {
-        [day(-23)]: { P: [1000, 1] },
-        [day(-22)]: { P: [1000, 1] },
-        [day(-21)]: { P: [1000, 1] },
-        [day(-19)]: { P: [1000, 1] },
-        [day(-18)]: { P: [1000, 1] },
-        [day(-17)]: { P: [1000, 1] },
-      },
-      CN: Object.fromEntries(D6.map((d) => [d, { 잡화: 1 }])),
-      moved: ['P'],
-      overlap: false,
-      T,
+});
+
+describe('자리 지키기', () => {
+  it('처음 팔린 지 14일 안 · 옮긴 지 14일 안 → 그날까지 그대로', () => {
+    const R = mk({
+      brands: ['새것', '옮김', '오래'],
+      qty: (b, o) => (b === '새것' ? (o >= -5 ? 2 : 0) : 2),
+      logs: [
+        { id: 'a', brand: '옮김', date: day(-3), v: 2 },
+        { id: 'b', brand: '오래', date: day(-14), v: 2 },
+      ],
     });
-    expect(few.st).toBe('few');
+    expect(R.brands.새것.keep).toEqual({ until: day(9), why: 'new', d: day(-5) });
+    expect(R.brands.옮김.keep).toEqual({ until: day(11), why: 'moved', d: day(-3) });
+    expect(R.brands.오래.keep).toBeUndefined();
+    expect(R.keep).toEqual(['새것', '옮김']);
   });
 });
 
-describe('구역 효과·등급', () => {
-  /* 브랜드 15개를 같은 날 Z1·Z2·Z3 에 5개씩 옮김: Z1 두 배 · Z2 그대로 · Z3 반 */
-  const moved = Array.from({ length: 15 }, (_, i) => 'K' + i);
-  const brands = moved.concat(['고정']); /* 옮기지 않은 브랜드 = 비교 흐름 */
-  const zoneOf = (b) => ['Z1', 'Z2', 'Z3'][Math.floor(+b.slice(1) / 5)];
-  const logs = moved.map((b) => ({ id: b, brand: b, date: day(-20), v: 2, to: { fl: '1F', z: zoneOf(b) }, rs: [] }));
-  const qty = (b, o) => (b === '고정' ? 10 : o <= -20 ? 2 : zoneOf(b) === 'Z1' ? 4 : zoneOf(b) === 'Z2' ? 2 : 1);
+/* 1F: a(카테고리 잡화) · b(공용) · c(카테고리 잡화) · d(뷰티) */
+function map() {
+  const m = P.emptyMap();
+  P.addFx(m, '1F', { x: 0, y: 0, w: 2, h: 1 }, { name: '벽', cats: ['잡화'] }, 'a');
+  P.addFx(m, '1F', { x: 3, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'b');
+  P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { name: '창가', cats: ['잡화'] }, 'c');
+  P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { cats: ['뷰티'] }, 'd');
+  m.fl['1F'].fx[0].faces[0].eye = [1];
+  P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3');
+  P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1');
+  P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1');
+  P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1');
+  return m;
+}
+/* 며칠 치 하루 배치 at(며칠 전) = {브랜드: [진열대]} */
+const snaps = (from, to, at) => {
+  const o = {};
+  for (let d = from; d <= to; d++)
+    o[day(d)] = { b: at(d), fx: { a: { fl: '1F', name: '1 벽' }, z: { fl: '2F', name: '옛것' } } };
+  return o;
+};
 
-  it('5표 이상인 구역 3곳 → A·B·C (효과 순)', () => {
-    const R = mk({ brands, qty, logs, np: 10 });
-    const Z = R.zones;
-    expect([Z['1F Z1'].grade, Z['1F Z2'].grade, Z['1F Z3'].grade]).toEqual(['A', 'B', 'C']);
-    expect(Z['1F Z1'].n).toBe(5);
-    expect(Z['1F Z1'].conf).toBe('참고');
-    /* 표 무게 = 1 ÷ 오차² = 1 ÷ (배수² × (1/전 건수 + 1/후 건수)): Z1 28·56 · Z2 28·28 · Z3 28·14 */
-    const D2 = DISP * DISP,
-      w1 = 1 / D2 / (1 / 28 + 1 / 56),
-      w2 = 14 / D2,
-      w3 = 1 / D2 / (1 / 28 + 1 / 14),
-      L2 = Math.log(2),
-      M = (5 * w1 * L2 - 5 * w3 * L2) / (5 * (w1 + w2 + w3));
-    expect(Math.log(1 + R.zmean)).toBeCloseTo(M, 6);
-    /* 당기기 세기 = 무게 중간값(w2) × 3 · 로그 평균 */
-    expect(R.K).toBeCloseTo(3 * w2, 6);
-    expect(Z['1F Z1'].eff).toBeCloseTo(Math.exp((5 * w1 * L2 + R.K * M) / (5 * w1 + R.K)) - 1, 6);
-    expect(R.brands.K0.zg).toBe('A');
+describe('하루 배치 기록', () => {
+  it('한 장 = 브랜드마다 진열대 (적재는 뺌) · LED·눈높이 있는 진열대 · 배치가 없으면 null', () => {
+    const s = P.daySnap(map(), { m: { X: ['a1', 'a2', 'b1'], Y: ['a3'] } });
+    expect(s.b).toEqual({ X: ['a', 'b'] });
+    expect(s.fx.a).toMatchObject({ fl: '1F', name: '1 벽', led: true, eye: true });
+    expect(s.fx.c.led).toBe(false);
+    expect(P.daySnap(map(), { m: {} })).toBe(null);
+    expect(P.daySnap(P.emptyMap(), undefined)).toBe(null);
   });
-
-  it('이유가 진열 손봄인 이동·같은 구역 안 이동은 표에서 빠짐 → 표가 모자라면 등급 없음', () => {
-    const L2 = logs.map((l, i) =>
-      i === 0 ? { ...l, rs: ['진열 손봄'] } : i === 1 ? { ...l, from: { fl: '1F', z: 'Z1' } } : l,
-    );
-    const R = mk({ brands, qty, logs: L2, np: 10 });
-    expect(R.skip.why).toBe(1);
-    expect(R.skip.same).toBe(1);
-    expect(R.zones['1F Z1'].n).toBe(3);
-    expect(R.zones['1F Z1'].grade).toBeUndefined();
+  it('남길 날: 밤 11시 50분부터 오늘 · 자정 뒤 30분까지 어제 · 깨진 날은 건너뜀', () => {
+    expect(P.snapDay('2026-12-23', 1429, '2026-12-22')).toBe('');
+    expect(P.snapDay('2026-12-23', 1430, '2026-12-22')).toBe('2026-12-23');
+    expect(P.snapDay('2026-12-24', 10, '2026-12-23')).toBe('2026-12-23');
+    expect(P.snapDay('2026-12-24', 30, '2026-12-23')).toBe('');
+    expect(P.snapsOf([{ d: { x: '{"b":{}}', y: '{' } }, undefined])).toEqual({ x: { b: {} } });
   });
 });
 
-describe('새 기준 (원제님 2026-12-21 · docs/vmd-formulas.md)', () => {
-  const one = (d0, qb, qa, extra = {}) =>
+describe('자리별 판매', () => {
+  /* a = 하루 4·3·3·2건 (평균 3), c = 모두 1건, d = 뷰티만 */
+  const at = {
+    가: ['a'],
+    나: ['a'],
+    다: ['a'],
+    라: ['a'],
+    마: ['c'],
+    바: ['c'],
+    사: ['c'],
+    아: ['c'],
+    뷰: ['d'],
+    뷰2: ['d'],
+  };
+  const Q = { 가: 4, 나: 3, 다: 3, 라: 2, 뷰: 5, 뷰2: 5 };
+  const spots = (qty) =>
     mk({
-      brands: ['P', '다른'],
-      qty: (b, o) => (b === '다른' ? 3 : o < d0 ? qb(o) : o > d0 ? qa(o) : 0),
-      logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
+      brands: Object.keys(at),
+      cats: { 뷰: '뷰티', 뷰2: '뷰티' },
+      qty,
+      np: 20,
+      map: map(),
+      place: { m: { 가: ['a1', 'a3'], 나: ['a2'], 마: ['c1'] } },
+      snaps: snaps(-20, -1, () => at),
+    });
+  it('판매 밀도 = 브랜드 하나당 하루 건수 · 비교 = 같은 카테고리의 다른 자리', () => {
+    const R = spots((b) => Q[b] || 1);
+    expect(R.nrec).toBe(20);
+    expect([R.fx.a.nd, R.fx.a.days, R.fx.a.nb, R.fx.a.rel, R.fx.a.lv]).toEqual([3, 20, 4, 2, 'hi']);
+    expect(R.fx.c.rel).toBeCloseTo(1 / 3 - 1, 6);
+    expect(R.fx.c.lv).toBe('lo');
+    /* 뷰티는 다른 자리가 없어서 비교 안 함 (카테고리마다 원래 팔리는 양이 다름) */
+    expect([R.fx.d.nd, R.fx.d.rel, R.fx.d.lv]).toEqual([5, null, '']);
+    expect(R.brands.가.st).toEqual(['1-3']);
+    expect(R.fx.a.now.sort()).toEqual(['가', '나']);
+  });
+  it('한 브랜드가 혼자 끌어올린 차이는 우연일 수 있음 → 잘 팔리는 자리라고 안 함', () => {
+    const R = spots((b) => (b === '가' ? 9 : 1));
+    expect(R.fx.a.rel).toBe(2);
+    expect([R.fx.a.enough, R.fx.a.sure, R.fx.a.lv]).toEqual([true, false, 'mid']);
+  });
+  it('기록이 14일이 안 되면 잘 팔리는·덜 팔리는 자리라고 안 함', () => {
+    const R = mk({
+      brands: ['가', '나', '다', '라'],
+      qty: (b) => (b === '가' || b === '나' ? 4 : 1),
       np: 10,
+      map: map(),
+      place: { m: {} },
+      snaps: snaps(-10, -1, () => ({ 가: ['a'], 나: ['a'], 다: ['c'], 라: ['c'] })),
+    });
+    expect([R.fx.a.lv, R.fx.a.days]).toEqual(['', 10]);
+  });
+  it('지나온 자리: 옮긴 날은 안 셈 · 같은 브랜드끼리 비교', () => {
+    const R = mk({
+      brands: ['가'],
+      qty: (b, o) => (o < -10 ? 2 : o > -10 ? 4 : 9),
+      np: 10,
+      map: map(),
+      place: { m: {} },
+      snaps: snaps(-20, -1, (d) => ({ 가: [d < -10 ? 'z' : 'a'] })),
+    });
+    expect(R.brands.가.path.map((x) => [x.name, x.days, x.nd])).toEqual([
+      ['2F 옛것', 10, 2],
+      ['1F 1 벽', 9, 4],
+    ]);
+    expect(R.fx.a.same).toEqual({ n: 1, rel: 1, sure: false });
+  });
+  it('하루 배치 전 날은 DP 기록 v3 로 (옮긴 다음 날부터 · 원래 자리도 둠)', () => {
+    const m = map();
+    const log = { id: 'x', v: 3, brand: '가', date: day(-10), to: P.snapOf(m, ['b1']), from: P.snapOf(m, ['a1']) };
+    const go = (l) => mk({ brands: ['가'], qty: () => 1, map: m, place: { m: {} }, logs: [l] }).brands.가.path;
+    expect(go(log).map((x) => [x.fx, x.days, x.a])).toEqual([['b', 9, day(-9)]]);
+    expect(go({ ...log, keep: true }).map((x) => x.fx)).toEqual(['b', 'a']);
+    expect(go({ ...log, to: null, out: true })).toBeUndefined();
+  });
+});
+
+describe('진열 제안 (생각거리)', () => {
+  const brands = ['상', '중1', '중2', '중3', '하'];
+  const q = { 상: 9, 중1: 6, 중2: 5, 중3: 5, 하: 1 };
+  /* a = 중1·중2·하 , c = 상·중3 : 자리 힘은 qty 로 직접 흉내 */
+  const run = (extra) =>
+    mk({
+      brands,
+      qty: (b) => q[b],
+      np: 10,
+      map: map(),
+      place: { m: { 상: ['c1'], 중1: ['a1'], 중2: ['a1'], 중3: ['c1'], 하: ['a2'] } },
+      snaps: snaps(-20, -1, () => ({ 상: ['c'], 중3: ['c'], 중1: ['a'], 중2: ['a'], 하: ['a'] })),
       ...extra,
     });
-  it('판매가 적으면 같은 +100% 라도 오차 안 → 오름 경향(참고)', () => {
-    const p = one(
-      -20,
-      (o) => (o % 2 === 0 ? 1 : 0),
-      (o) => (o % 2 === 0 ? 2 : 0),
-    ).perf.p;
-    expect(p.bq).toBe(7);
-    expect(p.aq).toBe(14);
-    expect(p.rel).toBeCloseTo(1, 6);
-    expect(p.e).toBeCloseTo(DISP * Math.sqrt(1 / 7 + 1 / 14), 6);
-    expect(p.st).toBe('upish');
-    expect(
-      one(
-        -20,
-        () => 2,
-        () => 4,
-      ).perf.p.st,
-    ).toBe('up');
-  });
-  it('카테고리 전체가 오르면 그만큼 빼요 (다른 카테고리는 상관없음)', () => {
-    const R = mk({
-      brands: ['P', '뷰티2', '식품'],
-      cats: { P: '뷰티', 뷰티2: '뷰티', 식품: '식품' },
-      qty: (b, o) => (b === '식품' ? 3 : o < -20 ? 3 : o > -20 ? 6 : 0),
-      logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
-      np: 10,
+  it('덜 팔리는 자리의 판매 A → 다른 자리는 어떨까요 (잘 팔리는 자리로)', () => {
+    /* 두 달 동안 a 가 잘 팔렸고, 요즘 30일은 c 의 상이 가장 잘 팔림 */
+    const R = run({
+      qty: (b, o) => (o < -30 ? (b === '상' || b === '중3' ? 1 : 10) : { 상: 6, 중1: 5, 중2: 4, 중3: 1, 하: 4 }[b]),
+      place: { m: { 상: ['c1'], 중1: ['a1'] } },
+      snaps: snaps(-80, -1, () => ({ 상: ['c'], 중3: ['c'], 중1: ['a'], 중2: ['a'], 하: ['a'] })),
     });
-    expect(R.perf.p.fb).toBe(false);
-    expect(R.perf.p.rel).toBeCloseTo(0, 6);
-    expect(R.perf.p.st).toBe('flat');
+    expect([R.fx.a.lv, R.fx.c.lv]).toEqual(['hi', 'lo']);
+    const h = R.hints.find((x) => x.k === 'try');
+    expect([h.b, h.fx, h.mv]).toEqual(['상', 'c', { b: '상', to: 'a' }]);
+    expect(R.hints.every((x) => x.t && x.q && x.key && x.hd)).toBe(true);
   });
-  it('같은 카테고리 비교 건수가 30건 미만이면 보정 없이 (매장 전체 흐름 안 씀 · fb 표시)', () => {
-    const R = mk({
-      brands: ['P', '식품'],
-      cats: { P: '뷰티', 식품: '식품' },
-      qty: (b, o) => (b === '식품' ? (o > -20 ? 9 : 3) : o < -20 ? 2 : o > -20 ? 4 : 0),
-      logs: [{ id: 'p', brand: 'P', date: day(-20), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }],
-      np: 10,
-    });
-    expect(R.perf.p.fb).toBe(true);
-    expect(R.perf.p.rel).toBeCloseTo(1, 6);
-    expect(R.brands.P.fb).toBe(true);
+  it('잘 팔리는 자리에 판매 C 가 있으면 → 자리 밖 판매 A 를 놓아 볼까요 · 자리 지키는 브랜드는 안 건드림', () => {
+    const place = { m: { 하: ['a1'], 중1: ['a1'], 상: ['c1'], 중2: ['c1'], 중3: ['c1'] } };
+    const at = (d) =>
+      d < -25
+        ? { 상: ['a'], 중1: ['a'], 중2: ['c'], 중3: ['c'] }
+        : { 하: ['a'], 중1: ['a'], 상: ['c'], 중2: ['c'], 중3: ['c'] };
+    const qty = (b, o) => (b === '상' ? (o < -25 ? 10 : 9) : b === '중1' ? 8 : b === '하' ? 1 : 2);
+    const base = { qty, place, snaps: snaps(-80, -1, at) };
+    const R = run(base);
+    expect(R.fx.a.lv).toBe('hi');
+    const h = R.hints.find((x) => x.k === 'lift');
+    expect([h.b, h.fx, h.mv]).toEqual(['하', 'a', { b: '상', to: 'a' }]);
+    const R2 = run({ ...base, logs: [{ id: 'k', brand: '상', date: day(-2), v: 2 }] });
+    expect(R2.hints.find((x) => x.k === 'lift').mv).toBe(null);
+    const R3 = run({ ...base, logs: [{ id: 'k', brand: '하', date: day(-2), v: 2 }] });
+    expect(R3.hints.find((x) => x.k === 'lift')).toBeUndefined();
   });
-  it('팔린 브랜드가 5개 미만인 카테고리는 매장 전체 수량 순위로 등급', () => {
-    const R = mk({
-      brands: B10.concat(['작은1', '작은2']),
-      cats: { 작은1: '작은', 작은2: '작은' },
-      qty: (b) => (b === '작은1' ? 20 : b === '작은2' ? 1 : 10 - +b.slice(1)),
-    });
-    expect(R.brands.작은1.gs).toBe('all');
-    expect(R.brands.작은1.grade).toBe('A');
-    expect(R.brands.작은2.grade).toBe('C');
-    expect(R.brands.B0.gs).toBe('cat');
-    expect(R.brands.B0.grade).toBe('A');
+  it('옮긴 뒤 14~28일, 30% 넘게 달라졌으면 까닭을 물어봄 (10건 미만은 빼고)', () => {
+    const go = (d0, before, after) =>
+      mk({
+        brands: ['P'],
+        qty: (b, o) => (o < d0 ? before : after),
+        np: 10,
+        logs: [{ id: 'p', brand: 'P', date: day(d0), v: 2 }],
+      }).hints.filter((h) => h.k === 'after');
+    expect(go(-20, 2, 4)[0].t).toContain('전 14일 28건 → 뒤 14일 56건 (+100%)');
+    expect(go(-20, 2, 0)[0].q).toContain('품절');
+    expect(go(-20, 2, 2)).toEqual([]);
+    expect(go(-10, 2, 4)).toEqual([]);
+    expect(go(-40, 2, 4)).toEqual([]);
   });
-  it('신상 = 처음 팔린 날이 신상 기간(설정) 안', () => {
-    const q = (b, o) => (b === '예전' ? 2 : o >= -10 ? 2 : 0);
-    expect(mk({ brands: ['새것', '예전'], qty: q }).brands.새것.isNew).toBe(true);
-    const c7 = { ...CFG, rule: { ...CFG.rule, newd: 7 } };
-    expect(mk({ brands: ['새것', '예전'], qty: q, cfg: c7 }).brands.새것.isNew).toBe(false);
-  });
-  it('재고 보충 기준 일수는 설정(stk)', () => {
-    const base = { brands: B10, qty: (b) => 10 - +b.slice(1), stock: { B0: 40 } };
-    expect(mk(base).todo.some((x) => x.k === 'stock' && x.b === 'B0')).toBe(false);
-    const c5 = { ...CFG, rule: { ...CFG.rule, stk: 5 } };
-    expect(mk({ ...base, cfg: c5 }).todo.some((x) => x.k === 'stock' && x.b === 'B0')).toBe(true);
+  it('같은 자리에 60일 넘게 → 다른 자리에서 비교해 볼까요', () => {
+    const one = (from) =>
+      mk({
+        brands: ['P'],
+        qty: () => 2,
+        np: 10,
+        map: map(),
+        place: { m: { P: ['a1'] } },
+        snaps: snaps(from, -1, () => ({ P: ['a'] })),
+      }).hints.map((h) => h.k);
+    expect(one(-70)).toEqual(['long']);
+    expect(one(-40)).toEqual([]);
   });
 });
 
@@ -310,32 +321,13 @@ describe('작은 도우미', () => {
     expect(locOf({ out: true, to: { fl: '1F', z: 'Z1' } })).toBe(null);
     expect(locOf({ v: 2, to: { fl: '1F', z: 'Z1' } })).toEqual({ fl: '1F', z: 'Z1' });
   });
-  it('금액·퍼센트 글', () => {
+  it('금액·퍼센트·하루 평균 글', () => {
     expect(wonK(123456)).toBe('12.3만원');
     expect(wonK(9500)).toBe('9,500원');
-    expect(pct(0.153)).toBe('+15%');
-    expect(pct(-0.4)).toBe('-40%');
+    expect([pct(0.153), pct(-0.4)]).toEqual(['+15%', '-40%']);
+    expect(per10(0.08)).toBe('10일에 0.8건');
+    expect([qty1(0.234), qty1(2.34), qty1(0)]).toEqual(['0.23', '2.3', '0']);
   });
-});
-
-describe('지도 연결 (3단계 · 원제님 2026-12-21)', () => {
-  /* 1F: 진열대 a(카테고리 잡화, 블록 a1 LED·눈높이 / a2 일반·아래 / a3 적재) · b(공용, b1) · c(공용, c1) · d(뷰티, d1) */
-  function map() {
-    const m = P.emptyMap();
-    P.addFx(m, '1F', { x: 0, y: 0, w: 2, h: 1 }, { name: '벽', cats: ['잡화'] }, 'a');
-    P.addFx(m, '1F', { x: 3, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'b');
-    P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { kind: 'pub' }, 'c');
-    P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { cats: ['뷰티'] }, 'd');
-    const fa = m.fl['1F'].fx[0].faces[0];
-    fa.eye = [1];
-    P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1');
-    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2');
-    P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3');
-    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1');
-    P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1');
-    P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1');
-    return m;
-  }
   it('사본 = 진열대·LED·가장 좋은 높이 (적재는 뺌) · 옮기면 적재는 남음', () => {
     const m = map();
     const s = P.snapOf(m, ['a2', 'a1', 'a3']);
@@ -345,65 +337,5 @@ describe('지도 연결 (3단계 · 원제님 2026-12-21)', () => {
     expect(P.moveBrand(m, pl, 'X', ['b1'])).toEqual({ X: ['a3', 'b1'] });
     expect(P.moveBrand(m, pl, 'X', ['b1'], true)).toEqual({ X: ['a3', 'a2', 'b1'] });
     expect(P.moveBrand(m, { m: { Y: ['b1'] } }, 'Y', [])).toEqual({});
-  });
-  it('지도가 있으면 v3 기록만 진열대 표 · 예전 구역은 따로 · 자리 효과(LED·높이)', () => {
-    const m = map();
-    const moved = Array.from({ length: 10 }, (_, i) => 'K' + i);
-    const brands = moved.concat(['고정', '예전']);
-    const to = (b) => (+b.slice(1) < 5 ? P.snapOf(m, ['b1']) : P.snapOf(m, ['c1']));
-    const logs = moved
-      .map((b) => ({ id: b, brand: b, date: day(-20), v: 3, to: to(b), rs: [] }))
-      .concat([{ id: 'old', brand: '예전', date: day(-60), v: 2, to: { fl: '1F', z: 'Z1' }, rs: [] }]);
-    const qty = (b, o) => (b === '고정' || b === '예전' ? 10 : o <= -20 ? 2 : +b.slice(1) < 5 ? 4 : 2);
-    const R = mk({ brands, qty, logs, map: m, place: { m: { K0: ['b1', 'a3'] } }, np: 10 });
-    expect(R.hasMap).toBe(true);
-    expect(R.zones['fx:b'].n).toBe(5);
-    expect(R.zones['fx:c'].n).toBe(5);
-    expect(R.zones['1F Z1']).toBeUndefined();
-    expect(R.ozones['1F Z1']).toBeDefined();
-    expect(R.zones['fx:b'].eff).toBeGreaterThan(R.zones['fx:c'].eff);
-    expect(R.pos[''].n.n).toBe(10);
-    expect(R.pos[''].led).toBeUndefined();
-    expect(R.brands.K0.loc.fx).toBe('b');
-    expect(R.brands.K0.st).toEqual(['1-3']);
-    /* 같은 진열대 안에서 일반 → LED 로 옮기면 진열대 표에선 빠지고 자리 효과로만 */
-    const L3 = logs.map((l) => (l.id === 'K0' ? { ...l, from: P.snapOf(m, ['b1']), to: P.snapOf(m, ['b1']) } : l));
-    const R2 = mk({ brands, qty, logs: L3, map: m, np: 10 });
-    expect(R2.skip.same).toBe(1);
-    expect(R2.zones['fx:b'].n).toBe(4);
-    const L4 = logs.map((l) =>
-      l.id === 'K0' ? { ...l, from: { ...P.snapOf(m, ['b1']), t: 'led' }, to: P.snapOf(m, ['b1']) } : l,
-    );
-    const R3 = mk({ brands, qty, logs: L4, map: m, np: 10 });
-    expect(R3.skip.same).toBe(1);
-    expect(R3.zones['fx:b'].n).toBe(4);
-    expect(R3.pos[''].n.n).toBe(10);
-  });
-  it('같은 진열대 안: 판매 A 가 LED·눈높이 아닌 자리 ↔ 판매 C 가 LED·눈높이 자리 → 자리 바꾸기', () => {
-    const m = map();
-    const qty = (b, o) => (o > -30 ? { 상: 20, 중1: 8, 중2: 7, 중3: 6, 하: 1 }[b] : 0);
-    const R = mk({
-      brands: ['상', '중1', '중2', '중3', '하'],
-      qty,
-      map: m,
-      place: { m: { 상: ['a2'], 하: ['a1'] } },
-    });
-    const x = R.todo.filter((t) => t.k === 'spot')[0];
-    expect([x.b, x.b2, x.to, x.toN]).toEqual(['상', '하', 'fx:a', '1F 1 벽']);
-  });
-  it('옮길 자리 = 그 카테고리 진열대 + 공용 · 시험 진열은 공용 진열대에서만 · 재고 보충에 적재 위치', () => {
-    const m = map();
-    const qty = (b, o) => (o > -30 ? { 상: 20, 중1: 8, 중2: 7, 중3: 6, 하: 1 }[b] : 0);
-    const R = mk({
-      brands: ['상', '중1', '중2', '중3', '하'],
-      qty,
-      stock: { 상: 10 },
-      map: m,
-      place: { m: { 상: ['a1', 'a3'] } },
-    });
-    const s = R.todo.filter((t) => t.k === 'stock')[0];
-    expect(s.t).toContain('적재 1-3 에 있음');
-    const t = R.todo.filter((x) => x.k === 'test')[0];
-    expect(['fx:b', 'fx:c']).toContain(t.to);
   });
 });
