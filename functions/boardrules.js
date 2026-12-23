@@ -382,6 +382,55 @@ export function totS(T) {
 export function totQ(T) {
   return Object.keys(T.prods).reduce((a, n) => a + (T.prods[n][1] || 0), 0);
 }
+/* 🪟 비교하기 차이 줄 (A − B, 원제님 2026-12-23)
+   X·Y = {T 합계(aggDays), n 달력 날 수, open 매출이 있던 날 수}. 날 수가 다르면 더하는 숫자는 하루 평균으로(avg) —
+   방문자는 방문 기록이 있는 날, 나머지는 매출이 있던 날로 나눠요. 기록이 없으면 null('비교 없음') */
+var CMPK = {
+  sales: { k: '매출', u: '원', sum: 1, f: (T) => T.sales },
+  gross: { k: '할인 포함 매출', u: '원', sum: 1, f: (T) => T.gross },
+  orders: { k: '구매 건수', u: '건', sum: 1, f: (T) => T.orders },
+  vis: { k: '방문자', u: '명', sum: 1, vis: 1, f: (T) => T.vis },
+  conv: { k: '구매율', u: '%', f: (T) => T.conv },
+  aov: { k: '객단가', u: '원', f: (T) => T.aov },
+  disc: { k: '할인율', u: '%', dir: -1, f: (T) => T.discRate },
+  qty: { k: '판매 수량', u: '개', sum: 1, f: totQ },
+  list: { k: '판매가 합계', u: '원', sum: 1, f: totS },
+};
+var CMPM = {
+  home: ['sales', 'orders', 'vis', 'conv'],
+  sales: ['sales', 'gross', 'aov', 'disc'],
+  prod: ['qty', 'list'],
+  brand: ['qty', 'list'],
+  traffic: ['vis', 'orders', 'conv'],
+};
+export function cmpDiff(v, X, Y) {
+  var avg = X.n !== Y.n,
+    val = function (c, Z) {
+      var days = c.vis ? Z.T.visDays : Z.open;
+      if (c.sum && !days) return null;
+      var x = c.f(Z.T);
+      return x == null || !isFinite(x) ? null : c.sum && avg ? x / days : x;
+    };
+  return {
+    avg: avg,
+    rows: (CMPM[v] || []).map(function (id) {
+      var c = CMPK[id],
+        a = val(c, X),
+        b = val(c, Y),
+        d = a == null || b == null ? null : a - b;
+      return {
+        k: c.k,
+        u: c.u,
+        sum: !!c.sum,
+        dir: c.dir || 1,
+        a: a,
+        b: b,
+        d: d,
+        p: d == null || c.u === '%' || !b ? null : d / b,
+      };
+    }),
+  };
+}
 /* 브랜드 묶기: BM{nn(상품): 브랜드} · 못 찾은 상품은 unk */
 export function brAgg(T, BM, nn, unk) {
   var Bx = {};

@@ -250,3 +250,43 @@ describe('KPI', () => {
     expect(R.cR).toBeCloseTo(0.8, 9);
   });
 });
+
+describe('비교하기 차이 줄', () => {
+  const day = (sales, orders) => ({ sales, orders, disc: 0, prods: { 비누: [sales, orders, '리빙', sales] } });
+  const POS = {
+    '2026-12-16': day(100, 2),
+    '2026-12-17': day(300, 4),
+    '2026-12-18': day(200, 2),
+    '2026-12-19': day(400, 4),
+  };
+  const SH = { '2026-12-18': { vis: 20 }, '2026-12-19': { vis: 40 } };
+  const X = (...ds) => {
+    const T = BR.aggDays(ds, POS, SH, TD, { prods: (p) => p });
+    return { T, n: ds.length, open: ds.filter((d) => POS[d]).length };
+  };
+  const by = (R, k) => R.rows.find((r) => r.k === k);
+  it('날 수가 같으면 합계로, A − B', () => {
+    const R = BR.cmpDiff('sales', X('2026-12-18', '2026-12-19'), X('2026-12-16', '2026-12-17'));
+    expect(R.avg).toBe(false);
+    expect(by(R, '매출')).toMatchObject({ a: 600, b: 400, d: 200, p: 0.5 });
+    expect(by(R, '객단가')).toMatchObject({ a: 100, d: 100 - 400 / 6 });
+    expect(by(R, '할인율')).toMatchObject({ dir: -1, p: null });
+  });
+  it('날 수가 다르면 매출 있던 날의 하루 평균으로 (쉬는 날은 안 셈)', () => {
+    const R = BR.cmpDiff('sales', X('2026-12-19'), X('2026-12-15', '2026-12-16', '2026-12-17'));
+    expect(R.avg).toBe(true);
+    expect(by(R, '매출')).toMatchObject({ a: 400, b: 200, d: 200, p: 1 });
+  });
+  it('방문 기록이 없으면 0명이 아니라 비교 없음', () => {
+    const R = BR.cmpDiff('home', X('2026-12-19'), X('2026-12-17'));
+    expect(by(R, '방문자')).toMatchObject({ a: 40, b: null, d: null });
+    expect(by(R, '구매율').d).toBe(null);
+  });
+  it('카테고리·브랜드 = 판매 수량과 판매가', () => {
+    const R = BR.cmpDiff('brand', X('2026-12-19'), X('2026-12-18'));
+    expect(R.rows.map((r) => [r.k, r.d])).toEqual([
+      ['판매 수량', 2],
+      ['판매가 합계', 200],
+    ]);
+  });
+});

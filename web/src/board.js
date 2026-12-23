@@ -12,9 +12,10 @@ import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
-import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mEnd } from './util.js';
+import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mdS, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './redraw.js';
+import { play } from './motion.js';
 import { ic } from './ui/icons.js';
 import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
@@ -39,7 +40,7 @@ var B = {
   xopt: { sales: 1, prod: 1, brand: 1 },
   v: 'home',
   store: 'sang' /* 매출·상품·카테고리: 소담상회 sang · 소담이츠 eats · 통합 all (원제님 2026-12-05) */,
-  pre: '28',
+  pre: 'today' /* 처음엔 오늘 (원제님 2026-12-23, 예전 최근 4주) */,
   dtf: '',
   cmpv: 'm',
   achv: 'm',
@@ -47,7 +48,30 @@ var B = {
   brs: 'qd',
   prs: 'qd',
   brc: '',
+  sd2: '' /* 비교하기 오른쪽(B) 화면이면 '-b' (입력칸 id 뒤에 붙음) */,
 };
+/* 🪟 비교하기 (원제님 2026-12-23): 화면 두 개가 메뉴·매장·기간을 따로 — 고른 값 묶음(B)을 BA(A)·BB(B) 두 개 두고
+   그리는 동안·누른 동안만 B 를 바꿔 끼워요(withStore 와 같은 방식). 평소엔 늘 BA. */
+var BA = B,
+  BB = null,
+  CMPS = 'a'; /* 좁은 화면에서 보고 있는 쪽 */
+var CMPV = ['home', 'sales', 'prod', 'brand', 'traffic'];
+function cmpOn() {
+  return !!BB && CMPV.indexOf(BA.v) >= 0;
+}
+function withPane(p, f) {
+  var b0 = B;
+  B = p === 'b' && BB ? BB : BA;
+  try {
+    return f();
+  } finally {
+    B = b0;
+  }
+}
+/* 누른 버튼·바꾼 칸이 어느 쪽인지 */
+function paneOf(el) {
+  return cmpOn() && el && el.closest && el.closest('[data-pane="b"]') ? 'b' : 'a';
+}
 var ON = false;
 /* POS = 지금 그리는 매장의 하루 매출 (평소엔 상회 SANG · 매출·상품 화면에서 이츠·통합을 고르면 그리는 동안만 바꿔 끼움) */
 var SANG = {},
@@ -502,7 +526,7 @@ function niceMax(v) {
 }
 /* 일별 막대(매출) + 목표 눈금 + 방문자 선 · 막대를 누르면 아래 줄에 그날 값 */
 function dailyChart(days) {
-  var W = narrow() ? 360 : 720,
+  var W = narrow() ? 360 : cmpOn() ? 520 : 720,
     H = narrow() ? 200 : 230,
     m = { l: 40, r: 34, t: 10, b: 24 },
     iw = W - m.l - m.r,
@@ -544,7 +568,7 @@ function dailyChart(days) {
         ? '<text class="ax" x="' + (W - m.r + 4) + '" y="' + (y + 3) + '">' + num((vmx * i) / 4) + '</text>'
         : '');
   }
-  var step = Math.ceil(rows.length / (narrow() ? 6 : 12));
+  var step = Math.ceil(rows.length / (narrow() ? 6 : cmpOn() ? 8 : 12));
   rows.forEach(function (r, i) {
     var x = m.l + i * bw,
       pw = Math.max(1, bw * 0.72),
@@ -649,6 +673,9 @@ function menuL() {
   return MENU.filter((m) => m[0] !== 'chk' || isAdmin());
 }
 function boardSide() {
+  return withPane('a', sideHTML);
+}
+function sideHTML() {
   startBoard();
   startPeople();
   var on = S.tpane !== 'list' || !narrow();
@@ -671,6 +698,7 @@ function boardSide() {
 }
 /* 알림(#people)에서: BOARD → OKR */
 function boardGo(v, kset) {
+  B = BA;
   B.v = v;
   B.kset = !!kset;
   S.tab = 'board';
@@ -683,28 +711,170 @@ function top(title, extra) {
     '<h2>' +
     title +
     '</h2>' +
-    (STORE_V.indexOf(B.v) >= 0
-      ? '<div class="bstore" role="group" aria-label="매장">' +
-        STORES.map(
-          (x) =>
-            '<button class="chip" data-act="bstore" data-v="' +
-            x[0] +
-            '" aria-pressed="' +
-            (B.store === x[0]) +
-            '">' +
-            x[1] +
-            '</button>',
-        ).join('') +
-        '</div>'
-      : '') +
+    (cmpOn() || narrow() ? '' : storeChips()) +
     '<span class="sp"></span>' +
     (extra || '') +
     '</div>'
   );
 }
+function storeChips() {
+  if (STORE_V.indexOf(B.v) < 0) return '';
+  return (
+    '<div class="bstore" role="group" aria-label="매장">' +
+    STORES.map(
+      (x) =>
+        '<button class="chip" data-act="bstore" data-v="' +
+        x[0] +
+        '" aria-pressed="' +
+        (B.store === x[0]) +
+        '">' +
+        x[1] +
+        '</button>',
+    ).join('') +
+    '</div>'
+  );
+}
 function boardHTML() {
+  return withPane('a', boardPage);
+}
+
+/* ── 비교하기 ── */
+/* 열 때 B = 같은 메뉴·매장의 바로 앞 기간 */
+function cmpOpen() {
+  var P = period(),
+    Q = B.pre === 'all' ? null : prevOf(P);
+  BB = Object.assign({}, BA, { sd2: '-b', sel: null, hsel: null, bro: null, psq: '', xo: false });
+  if (!Q) BB.pre = 'month';
+  else if (B.pre === 'today') BB.pre = 'yday';
+  else Object.assign(BB, { pre: 'cus', cf: Q.f, ct: Q.t });
+  CMPS = 'a';
+}
+function vName(v) {
+  return (MENU.filter((m) => m[0] === v)[0] || MENU[0])[2];
+}
+/* 그 화면이 보고 있는 것 한 줄: '매출 · 소담이츠 · 오늘' */
+function paneLbl(full) {
+  var P = period(),
+    pre = PRE.filter((x) => x[0] === B.pre)[0];
+  return (
+    (full ? vName(B.v) + ' · ' : '') +
+    (STORE_V.indexOf(B.v) >= 0 ? STORES.filter((x) => x[0] === B.store)[0][1] + ' · ' : '') +
+    (B.pre === 'cus' ? (P.f === P.t ? mdS(P.f) : mdS(P.f) + '~' + mdS(P.t)) : pre[1])
+  );
+}
+/* 한쪽 화면의 합계 (차이 줄이 써요) · 아직 못 불러왔으면 null */
+function paneSum() {
+  return withStore(storeOf(), function () {
+    if (!LD.pos || !LD.cfg || (STO !== 'sang' && !LD.eats) || !salesReady(salesFrom())) return null;
+    var P = period(),
+      T = agg(P.f, P.t);
+    return {
+      T: T,
+      n: datesIn(P.f, P.t).length,
+      open: T.days.filter((d) => POS[d] && POS[d].sales > 0).length,
+      live: P.t >= TODAY(),
+      lbl: paneLbl(),
+    };
+  });
+}
+function diffHTML() {
+  if (BA.v !== BB.v) return '<p class="small muted">A와 B를 같은 메뉴로 맞추면 여기에 차이가 나와요.</p>';
+  var X = withPane('a', paneSum),
+    Y = withPane('b', paneSum);
+  if (!X || !Y) return '<p class="small muted">불러오는 중…</p>';
+  var R = BR.cmpDiff(BA.v, X, Y),
+    show = (v, u) =>
+      v == null ? '—' : u === '%' ? pct(v, 2) : u === '원' ? wonS(v) + '원' : num(v, R.avg ? 1 : 0) + u,
+    sgn = (r) =>
+      r.d == null
+        ? '비교 없음'
+        : (r.d > 0 ? '+' : r.d < 0 ? '-' : '') +
+          (r.u === '%' ? (Math.abs(r.d) * 100).toFixed(2) + '%p' : show(Math.abs(r.d), r.u)) +
+          (r.p == null ? '' : ' (' + (r.p > 0 ? '+' : '') + (r.p * 100).toFixed(1) + '%)');
+  return (
+    '<div class="bcdf">' +
+    R.rows
+      .map(
+        (r) =>
+          '<div><span class="k">' +
+          r.k +
+          (R.avg && r.sum ? ' <small>하루 평균</small>' : '') +
+          '</span><b class="' +
+          (!r.d ? '' : r.d * r.dir > 0 ? 'up' : 'down') +
+          '">' +
+          sgn(r) +
+          '</b><span class="ab">A ' +
+          show(r.a, r.u) +
+          ' · B ' +
+          show(r.b, r.u) +
+          '</span></div>',
+      )
+      .join('') +
+    '</div><p class="small muted">A − B' +
+    (R.avg ? ' · 날 수가 달라서(A ' + X.n + '일 · B ' + Y.n + '일) 합계 대신 영업일 하루 평균으로 비교' : '') +
+    (X.live !== Y.live ? ' · 오늘은 아직 영업 중' : '') +
+    '</p>'
+  );
+}
+function paneHTML(p) {
+  return withPane(p, function () {
+    var sto = storeOf();
+    return (
+      '<section class="bcpane bmain' +
+      (CMPS === p ? ' cur' : '') +
+      '" data-pane="' +
+      p +
+      '" aria-label="' +
+      p.toUpperCase() +
+      ' 화면"><div class="bchead"><i class="bctag">' +
+      p.toUpperCase() +
+      '</i><select class="inp" id="bcv' +
+      B.sd2 +
+      '" aria-label="' +
+      p.toUpperCase() +
+      ' 메뉴">' +
+      CMPV.map((v) => '<option value="' + v + '"' + (B.v === v ? ' selected' : '') + '>' + vName(v) + '</option>').join(
+        '',
+      ) +
+      '</select>' +
+      storeChips() +
+      '</div>' +
+      withStore(sto, () => boardBody(sto)) +
+      '</section>'
+    );
+  });
+}
+function cmpPage() {
+  return (
+    top('비교', '<button class="btn sm" data-act="bcmp">' + ic('x') + ' 비교 닫기</button>') +
+    '<div class="stwrap"><div class="bcout"><div class="bcbar"><div class="bcsw" role="group" aria-label="보는 화면">' +
+    ['a', 'b']
+      .map(
+        (p) =>
+          '<button class="chip" data-act="bcside" data-v="' +
+          p +
+          '" aria-pressed="' +
+          (CMPS === p) +
+          '"><b>' +
+          p.toUpperCase() +
+          '</b> ' +
+          withPane(p, () => paneLbl(BA.v !== BB.v)) +
+          '</button>',
+      )
+      .join('') +
+    '</div>' +
+    diffHTML() +
+    '</div><div class="stmain"><div class="bcgrid">' +
+    paneHTML('a') +
+    paneHTML('b') +
+    '</div></div></div></div>'
+  );
+}
+function boardPage() {
   startBoard();
-  needSales(salesFrom(), onSales);
+  var froms = [salesFrom()];
+  if (cmpOn()) froms.push(withPane('b', salesFrom));
+  needSales(froms.sort()[0], onSales);
   if (B.v === 'settle') B.v = 'home'; /* 정산은 OPS 로 옮겼어요 (2026-12-08) */
   if (B.v === 'ach') B.v = 'kpi'; /* 달성 기록은 KPI 안으로 (2026-12-08) */
   if (B.v === 'okr') {
@@ -712,6 +882,7 @@ function boardHTML() {
     return top(r.t, r.btn) + r.h;
   }
   if (B.v === 'chk' && !isAdmin()) B.v = 'home';
+  if (cmpOn()) return cmpPage();
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
     sto = storeOf(),
     body = withStore(sto, function () {
@@ -733,7 +904,14 @@ function boardHTML() {
       ? '<button class="btn sm ghost" data-act="bkset">' + ic('back') + ' KPI</button>'
       : '<button class="btn sm ghost" data-act="bkset">KPI 설정</button>';
   if (B.v === 'kpi' && B.kset) title = 'KPI 설정';
-  return top(title, xb) + '<div class="stwrap"><div class="stmain ord bmain">' + body + '</div></div>';
+  if (CMPV.indexOf(B.v) >= 0) xb = '<button class="btn sm ghost" data-act="bcmp">비교하기</button>' + xb;
+  return (
+    top(title, xb) +
+    '<div class="stwrap"><div class="stmain ord bmain">' +
+    (narrow() ? storeChips() : '') /* 휴대폰은 제목 줄이 좁아서 아래 줄로 */ +
+    body +
+    '</div></div>'
+  );
 }
 function boardBody(sto) {
   var body;
@@ -750,18 +928,22 @@ function boardBody(sto) {
         '<div class="bpbar">' +
         seg('bpre', B.pre, PRE) +
         (B.pre === 'cus'
-          ? '<div class="row xrange"><input class="inp" type="date" id="bp-f" max="' +
+          ? '<div class="row xrange"><input class="inp" type="date" id="bp-f' +
+            B.sd2 +
+            '" max="' +
             TODAY() +
             '" value="' +
             esc(P.f) +
-            '" aria-label="시작일"><span>~</span><input class="inp" type="date" id="bp-t" max="' +
+            '" aria-label="시작일"><span>~</span><input class="inp" type="date" id="bp-t' +
+            B.sd2 +
+            '" max="' +
             TODAY() +
             '" value="' +
             esc(P.t) +
             '" aria-label="끝나는 날"></div>'
           : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
         '</div>' +
-        (sto === 'sang' ? xlsPanel(P) : '');
+        (sto === 'sang' && !cmpOn() ? xlsPanel(P) : '');
     body =
       B.v === 'sales'
         ? pbar + salesHTML(P)
@@ -1617,6 +1799,7 @@ function sortSel(id, cur) {
   return (
     '<select class="inp" id="' +
     id +
+    B.sd2 +
     '" aria-label="정렬">' +
     BSORT.map(
       (x) => '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>',
@@ -1695,9 +1878,13 @@ function brandHTML(P) {
     card(
       '상품 찾기',
       '',
-      '<input class="inp" id="b-psq" type="search" placeholder="브랜드·상품 이름" value="' +
+      '<input class="inp" id="b-psq' +
+        B.sd2 +
+        '" type="search" placeholder="브랜드·상품 이름" value="' +
         esc(B.psq) +
-        '" autocomplete="off" enterkeyhint="search"><div id="b-pres">' +
+        '" autocomplete="off" enterkeyhint="search"><div id="b-pres' +
+        B.sd2 +
+        '">' +
         searchRes() +
         '</div>',
     ) +
@@ -1758,7 +1945,9 @@ function brandHTML(P) {
   h += card(
     '브랜드 성과표',
     md(P.f) + ' ~ ' + md(P.t) + ' · 판매 수량',
-    '<div class="bsel2"><select class="inp" id="b-brc" aria-label="카테고리"><option value="">전체 카테고리</option>' +
+    '<div class="bsel2"><select class="inp" id="b-brc' +
+      B.sd2 +
+      '" aria-label="카테고리"><option value="">전체 카테고리</option>' +
       Object.keys(cats)
         .sort()
         .map((c) => '<option' + (c === B.brc ? ' selected' : '') + '>' + esc(c) + '</option>')
@@ -1937,7 +2126,25 @@ function saveSet(patch) {
     .catch((e) => toast('저장하지 못했어요 · ' + errMsg(e)));
 }
 function boardActs(a, b, id, v) {
+  return withPane(paneOf(b), () => paneActs(a, b, id, v));
+}
+function paneActs(a, b, id, v) {
+  if (a === 'bcmp') {
+    if (BB) BB = null;
+    else cmpOpen();
+    render();
+    if (BB) play(document.querySelector('#app .bcout'), 'mv-side');
+    return true;
+  }
+  if (a === 'bcside') {
+    CMPS = v;
+    render();
+    play(document.querySelector('#app .bcpane.cur'), 'mv-fade');
+    return true;
+  }
   if (a === 'bsub') {
+    /* 비교 중 왼쪽 메뉴: 둘이 같은 메뉴였으면 같이, 다르면 A 만 */
+    if (BB && CMPV.indexOf(v) >= 0 && (BB.v === BA.v || !cmpOn())) BB.v = v;
     B.v = v;
     S.tpane = 'conv';
     render();
@@ -2014,16 +2221,27 @@ function boardActs(a, b, id, v) {
   return false;
 }
 document.addEventListener('input', function (ev) {
-  if (ev.target.id !== 'b-psq') return;
-  B.psq = ev.target.value;
-  var el = document.getElementById('b-pres');
-  if (el)
-    el.innerHTML = withStore(storeOf(), function () {
-      return searchRes();
-    });
+  if (!/^b-psq(-b)?$/.test(ev.target.id)) return;
+  withPane(paneOf(ev.target), function () {
+    B.psq = ev.target.value;
+    var el = document.getElementById('b-pres' + B.sd2);
+    if (el)
+      el.innerHTML = withStore(storeOf(), function () {
+        return searchRes();
+      });
+  });
 });
 document.addEventListener('change', function (ev) {
-  var t = ev.target;
+  withPane(paneOf(ev.target), () => onChange(ev.target));
+});
+function onChange(t) {
+  var id = String(t.id || '').replace(/-b$/, '');
+  if (id === 'bcv') {
+    B.v = t.value;
+    B.sel = null;
+    render();
+    return;
+  }
   /* 엑셀 기간 직접 정하기 */
   if (t.id === 'bx-f' || t.id === 'bx-t') {
     B[t.id === 'bx-f' ? 'xf' : 'xt'] = t.value;
@@ -2043,9 +2261,9 @@ document.addEventListener('change', function (ev) {
     return;
   }
   /* 기간 선택 */
-  if (t.id === 'bp-f' || t.id === 'bp-t') {
+  if (id === 'bp-f' || id === 'bp-t') {
     if (!t.value) return;
-    B[t.id === 'bp-f' ? 'cf' : 'ct'] = t.value;
+    B[id === 'bp-f' ? 'cf' : 'ct'] = t.value;
     if (B.cf && B.ct && B.cf > B.ct) {
       var sw = B.cf;
       B.cf = B.ct;
@@ -2055,12 +2273,12 @@ document.addEventListener('change', function (ev) {
     render();
     return;
   }
-  if (t.id === 'b-brc') B.brc = t.value;
-  else if (t.id === 'b-brs') B.brs = t.value;
-  else if (t.id === 'b-prs') B.prs = t.value;
+  if (id === 'b-brc') B.brc = t.value;
+  else if (id === 'b-brs') B.brs = t.value;
+  else if (id === 'b-prs') B.prs = t.value;
   else return;
   render();
-});
+}
 /* 링크(#board)로 들어올 때 */
 
 onActs('board', 100, boardActs);

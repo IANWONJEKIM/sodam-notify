@@ -10731,3 +10731,134 @@ button.pgrow:hover {
     min-height: 44px;
   }
 }
+
+/* 🪟 BOARD 비교하기 (원제님 2026-12-23): 넓으면 A | B 나란히(같이 스크롤 = 같은 칸끼리 마주 봄), 좁으면 [A | B] 로 바꿔 보기 */
+.bcout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: bcmp / inline-size;
+}
+.bcbar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bcbar p {
+  margin: 0;
+}
+.bcsw {
+  display: none;
+  gap: 6px;
+}
+.bcsw .chip {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bcdf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+}
+.bcdf > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 13px;
+}
+.bcdf .k {
+  font-weight: 600;
+}
+.bcdf small,
+.bcdf .ab {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.bcdf b {
+  font-size: 15px;
+}
+.bcdf .up {
+  color: var(--ok);
+}
+.bcdf .down {
+  color: var(--bad);
+}
+.bcgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.bcpane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bcpane > * {
+  flex-shrink: 0;
+}
+.bchead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.bchead .inp {
+  width: auto;
+}
+.bchead .bstore {
+  margin-left: 0;
+}
+.bctag {
+  font-style: normal;
+  font-weight: 700;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+@container bcmp (max-width: 799px) {
+  .bcsw {
+    display: flex;
+  }
+  .bcgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bcpane:not(.cur) {
+    display: none;
+  }
+  .bcdf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .bcdf .ab {
+    flex-basis: 100%;
+  }
+}
+/* 휴대폰: A·B 값은 화면을 바꾸면 보이니 차이만 (얇게) */
+@container bcmp (max-width: 519px) {
+  .bcdf .ab {
+    display: none;
+  }
+  .bcbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+}
+.bmain > .bstore {
+  margin-left: 0;
+}
