@@ -943,6 +943,9 @@ function paneHTML(p) {
       (CMPS === p ? ' cur' : '') +
       '" data-pane="' +
       p +
+      '" data-sk="' +
+      p +
+      B.v +
       '" aria-label="' +
       p.toUpperCase() +
       ' 화면"><div class="bchead"><i class="bctag">' +

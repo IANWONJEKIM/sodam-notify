@@ -171,7 +171,14 @@ function keepScroll() {
   var key = vkey(),
     lbl = curLabel(),
     pos = {},
+    own = {},
     hx = {};
+  /* 따로 스크롤하는 칸(data-sk = 칸 이름 + 메뉴 · BOARD 비교하기의 A·B): 한쪽 메뉴를 바꿔도 다른 쪽은 그대로 (원제님 2026-12-23)
+     불러오는 중이라 내용이 짧아 못 돌아간 자리(_want)는 기억해 뒀다가 다 불러오면 그 자리로 */
+  if (key === SCK)
+    document.querySelectorAll('#app [data-sk]').forEach(function (p) {
+      own[p.getAttribute('data-sk')] = p._want && p.scrollTop === p._got ? p._want : p.scrollTop;
+    });
   if (key === SCK)
     document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       if (p.scrollTop) pos[p.className + '#' + i] = p.scrollTop;
@@ -187,6 +194,15 @@ function keepScroll() {
     document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {
       var t = pos[p.className + '#' + i];
       if (t && (same || p.classList.contains('side'))) p.scrollTop = t;
+    });
+    document.querySelectorAll('#app [data-sk]').forEach(function (p) {
+      var o = own[p.getAttribute('data-sk')];
+      if (!o) return;
+      p.scrollTop = o;
+      if (p.scrollTop < o - 1) {
+        p._want = o;
+        p._got = p.scrollTop;
+      }
     });
     document.querySelectorAll(HX).forEach(function (p, i) {
       var l = hx[p.className + '#' + i];

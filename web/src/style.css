@@ -10740,7 +10740,7 @@ button.pgrow:hover {
   }
 }
 
-/* 🪟 BOARD 비교하기 (원제님 2026-12-23): 넓으면 A | B 나란히(같이 스크롤 = 같은 칸끼리 마주 봄), 좁으면 [A | B] 로 바꿔 보기 */
+/* 🪟 BOARD 비교하기 (원제님 2026-12-23): 넓으면 A | B 나란히(스크롤은 따로따로), 좁으면 [A | B] 로 바꿔 보기 */
 .bcout {
   flex: 1;
   min-width: 0;
@@ -10837,6 +10837,29 @@ button.pgrow:hover {
   place-items: center;
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+/* 나란히 볼 때: 가운데 칸 대신 A·B 가 각자 스크롤 */
+@container bcmp (min-width: 800px) {
+  .bcout > .stmain {
+    padding: 0;
+    overflow: hidden;
+  }
+  .bcgrid {
+    flex: 1;
+    min-height: 0;
+    gap: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .bcpane {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px 40px;
+  }
+  .bcpane + .bcpane {
+    border-left: 1px solid var(--line);
+  }
 }
 @container bcmp (max-width: 799px) {
   .bcsw {
