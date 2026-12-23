@@ -125,12 +125,22 @@ function cells(W, H, off) {
         '"></i>';
   return h;
 }
+/* 폭 1칸 세로로 긴 칸은 이름을 세로로 (가로로 쓰면 잘려요 · 'A'·'12' 는 그대로) */
+function tall(fx) {
+  return fx.w === 1 && fx.h > 1 && fx.no.length > 1 && !/^[\w-]{2}$/.test(fx.no) ? ' tall' : '';
+}
+/* 한눈에 보기 (원제님 2026-12-23): 지도 전체를 화면에 맞춰 줄여 봐요 · 이 기기에 기억 */
+function fitOn() {
+  return localStorage.getItem('sodam_vgfit') === '1';
+}
 function fxTile(fx, edit, bb) {
   /* 구조물: 지도에 보이기만 (편집에서만 눌러요) */
   if (fx.ob)
     return (
       (edit ? '<button data-act="vgfx" data-v="' + fx.id + '" aria-label="' + esc(P.fxName(fx)) + '"' : '<div') +
       ' class="pgfx ob' +
+      tall(fx) +
+      (fx.w === 1 && fx.h === 1 ? ' mini' : '') +
       (M.fx === fx.id ? ' on' : '') +
       '" style="' +
       area(fx) +
@@ -150,6 +160,7 @@ function fxTile(fx, edit, bb) {
   return (
     '<button class="pgfx' +
     (fx.h === 1 ? ' one' : '') +
+    tall(fx) +
     (g.lv ? ' lv-' + g.lv : '') +
     (M.fx === fx.id ? ' on' : '') +
     '" style="' +
@@ -170,7 +181,9 @@ function topGrid(edit) {
   var F = M.map.fl[M.fl],
     bb = P.byBlock(M.place);
   return (
-    '<div class="pgwrap"><div class="vgg top' +
+    '<div class="pgwrap' +
+    (!edit && fitOn() ? ' fit' : '') +
+    '"><div class="vgg floor' +
     (edit ? ' edit' : '') +
     '" style="--cols:' +
     F.w +
@@ -284,6 +297,9 @@ function viewHTML() {
   return (
     '<div class="vgview" data-k="top"><div class="stf">' +
     flChips() +
+    '<button class="chip" data-act="vgfit" aria-pressed="' +
+    fitOn() +
+    '">한눈에 보기</button>' +
     '<span class="sp"></span><span class="small' +
     (st.total && st.done < st.total ? '' : ' muted') +
     '">배치 넣은 블록 <b>' +
@@ -776,6 +792,10 @@ function mapActs(a, b, id, v) {
       M.bl = '';
       M.pick = null;
       moveTo('mv-in');
+      return true;
+    case 'vgfit':
+      localStorage.setItem('sodam_vgfit', fitOn() ? '' : '1');
+      moveTo('mv-fade');
       return true;
     case 'vgup':
       M.fx = M.bl = '';

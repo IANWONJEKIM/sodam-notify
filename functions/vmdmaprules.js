@@ -8,7 +8,7 @@
 
 var FLOORS = ['1F', '2F'];
 var BT = { n: '일반', led: 'LED', st: '적재' };
-var LIM = { fw: [4, 40], fh: [4, 100], cw: [1, 30], ch: [1, 12] }; /* 바닥 가로·세로 · 정면 칸·줄 */
+var LIM = { fw: [4, 100], fh: [4, 100], cw: [1, 30], ch: [1, 12] }; /* 바닥 가로·세로 · 정면 칸·줄 */
 
 function emptyMap() {
   return { v: 1, fl: { '1F': { w: 16, h: 10, fx: [] }, '2F': { w: 16, h: 10, fx: [] } }, log: [] };

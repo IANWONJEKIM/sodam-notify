@@ -49,12 +49,12 @@ describe('구역 (탑뷰)', () => {
     expect(P.addFx(m, '1F', { x: 15, y: 0, w: 2, h: 1 }, {}, 'c')).toBe('판 밖으로 나가요');
     expect(P.addFx(m, '2F', { x: 0, y: 0, w: 3, h: 1 }, { no: 'C' }, 'c')).toBe(''); /* 층이 다르면 됨 */
   });
-  it('바닥 세로는 100칸까지 (원제님 2026-12-23: 30칸이 모자라서)', () => {
+  it('바닥은 가로·세로 100칸까지 (원제님 2026-12-23)', () => {
     const m = P.normMap({});
     P.setFloor(m, '1F', 15, 60);
     expect(P.normMap(JSON.parse(JSON.stringify(m))).fl['1F']).toMatchObject({ w: 15, h: 60 });
-    P.setFloor(m, '1F', 15, 101);
-    expect(m.fl['1F'].h).toBe(100);
+    P.setFloor(m, '1F', 101, 101);
+    expect(m.fl['1F']).toMatchObject({ w: 100, h: 100 });
   });
   it('고른 두 칸 → 네모 (거꾸로 골라도)', () => {
     expect(P.rectOf({ x: 4, y: 3 }, { x: 1, y: 5 })).toEqual({ x: 1, y: 3, w: 4, h: 3 });

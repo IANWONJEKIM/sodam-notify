@@ -10483,6 +10483,56 @@ div.pgfx.ob:active {
 .pgkey.ob {
   background: color-mix(in srgb, var(--muted) 26%, var(--surface));
 }
+.pgfx.tall {
+  align-items: center;
+  justify-content: center;
+}
+.pgfx.tall b,
+.pgfx.tall.ob {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+/* 한눈에 보기: 폭과 높이에 맞춰 칸을 줄임 (칸 14px 아래로는 높이 때문에 줄이지 않고 아래로 넘겨 봐요) */
+.pgwrap.fit {
+  container-type: inline-size;
+}
+.pgwrap.fit .vgg {
+  --cs: min(
+    44px,
+    (100cqw - var(--cols) * 1px) / var(--cols),
+    max(14px, (var(--vvh, 100dvh) - 280px) / var(--rows) - 1px)
+  );
+  gap: 1px;
+}
+.pgwrap.fit .pgbg {
+  background-size: calc(var(--cs) + 1px) calc(var(--cs) + 1px);
+}
+.pgwrap.fit .pgfx {
+  padding: 1px;
+  border-width: 1px;
+  border-radius: 4px;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1.1;
+}
+.pgwrap.fit .pgfx b {
+  font-size: 12px;
+}
+.pgwrap.fit .pgfx.mini {
+  padding: 0;
+  font-size: 8px;
+  white-space: nowrap;
+}
+.pgwrap.fit .pgfx em {
+  display: none;
+}
+.pgwrap.fit .pgdot {
+  top: 1px;
+  right: 1px;
+  width: 5px;
+  height: 5px;
+}
 .pgfx.one {
   flex-direction: row;
   align-items: center;
