@@ -19,7 +19,8 @@
 - `npm run emu` — 에뮬레이터 켜기(Auth·Firestore·Storage, 화면 http://127.0.0.1:4000). 프로젝트 id `demo-sodam`이라 진짜 데이터와 안 섞여요. 데이터는 `.emu/`에 저장.
 - `npm run dev` — 에뮬레이터에 붙는 앱(http://localhost:5173/app/). 가짜 구글 계정으로 wonjea47@gmail.com 을 넣으면 관리자로 시작.
 - `npm run dev:live` — 진짜 Firebase에 붙는 앱(조심).
-- 서버 배포 = `npm run deploy:fn` · 규칙 게시 = `npm run deploy:rules` (sodam 폴더에서, 원제님이 "올리고 배포"라고 하면 Claude 가 · 아래 '일하는 방식'). Firebase CLI는 이 프로젝트 안에만 깔려 있어 그냥 `firebase …`는 안 돼요 → 원제님께 명령을 줄 땐 늘 `npm run …` 또는 `npx firebase …`(예: `npx firebase functions:secrets:set 이름`).
+- ☁️ 서버·규칙 배포는 GitHub 에서(원제님 2026-12-23, 어느 기기·클라우드 세션이든): main 에 올린 뒤 `gh api -X POST repos/ianwonjekim/sodam-notify/actions/workflows/server.yml/dispatches -f ref=main -f 'inputs[what]=서버|규칙|둘 다' -f 'inputs[mode]=연습|진짜 배포'` (또는 GitHub → Actions → '서버·규칙 배포' → Run workflow). 연습 = 확인만. 규칙 테스트 → 게시된 규칙과 비교(기록에 남음) → 배포, 함수를 지워야 하면 멈춤. 열쇠 파일 없음 = 구글이 main 의 server.yml 에만 배포 계정 github-deploy 를 빌려줌(설정 `tools/setup-deploy.sh`, 권한이 모자라면 여기에 더해 원제님이 클라우드 셸에서 다시 실행 · 파일 이름을 바꾸면 연결이 끊겨요).
+- 노트북에서 할 때: 서버 배포 = `npm run deploy:fn` · 규칙 게시 = `npm run deploy:rules` (sodam 폴더에서, 원제님이 "올리고 배포"라고 하면 Claude 가 · 아래 '일하는 방식'). Firebase CLI는 이 프로젝트 안에만 깔려 있어 그냥 `firebase …`는 안 돼요 → 원제님께 명령을 줄 땐 늘 `npm run …` 또는 `npx firebase …`(예: `npx firebase functions:secrets:set 이름`).
 - `npm run test:rules` · `npm run lint` · `npm run build` · `npm run format`
 - `npm run seed` — (에뮬레이터 켠 상태) 에뮬레이터 데이터를 비우고 시험 직원(김민아·이수아·박준)을 넣어요. 앱 개발자 도구에서 `__as('mina@sodam.test')`로 계정을 바로 바꿔요(에뮬레이터 전용).
   - 주의: 에뮬레이터가 켜진 채로 `npx vitest`를 돌리면 테스트가 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.
@@ -275,7 +276,7 @@
 - **숫자는 맞춰 보기**: 같아야 하는 합계끼리 실제 데이터로 검산하고, 정상인 차이는 이유를 화면에. 데이터 출처는 최소로(API 먼저, 없는 것만 구글 시트).
 - **상태는 앱 전체에 상식대로**: 판매 중단·퇴사·완료 같은 상태를 만들거나 바꾸면 모든 탭에서 어떻게 보여야 할지 하나씩 확인. OPS·VMD = 지금 현황(중단은 뺌), BOARD = 기록 전부(그대로).
 - **배포도 Claude 가**(2026-12-23): 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 `deploy:rules`·`deploy:fn`까지. 규칙은 게시된 것과 먼저 비교, 끝나면 읽기만으로 확인. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
-- **여러 곳에서 작업**: 시작할 때 최신으로 받고(git pull), 끝나면 올려요. 예전 코드에서 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인. Firebase 로그인이 없는 곳(클라우드 세션 등)에선 서버·규칙을 배포하지 말고 '노트북에서 배포 필요'라고 알려요.
+- **여러 곳에서 작업**: 시작할 때 최신으로 받고(git pull), 끝나면 올려요. 예전 코드에서 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인. Firebase 로그인이 없는 곳(클라우드 세션 등)에선 GitHub 배포('서버·규칙 배포', 위 명령어)를 써요. 진짜 배포 전에 연습으로 규칙 차이를 먼저 봐요.
 
 ## 지켜야 할 것
 - **🎞 자연스러운 움직임**(원제님 2026-12-19 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초)을 넣어요. 공용 = `web/src/motion.js` + style.css 맨 아래 '움직임'. 앱은 바뀔 때마다 통째로 다시 그려서 그냥 두면 '툭' 바뀌어요 → 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 지금 있는 것: render() 끝 screenMotion = 휴대폰 들어가기(오른쪽에서 .mv-in)·뒤로(.mv-back)·같은 칸 이동(.mv-fade), 한 단계 깊은 화면(프로젝트·채널 정보·설정)은 viewDepth · PC 오른쪽 칸 열림(.mv-side)·가운데 화면 바뀜(.mv-fade) · 칸 안의 내용만 움직임(아래 탭 막대·경계 손잡이는 그대로) · 떠오르는 것(overlay.js ovOpen) = 아래 메뉴 올라옴·가운데 창 살짝 커짐·PC ⋯ 메뉴 누른 자리에서, 닫을 땐 .out 으로 사라진 뒤 비움, 여는 중 다시 그려도 --od 로 이어서 · 알림 문구(.toast.on) 올라왔다 내려감 · 새로 온 메시지·답글·댓글만 떠오름(newIn, 처음 열기·이전 메시지 더 보기는 안 움직임) · 체크 '톡'(mark·popStyle, 세부업무·To Do) · 업무 카드 펼치기·접기(.tkin) · 버튼·칩 누르면 살짝 눌림. 펼치는 것은 레이아웃이 갑자기 밀려 누른 자리가 비켜나지 않게. '동작 줄이기' 설정이면 모두 끔.
