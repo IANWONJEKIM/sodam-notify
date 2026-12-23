@@ -40,6 +40,10 @@ function hrsTxt(m) {
   m = Math.round(m);
   return Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '');
 }
+/* 지각·조퇴: 1시간 아래는 '21분', 넘으면 '6시간 21분' */
+function durTxt(m) {
+  return m < 60 ? m + '분' : hrsTxt(m);
+}
 function minsOf(a) {
   var i = msOf(a && a.in),
     o = msOf(a && a.out);
@@ -215,8 +219,8 @@ function planTxt(p) {
 }
 function pills(r) {
   var h = '';
-  if (r.j.late) h += '<b class="pill warn">지각 ' + r.j.late + '분</b>';
-  if (r.j.early) h += '<b class="pill warn">조퇴 ' + r.j.early + '분</b>';
+  if (r.j.late) h += '<b class="pill warn">지각 ' + durTxt(r.j.late) + '</b>';
+  if (r.j.early) h += '<b class="pill warn">조퇴 ' + durTxt(r.j.early) + '</b>';
   if (r.m === 'in') h += '<b class="pill bad">출근 누락</b>';
   if (r.m === 'out') h += '<b class="pill bad">퇴근 누락</b>';
   if (r.a && r.a.fix) h += '<small class="muted">수정됨</small>';

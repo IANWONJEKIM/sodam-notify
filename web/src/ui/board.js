@@ -81,6 +81,9 @@ function filtered() {
       return true;
     })
     .sort(function (a, b) {
+      /* 정렬 (원제님 2026-12-23): 최신순·오래된순 = 등록한 때만 봐요 · 방금 등록해 시각이 아직 없으면 가장 최신 */
+      var o = pjv() === 'list' ? tko() : '';
+      if (o) return (o === 'new' ? 1 : -1) * ((ms(b.at) || Infinity) - (ms(a.at) || Infinity) || 0);
       var x = SORD[stOf(a)] - SORD[stOf(b)];
       if (x) return x;
       if (stOf(a) === 'done') return ms(b.doneAt) - ms(a.doneAt);
@@ -94,11 +97,48 @@ function filtered() {
 function chip(act, v, on, label) {
   return '<button data-act="' + act + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>';
 }
-/* 새 업무 쓰기: 제목 + 내용 (플로우 글처럼) */
+/* 새 업무 쓰기: 제목 + 내용 + 우선순위·담당자·기간 (원제님 2026-12-23) · 상태는 늘 '요청'으로 시작
+   고른 값은 S.tkn {pri, who[], start, due} — 칩은 다시 그리지 않고 그 자리에서 켜고 꺼요(events.js) */
 function newFormHTML() {
+  var N = S.tkn || (S.tkn = { pri: 'mid', who: [], start: '', due: '' });
   return (
-    '<div class="tknew"><input class="inp" id="tk-title" placeholder="업무 제목" maxlength="200" aria-label="업무 제목"><textarea class="inp" id="tk-memo" rows="4" maxlength="4000" placeholder="내용 (선택) · 할 일·배경·링크를 적어요" aria-label="업무 내용"></textarea><div class="row"><span class="small muted">' +
-    (narrow() ? '' : 'Ctrl+Enter 등록 · Esc 닫기') +
+    '<div class="tknew"><input class="inp" id="tk-title" placeholder="업무 제목" maxlength="200" aria-label="업무 제목"><textarea class="inp" id="tk-memo" rows="4" maxlength="4000" placeholder="내용 (선택) · 할 일·배경·링크를 적어요" aria-label="업무 내용"></textarea><dl class="tkv"><dt>우선순위</dt><dd class="chips">' +
+    PRI.map(
+      (p) =>
+        '<button class="chip pri-' +
+        p[0] +
+        '" data-act="tknpri" data-v="' +
+        p[0] +
+        '" aria-pressed="' +
+        (N.pri === p[0]) +
+        '">' +
+        p[1] +
+        '</button>',
+    ).join('') +
+    '</dd><dt>담당자</dt><dd class="chips">' +
+    memOf(chan(S.view.id))
+      .map(
+        (e) =>
+          '<button class="chip who" data-act="tknwho" data-v="' +
+          esc(e) +
+          '" aria-pressed="' +
+          (N.who.indexOf(e) >= 0) +
+          '">' +
+          esc(sname(e)) +
+          '</button>',
+      )
+      .join('') +
+    '</dd><dt>기간</dt><dd class="tdates"><input class="inp' +
+    (N.start ? '' : ' nod') +
+    '" id="tn-start" type="date" value="' +
+    esc(N.start) +
+    '" aria-label="시작일"><span class="muted">~</span><input class="inp' +
+    (N.due ? '' : ' nod') +
+    '" id="tn-due" type="date" value="' +
+    esc(N.due) +
+    '" aria-label="마감일"></dd></dl><div class="row"><span class="small muted">' +
+    (narrow() ? '' : 'Ctrl+Enter 등록 · Esc 닫기 · ') +
+    '상태는 ‘요청’으로 시작해요' +
     '</span><span class="sp"></span><button class="btn sm ghost" data-act="tknew">취소</button><button class="btn sm" data-act="tkadd">등록</button></div></div>'
   );
 }
@@ -116,6 +156,10 @@ function pjv() {
 }
 function tkg() {
   return S.tkg !== undefined ? S.tkg : (S.tkg = lsGet('sodam_tkg', ''));
+}
+/* 목록 정렬: '' 기본(상태 → 마감 → 우선순위) · new 최신순 · old 오래된순 — 기기에 기억 */
+function tko() {
+  return S.tko !== undefined ? S.tko : (S.tko = lsGet('sodam_tko', ''));
 }
 var NO = {};
 function noTag(t) {
@@ -136,7 +180,15 @@ function viewBar() {
       .join('') +
     '</div>' +
     (v === 'list'
-      ? '<label class="tkgl"><select class="inp" id="tkg" aria-label="목록 그룹">' +
+      ? '<label class="tkgl"><select class="inp" id="tko" aria-label="정렬">' +
+        [
+          ['', '상태·마감순'],
+          ['new', '최신순'],
+          ['old', '오래된순'],
+        ]
+          .map((x) => '<option value="' + x[0] + '"' + (tko() === x[0] ? ' selected' : '') + '>' + x[1] + '</option>')
+          .join('') +
+        '</select></label><label class="tkgl"><select class="inp" id="tkg" aria-label="목록 그룹">' +
         [
           ['', '그룹 없음'],
           ['st', '상태별'],
@@ -249,7 +301,7 @@ function boardHTML() {
         ? newFormHTML()
         : '<button class="tkcompose" data-act="tknew">' +
           ic('edit') +
-          '<span>새 업무 작성하기</span><small>제목 · 내용</small></button>');
+          '<span>새 업무 작성하기</span><small>제목 · 내용 · 담당 · 기간</small></button>');
   /* 거르기·보기를 한 줄에 (원제님 2026-12-19: 칩 두 줄 + 보기 줄이 무거웠음) */
   h +=
     '<div class="bdbar"><div class="seg bdfs" role="group" aria-label="업무 거르기">' +

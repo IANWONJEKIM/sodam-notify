@@ -7,8 +7,14 @@ import { S, UN, isAdmin } from './state.js';
 import { dcol } from './store.js';
 import { render } from './redraw.js';
 
-var B = { req: 0, rcv: 0, work: 0, dp: 0 };
+var B = { req: 0, rcv: 0, iss: 0, work: 0, dp: 0 };
 var T = null;
+/* 진행 중인 발주서에 딸리지 않은 이슈만 따로 세요 (rcv.js looseIss 와 같은 기준) */
+var PO = {},
+  IS = [];
+function issN() {
+  B.iss = IS.filter((p) => !PO[p]).length;
+}
 function soon() {
   clearTimeout(T);
   T = setTimeout(render, 150);
@@ -29,6 +35,14 @@ function startBadges() {
     });
   on(dcol('po').where('st', 'in', ['open', 'checking', 'wait', 'issue']), function (s) {
     B.rcv = s.size;
+    PO = {};
+    s.docs.forEach((d) => (PO[d.id] = 1));
+    issN();
+    soon();
+  });
+  on(dcol('iss').where('st', '==', 'open'), function (s) {
+    IS = s.docs.map((d) => d.data().poId || '');
+    issN();
     soon();
   });
   /* 입고 완료 중 DP 정리가 안 된 것 (최근 것만) */
@@ -45,13 +59,15 @@ function startBadges() {
   });
   UN.push(function () {
     unlistenAll('badge:');
-    B = { req: 0, rcv: 0, work: 0, dp: 0 };
+    B = { req: 0, rcv: 0, iss: 0, work: 0, dp: 0 };
+    PO = {};
+    IS = [];
   });
 }
 function toolBadges() {
-  return { stock: B.req + B.rcv + B.work, vmd: B.dp };
+  return { stock: B.req + B.rcv + B.iss + B.work, vmd: B.dp };
 }
 function badgeN() {
-  return Object.assign({}, B);
+  return Object.assign({}, B, { rcv: B.rcv + B.iss });
 }
 export { startBadges, toolBadges, badgeN };

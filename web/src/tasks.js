@@ -171,22 +171,24 @@ function tkAdd() {
   var t = document.getElementById('tk-title'),
     m = document.getElementById('tk-memo'),
     title = ((t && t.value) || '').trim(),
-    memo = ((m && m.value) || '').trim();
+    memo = ((m && m.value) || '').trim(),
+    N = S.tkn || {};
   if (!title) {
     if (t) t.focus();
     return toast('업무 제목을 적어 주세요.');
   }
+  if (N.start && N.due && N.start > N.due) return toast('마감일이 시작일보다 빨라요. 기간을 확인해 주세요.');
   var ref = convRef().collection('tasks').doc(),
     cref = convRef(),
     base0 = nextBase(S.tasks),
     d0 = {
       title: title.slice(0, 200),
       memo: memo.slice(0, 4000),
-      who: [],
-      start: '',
-      due: '',
-      st: 'req',
-      pri: 'mid',
+      who: (N.who || []).slice(),
+      start: N.start || '',
+      due: N.due || '',
+      st: 'req' /* 새 업무는 늘 '요청' */,
+      pri: N.pri || 'mid',
       subN: 0,
       subD: 0,
       by: S.u.uid,
@@ -211,6 +213,7 @@ function tkAdd() {
   t.value = '';
   if (m) m.value = '';
   S.tknew = false;
+  S.tkn = null;
   /* PC: 만든 업무를 바로 펼쳐서 댓글로 이어가요 */
   if (!narrow()) {
     S.tkPend = ref.id;

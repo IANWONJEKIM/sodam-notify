@@ -1,8 +1,11 @@
 /* 🤝 1:1 면담 · 칭찬 (검수 3단계 2026-12-20, peopletab.js 에서 나눔) */
 import { listen } from './listen.js';
 import { S, isAdmin, sname, nameOf } from './state.js';
-import { esc, dk, today, md, msOf } from './util.js';
-import { dref } from './store.js';
+import { esc, toast, dk, today, md, mdS, msOf, safeUrl, pad } from './util.js';
+import { dref, dcol } from './store.js';
+import { FV, stor, db } from './firebase.js';
+import { upStockPhotos, upProg } from './files.js';
+import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { P, hrAdm, staffList, stopDetail, soon, noop, fail } from './ppcore.js';
 /* ── 1:1 면담 ── 함께 보는 의제·메모·다음 할 일 + 관리자만 보는 메모 */
@@ -128,6 +131,223 @@ function ooUp(d) {
 }
 
 /* ── 칭찬 ── */
+/* ── 칭찬 댓글 (원제님 2026-12-23) ── 글·이모티콘·사진(4장) · 최근 3개 먼저 · 삭제 = 쓴 사람·관리자
+   쓰던 글·사진은 P.kcf[칭찬 id] {t, ph[{u,p}], up} 에 (다른 사람 댓글이 와서 다시 그려도 그대로) */
+var KC_SHOW = 3,
+  KC_PH = 4,
+  KC_NEW = '';
+function kcf(k) {
+  P.kcf = P.kcf || {};
+  return P.kcf[k] || (P.kcf[k] = { t: '', ph: [], up: 0 });
+}
+function kcOf(k) {
+  return (P.kcm || [])
+    .filter((c) => c.k === k)
+    .sort((a, b) => (msOf(a.at) || Infinity) - (msOf(b.at) || Infinity) || 0);
+}
+function phLink(x, grp) {
+  return (
+    '<a href="' +
+    safeUrl(x.u) +
+    '" target="_blank" rel="noopener" data-lbg="' +
+    grp +
+    '"><img src="' +
+    safeUrl(x.u) +
+    '" alt="사진" loading="lazy"></a>'
+  );
+}
+function kcHTML(k) {
+  var id = esc(k.id),
+    L = kcOf(k.id),
+    more = L.length - KC_SHOW,
+    open = (P.kcall || {})[k.id],
+    f = kcf(k.id);
+  return (
+    '<div class="lscm">' +
+    (more > 0
+      ? '<button class="lk lscmmore" data-act="ppkcall" data-v="' +
+        id +
+        '">' +
+        (open ? '접기' : '댓글 ' + more + '개 더 보기') +
+        '</button>'
+      : '') +
+    (open || more <= 0 ? L : L.slice(-KC_SHOW))
+      .map(function (c) {
+        var at = msOf(c.at),
+          d = new Date(at);
+        return (
+          '<div class="lscmi' +
+          (c.id === KC_NEW ? ' new' : '') +
+          '"><span class="lscmh"><b>' +
+          esc(nameOf(c.uid)) +
+          '</b><span class="small muted">' +
+          (at ? mdS(dk(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '') +
+          '</span>' +
+          (c.uid === S.u.uid || isAdmin()
+            ? '<button class="lscmx" data-act="ppkcdel" data-v="' +
+              esc(c.id) +
+              '" aria-label="댓글 삭제">' +
+              ic('x') +
+              '</button>'
+            : '') +
+          '</span>' +
+          (c.text ? '<span class="lscmt">' + esc(c.text) + '</span>' : '') +
+          ((c.ph || []).length
+            ? '<span class="rths">' + c.ph.map((x) => phLink(x, 'kc' + esc(c.id))).join('') + '</span>'
+            : '') +
+          '</div>'
+        );
+      })
+      .join('') +
+    (f.ph.length || f.up
+      ? '<div class="rph kcph">' +
+        f.ph
+          .map(
+            (x, i) =>
+              '<span class="rphi">' +
+              phLink(x, 'kcf' + id) +
+              '<button class="ib" data-act="ppkcphx" data-v="' +
+              id +
+              '|' +
+              i +
+              '" aria-label="사진 삭제">' +
+              ic('x') +
+              '</button></span>',
+          )
+          .join('') +
+        (f.up ? '<span class="rphi up">올리는 중…</span>' : '') +
+        '</div>'
+      : '') +
+    '<div class="lscmin kcin"><input class="inp" id="kc-' +
+    id +
+    '" data-keep data-own data-kc="' +
+    id +
+    '" value="' +
+    esc(f.t) +
+    '" maxlength="300" placeholder="댓글 달기" autocomplete="off" enterkeyhint="send"><button class="ib" data-act="emopick" data-v="kc-' +
+    id +
+    '" aria-label="이모티콘">' +
+    ic('smile') +
+    '</button><button class="ib" data-act="ppkcph" data-v="' +
+    id +
+    '" aria-label="사진">' +
+    ic('image') +
+    '</button><button class="btn sm" data-act="ppkc" data-v="' +
+    id +
+    '">등록</button></div></div>'
+  );
+}
+function kcAdd(k) {
+  var f = kcf(k),
+    el = document.getElementById('kc-' + k),
+    t = String((el ? el.value : f.t) || '')
+      .trim()
+      .slice(0, 300),
+    ph = f.ph;
+  if (f.up) return toast('사진을 올리는 중이에요. 잠시 뒤에 등록해 주세요.');
+  if (!t && !ph.length) return;
+  var ref = dcol('kudocm').doc();
+  P.kcf[k] = null;
+  if (el) el.value = '';
+  KC_NEW = ref.id; /* 새 댓글만 한 번 떠오르게 */
+  setTimeout(function () {
+    if (KC_NEW === ref.id) KC_NEW = '';
+  }, 1500);
+  ref.set({ k: k, uid: S.u.uid, text: t, ph: ph, at: FV.serverTimestamp() }).catch(function (e) {
+    /* 실패하면 쓰던 것을 되돌려요 */
+    P.kcf[k] = { t: t, ph: ph, up: 0 };
+    render();
+    fail(e);
+  });
+  render();
+}
+function phRm(L) {
+  (L || []).forEach(function (x) {
+    if (x.p && x.p.indexOf('/' + S.u.uid + '/') > 0) stor.ref(x.p).delete().catch(noop);
+  });
+}
+function kcDel(id) {
+  var c = (P.kcm || []).filter((x) => x.id === id)[0];
+  dref('kudocm/' + id)
+    .delete()
+    .then(function () {
+      phRm(c && c.ph);
+    }, fail);
+}
+/* 칭찬을 지우면 딸린 댓글도 같이 */
+function kudoDel(k) {
+  var L = kcOf(k),
+    b = db.batch();
+  L.forEach((c) => b.delete(dref('kudocm/' + c.id)));
+  b.delete(dref('kudo/' + k));
+  b.commit().then(function () {
+    L.forEach((c) => phRm(c.ph));
+  }, fail);
+}
+function kcAll(k) {
+  P.kcall = P.kcall || {};
+  P.kcall[k] = !P.kcall[k];
+  render();
+}
+function kcPhDel(v) {
+  var w = v.split('|'),
+    f = kcf(w[0]);
+  phRm(f.ph.splice(+w[1], 1));
+  render();
+}
+var KC_AT = '';
+function kcPick(k) {
+  if (kcf(k).ph.length >= KC_PH) return toast('사진은 ' + KC_PH + '장까지예요');
+  KC_AT = k;
+  var inp = document.getElementById('kc-file');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'kc-file';
+    inp.accept = 'image/*';
+    inp.multiple = true;
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var fs = [].slice.call(inp.files || []);
+      inp.value = '';
+      if (fs.length) kcUp(KC_AT, fs);
+    });
+  }
+  inp.click();
+}
+function kcUp(k, files) {
+  var f = kcf(k),
+    room = KC_PH - f.ph.length;
+  if (files.length > room) toast('사진은 ' + KC_PH + '장까지예요');
+  files = files.slice(0, room);
+  if (!files.length || f.up) return;
+  f.up = 1;
+  render();
+  upStockPhotos(files, 'stock/kudo', upProg).then(
+    function (L) {
+      f.ph = f.ph.concat(L);
+      f.up = 0;
+      render();
+    },
+    function (e) {
+      f.up = 0;
+      render();
+      fail(e);
+    },
+  );
+}
+document.addEventListener('input', function (ev) {
+  var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-kc');
+  if (k) kcf(k).t = ev.target.value;
+});
+/* Enter 로 등록 (한글 조합 중 Enter 는 빼고) */
+document.addEventListener('keydown', function (ev) {
+  var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-kc');
+  if (!k || ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  kcAdd(k);
+});
 function kudoHTML() {
   var f = P.kf || 'all',
     L = (P.kudo || []).filter(function (k) {
@@ -180,10 +400,12 @@ function kudoHTML() {
           : '') +
         '</div><p>' +
         esc(k.text) +
-        '</p></div>'
+        '</p>' +
+        kcHTML(k) +
+        '</div>'
       );
     }).join('')
   );
 }
 
-export { ooHTML, kudoHTML, ooUp };
+export { ooHTML, kudoHTML, ooUp, kudoDel, kcAdd, kcDel, kcPick, kcPhDel, kcAll };

@@ -19,6 +19,10 @@ var FEAT = [
   ['card', '직원 카드 · 서류함 · 연차'],
   ['cl', '입사·퇴사 체크리스트'],
 ];
+/* 홈 PEOPLE 에 보여 줄 게 하나라도 켜져 있는지 */
+function homeOn() {
+  return ['eval', 'oo', 'kudo', 'att', 'card', 'cl'].some(on);
+}
 var CTYPE = { full: '정규직', contract: '계약직', part: '아르바이트' };
 var KK = { num: '숫자', pct: '%', won: '금액', done: '완료 여부' };
 var AUTO = { '': '직접 적기', sales: 'BOARD 매출(기간 합)', orders: 'BOARD 결제 건수(기간 합)', aov: 'BOARD 객단가' };
@@ -136,7 +140,8 @@ function startPeople() {
     unlistenAll('pp:');
     unlistenAll('ppd:');
     ON = false;
-    P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.cl = null;
+    P.okr = P.ck = P.cfg = P.hr = P.att = P.evc = P.oo = P.kudo = P.kcm = P.cl = null;
+    P.kcf = P.kcall = null;
     P.sales = null;
     P.salesC = null;
     P.lvc = null;
@@ -268,6 +273,16 @@ function startPeople() {
       P.oo = snap(s).sort(function (a, b) {
         return String(b.date || '').localeCompare(String(a.date || ''));
       });
+      soon();
+    },
+    noop,
+  );
+  /* 칭찬 댓글 (원제님 2026-12-23) · 한 번에 구독하고 화면에서 칭찬마다 나눠요 */
+  listen(
+    'pp:kudocm',
+    dcol('kudocm').orderBy('at', 'desc').limit(500),
+    function (s) {
+      P.kcm = snap(s);
       soon();
     },
     noop,
@@ -422,6 +437,7 @@ function cycBar() {
   );
 }
 export {
+  homeOn,
   P,
   on,
   cycOf,

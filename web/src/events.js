@@ -115,6 +115,21 @@ document.addEventListener('change', function (ev) {
   S.tks = ev.target.value;
   render();
 });
+/* 목록 정렬 · 새 업무 쓰기의 기간 */
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (t.id === 'tko') {
+    S.tko = t.value;
+    try {
+      localStorage.setItem('sodam_tko', S.tko);
+    } catch {}
+    render();
+  }
+  if ((t.id === 'tn-start' || t.id === 'tn-due') && S.tkn) {
+    S.tkn[t.id.slice(3)] = t.value;
+    t.classList.toggle('nod', !t.value);
+  }
+});
 document.addEventListener('change', function (ev) {
   if (ev.target.id !== 'tkg') return;
   S.tkg = ev.target.value;
@@ -559,7 +574,20 @@ document.addEventListener('click', function (ev) {
     }
     return openTask(id, !!(b && b.closest && b.closest('.bdl')));
   }
+  if (a === 'tknpri' && S.tkn) {
+    S.tkn.pri = v;
+    b.parentNode.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    return;
+  }
+  if (a === 'tknwho' && S.tkn) {
+    var wi = S.tkn.who.indexOf(v);
+    if (wi >= 0) S.tkn.who.splice(wi, 1);
+    else S.tkn.who.push(v);
+    b.setAttribute('aria-pressed', wi < 0);
+    return;
+  }
   if (a === 'tknew') {
+    S.tkn = null;
     S.tknew = !S.tknew;
     render();
     if (S.tknew) focusSoon('tk-title');

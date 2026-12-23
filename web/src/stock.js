@@ -9,7 +9,7 @@ import { onActs } from './acts.js';
 import { xid, invCalc, invList, hit } from '../../functions/opsrules.js';
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
-import { esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
+import { topCls, esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
 import { S, UN, narrow, isAdmin } from './state.js';
 import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesVer } from './salesdb.js';
@@ -270,18 +270,31 @@ function stockHTML() {
   var back = narrow() ? '<button class="back" data-act="tback" aria-label="OPS 메뉴">' + ic('back') + '</button>' : '';
   /* 💰 정산 (원제님 2026-12-08: BOARD → OPS) · PIN → 예전 정산 앱 그대로 (settle.js) */
   if (K.sub === 'settle')
-    return '<div class="top">' + back + '<h2>정산</h2><span class="sp"></span>' + lockBtn() + '</div>' + settleHTML();
+    return (
+      '<div class="' +
+      topCls(1) +
+      '">' +
+      back +
+      '<h2>정산</h2><span class="sp"></span>' +
+      lockBtn() +
+      '</div>' +
+      settleHTML()
+    );
   if (K.sub === 'rcv')
     return (
-      '<div class="top">' +
+      '<div class="' +
+      topCls() +
+      '">' +
       back +
-      '<h2>입고·검수</h2></div><div class="stwrap"><div class="stmain ord">' +
+      '<h2>입고/검수</h2></div><div class="stwrap"><div class="stmain ord">' +
       rcvHTML() +
       '</div></div>'
     );
   if (K.sub === 'mv')
     return (
-      '<div class="top">' +
+      '<div class="' +
+      topCls() +
+      '">' +
       back +
       '<h2>로스/이동</h2></div><div class="stwrap"><div class="stmain ord">' +
       moveHTML() +
@@ -289,7 +302,9 @@ function stockHTML() {
     );
   if (K.sub === 'order')
     return (
-      '<div class="top">' +
+      '<div class="' +
+      topCls() +
+      '">' +
       back +
       '<h2>발주</h2></div><div class="stwrap"><div class="stmain ord">' +
       orderHTML() +
@@ -297,7 +312,9 @@ function stockHTML() {
     );
   if (K.sel && narrow()) return detailPage();
   var h =
-    '<div class="top">' +
+    '<div class="' +
+    topCls(1) +
+    '">' +
     back +
     '<h2>상품</h2><span class="sp"></span><span class="small muted stupd">' +
     (K.pulling ? '재고 새로 읽는 중…' : updLabel() ? '재고 기준 ' + updLabel() : '') +

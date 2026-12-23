@@ -20,6 +20,11 @@ function esc(s) {
   });
 }
 /* 링크·사진 주소: http(s)·blob(올리는 중 미리보기) 만 (javascript: 같은 주소는 빈 값) · esc 까지 해서 돌려줘요 */
+/* 매장 도구 화면 제목 줄: 휴대폰에선 위 메뉴 칩과 같은 제목이라 제목을 빼고 버튼만 (버튼도 없으면 줄째로) — CSS .mt
+   (원제님 2026-12-23: 칩 줄 + 제목 줄이 두 겹이었음) */
+function topCls(btns) {
+  return 'top mt' + (btns ? '' : ' mt0');
+}
 function safeUrl(u) {
   u = String(u == null ? '' : u).trim();
   return /^(https?:\/\/|blob:)/i.test(u) ? esc(u) : '';
@@ -183,6 +188,7 @@ var PRI = [
 export {
   esc,
   safeUrl,
+  topCls,
   num,
   pad,
   ms,

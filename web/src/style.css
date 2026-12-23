@@ -586,13 +586,12 @@ html.kbm .shell {
 .page {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 16px 40px;
+  /* 스크롤은 화면 오른쪽 끝까지, 내용만 가운데 828px (원제님 2026-12-23: 빈 곳에서 휠이 안 먹고 스크롤 막대가 가운데 있었음) */
+  padding: 18px max(16px, calc((100% - 828px) / 2)) 40px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 860px;
   width: 100%;
-  margin: 0 auto;
 }
 .card h3 {
   margin: 0;
@@ -708,7 +707,7 @@ html.kbm .shell {
   border-bottom-color: var(--accent-text);
 }
 .page.wide {
-  max-width: none;
+  padding-inline: 16px;
 }
 .board {
   display: grid;
@@ -3979,7 +3978,7 @@ body.dropping .thread {
   align-items: flex-start;
   gap: 16px;
   padding-bottom: 90px;
-  max-width: none; /* 캘린더는 가운데 칸을 꽉 채워요 */
+  padding-inline: 16px; /* 캘린더는 가운데 칸을 꽉 채워요 */
   overflow-x: hidden; /* 휴대폰에서 옆으로 밀려 흔들리지 않게 */
   overscroll-behavior-x: none;
   touch-action: pan-y;
@@ -5078,9 +5077,6 @@ body.dropping .thread {
   width: auto;
   flex: 1 1 120px;
 }
-.stdp {
-  max-width: none;
-}
 @media (max-width: 899px) {
   .stmain {
     padding: 10px 12px calc(80px + var(--sab));
@@ -5157,7 +5153,8 @@ body.dropping .thread {
   font-size: 11px;
 }
 .stmain.ord {
-  max-width: 920px;
+  /* 스크롤은 오른쪽 끝까지, 내용은 888px (옆 칸이 있는 매장 지도는 그대로 채워요) */
+  padding-right: max(16px, calc(100% - 904px));
   gap: 10px;
 }
 /* 발주·입고 화면의 칸들은 줄어들지 않고 길이대로 · 넘치면 화면(.stmain)이 스크롤 (검수 품목 목록이 잘리던 것) */
@@ -7602,14 +7599,6 @@ details.rhelp[open] {
   min-height: 44px;
   padding: 0 16px;
 }
-.plugex {
-  display: grid;
-  gap: 2px;
-  margin-top: 4px;
-}
-.plugex .nm {
-  font-weight: 600;
-}
 #plugadm .plugpair {
   border: 1px solid var(--accent);
   border-radius: 8px;
@@ -7648,16 +7637,6 @@ details.rhelp[open] {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.stsday > div {
-  display: grid;
-  grid-template-columns: 3.2em 1fr 1fr auto;
-  gap: 8px;
-  padding: 2px 0;
-}
-.stsex {
-  max-height: 220px;
-  overflow: auto;
 }
 #stsrc .chips .chip {
   min-height: 44px;
@@ -7933,7 +7912,6 @@ html.rzing iframe {
   color: var(--accent-text);
 }
 .ppprog,
-.ppkr,
 .pptrow,
 .pprow2,
 .ppatt,
@@ -7947,26 +7925,12 @@ html.rzing iframe {
 .ppokr {
   cursor: pointer;
 }
-.ppsub {
-  margin: 0;
-}
-.ppkr {
-  font-size: 13.5px;
-}
 .ppkt {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ppkv {
-  white-space: nowrap;
-  font-weight: 600;
-}
-.ppckrow {
-  border-top: 1px solid var(--line);
-  padding-top: 6px;
 }
 .pptree {
   border: 1px solid var(--line);
@@ -8692,12 +8656,6 @@ button.pptrow:hover,
   .lvrow select.inp {
     width: 72px;
   }
-}
-
-/* 로스 처리 완료 (rcv.js lossDoneHTML) */
-.ldone {
-  margin: 4px 0;
-  font-weight: 600;
 }
 
 /* 로스 처리 단계 (원제님 2026-12-17): 업체 연락 · [폐기 | 반송] · POS 재고 조정 + 메모 */
@@ -10911,4 +10869,72 @@ button.pgrow:hover {
 }
 .bmain > .bstore {
   margin-left: 0;
+}
+
+/* ── 원제님 2026-12-23 ── */
+.stmain.ord.vgmain {
+  padding-right: 16px;
+}
+/* 휴대폰: 메뉴 칩과 같은 제목은 빼고 버튼만 (util.js topCls) */
+@media (max-width: 899px) {
+  .stmain.ord {
+    padding-right: 12px;
+  }
+  .stmain.ord.vgmain {
+    padding-right: 12px;
+  }
+  .top.mt {
+    min-height: 0;
+    padding: 6px 12px 0;
+    border-bottom: 0;
+  }
+  .top.mt h2,
+  .top.mt .back,
+  .top.mt0 {
+    display: none;
+  }
+}
+/* 휴무 신청: 내 근무일 */
+.pkwk {
+  opacity: 0.6;
+}
+.offr .btn {
+  flex: none;
+  white-space: nowrap;
+}
+/* 칭찬 댓글 */
+.kcin .ib {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.kcin .ib svg {
+  width: 20px;
+  height: 20px;
+}
+.kcph .rphi a {
+  width: 100%;
+  height: 100%;
+}
+.kcph .rphi {
+  width: 64px;
+  height: 64px;
+}
+@media (max-width: 640px) {
+  .kcin {
+    gap: 2px;
+  }
+  .kcin .ib {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* 화면이 바뀌는 움직임(4px) 동안 문서 스크롤 막대가 번쩍이지 않게 */
+.shell {
+  overflow: clip;
 }

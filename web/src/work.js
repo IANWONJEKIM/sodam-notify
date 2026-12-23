@@ -1,6 +1,6 @@
 /* 🗓 근무 관리 (관리자, 검수 3단계 2026-12-20, cal.js 에서 나눔): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 · 근무 종류 — 관리자 탭 '근무'·'매장 일정' (calAdmPage) */
 import { esc, today, md, WD, addD } from './util.js';
-import { S } from './state.js';
+import { S, narrow } from './state.js';
 import { ic } from './ui/icons.js';
 import { typeOf } from '../../functions/attrules.js';
 import {
@@ -127,7 +127,9 @@ function shiftAdmHTML() {
         '월 근무 <b class="adays">' +
         crewDaysIn(p, C.ym) +
         '일</b> · 종류를 고르고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
-      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 오른쪽(휴대폰은 아래)에 보여요') +
+      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 ' +
+        (narrow() ? '목록' : '오른쪽') +
+        '에 보여요') +
     '</p><div class="pickrow">' +
     crew
       .map(function (c) {
@@ -144,8 +146,12 @@ function shiftAdmHTML() {
       .join('') +
     '</div>' +
     (p ? tyPickHTML(p) : '');
+  /* 휴대폰은 승인을 기다리는 휴무가 있으면 달력 위로 (원제님 2026-12-23) */
+  var up = narrow() && calWaitN() > 0;
   h +=
-    '<div class="page calpage"><div class="calmain">' +
+    '<div class="page calpage">' +
+    (up ? offSideHTML() : '') +
+    '<div class="calmain">' +
     gridHTML(function (k) {
       var w = workers(k),
         cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' : '',
@@ -179,7 +185,7 @@ function shiftAdmHTML() {
       };
     }) +
     '</div>' +
-    offSideHTML() +
+    (up ? '' : offSideHTML()) +
     '</div>';
   return h;
 }

@@ -193,7 +193,10 @@ function offPickHTML() {
         act: 'offpick',
         cls: on ? ' pk-on' : '',
         pressed: on,
-        body: on ? '<span class="pkck">' + ic('check') + '</span>' : '',
+        /* 내가 근무인 날을 흐리게 (원제님 2026-12-23: 근무일을 보고 고르게) */
+        body:
+          (on ? '<span class="pkck">' + ic('check') + '</span>' : '') +
+          (onDay(me.id, k) ? '<span class="ce sh pkwk">근무</span>' : ''),
       };
     }) +
     '</div></div>';

@@ -278,6 +278,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['from', 'to', 'text', 'at']);
       allow delete: if isAdmin() || (isStaff() && resource.data.from == request.auth.uid);
     }
+    // 칭찬 댓글 (2026-12-23): 직원 모두 보기 · 내 이름으로만 · 고치기 없음 · 지우기 = 쓴 사람·관리자·그 칭찬을 보낸 사람(칭찬을 지울 때 같이)
+    match /kudocm/{xid} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['k', 'uid', 'text', 'ph', 'at'])
+        && request.resource.data.k is string && exists(/databases/$(database)/documents/kudo/$(request.resource.data.k))
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.ph is list && request.resource.data.ph.size() <= 4
+        && (request.resource.data.text.size() > 0 || request.resource.data.ph.size() > 0);
+      allow delete: if isAdmin() || (isStaff() && (resource.data.uid == request.auth.uid
+        || get(/databases/$(database)/documents/kudo/$(resource.data.k)).data.from == request.auth.uid));
+    }
     // 입사·퇴사 체크리스트: 관리자가 만들고 · 본인은 입사 목록 체크만
     match /cl/{email} {
       allow read: if isAdmin() || (isStaff() && em() == email);

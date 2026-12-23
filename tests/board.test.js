@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as BR from '../functions/boardrules.js';
+import { HOLI } from '../functions/holidays.js';
 
 /* BOARD 계산 (web/src/board.js·boardkpi.js 화면이 그대로 씀) — 오늘 = 2026-12-20(일) */
 const TD = '2026-12-20';
@@ -32,6 +33,24 @@ describe('날짜·공휴일', () => {
     expect(BR.openDays('2026-12', [1]).length).toBe(31 - 4);
     expect(BR.openDays('2026-12', []).length).toBe(31);
     expect(BR.openDays('2026-12', ['1']).length).toBe(27);
+  });
+});
+
+describe('공휴일 한 표 · 오늘 비교', () => {
+  it('2026년부터 노동절·제헌절도 공휴일 (캘린더와 같은 표)', () => {
+    ['2026-05-01', '2026-07-17', '2027-05-03', '2027-07-19', '2025-10-08'].forEach((d) => {
+      expect(HOLI[d]).toBeTruthy();
+      expect(BR.dtype(d)).toBe('we');
+    });
+    expect(HOLI['2025-05-01']).toBeUndefined();
+    Object.keys(HOLI).forEach((d) => expect(d).toMatch(/^202\d-\d\d-\d\d$/));
+  });
+  it('전날 같은 시각까지: 지난 시간은 전부 · 지금 시간대는 지난 분만큼 · 뒤 시간은 뺌', () => {
+    const p = { hours: { 11: [10000, 1], 12: [60000, 2], 13: [30000, 3], '?': [999, 9] } };
+    expect(BR.cutDay(p, 12, 30)).toEqual({ sales: 40000, orders: 2, aov: 20000 });
+    expect(BR.cutDay(p, 23, 0)).toMatchObject({ sales: 100000, orders: 6 });
+    expect(BR.cutDay(p, 9, 0)).toEqual({ sales: 0, orders: 0, aov: null });
+    expect(BR.cutDay(undefined, 12, 0)).toEqual({ sales: 0, orders: 0, aov: null });
   });
 });
 

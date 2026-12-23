@@ -166,6 +166,14 @@ function donePO() {
 function openIss() {
   return (R.iss || []).filter((x) => x.st !== 'done');
 }
+/* 진행 중인 발주서(검수·업체 확인)에 딸린 이슈는 그 발주서로 이미 세니까 빼요 (원제님 2026-12-23: 같은 건을 두 번 셌음) */
+function looseIss() {
+  var P = {};
+  pos().forEach(function (p) {
+    if (p.st !== 'done') P[p.id] = 1;
+  });
+  return openIss().filter((x) => !P[x.poId]);
+}
 function canDel(p) {
   return (
     isOrderer() &&
@@ -180,14 +188,14 @@ function moreOf(p) {
 }
 /* STOCK [입고] 탭 숫자: 검수 대기 + 완료 대기 + 업체 확인 + 작업 */
 function rcvBadge() {
-  return chkPO().length + waitPO().length + issPO().length + workPO().length;
+  return chkPO().length + waitPO().length + issPO().length + looseIss().length + workPO().length;
 }
 
 /* ── 그리기 ── */
 function rcvHTML() {
   if (R.f) return formHTML();
   if (R.sel && find(pos(), R.sel)) return detailHTML();
-  var cnt = { chk: chkPO().length + waitPO().length, work: workPO().length, iss: issPO().length + openIss().length };
+  var cnt = { chk: chkPO().length + waitPO().length, work: workPO().length, iss: issPO().length + looseIss().length };
   var h =
     '<div class="osub">' +
     [

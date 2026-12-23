@@ -387,7 +387,7 @@ function poDetailHTML() {
     ic('back') +
     ' 목록</button><span class="sp"></span><button class="btn sm" data-act="rcvgo" data-v="' +
     p.id +
-    '">입고·검수에서 열기</button>' +
+    '">입고/검수에서 열기</button>' +
     (isOrderer()
       ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '정말 삭제' : '발주서 삭제') + '</button>'
       : '') +

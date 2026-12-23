@@ -12,13 +12,14 @@ import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
-import { esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mdS, mEnd } from './util.js';
+import { topCls, esc, toast, errMsg, pk, addD, nn, md, n0, WD, dk, mdS, mEnd } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './redraw.js';
 import { play } from './motion.js';
 import { ic } from './ui/icons.js';
 import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
+import { on as featOn } from './ppcore.js';
 import { xlsExport, xlsPanel } from './boardxls.js';
 import { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI } from './boardkpi.js';
 import * as BR from '../../functions/boardrules.js';
@@ -430,15 +431,129 @@ function prevOf(P) {
   return BR.prevOf(B.pre, P);
 }
 
+/* 지금 영업 중인 오늘 하루만 보는지 */
+function liveDay(P) {
+  return P.f === P.t && P.t === TODAY();
+}
+/* 비교할 값: 오늘 하루면 전날 같은 시각까지 (시간대 기록이 매출·건수뿐이라 나머지는 비교하지 않아요) */
+function prevSum(P, Q) {
+  var U = agg(Q.f, Q.t);
+  if (!liveDay(P)) return U;
+  var n = new Date(),
+    c = BR.cutDay(POS[Q.f], n.getHours(), n.getMinutes());
+  return { sales: c.sales, orders: c.orders, aov: c.aov, conv: U.conv, discRate: U.discRate, gross: null, visD: null };
+}
+function visTxt(T) {
+  return T.visDays ? num(T.vis) : '—';
+}
+/* 하루만 볼 때: 시간대별 매출 막대 (원제님 2026-12-23 · 큰 막대 하나 대신) */
+function hourCard(d) {
+  var H = (POS[d] || {}).hours || {},
+    hk = Object.keys(H)
+      .filter((x) => x !== '?')
+      .map(Number)
+      .sort((a, b) => a - b);
+  if (!hk.length) return card('시간대별 매출', '', '<p class="muted small">아직 매출 기록이 없어요.</p>');
+  var hs = hk[0],
+    he = hk[hk.length - 1],
+    n = he - hs + 1,
+    W = narrow() ? 360 : cmpOn() ? 520 : 720,
+    HT = narrow() ? 180 : 200,
+    m = { l: 40, r: 8, t: 10, b: 20 },
+    iw = W - m.l - m.r,
+    ih = HT - m.t - m.b,
+    mx = dmax(hk.map((x) => H[x][0])) * 1.08 || 1,
+    bw = iw / n,
+    pw = Math.min(44, bw * 0.72),
+    best = hk.slice().sort((a, b) => H[b][0] - H[a][0])[0],
+    sel = /^h\d+$/.test(B.sel || '') && H[B.sel.slice(1)] ? +B.sel.slice(1) : null,
+    s = sel == null ? best : sel,
+    g = '';
+  for (var i = 0; i <= 4; i++) {
+    var y = m.t + ih - (ih * i) / 4;
+    g +=
+      '<line class="gl" x1="' +
+      m.l +
+      '" x2="' +
+      (W - m.r) +
+      '" y1="' +
+      y +
+      '" y2="' +
+      y +
+      '"/><text class="ax" x="' +
+      (m.l - 4) +
+      '" y="' +
+      (y + 3) +
+      '" text-anchor="end">' +
+      wonS((mx * i) / 4) +
+      '</text>';
+  }
+  for (var x = hs; x <= he; x++) {
+    var c = H[x] || [0, 0],
+      x0 = m.l + (x - hs) * bw,
+      h1 = (ih * Math.max(0, c[0])) / mx;
+    if (sel === x) g += '<rect x="' + x0 + '" y="' + m.t + '" width="' + bw + '" height="' + ih + '" class="sel"/>';
+    g +=
+      '<rect class="bar" rx="1.5" x="' +
+      (x0 + (bw - pw) / 2) +
+      '" y="' +
+      (m.t + ih - h1) +
+      '" width="' +
+      pw +
+      '" height="' +
+      h1 +
+      '"/><text class="ax" x="' +
+      (x0 + bw / 2) +
+      '" y="' +
+      (HT - 5) +
+      '" text-anchor="middle">' +
+      x +
+      (n > 14 && narrow() ? '' : '시') +
+      '</text>' +
+      (c[1]
+        ? '<rect data-act="bdaysel" data-v="h' +
+          x +
+          '" x="' +
+          x0 +
+          '" y="' +
+          m.t +
+          '" width="' +
+          bw +
+          '" height="' +
+          (ih + m.b) +
+          '" fill="transparent"/>'
+        : '');
+  }
+  return card(
+    '시간대별 매출',
+    d === TODAY() ? '영업 중 · 지금까지' : '',
+    '<div class="bchart"><svg viewBox="0 0 ' +
+      W +
+      ' ' +
+      HT +
+      '" role="img" aria-label="시간대별 매출">' +
+      g +
+      '</svg></div><p class="bsel small">' +
+      (sel == null ? '가장 바쁜 시간 ' : '') +
+      '<b>' +
+      s +
+      '시</b> · 매출 ' +
+      won(H[s][0]) +
+      '원 · ' +
+      num(H[s][1]) +
+      '건' +
+      (sel == null ? ' <span class="muted">· 막대를 누르면 그 시간이 보여요</span>' : '') +
+      '</p>',
+  );
+}
 /* ── 그리기 도구 ── */
 function delta(cur, prev, dir, isPct) {
   if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) || (!isPct && !prev))
     return '<span class="bd flat">비교 없음</span>';
   var ch = isPct ? cur - prev : (cur - prev) / Math.abs(prev),
     good = dir * ch > 0,
-    txt = isPct
-      ? (ch >= 0 ? '+' : '') + (ch * 100).toFixed(2) + '%p'
-      : (ch >= 0 ? '+' : '') + (ch * 100).toFixed(1) + '%';
+    /* 오르내림은 화살표로만 (예전 '▼-40%' 처럼 부호가 겹쳤음) */
+    txt = isPct ? Math.abs(ch * 100).toFixed(2) + '%p' : Math.abs(ch * 100).toFixed(1) + '%';
   return (
     '<span class="bd ' +
     (Math.abs(ch) < 1e-9 ? 'flat' : good ? 'up' : 'down') +
@@ -666,11 +781,12 @@ var MENU = [
   ['brand', 'layout', '브랜드/상품'],
   ['traffic', 'users', '방문·전환'],
   ['kpi', 'check', 'KPI'],
-  ['okr', 'doc', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
-  ['chk', 'check', '검산'] /* 관리자만 (원제님 2026-12-10) */,
+  ['okr', 'target', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
+  ['chk', 'edit', '검산'] /* 관리자만 (원제님 2026-12-10) */,
 ];
 function menuL() {
-  return MENU.filter((m) => m[0] !== 'chk' || isAdmin());
+  /* 기능 켜고 끄기에서 OKR 을 끄면 메뉴에서도 빠져요 */
+  return MENU.filter((m) => (m[0] !== 'chk' || isAdmin()) && (m[0] !== 'okr' || featOn('okr')));
 }
 function boardSide() {
   return withPane('a', sideHTML);
@@ -704,9 +820,12 @@ function boardGo(v, kset) {
   S.tab = 'board';
   S.tpane = 'conv';
 }
-function top(title, extra) {
+/* same = 위 메뉴 칩과 같은 제목 (휴대폰에선 제목을 빼요) */
+function top(title, extra, same) {
   return (
-    '<div class="top">' +
+    '<div class="' +
+    (same ? topCls(extra) : 'top') +
+    '">' +
     (narrow() ? '<button class="back" data-act="tback" aria-label="BOARD 메뉴">' + ic('back') + '</button>' : '') +
     '<h2>' +
     title +
@@ -877,9 +996,10 @@ function boardPage() {
   needSales(froms.sort()[0], onSales);
   if (B.v === 'settle') B.v = 'home'; /* 정산은 OPS 로 옮겼어요 (2026-12-08) */
   if (B.v === 'ach') B.v = 'kpi'; /* 달성 기록은 KPI 안으로 (2026-12-08) */
+  if (B.v === 'okr' && !featOn('okr')) B.v = 'home';
   if (B.v === 'okr') {
     var r = ppPage('board');
-    return top(r.t, r.btn) + r.h;
+    return top(r.t, r.btn, r.t === 'OKR') + r.h;
   }
   if (B.v === 'chk' && !isAdmin()) B.v = 'home';
   if (cmpOn()) return cmpPage();
@@ -906,7 +1026,7 @@ function boardPage() {
   if (B.v === 'kpi' && B.kset) title = 'KPI 설정';
   if (CMPV.indexOf(B.v) >= 0) xb = '<button class="btn sm ghost" data-act="bcmp">비교하기</button>' + xb;
   return (
-    top(title, xb) +
+    top(title, xb, title !== 'KPI 설정') +
     '<div class="stwrap"><div class="stmain ord bmain">' +
     (narrow() ? storeChips() : '') /* 휴대폰은 제목 줄이 좁아서 아래 줄로 */ +
     body +
@@ -1189,22 +1309,26 @@ function todayHTML(withT) {
 function homeHTML(P, pbar) {
   var T = agg(P.f, P.t),
     Q = prevOf(P),
-    U = agg(Q.f, Q.t);
+    U = prevSum(P, Q),
+    one = P.f === P.t;
   var h =
     todayHTML(false) +
     pbar +
     '<div class="btiles">' +
     tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
     tile('구매 건수', num(T.orders), '건', delta(T.orders, U.orders, 1)) +
-    tile('방문자', num(T.vis), '명', delta(T.visD, U.visD, 1)) +
+    tile('방문자', visTxt(T), T.visDays ? '명' : '', delta(T.visD, U.visD, 1)) +
     tile('구매율', pct(T.conv, 2), '', delta(T.conv, U.conv, 1, true)) +
     '</div><p class="small muted">' +
     Q.lbl +
     '(' +
     md(Q.f) +
-    ' ~ ' +
-    md(Q.t) +
-    ')과 비교 · 방문자는 하루 평균으로 비교</p>';
+    (Q.f === Q.t ? '' : ' ~ ' + md(Q.t)) +
+    (liveDay(P)
+      ? ') 같은 시각까지와 비교 (어림) · 방문자는 마감 뒤 비교</p>'
+      : ')과 비교' + (one ? '' : ' · 방문자는 하루 평균으로 비교') + '</p>');
+  /* 하루만 볼 때는 시간대별로 · 여러 날을 견주는 카드(평일/주말·최고/최저)는 빼요 */
+  if (one) return h + hourCard(P.f) + compHTML();
   var cd = datesIn(P.f, P.t).filter((d) => (POS[d] || (SH[d] && SH[d].vis)) && (!B.dtf || dtype(d) === B.dtf));
   h += card(
     '일별 매출과 방문자',
@@ -1476,7 +1600,7 @@ function cmpHTML() {
 function salesHTML(P) {
   var T = agg(P.f, P.t),
     Q = prevOf(P),
-    U = agg(Q.f, Q.t),
+    U = prevSum(P, Q),
     h =
       '<div class="btiles">' +
       tile('매출', won(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
@@ -1486,26 +1610,28 @@ function salesHTML(P) {
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       '</div><p class="small muted">' +
       Q.lbl +
-      '과 비교</p>';
+      (liveDay(P) ? ' 같은 시각까지와 비교 (어림) · 할인 포함 매출은 마감 뒤 비교</p>' : '과 비교</p>');
+  if (P.f === P.t) h += hourCard(P.f);
   h += cmpHTML();
   var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
-  h += card(
-    '요일별 하루 평균 매출',
-    '마감된 날',
-    hbars(
-      wdO.map((w) => ({
-        n: WD[w] + ' (' + T.wd[w].n + '일)',
-        v: T.wd[w].sales / T.wd[w].n,
-        lab: wonS(T.wd[w].sales / T.wd[w].n) + '원',
-        sub: '객단가 ' + wonS(div(T.wd[w].sales, T.wd[w].orders)),
-      })),
-    ),
-  );
+  if (P.f !== P.t)
+    h += card(
+      '요일별 하루 평균 매출',
+      '마감된 날',
+      hbars(
+        wdO.map((w) => ({
+          n: WD[w] + ' (' + T.wd[w].n + '일)',
+          v: T.wd[w].sales / T.wd[w].n,
+          lab: wonS(T.wd[w].sales / T.wd[w].n) + '원',
+          sub: '객단가 ' + wonS(div(T.wd[w].sales, T.wd[w].orders)),
+        })),
+      ),
+    );
   var hk = Object.keys(T.hours)
     .filter((x) => x !== '?')
     .map(Number)
     .sort((a, b) => a - b);
-  if (hk.length) {
+  if (hk.length && P.f !== P.t) {
     var hs = hk[0],
       he = hk[hk.length - 1],
       mx = 0,
@@ -1744,13 +1870,13 @@ function prodHTML(P) {
     cats = catRows(T),
     C0 = catRows(U),
     tq = totQ(T) || 1;
-  Object.values(cats).forEach((x) => (x.pq = C0[x.c] ? C0[x.c].q : null));
+  Object.values(cats).forEach((x) => (x.pq = !liveDay(P) && C0[x.c] ? C0[x.c].q : null));
   inv.forEach((it) => it.c && !cats[it.c] && (cats[it.c] = { c: it.c, s: 0, q: 0, pq: C0[it.c] ? C0[it.c].q : null }));
   Object.values(cats).forEach((x) => (x.zero = !(x.q > 0)));
   var CL = sortRows(Object.values(cats), B.prs, (x) => x.c);
   h += card(
     '카테고리',
-    '판매 수량 · 증감은 ' + Q.lbl + ' 대비',
+    '판매 수량' + (liveDay(P) ? ' · 영업 중이라 증감은 마감 뒤에' : ' · 증감은 ' + Q.lbl + ' 대비'),
     '<div class="brows">' +
       CL.map(
         (x) =>
@@ -1765,7 +1891,7 @@ function prodHTML(P) {
           '원</span><b>' +
           num(x.q) +
           '개</b><span class="dl">' +
-          delta(x.q, x.pq, 1) +
+          (liveDay(P) ? '' : delta(x.q, x.pq, 1)) +
           '</span></div>',
       ).join('') +
       '</div>' +
@@ -1819,7 +1945,7 @@ function brandData(P) {
     Q = prevOf(P),
     U = agg(Q.f, Q.t),
     first = firstDay() || P.f,
-    cmpOk = Q.f >= first,
+    cmpOk = Q.f >= first && !liveDay(P) /* 영업 중인 오늘은 전날 하루 전체와 비교하지 않아요 */,
     Bx = brAgg(T),
     PB = cmpOk ? brAgg(U) : {},
     MP = brProds(),
@@ -2007,7 +2133,13 @@ function trafficHTML(P) {
   var T = agg(P.f, P.t),
     h =
       '<div class="btiles">' +
-      tile('방문자', num(T.vis), '명', '<span class="bd flat">하루 평균 ' + num(T.visD) + '명</span>', 'main') +
+      tile(
+        '방문자',
+        visTxt(T),
+        T.visDays ? '명' : '',
+        '<span class="bd flat">' + (T.visDays ? '하루 평균 ' + num(T.visD) + '명' : '아직 기록이 없어요') + '</span>',
+        'main',
+      ) +
       tile('구매율', pct(T.conv, 2), '', '<span class="bd flat">소담상회 구매 ÷ 방문자</span>') +
       '</div>';
   var rows = T.days.filter((d) => SH[d] && SH[d].vis),

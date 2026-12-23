@@ -972,7 +972,7 @@ function mapActs(a, b, id, v) {
           if (!fc) return { err: '면이 없어요' };
           return { err: P.setFace(m, fxid, fcid, fc.w + (p[1] === '칸' ? d : 0), fc.h + (p[1] === '줄' ? d : 0)) };
         },
-        p[0] === 'floor' ? flr + ' 바닥 크기 수정' : '정면 크기 수정',
+        p[0] === 'floor' ? '' /* 바닥 크기는 기록 안 남김 (원제님 2026-12-23) */ : '정면 크기 수정',
       ).catch(function () {});
       return true;
     case 'vgeye':
@@ -1054,13 +1054,9 @@ function mapLeave() {
   M.fx = M.bl = '';
   M.delx = '';
 }
-/* 브랜드 자리 (진열 블록·적재 블록 이름표) */
-function brandPlace(br) {
-  return M.map && M.place ? P.brandLoc(M.map, M.place, br) : { show: [], st: [] };
-}
 /* VMD 계산·DP 기록이 쓰는 지도·배치 */
 function mapData() {
   return { map: M.map, place: M.place, ver: VER };
 }
 onActs('vmdmap', 79, mapActs);
-export { startMap, resetMap, mapPage, mapLeave, brandPlace, mapData };
+export { startMap, resetMap, mapPage, mapLeave, mapData };

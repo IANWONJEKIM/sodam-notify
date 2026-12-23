@@ -30,6 +30,7 @@ import { boardHTML } from '../ui/board.js';
 import { pjSplit } from '../resize.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { infoBtn, infoBox } from '../tabinfo.js';
+import { homeOn } from '../ppcore.js';
 import { adminSide } from '../admintab.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
@@ -130,9 +131,11 @@ function sideHTML() {
       (S.view && S.view.k === 'todo' ? ' on' : '') +
       '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>' +
       /* 👥 직원 PEOPLE (원제님 2026-12-08: 탭 대신 To Do List 아래) */
-      '<button class="si' +
-      (S.view && S.view.k === 'people' ? ' on' : '') +
-      '" data-act="pphome"><span class="hash">👥</span><span class="nm">PEOPLE</span></button>';
+      (homeOn()
+        ? '<button class="si' +
+          (S.view && S.view.k === 'people' ? ' on' : '') +
+          '" data-act="pphome"><span class="hash">👥</span><span class="nm">PEOPLE</span></button>'
+        : '');
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {

@@ -1273,6 +1273,24 @@ describe('👥 PEOPLE: OKR · 직원 카드 · 근태 · 평가 · 면담 · 칭
     await assertFails(setDoc(doc(as(P.a), 'kudo', 'k2'), { from: P.b.uid, to: P.a.email, text: '셀프', at: 1 }));
     await assertSucceeds(getDoc(doc(as(P.b), 'kudo', 'k1')));
     await assertFails(deleteDoc(doc(as(P.b), 'kudo', 'k1')));
+    /* 칭찬 댓글: 직원 누구나 · 내 이름으로만 · 있는 칭찬에만 · 글이나 사진 하나는 있어야 · 고치기 없음 */
+    const cm = (o) => Object.assign({ k: 'k1', uid: P.b.uid, text: '👏', ph: [], at: 1 }, o);
+    await assertSucceeds(setDoc(doc(as(P.b), 'kudocm', 'x1'), cm()));
+    await assertSucceeds(
+      setDoc(doc(as(P.b), 'kudocm', 'x2'), cm({ text: '', ph: [{ u: 'https://x', p: 'stock/kudo/uB/1.jpg' }] })),
+    );
+    await assertFails(setDoc(doc(as(P.b), 'kudocm', 'x3'), cm({ uid: P.a.uid })));
+    await assertFails(setDoc(doc(as(P.b), 'kudocm', 'x3'), cm({ k: '없음' })));
+    await assertFails(setDoc(doc(as(P.b), 'kudocm', 'x3'), cm({ text: '' })));
+    await assertFails(setDoc(doc(as(P.b), 'kudocm', 'x3'), cm({ text: 'ㅋ'.repeat(301) })));
+    await assertFails(setDoc(doc(as(P.b), 'kudocm', 'x3'), cm({ ph: [1, 2, 3, 4, 5] })));
+    await assertFails(setDoc(doc(as(P.stranger), 'kudocm', 'x3'), cm({ uid: P.stranger.uid })));
+    await assertSucceeds(getDoc(doc(as(P.a), 'kudocm', 'x1')));
+    await assertFails(getDoc(doc(as(P.stranger), 'kudocm', 'x1')));
+    await assertFails(updateDoc(doc(as(P.b), 'kudocm', 'x1'), { text: '바꿈' }));
+    await assertFails(deleteDoc(doc(as(P.c), 'kudocm', 'x1')));
+    await assertSucceeds(deleteDoc(doc(as(P.b), 'kudocm', 'x1')));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'kudocm', 'x2'))); /* 칭찬을 보낸 사람 (칭찬과 같이 지울 때) */
     await assertSucceeds(setDoc(doc(as(P.boss), 'cl', P.a.email), { on: [{ t: '계약서', done: false }], off: [] }));
     await assertSucceeds(updateDoc(doc(as(P.a), 'cl', P.a.email), { on: [{ t: '계약서', done: true }] }));
     await assertFails(updateDoc(doc(as(P.a), 'cl', P.a.email), { off: [{ t: 'x', done: true }] }));

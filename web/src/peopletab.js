@@ -10,7 +10,7 @@
    - att/{email}_{날짜} {email, date, in, out, fix, memo, by} 출퇴근
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
-   - kudo/{id} {from(uid), to(Gmail), text, at} · cl/{email} {on[{t,done}], off[{t,done}]} */
+   - kudo/{id} {from(uid), to(Gmail), text, at} · kudocm/{id} {k 칭찬 id, uid, text, ph[{u,p}], at} 댓글 · cl/{email} {on[{t,done}], off[{t,done}]} */
 import { onActs } from './acts.js';
 import { S, isAdmin } from './state.js';
 import { esc, toast, today, addD, WD } from './util.js';
@@ -55,7 +55,7 @@ import {
   okrLog,
 } from './ppokr.js';
 import { evalHTML, EVDEF, evSave, scoresOf } from './ppeval.js';
-import { ooHTML, kudoHTML, ooUp } from './ppoo.js';
+import { ooHTML, kudoHTML, ooUp, kudoDel, kcAdd, kcDel, kcPick, kcPhDel, kcAll } from './ppoo.js';
 import { personHTML, cardListHTML, leaveAdmHTML } from './pphr.js';
 /* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
    P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
@@ -631,9 +631,22 @@ function peopleActs(a, b, id, v) {
       return true;
     }
     case 'ppkddel':
-      dref('kudo/' + v)
-        .delete()
-        .catch(fail);
+      kudoDel(v);
+      return true;
+    case 'ppkc':
+      kcAdd(v);
+      return true;
+    case 'ppkcdel':
+      kcDel(v);
+      return true;
+    case 'ppkcph':
+      kcPick(v);
+      return true;
+    case 'ppkcphx':
+      kcPhDel(v);
+      return true;
+    case 'ppkcall':
+      kcAll(v);
       return true;
     /* 직원 카드 */
     case 'ppwho':
@@ -682,10 +695,8 @@ function peopleActs(a, b, id, v) {
     }
     /* 관리자 설정 */
     case 'ppfeat': {
-      var off = Object.assign({}, cfg().off);
-      if (b.checked) delete off[v];
-      else off[v] = true;
-      cfgSet({ off: off });
+      /* 켤 때도 false 로 적어요 — 칸을 지우면 merge 저장이 예전 '끔'을 그대로 남겨서 다시 켜지지 않았어요 (원제님 2026-12-23) */
+      cfgSet({ off: { [v]: !b.checked } });
       return true;
     }
     case 'ppckgo':

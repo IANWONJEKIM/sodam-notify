@@ -10,7 +10,7 @@ import { onActs } from './acts.js';
 import { DMIN, wonK, pct, qty1, per10, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S, UN, narrow } from './state.js';
-import { esc, safeUrl, toast, errMsg, dk, addD, today, md, mdS, nn } from './util.js';
+import { topCls, esc, safeUrl, toast, errMsg, dk, addD, today, md, mdS, nn } from './util.js';
 import { dref, dcol } from './store.js';
 import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
@@ -271,9 +271,11 @@ function vmdSide() {
     );
   }).join('');
 }
-function top(title, extra) {
+function top(title, extra, same) {
   return (
-    '<div class="top">' +
+    '<div class="' +
+    (same ? topCls(extra) : 'top') +
+    '">' +
     (narrow() ? '<button class="back" data-act="tback" aria-label="VMD 메뉴">' + ic('back') + '</button>' : '') +
     '<h2>' +
     title +
@@ -304,7 +306,7 @@ function vmdHTML() {
   else if (V.v === 'perf') body = perfHTML(R);
   else body = hintHTML(R);
   return (
-    top(title, V.v === 'log' || V.v === 'todo' ? newBtn : '') +
+    top(title, V.v === 'log' || V.v === 'todo' ? newBtn : '', true) +
     '<div class="stwrap"><div class="stmain ord">' +
     body +
     '</div></div>'
@@ -318,6 +320,7 @@ function mapView() {
     top(
       edit ? '플라노그램 편집' : '매장 지도',
       edit ? '<button class="btn sm" data-act="vsub" data-v="set">완료</button>' : '',
+      !edit,
     ) +
     mapPage(
       {
@@ -899,7 +902,7 @@ function logHTML(R) {
 function reqHTML() {
   var L = (V.req || []).filter((r) => (V.rqDone ? r.st === 'done' : r.st !== 'done'));
   var h =
-    '<p class="small muted rhelp">입고·검수에서 DP 요청한 발주가 모여요. 진열을 마치면 <b>진열 완료 · 기록하기</b>로 DP 기록을 남겨요.</p><div class="stf"><button class="chip" data-act="vrq" data-v="0" aria-pressed="' +
+    '<p class="small muted rhelp">입고/검수에서 DP 요청한 발주가 모여요. 진열을 마치면 <b>진열 완료 · 기록하기</b>로 DP 기록을 남겨요.</p><div class="stf"><button class="chip" data-act="vrq" data-v="0" aria-pressed="' +
     !V.rqDone +
     '">진열 대기 <b>' +
     (V.req || []).filter((r) => r.st !== 'done').length +

@@ -7,11 +7,12 @@ import { adminHTML } from './admin.js';
 import { ic } from './ui/icons.js';
 import { mainHTML } from './ui/layout.js';
 import { ppAdmin, featHTML, okrCfgHTML } from './peopletab.js';
+import { on as featOn, startPeople } from './ppcore.js';
 import { calAdmPage, calWaitN } from './cal.js';
 import { attWaitN } from './att.js';
 import { badgeN } from './badges.js';
 import { healthBad } from './health.js';
-import { esc } from './util.js';
+import { esc, topCls } from './util.js';
 import { stockGo } from './stock.js';
 import { vmdGo } from './vmd.js';
 import { boardGo } from './board.js';
@@ -61,11 +62,16 @@ var KEYS = [].concat.apply(
 var NAME = {};
 GROUPS.forEach((g) => g[1].forEach((x) => (NAME[x[0]] = x[1])));
 var PPV = ['att', 'leave', 'card', 'eval', 'oo'];
+/* 기능 켜고 끄기에서 끈 것은 메뉴에서도 빠져요 (원제님 2026-12-23: 껐는데 메뉴가 그대로였음) */
+function shown(k) {
+  if (k === 'card') return featOn('card') || featOn('cl');
+  return ['att', 'eval', 'oo', 'okr'].indexOf(k) < 0 || featOn(k);
+}
 function cur() {
   var a = S.admt || 'todo';
   if (a === 'hr') a = 'card';
   if (a === 'people') a = 'feat';
-  return KEYS.indexOf(a) >= 0 ? a : 'todo';
+  return KEYS.indexOf(a) >= 0 && shown(a) ? a : 'todo';
 }
 function unlocked() {
   try {
@@ -77,11 +83,13 @@ function unlocked() {
 /* 왼쪽 메뉴(PC) · 위쪽 칩(휴대폰) */
 function adminSide() {
   if (!isAdmin() || !unlocked()) return '';
+  startPeople();
   var c = cur();
   return GROUPS.map(function (g) {
     return (
       (g[0] ? '<p class="admgrp">' + g[0] + '</p>' : '') +
       g[1]
+        .filter((x) => shown(x[0]))
         .map(function (x) {
           return (
             '<button class="si' +
@@ -108,10 +116,10 @@ function todoRows() {
     ['off', '휴무 승인 대기', calWaitN(), '근무 → 근무 배치'],
     ['fix', '출퇴근 수정 요청', attWaitN(), '근태'],
     ['req', '발주 요청 (아직 발주 전)', b.req, 'OPS → 발주'],
-    ['rcv', '입고·검수 진행 중', b.rcv, 'OPS → 입고/검수'],
+    ['rcv', '입고/검수 진행 중', b.rcv, 'OPS → 입고/검수'],
     ['dp', 'DP 요청 진열 대기', b.dp, 'VMD → DP 요청'],
     ['sys', '확인할 서버 작업', healthBad(), '자동화 → 서버 상태'],
-  ];
+  ].filter((r) => r[0] !== 'fix' || featOn('att'));
 }
 function todoN() {
   return todoRows()
@@ -179,7 +187,8 @@ function adminTabHTML() {
   /* 채널 설정·워크플로 만들기 화면은 관리자 탭 안에서 그대로 */
   if (S.view && (S.view.k === 'cset' || S.view.k === 'wfed')) return mainHTML();
   var k = cur(),
-    hd = (t, btn) => '<div class="top"><h2>' + t + '</h2><span class="sp"></span>' + (btn || '') + '</div>';
+    hd = (t, btn) =>
+      '<div class="' + topCls(btn) + '"><h2>' + t + '</h2><span class="sp"></span>' + (btn || '') + '</div>';
   S.admt = k;
   if (PPV.indexOf(k) >= 0) {
     var r = ppAdmin(k);

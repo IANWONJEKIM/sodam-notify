@@ -24,6 +24,7 @@ function stopConv() {
   stopSubs();
   S.tkx = null;
   S.tknew = false;
+  S.tkn = null;
   S.tked = null;
   S.tks = '';
   S.pins = [];

@@ -17,7 +17,8 @@ function emptyMap() {
 function normMap(m) {
   var o = emptyMap();
   if (!m || !m.fl) return o;
-  o.log = (m.log || []).slice(-50);
+  /* 바닥 크기 수정은 기록 안 함 (원제님 2026-12-23) · 예전에 쌓인 줄도 뺌 */
+  o.log = (m.log || []).filter((x) => !/바닥 크기 수정$/.test(x.t)).slice(-50);
   FLOORS.forEach(function (f) {
     var x = m.fl[f] || {};
     o.fl[f] = {
