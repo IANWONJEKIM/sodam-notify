@@ -77,7 +77,7 @@ export function mixRT(range, sheetRows, api, cut) {
   const keep = (sheetRows || []).filter((r) => !(r && cellDay(r[1]) >= cut));
   const add = [];
   (api || []).forEach(function (x) {
-    if (range === RT_ORD) add.push(x.row.slice(0, 9));
+    if (range === RT_ORD) add.push(x.row.slice(0, 12)); /* 12번째 칸 = 취소 금액 (일부만 취소된 주문 확인) */
     else (x.lines || []).forEach((l) => add.push(l.slice(0, 10)));
   });
   return keep.concat(add);

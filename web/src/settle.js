@@ -11,6 +11,7 @@ import { dataPath } from './store.js';
 import { nameOf } from './state.js';
 import { render } from './redraw.js';
 import { esc } from './util.js';
+import { HOLI } from '../../functions/holidays.js';
 import { pinBoxHTML, pinWire, pinRead } from './pinbox.js';
 
 var OPEN = { until: 0, sub: null, uid: '' };
@@ -135,6 +136,8 @@ function errOf(e) {
     render();
     return { code: 'denied', message: e.message };
   }
+  /* 답을 못 받음(시간 넘김·연결 끊김): 메일이 이미 나갔을 수도 있어요 → 정산 화면이 '확인 필요'로 보여 줘요 */
+  if (/deadline-exceeded|internal|cancelled/.test(c)) return { code: 'unsure', message: (e && e.message) || '' };
   return { code: 'failed', message: (e && e.message) || '' };
 }
 var mcp = {
@@ -327,6 +330,7 @@ window.__settleAPI = function (win) {
       return Promise.resolve(C[k] || null);
     },
     blob: blobOf,
+    holi: HOLI /* 지급일·세금계산서 기한 = 앱과 같은 공휴일 표 */,
   };
 };
 

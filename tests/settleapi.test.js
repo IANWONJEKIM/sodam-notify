@@ -64,7 +64,7 @@ describe('정산 매출 API', () => {
     expect(L.map((r) => r[0])).toEqual(['4', '9']);
     const O = mixRT(RT_ORD, SO, api, SETTLE_CUT);
     expect(O.map((r) => r[0])).toEqual(['4', '9']);
-    expect(O[1].length).toBe(9);
+    expect(O[1].length).toBe(12);
   });
   it('API 주문(orderRows) → 같은 주문의 시트 줄과 정산 결과가 같아요', () => {
     /* 토스 주문 하나: 상품 두 개, 상품 할인 900, 주문 할인 2,000 */

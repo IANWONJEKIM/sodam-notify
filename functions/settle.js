@@ -101,18 +101,21 @@ export const settleUnlock = onCall(R, async (req) => {
   if (!p) return { err: '관리자가 아직 정산 PIN 을 정하지 않았어요' };
   const ref = db().doc(dataPath('settleok/' + req.auth.uid));
   const now = Date.now();
-  const cur = (await ref.get()).data() || {};
-  const fails = (cur.fails || []).filter((t) => t > now - TRY_WIN);
-  if (fails.length >= TRY_MAX) return { err: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' };
-  if (!pinOk(pin) || pinHash(p.salt, pin) !== p.h) {
-    fails.push(now);
-    await ref.set({ until: 0, fails });
-    return {
-      err: 'PIN 이 맞지 않아요' + (TRY_MAX - fails.length > 0 ? ' (' + (TRY_MAX - fails.length) + '번 남음)' : ''),
-    };
-  }
-  await ref.set({ until: now + OPEN_MS, fails: [], at: now });
-  return { ok: true, until: now + OPEN_MS };
+  /* 한 번에 여러 개를 보내도 5번까지만 세지게 트랜잭션으로 */
+  return db().runTransaction(async (tx) => {
+    const cur = (await tx.get(ref)).data() || {};
+    const fails = (cur.fails || []).filter((t) => t > now - TRY_WIN);
+    if (fails.length >= TRY_MAX) return { err: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요' };
+    if (!pinOk(pin) || pinHash(p.salt, pin) !== p.h) {
+      fails.push(now);
+      tx.set(ref, { until: 0, fails });
+      return {
+        err: 'PIN 이 맞지 않아요' + (TRY_MAX - fails.length > 0 ? ' (' + (TRY_MAX - fails.length) + '번 남음)' : ''),
+      };
+    }
+    tx.set(ref, { until: now + OPEN_MS, fails: [], at: now });
+    return { ok: true, until: now + OPEN_MS };
+  });
 });
 
 /* 시트 읽기 (예전 앱의 Google Sheets get_values 대신) → {payload:{values}} */

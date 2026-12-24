@@ -280,8 +280,14 @@ function exclRow(r,E){E=E||exclCfg();if(!E.v.length&&!E.c.length)return false;if
 function gapDays(f,t){if(!S||!f||!t)return {out:[],none:[]};var have={};S.rows.forEach(function(r){have[r.d]=1});var out=[],none=[],d=parseK(f),e=parseK(t);
   while(d<=e){var k=dkey(d);if(!have[k]){if(k<S.min||k>S.max)out.push(k);else none.push(k)}d.setDate(d.getDate()+1)}return {out:out,none:none}}
 function dayList(L){return L.map(function(k){return dot(k).slice(5)+'('+WD[parseK(k).getDay()]+')'}).join(', ')}
-function gapHTML(){var g=gapDays(ui.from,ui.to);if(!g.out.length&&!g.none.length)return '';
-  return '<div class="notice'+(g.out.length?' bad':'')+'">'+(g.out.length?'<b>판매 데이터가 없는 날이 있어요: '+dayList(g.out)+'</b> · 지금 판매 데이터는 '+dot(S.min)+' ~ '+dot(S.max)+'만 있어요. 이 날짜의 판매가 정산에서 빠져요. 토스포스 <b>매출 리포트 엑셀</b>을 먼저 올리고 <b>실시간 매출 불러오기</b>를 다시 눌러 채워 주세요.':'')+
+/* 이미 확정한 다른 정산과 날짜가 겹치면 같은 판매가 두 번 정산돼요 */
+function overlapOf(f,t){return D.hist.filter(function(h){return h.snap&&!(h.from===f&&h.to===t)&&h.from<=t&&h.to>=f})}
+/* 정산 기간의 마지막 날이 끝나기 전에 불러온 판매 데이터 = 그 뒤 판매·취소가 빠져 있어요 */
+function early(t){return !S||!S.at||dkey(new Date(S.at))<=t}
+function warnHTML(){var ov=overlapOf(ui.from,ui.to),h='';if(ov.length)h+='<div class="notice bad"><b>이미 확정한 정산과 날짜가 겹쳐요: '+ov.map(function(x){return esc(monthLabel(x.from,x.to))+'('+dot(x.from)+' ~ '+dot(x.to).slice(5)+')'}).join(', ')+'</b> · 이대로는 같은 판매가 두 번 정산돼요. 정산 시작일·종료일을 확인해 주세요. 겹치는 동안은 확정할 수 없어요.</div>';
+  if(early(ui.to)&&!histRec(ui.from+'_'+ui.to))h+='<div class="notice">지금 판매 데이터는 '+(S.at?dtShort(S.at)+'에':'정산 기간이 끝나기 전에')+' 불러왔어요. 정산 기간('+dot(ui.to).slice(5)+'까지)이 끝난 다음 날 <b>실시간 매출 불러오기</b>를 다시 누르고 확정해 주세요.</div>';return h}
+function gapHTML(){var g=gapDays(ui.from,ui.to);if(!g.out.length&&!g.none.length)return warnHTML();
+  return warnHTML()+'<div class="notice'+(g.out.length?' bad':'')+'">'+(g.out.length?'<b>판매 데이터가 없는 날이 있어요: '+dayList(g.out)+'</b> · 지금 판매 데이터는 '+dot(S.min)+' ~ '+dot(S.max)+'만 있어요. 이 날짜의 판매가 정산에서 빠져요. 토스포스 <b>매출 리포트 엑셀</b>을 먼저 올리고 <b>실시간 매출 불러오기</b>를 다시 눌러 채워 주세요.':'')+
     (g.none.length?(g.out.length?'<br>':'')+'<span>판매가 한 건도 없는 날: '+dayList(g.none)+' · 휴무일이 아니라면 그날 판매가 빠졌는지 확인해 주세요.</span>':'')+'</div>'}
 function compute(){
   if(!S)return null;applyPrule();var c=cfg(),np={},NS={},NC={},hN=hasNet();netList(ui.from,ui.to).forEach(function(n){NS[n]=1});netCats(ui.from,ui.to).forEach(function(n){NC[n]=1});
@@ -325,6 +331,11 @@ function stNotes(R,v){return noteLines(stCfg(R),v?v.rate:null,v?v.basis:'list')}
 function r2(x){return Math.round(x*100)/100}
 function stUnit(p,list){return list?p.unit:(p.q?p.net/p.q:0)}
 var BASIS={list:'판매가',net:'실결제',mix:'일부 실결제'};
+/* 상품 줄마다의 매입 총액(원 단위): 줄을 다 더하면 최종 정산 금액과 똑같게 1원 이하를 나눠요
+   (실결제 정산은 줄마다 소수점이 생겨서 반올림한 줄 합계가 지급액과 몇 원씩 달랐음 · 판매가 정산은 딱 떨어져서 예전과 같아요) */
+function payLines(v){var k=stK(v),raw=v.items.map(function(p){return (p.nb?p.net:p.g)*k}),L=raw.map(function(x){return Math.floor(x+1e-6)}),left=v.pay-L.reduce(function(a,x){return a+x},0);
+  if(left<0||left>L.length)return raw.map(r2);
+  raw.map(function(x,i){return [x-L[i],i]}).sort(function(a,b){return b[0]-a[0]||a[1]-b[1]}).slice(0,left).forEach(function(z){L[z[1]]++});return L}
 /* 매입가 비율: 판매가에서 업체 수수료율만큼 뺀 비율 (10% → 0.9) */
 function stK(v){return (100-n0(v.rate))/100}
 function makeSnap(R){var c=cfg(),o={},vi={};SNAPCFG.forEach(function(k){o[k]=c[k]});R.vendors.forEach(function(v){var x=vinfo(v.name);vi[v.name]={name:v.name,brand:x.brand||'',biz:x.biz||'',contact:x.contact||'',phone:x.phone||'',account:x.account||''}});return {cfg:o,vi:vi,issued:TODAY,payDate:payDate(R.to),notes:noteLines(c)}}
@@ -345,6 +356,7 @@ function stNo(f,no){return 'ST-'+f.slice(2,4)+f.slice(5,7)+'-'+String(no).padSta
 /* 지급일이 주말·공휴일이면 직전 영업일로 당겨요 (공휴일: 대체공휴일 포함) */
 var KR_HOLI={'2026-01-01':1,'2026-02-16':1,'2026-02-17':1,'2026-02-18':1,'2026-03-01':1,'2026-03-02':1,'2026-05-05':1,'2026-05-24':1,'2026-05-25':1,'2026-06-03':1,'2026-06-06':1,'2026-08-15':1,'2026-08-17':1,'2026-09-24':1,'2026-09-25':1,'2026-09-26':1,'2026-10-03':1,'2026-10-05':1,'2026-10-09':1,'2026-12-25':1,
   '2027-01-01':1,'2027-02-06':1,'2027-02-07':1,'2027-02-08':1,'2027-02-09':1,'2027-03-01':1,'2027-05-05':1,'2027-05-13':1,'2027-06-06':1,'2027-08-15':1,'2027-08-16':1,'2027-09-14':1,'2027-09-15':1,'2027-09-16':1,'2027-10-03':1,'2027-10-04':1,'2027-10-09':1,'2027-10-11':1,'2027-12-25':1,'2027-12-27':1};
+try{if(window.claude&&window.claude.holi)Object.keys(window.claude.holi).forEach(function(k){KR_HOLI[k]=1})}catch(e){} /* 앱의 공휴일 표(functions/holidays.js)를 더해요 */
 function bizAfter(k){var d=parseK(k);while(d.getDay()===0||d.getDay()===6||KR_HOLI[dkey(d)])d.setDate(d.getDate()+1);return dkey(d)}
 /* 세금계산서 기한: 정산 다음 달 10일 (주말·공휴일이면 다음 영업일) */
 function invDue(R){var d=parseK(R.to);return bizAfter(dkey(new Date(d.getFullYear(),d.getMonth()+1,10)))}
@@ -353,14 +365,22 @@ function payDate(t){var c=cfg(),d=parseK(t);var p=new Date(d.getFullYear(),d.get
 
 /* ---------- 화면 ---------- */
 var TABS=[['make','정산 만들기'],['pay','지급 관리'],['vend','업체 정보'],['hist','정산 기록'],['set','설정']];
+/* 정산을 저장해도 되는지: 설정·업체 정보·정산 기록을 모두 읽은 뒤에만 (다 못 읽은 채 저장하면 예전 내용을 덮어써요) */
+function ready(){if(loaded.err){toast('저장된 내용을 다 읽지 못했어요. 정산을 다시 열어 주세요.');return false}if(!loaded.cfg||!loaded.alias||!loaded.vendors||!loaded.hist||!loaded.tax){toast('저장된 내용을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.');return false}return true}
+/* 다시 그려도 적던 칸·커서·펼친 칸은 그대로 (다른 사람이 저장하면 화면이 다시 그려져서 적던 계좌가 지워졌음) */
+function keepIn(root){var o={v:{},d:{},f:null},A=document.activeElement;function key(e){var sv=e.getAttribute('data-vf')&&e.closest('.vform').querySelector('[data-act="vsave"]');return sv?'vf:'+sv.getAttribute('data-v')+':'+e.getAttribute('data-vf'):e.getAttribute('data-alias')?'al:'+e.getAttribute('data-alias'):/^(s-|cv-|ex-|dr-|nv-|nc-)/.test(e.id)?'id:'+e.id:''}
+  o.key=key;[].forEach.call(root.querySelectorAll('input,select'),function(e){var k=key(e);if(k&&(e.tagName==='SELECT'?!!e.selectedOptions[0]&&!e.selectedOptions[0].defaultSelected&&e.value!=='':e.value!==e.defaultValue))o.v[k]=e.value;var fk=k||(/^(mq|pq|vq)$/.test(e.id)?'id:'+e.id:'');if(e===A&&fk){o.f=fk;try{o.s=[e.selectionStart,e.selectionEnd]}catch(x){}}});
+  [].forEach.call(root.querySelectorAll('details[open]>summary'),function(e){o.d[e.textContent.slice(0,8)]=1});return o}
+function keepOut(root,o){[].forEach.call(root.querySelectorAll('input,select'),function(e){var k=o.key(e);if(k&&k in o.v){e.value=o.v[k];if(e.tagName==='SELECT'&&e.selectedIndex<0)e.selectedIndex=0}if(o.f&&(k===o.f||'id:'+e.id===o.f)){e.focus({preventScroll:true});try{if(o.s&&o.s[0]!=null)e.setSelectionRange(o.s[0],o.s[1])}catch(x){}}});
+  [].forEach.call(root.querySelectorAll('details>summary'),function(e){if(o.d[e.textContent.slice(0,8)])e.parentNode.open=true})}
 function render(){
-  var R=curR();
-  document.getElementById('nav').innerHTML=TABS.map(function(t){var c=t[0]==='make'&&R&&R.noPrice.length?'<span class="cnt">'+R.noPrice.length+'</span>':'';if(t[0]==='pay'){var od=payOverdue();if(od)c='<span class="cnt">'+od+'</span>'}return '<button data-act="tab" data-v="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+c+'</button>'}).join('');
+  TODAY=dkey(new Date());var R=curR();
+  document.getElementById('nav').innerHTML=TABS.map(function(t){var c=t[0]==='make'&&R&&needLink(R).length?'<span class="cnt">'+needLink(R).length+'</span>':'';if(t[0]==='pay'){var od=payOverdue();if(od)c='<span class="cnt">'+od+'</span>'}return '<button data-act="tab" data-v="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="page"':'')+'>'+t[1]+c+'</button>'}).join('');
   var h='';
-  if(cap.state==='nodb')h='<div class="notice">정산 기록을 불러오지 못했어요. 소담 앱에서 BOARD → 정산으로 다시 열어 주세요.</div>';
+  if(cap.state==='nodb')h='<div class="notice">정산 기록을 불러오지 못했어요. 소담 앱에서 OPS → 정산으로 다시 열어 주세요.</div>';
   else if(cap.state==='ready'&&!cap.owner)h='<div class="card"><h2>편집 권한이 있는 계정만 볼 수 있어요</h2><p class="muted" style="margin:0">정산 금액과 업체 계좌 정보가 담겨 있어서 앱 주인과 편집 권한을 받은 계정에서만 열려요.</p></div>';
   else if(ui.tab==='pay')h=payHTML();else if(ui.tab==='vend')h=vendHTML();else if(ui.tab==='hist')h=histHTML();else if(ui.tab==='set')h=setHTML();else h=makeHTML(R);
-  document.getElementById('main').innerHTML=h;
+  var mn=document.getElementById('main'),kp=keepIn(mn),same=ui.shown===ui.tab;ui.shown=ui.tab;mn.innerHTML=h;if(same)keepOut(mn,kp);
 }
 function setStat(t,w){var e=document.getElementById('stat');e.textContent=t;e.className='stat'+(w?' warn':'')}
 function catLine(){var ct=D.catalog;return ct?'상품 목록 '+(ct.count||0)+'개'+(ct.syncedAt?' · '+dot(dkey(new Date(ct.syncedAt))).slice(5)+' 불러옴':''):'상품 목록 없음'}
@@ -368,7 +388,7 @@ function catLine(){var ct=D.catalog;return ct?'상품 목록 '+(ct.count||0)+'�
 function makeHTML(R){
   var c=cfg(),h='';
   h+='<div class="card"><div class="row"><h2>정산 만들기</h2><span class="sp"></span><span class="small muted">'+esc(catLine())+'</span><button class="btn sm ghost" data-act="sync">상품 목록 다시 불러오기</button></div>';
-  h+='<div class="row" style="margin:8px 0"><button class="btn" data-act="rtload">실시간 매출 불러오기</button><span class="small muted" style="flex:1;min-width:180px">'+(S?'지금 쓰는 판매 데이터: <b>'+esc(S.file)+'</b> · '+S.rows.length+'줄 · '+dot(S.min)+' ~ '+dot(S.max):'토스 POS 연동 시트에서 판매 내역을 바로 읽어요. 연동 전 날짜는 아래 리포트로 채울 수 있어요.')+'</span></div>';
+  h+='<div class="row" style="margin:8px 0"><button class="btn" data-act="rtload">실시간 매출 불러오기</button><span class="small muted" style="flex:1;min-width:180px">'+(S?'지금 쓰는 판매 데이터: <b>'+esc(S.file)+'</b> · '+S.rows.length+'줄 · '+dot(S.min)+' ~ '+dot(S.max):'포스 판매 내역을 바로 불러와요. 정산할 달이 끝난 뒤에 눌러 주세요.')+'</span></div>';
   h+='<details class="small" style="margin:0 0 8px"><summary class="muted" style="cursor:pointer">실시간 데이터가 없는 날짜가 있나요? (매출 리포트 엑셀로 채우기)</summary><p class="muted" style="margin:6px 0">토스포스 매출 리포트 엑셀을 먼저 올리고 <b>실시간 매출 불러오기</b>를 누르면, 실시간 데이터가 없는 날짜만 리포트로 채워요.</p><label class="drop" id="drop" for="rep-file"><b>매출 리포트 엑셀 올리기</b><span class="small muted">끌어다 놓거나 눌러서 골라요 · ‘상품 주문 상세내역’ 시트를 읽어요</span></label></details><input type="file" id="rep-file" accept=".xlsx,.xls" class="vh">';
   if(!S)return h+'</div>'+carryOnlyHTML()+(D.catalog?'':'<div class="notice">상품 목록이 아직 없어요. 위의 <b>상품 목록 다시 불러오기</b>를 눌러 주세요. 상품마다 업체를 찾을 때 써요.</div>');
   h+='<div class="g2"><label class="fld">정산 시작일<input class="inp" type="date" id="p-from" value="'+ui.from+'" min="'+S.min+'" max="'+S.max+'"></label><label class="fld">정산 종료일<input class="inp" type="date" id="p-to" value="'+ui.to+'" min="'+S.min+'" max="'+S.max+'"></label></div>';
@@ -376,7 +396,7 @@ function makeHTML(R){
   h+='<div class="tiles"><div><span>판매 수량</span><b>'+won(R.tot.q)+'개</b></div><div><span>매출 (판매가 × 수량)</span><b>'+won(R.tot.amt)+'</b></div><div><span>수수료</span><b>'+won(R.tot.fee)+'</b></div><div class="hl"><span>'+esc(monthLabel(R.from,R.to))+' 정산 지급액 · '+R.vendors.length+'곳</span><b>'+won(R.tot.pay)+'원</b></div></div>';
   h+=gapHTML();
   if(cap.isOwner)h+=reconHTML(R);
-  if(R.noPrice.length)h+=umHTML(R);
+  if(needLink(R).length)h+=umHTML(R);
   h+=snapHTML(R);
   h+=auditHTML(R);
   h+=taxCardHTML(R);
@@ -413,16 +433,18 @@ function reconHTML(R){var umAmt=R.unmatched.reduce(function(a,u){return a+u.amt}
   h+='<tr><td>② '+(R.live?'POS 가격이 0원이라 상품 목록 판매가로 계산한 상품':'상품 목록 판매가와 POS 판매가가 다른 상품')+' '+R.pdiff.length+'개</td><td class="n">'+(pd>0?'+':'')+won(pd)+'</td></tr>';
   h+='<tr class="tot"><td>정산 매출 ('+(R.live?'POS 판매가 × 수량':'상품 목록 판매가 × 수량')+')</td><td class="n">'+won(R.tot.amt)+'</td></tr></tbody></table></div>';
   if(R.outG)h+='<p class="small muted" style="margin:0">불러온 판매 데이터에는 정산 기간 밖의 판매도 '+won(R.outQ)+'개 · '+won(R.outG)+'원 들어 있어요(예: 다른 달). 정산에는 들어가지 않아요.</p>';
-  if(R.pdiff.length)h+='<div class="lbl">판매가가 다른 상품 · 차이 큰 순</div><div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">목록 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+R.pdiff.slice(0,ui.pdAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+(x.pos.length?x.pos.map(won).join(' / '):'-')+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(R.pdiff.length>10?'<button class="btn sm ghost" data-act="pdall">'+(ui.pdAll?'접기':'나머지 '+(R.pdiff.length-10)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">'+(R.live?'12월부터는 POS 가격이 0원인 줄만 상품 목록 판매가로 계산해요. ':'')+'POS 판매가는 판매 당시 POS에 등록돼 있던 가격이에요. 상품 목록 가격이 맞지 않으면 시트에서 고친 뒤 <b>상품 목록 다시 불러오기</b>를 눌러 주세요.</p>';
+  if(R.pdiff.length)h+='<div class="lbl">판매가가 다른 상품 · 차이 큰 순</div><div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">목록 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+R.pdiff.slice(0,ui.pdAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+(x.pos.length?x.pos.map(won).join(' / '):'-')+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(R.pdiff.length>10?'<button class="btn sm ghost" data-act="pdall">'+(ui.pdAll?'접기':'나머지 '+(R.pdiff.length-10)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">'+(R.live?'12월부터는 POS 가격이 0원인 줄만 상품 목록 판매가로 계산해요. ':'')+'POS 판매가는 판매 당시 POS에 등록돼 있던 가격이에요. 상품 목록 가격이 맞지 않으면 포스에서 수정한 뒤 <b>상품 목록 다시 불러오기</b>를 눌러 주세요.</p>';
   var dd=R.dbdiff||[];if(dd.length){var dsum=dd.reduce(function(a,x){return a+x.diff},0),bv={};dd.forEach(function(x){bv[x.v]=(bv[x.v]||0)+x.diff});var bl=Object.keys(bv).map(function(k){return [k,bv[k]]}).filter(function(x){return Math.round(x[1])}).sort(function(a,b){return Math.abs(b[1])-Math.abs(a[1])});
     h+='<div class="lbl">참고 · 상품 목록 판매가로 했다면 (12월부터 판매) · 차이 '+(dsum>0?'+':'')+won(dsum)+'원</div><p class="small muted" style="margin:0">+ 는 POS 판매가 정산이 더 많아요. 업체별 합계예요.</p><div class="tblw"><table><thead><tr><th>업체</th><th class="n">차이</th></tr></thead><tbody>'+bl.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td class="n">'+(x[1]>0?'+':'')+won(x[1])+'</td></tr>'}).join('')+'</tbody></table></div>';
     h+='<div class="tblw"><table><thead><tr><th>상품 · 업체</th><th class="n">수량</th><th class="n">목록 판매가</th><th class="n">POS 판매가</th><th class="n">차이</th></tr></thead><tbody>'+dd.slice(0,ui.ddAll?999:10).map(function(x){return '<tr><td style="min-width:8em">'+esc(x.n)+' <span class="small muted">· '+esc(x.v)+(x.seg?' · '+esc(x.seg):'')+'</span></td><td class="n">'+won(x.q)+'</td><td class="n">'+won(x.db)+'</td><td class="n">'+won(x.pos[0])+'</td><td class="n">'+(x.diff>0?'+':'')+won(x.diff)+'</td></tr>'}).join('')+'</tbody></table></div>'+(dd.length>10?'<button class="btn sm ghost" data-act="ddall">'+(ui.ddAll?'접기':'나머지 '+(dd.length-10)+'개 더 보기')+'</button>':'')}
   return h+'</details>'}
-function umHTML(R){var L=R.noPrice,noV=L.filter(function(u){return !u.v}),ms=makers(),cn=((D.catalog&&D.catalog.items)||[]).map(function(x){return x.n});
-  var h='<div class="card" style="border-color:var(--warn)"><div class="row"><h3>상품 목록에서 못 찾은 상품 · '+L.length+'개</h3><span class="small muted">판매 데이터의 상품명이 DB와 달라요(예전 이름·오타). 같은 <b>DB 상품</b>을 고르면 '+(R.live?'그 상품의 업체로 정산되고':'목록 판매가로 정산되고')+', 다음부터 자동으로 연결돼요.'+(noV.length?' 업체가 없는 '+noV.length+'개는 지금 정산에서 빠져 있어요.':R.live?'':' 지금은 POS 판매가로 임시 계산 중이에요.')+'</span></div>';
+/* 연결이 필요한 상품 = 목록에 없는 상품 + 목록엔 있지만 제조사가 비어 업체를 못 찾은 상품(정산에서 빠짐) */
+function needLink(R){var h={};R.noPrice.forEach(function(u){h[u.n]=1});return R.noPrice.concat(R.unmatched.filter(function(u){return !h[u.n]}).map(function(u){return {n:u.n,cat:u.cat,v:'',q:u.q,pos:u.amt}})).sort(function(a,b){return (a.v?1:0)-(b.v?1:0)||b.pos-a.pos})}
+function umHTML(R){var L=needLink(R),noV=L.filter(function(u){return !u.v}),ms=makers(),cn=((D.catalog&&D.catalog.items)||[]).map(function(x){return x.n});
+  var h='<div class="card" style="border-color:var(--warn)"><div class="row"><h3>업체를 연결할 상품 · '+L.length+'개</h3><span class="small muted">포스 상품 목록에 없는 이름이거나, 포스에 제조사가 비어 있는 상품이에요. 같은 <b>상품</b>이나 <b>업체</b>를 고르면 '+(R.live?'그 업체로 정산되고':'목록 판매가로 정산되고')+', 다음부터 자동으로 연결돼요.'+(noV.length?' 업체가 없는 '+noV.length+'개는 지금 정산에서 빠져 있어요.':R.live?'':' 지금은 POS 판매가로 임시 계산 중이에요.')+'</span></div>';
   h+='<datalist id="mk">'+cn.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+ms.map(function(m){return '<option value="'+esc(m)+'" label="업체만 연결">'}).join('')+'</datalist><div>';
-  var lim=ui.umAll?L.length:8;L.slice(0,lim).forEach(function(u){h+='<div class="um"><span><b style="font-weight:600">'+esc(u.n)+'</b><span class="small" style="display:block;color:'+(u.v?'var(--warn)':'var(--bad)')+'">'+(u.v?esc(u.v)+' · POS 판매가로 임시 계산':'업체 없음 · 정산에서 빠짐')+'</span></span><span class="small muted hide-s">'+esc(u.cat)+'</span><span class="mono small hide-s" style="text-align:right">'+won(u.q)+'개 · '+won(u.pos)+'</span><span class="row" style="gap:6px;flex-wrap:nowrap"><input class="inp" list="mk" data-alias="'+esc(u.n)+'" placeholder="DB 상품명 검색" autocomplete="off"><button class="btn sm" data-act="alset">연결</button></span></div>'});
-  return h+'</div>'+(L.length>8?'<button class="btn sm ghost" data-act="umall">'+(ui.umAll?'접기':'나머지 '+(L.length-8)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">DB에 정말 없는 상품이면 업체 이름을 골라도 돼요. 그 경우엔 POS 판매가로 계산돼요. 가능하면 상품 목록에 등록해 주세요.</p></div>'}
+  var lim=ui.umAll?L.length:8;L.slice(0,lim).forEach(function(u){h+='<div class="um"><span><b style="font-weight:600">'+esc(u.n)+'</b><span class="small" style="display:block;color:'+(u.v?'var(--warn)':'var(--bad)')+'">'+(u.v?esc(u.v)+' · POS 판매가로 임시 계산':'업체 없음 · 정산에서 빠짐')+'</span></span><span class="small muted hide-s">'+esc(u.cat)+'</span><span class="mono small hide-s" style="text-align:right">'+won(u.q)+'개 · '+won(u.pos)+'</span><span class="row" style="gap:6px;flex-wrap:nowrap"><input class="inp" list="mk" data-alias="'+esc(u.n)+'" placeholder="상품·업체 검색" autocomplete="off"><button class="btn sm" data-act="alset">연결</button></span></div>'});
+  return h+'</div>'+(L.length>8?'<button class="btn sm ghost" data-act="umall">'+(ui.umAll?'접기':'나머지 '+(L.length-8)+'개 더 보기')+'</button>':'')+'<p class="small muted" style="margin:0">포스에서 상품의 제조사를 채운 뒤 <b>상품 목록 다시 불러오기</b>를 눌러도 돼요.</p></div>'}
 function missing(name){var v=vinfo(name),m=[];[['biz','사업자번호'],['contact','담당자'],['account','지급 계좌']].forEach(function(k){if(!String(v[k[0]]||'').trim())m.push(k[1])});return m}
 
 /* ---------- 정산서 미리보기 (시안과 같은 구성) ---------- */
@@ -430,8 +452,8 @@ function stHTML(R,v){var c=stCfg(R),vi=stVi(R,v.name),mix=v.basis==='mix';
   var h='<div class="st"><div class="st-h"><div><small>SODAM STORE · SETTLEMENT</small><h1>판매 정산서 <em>('+esc(monthLabel(R.from,R.to))+')</em></h1></div><div class="meta">정산 번호 <b>'+stNo(R.from,v.no)+'</b><br>발행일 '+dot(stIssued(R,v))+'<br>정산 기간 <b>'+dot(R.from)+' ~ '+dot(R.to).slice(5)+'</b></div></div>';
   h+='<div class="st-box"><div><h4>입점 업체</h4><dl><dt>업체명</dt><dd><b>'+esc(v.name)+'</b></dd><dt>브랜드</dt><dd>'+esc(vi.brand||'')+'</dd><dt>사업자번호</dt><dd>'+esc(vi.biz||'')+'</dd><dt>담당자</dt><dd>'+esc([vi.contact,vi.phone].filter(Boolean).join(' · '))+'</dd><dt>지급 계좌</dt><dd>'+esc(vi.account||'')+'</dd></dl></div>';
   h+='<div><h4>매장</h4><dl><dt>매장명</dt><dd><b>'+esc(c.store)+'</b></dd><dt>지급 예정일</dt><dd>'+dot(stPay(R))+'</dd><dt>정산 담당</dt><dd>'+esc(c.manager)+'</dd>'+(c.mgrEmail?'<dt>담당자 메일</dt><dd>'+esc(c.mgrEmail)+'</dd>':'')+'</dl></div></div>';
-  var k=stK(v);h+='<h5>상품별 판매 내역</h5><table><thead><tr><th>No</th><th>상품명 · 옵션</th><th class="n">매입가액(공급단가)</th><th class="n">판매 수량</th><th class="n">매입 총액</th></tr></thead><tbody>';
-  v.items.forEach(function(p,i){var s=splitOpt(p.name),list=!p.nb;h+='<tr><td class="mono">'+(i+1)+'</td><td><b>'+esc(s.n+(mix&&p.nb?' *':''))+'</b>'+(s.o||p.seg?'<small>'+esc([s.o,p.seg?'판매 '+p.seg:''].filter(Boolean).join(' · '))+'</small>':'')+'</td><td class="n">'+won(stUnit(p,list)*k)+'</td><td class="n">'+won(p.q)+'</td><td class="n"><b>'+won((list?p.g:p.net)*k)+'</b></td></tr>'});
+  var k=stK(v),PLN=payLines(v);h+='<h5>상품별 판매 내역</h5><table><thead><tr><th>No</th><th>상품명 · 옵션</th><th class="n">매입가액(공급단가)</th><th class="n">판매 수량</th><th class="n">매입 총액</th></tr></thead><tbody>';
+  v.items.forEach(function(p,i){var s=splitOpt(p.name),list=!p.nb;h+='<tr><td class="mono">'+(i+1)+'</td><td><b>'+esc(s.n+(mix&&p.nb?' *':''))+'</b>'+(s.o||p.seg?'<small>'+esc([s.o,p.seg?'판매 '+p.seg:''].filter(Boolean).join(' · '))+'</small>':'')+'</td><td class="n">'+won(stUnit(p,list)*k)+'</td><td class="n">'+won(p.q)+'</td><td class="n"><b>'+won(PLN[i])+'</b></td></tr>'});
   h+='<tr class="tot"><td></td><td>합계<span class="vat">(VAT포함)</span></td><td></td><td class="n">'+won(v.q)+'</td><td class="n">'+won(v.pay)+'</td></tr></tbody></table>';
   h+='<div class="st-sum"><div class="fin"><span>최종 정산 금액<span class="vat">(VAT포함)</span></span><span class="mono">'+won(v.pay)+'원</span></div></div>'+bizHTML(c)+'<div class="st-note"><b>정산 안내</b><ol>'+stNotes(R,v).map(function(t){return '<li>'+esc(t.replace(/\s*\n/g,' '))+'</li>'}).join('')+'</ol></div></div>';
   return h}
@@ -453,7 +475,7 @@ function coveredBy(){var cv=catV(),tg={},by={},out={};Object.keys(cv).forEach(fu
   Object.keys(by).forEach(function(m){if(tg[m])return;var cs=Object.keys(by[m]);if(cs.length&&cs.every(function(c){return cv[c]}))out[m]=cs.map(function(c){return cv[c]}).filter(function(v,i,a){return a.indexOf(v)===i}).join(', ')});return out}
 /* 셀러관리 보드 가져오기 결과: 카테고리로 정산되는 업체는 빼고, 아직 정보가 비어 있는 업체만 세요 */
 function vimpHTML(){var r=ui.vimp;if(!r)return '';var cov=coveredBy(),miss=r.miss.filter(function(m){return !cov[m]&&missing(m).length});
-  return '<div class="notice">셀러관리 보드에서 <b>'+r.found+'곳</b>을 찾았고 '+r.filled+(r.over?'곳의 정보를 보드 값으로 새로 고쳤어요.':'곳의 빈 칸을 채웠어요.')+(miss.length?' <b>직접 확인할 업체 '+miss.length+'곳</b>: '+esc(miss.slice(0,15).join(', '))+(miss.length>15?' 외 '+(miss.length-15)+'곳':'')+' — 보드와 이름이 달라 못 찾았어요.':' 남은 업체 없이 모두 찾았어요.')+' <span style="opacity:.8">(카테고리로 정산되는 '+Object.keys(cov).length+'곳은 입력이 필요 없어 뺐어요)</span></div>'}
+  return '<div class="notice">셀러관리 보드에서 <b>'+r.found+'곳</b>을 찾았고 '+r.filled+(r.over?'곳의 정보를 보드 값으로 새로 고쳤어요.':'곳의 빈 칸을 채웠어요.')+(miss.length?' <b>직접 확인할 업체 '+miss.length+'곳</b>: '+esc(miss.slice(0,15).join(', '))+(miss.length>15?' 외 '+(miss.length-15)+'곳':'')+' — 보드와 이름이 달라 못 찾았어요.':' 남은 업체 없이 모두 찾았어요.')+(r.near&&r.near.length?' <b>이름이 비슷하기만 해서 채우지 않은 업체</b>: '+esc(r.near.join(', '))+' — 같은 회사가 맞으면 직접 입력해 주세요.':'')+' <span style="opacity:.8">(카테고리로 정산되는 '+Object.keys(cov).length+'곳은 입력이 필요 없어 뺐어요)</span></div>'}
 /* 업체 정보 필터: 확인이 필요한 업체만 골라 보기 */
 var VFILT=[['all','전체'],['need','확인 필요'],['miss','정보 빈칸'],['mbad','메일 오류'],['mnone','메일 없음'],['ok','모두 완료']];
 /* 사입 업체: 설정의 사입 업체이거나, 상품이 모두 사입 카테고리에 있는 제조사 → 업체 정보·메일이 필요 없어요 */
@@ -502,13 +524,15 @@ function importVendors(btn){var C2=window.claude;if(!C2||!C2.use)return toast('�
     var BR={},bv=sheets.brands||[],bh=(bv[0]||[]).map(function(h){return String(h||'').replace(/\s+/g,'')}),iV=bh.indexOf('업체명'),iBr=bh.indexOf('브랜드명');
     if(iV>=0&&iBr>=0)bv.slice(1).forEach(function(r){var vn=String(r[iV]||'').trim(),bn=String(r[iBr]||'').trim();if(!vn||!bn)return;bizAlts(vn).forEach(function(a){var o=BR[a]||(BR[a]=[]);if(o.indexOf(bn)<0)o.push(bn)})});
     function brandOf(name){var al=bizAlts(name);for(var i=0;i<al.length;i++)if(BR[al[i]])return BR[al[i]].join(', ');return ''}
-    var cov0=coveredBy(),ms=makers().filter(function(m){return !cov0[m]}),writes=[],miss=[],filled=0;
-    ms.forEach(function(name){var r=sellerMatch(name,recs,idx),bd=brandOf(name);if(!r&&!bd){miss.push(name);return}r=Object.assign({biz:'',contact:'',phone:'',account:'',ceoMail:'',mgrMail:''},r||{},{brand:bd});if(!sellerMatch(name,recs,idx))miss.push(name);var cur=vinfo(name),o=Object.assign({},cur,{name:name}),ch=false;delete o.id;
+    var cov0=coveredBy(),ms=makers().filter(function(m){return !cov0[m]}),writes=[],miss=[],near=[],filled=0;
+    ms.forEach(function(name){var r=sellerMatch(name,recs,idx),bd=brandOf(name);
+      /* 이름이 일부만 겹치는 업체는 채우지 않아요: 다른 회사의 계좌·사업자번호가 들어갈 수 있어요 */
+      if(r&&!bizAlts(name).some(function(a){return idx.a[a]})){near.push(name+' ← '+r.names[0]);r=null}var nr=!r;if(!r&&!bd){miss.push(name);return}r=Object.assign({biz:'',contact:'',phone:'',account:'',ceoMail:'',mgrMail:''},r||{},{brand:bd});if(nr)miss.push(name);var cur=vinfo(name),o=Object.assign({},cur,{name:name}),ch=false;delete o.id;
       ['brand','biz','contact','phone','account','ceoMail','mgrMail'].forEach(function(k){if(r[k]&&(over?String(cur[k]||'').trim()!==r[k]:!String(cur[k]||'').trim())){o[k]=r[k];ch=true}});if(ch){filled++;writes.push(cap.db.doc('vendors/'+hid(name)).set(o))}});
     return Promise.all(writes).then(function(){btn.disabled=false;btn.textContent='셀러관리 보드에서 채우기';
-      ui.vimp={found:ms.length-miss.length,filled:filled,miss:miss,cov:Object.keys(cov0).length,over:over};render()})
+      ui.vimp={found:ms.length-miss.length,filled:filled,miss:miss,near:near,cov:Object.keys(cov0).length,over:over};render()})
   }).catch(function(e){btn.disabled=false;btn.textContent='셀러관리 보드에서 채우기';var c=e&&e.code;
-    toast(c==='server_not_connected'||c==='selection_required'?'시트를 읽지 못했어요. 서버 계정에 시트 보기 권한이 있는지 확인해 주세요.':c==='needs_reauth'?'Google Sheets 연결이 끊겼어요. 다시 연결해 주세요.':c==='shape'?'셀러관리 보드에서 업체 목록을 찾지 못했어요.':c==='tool_error'?'셀러관리 보드를 읽지 못했어요. 이 계정이 보드 시트를 볼 수 있는지(공유 권한) 확인해 주세요.':c==='not_granted'||c==='denied'?'Google Sheets 사용을 허용하지 않았어요. 버튼을 다시 누르고 허용해 주세요.':c==='unavailable'?'이 화면에서는 시트에 연결할 수 없어요. claude.ai에서 열어 주세요.':'업체 정보를 가져오지 못했어요'+(c?' ('+c+')':'')+'.')})}
+    toast(c==='server_not_connected'||c==='selection_required'?'시트를 읽지 못했어요. 서버 계정에 시트 보기 권한이 있는지 확인해 주세요.':c==='needs_reauth'?'Google Sheets 연결이 끊겼어요. 다시 연결해 주세요.':c==='shape'?'셀러관리 보드에서 업체 목록을 찾지 못했어요.':c==='tool_error'?'셀러관리 보드를 읽지 못했어요. 이 계정이 보드 시트를 볼 수 있는지(공유 권한) 확인해 주세요.':c==='not_granted'||c==='denied'?'Google Sheets 사용을 허용하지 않았어요. 버튼을 다시 누르고 허용해 주세요.':c==='unavailable'?'이 화면에서는 시트에 연결할 수 없어요. 정산을 다시 열어 주세요.':'업체 정보를 가져오지 못했어요'+(c?' ('+c+')':'')+'.')})}
 
 /* ---------- 정산 기록 ---------- */
 /* ---------- 정산 보고서 (보고·보관용 엑셀): 시트1 '정산 요약'(A4 한 장) + 시트2 '업체별 요약'
@@ -529,7 +553,7 @@ function repBlob(h){var R=recR(h),c=stCfg(R),p=h.from+'_'+h.to,base=(h.snap&&h.s
     w2.mergeCells('A1:O1');C2('A1','업체별 정산 요약 · '+ymLabel(R.from,R.to)+' ('+dot(R.from)+' ~ '+dot(R.to)+')',{sz:13,b:true});w2.getRow(1).height=24;
     H2.forEach(function(t,i){var k=w2.getColumn(i+1).letter,cl=C2(k+'3',t,{sz:9,b:true,col:XC.HEAD,fill:XC.SOFT,h:[3,4,5,6,7,8].indexOf(i)>=0?'right':'left'});cl.border={top:dark,bottom:thin}});w2.getRow(3).height=20;
     var r0=4;rows.forEach(function(x,i){var r=r0+i,v=x.v;C2('A'+r,i+1,{h:'center',col:XC.MUT});C2('B'+r,v.name,{b:true});C2('C'+r,x.brand,{col:XC.MUT});C2('D'+r,v.items.length,{h:'right',fmt:'#,##0'});C2('E'+r,v.q,{h:'right',fmt:'#,##0'});C2('F'+r,v.amt,{h:'right',fmt:'#,##0'});
-      C2('G'+r,v.rate/100,{h:'right',fmt:'0%'});C2('H'+r,{formula:'ROUND(F'+r+'*G'+r+',0)',result:v.fee},{h:'right',fmt:'#,##0'});C2('I'+r,{formula:'F'+r+'-H'+r,result:v.pay},{b:true,h:'right',fmt:'#,##0'});
+      C2('G'+r,v.rate/100,{h:'right',fmt:v.rate%1?'0.0%':'0%'});C2('H'+r,{formula:'ROUND(F'+r+'*G'+r+',0)',result:v.fee},{h:'right',fmt:'#,##0'});C2('I'+r,{formula:'F'+r+'-H'+r,result:v.pay},{b:true,h:'right',fmt:'#,##0'});
       C2('J'+r,x.basis,{col:x.basis==='판매가'?XC.MUT:XC.INK});C2('K'+r,x.tax,{col:x.tax==='미발급'?XC.RED:x.tax==='발급 완료'?XC.GRN:XC.MUT});C2('L'+r,x.taxAt?dot(x.taxAt):'');C2('M'+r,x.pay,{col:x.pay==='지급 완료'?XC.GRN:x.pay==='이월 예정'?XC.RED:XC.INK});C2('N'+r,x.payAt?dot(x.payAt):'');C2('O'+r,x.note,{sz:9,col:XC.MUT});
       for(var ci=1;ci<=15;ci++)w2.getRow(r).getCell(ci).border={bottom:thin};w2.getRow(r).height=18});
     var rt=r0+rows.length,re=rt-1;C2('A'+rt,null,{fill:XC.TOT});C2('B'+rt,'합계 · '+rows.length+'곳',{b:true,fill:XC.TOT});['C','G','J','K','L','M','N','O'].forEach(function(k){C2(k+rt,null,{fill:XC.TOT})});
@@ -591,7 +615,7 @@ function certRows(){return '<div class="g2">'+CERTK.map(function(k){var x=certOf
 function certBtns(){var L=CERTK.filter(function(k){return certOf(k[0])});if(!L.length)return '';return '<span class="small muted">사업자등록증</span>'+L.map(function(k){return '<button class="btn sm ghost" data-act="certdl" data-v="'+k[0]+'">'+k[1]+'</button>'}).join('')}
 function certExt(x){var n=String(x.name||'').toLowerCase(),m=/\.(pdf|png|jpe?g)$/.exec(n);return m?m[1]:(x.type==='application/pdf'?'pdf':x.type==='image/jpeg'?'jpg':'png')}
 function certDl(k,b){var x=certOf(k);if(!x)return;b.disabled=true;window.claude.blob(x.id).then(function(bl){return save(cfg().bizName+'_사업자등록증.'+certExt(x),bl)}).then(function(){b.disabled=false;toast('사업자등록증을 저장했어요')},function(e){b.disabled=false;dlErr(e)})}
-function certUp(k,f){if(!f)return;var C2=window.claude;if(!C2||!C2.use)return toast('이 화면에서는 파일을 올릴 수 없어요.');if(k==='pdf'&&f.type!=='application/pdf')return toast('PDF 파일을 골라 주세요.');if(k==='img'&&!/^image\/(png|jpeg)$/.test(f.type))return toast('PNG나 JPG 이미지를 골라 주세요.');
+function certUp(k,f){if(!f||!ready())return;var C2=window.claude;if(!C2||!C2.use)return toast('이 화면에서는 파일을 올릴 수 없어요.');if(k==='pdf'&&f.type!=='application/pdf')return toast('PDF 파일을 골라 주세요.');if(k==='img'&&!/^image\/(png|jpeg)$/.test(f.type))return toast('PNG나 JPG 이미지를 골라 주세요.');
   toast('사업자등록증을 올리는 중이에요…');C2.use('assets').then(function(as){if(!as)throw {code:'unavailable'};return as.upload(f)}).then(function(r){var old=certOf(k),c=Object.assign({},D.cfg||{});c.cert=Object.assign({},c.cert||{});c.cert[k]={id:r.id,name:f.name,type:f.type,at:nowISO()};D.cfg=c;render();return cap.db.doc('config/main').set(c).then(function(){toast('사업자등록증 '+(k==='pdf'?'PDF':'이미지')+'를 저장했어요');if(old&&old.id&&old.id!==r.id)C2.use('assets').then(function(as){as&&as.delete(old.id)}).catch(function(){})})}).catch(function(e){toast(e&&e.code==='unavailable'?'파일을 올릴 권한이 없어요. 편집 권한 계정으로 열어 주세요.':'올리지 못했어요. 잠시 후 다시 해 주세요.')})}
 /* ---------- 설정: 정산에서 아예 빼는 업체·카테고리 (사입 상품 등) ---------- */
 function exclHTML(){var E=exclCfg(),vs={},cs={};makers().forEach(function(m){vs[m]=1});Object.keys(catV()).forEach(function(k){vs[catV()[k]]=1});
@@ -691,19 +715,19 @@ function stSheet(wb,R,v){var c=stCfg(R),vi=stVi(R,v.name),mix=v.basis==='mix',ws
   left.forEach(function(x,i){var r=6+i;C('B'+r,x[0],{sz:9,col:XC.MUT});var cl=C('C'+r,x[1],{b:x[2]});cl.alignment={horizontal:'left',vertical:'middle',shrinkToFit:true};if(!String(x[1]||'').trim()){cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF2CC'}};cl.note={texts:[{text:x[0]+'이(가) 비어 있어요. 채운 뒤 업체에 보내 주세요.'}]}}});
   right.forEach(function(x,i){var r=6+i;C('D'+r,x[0],{sz:9,col:XC.MUT});M('E'+r+':F'+r,x[1],{b:x[2]})});
   box(5,11,'A','C');box(5,11,'D','F');for(var r=5;r<=11;r++)H(r,19);H(12,12);
-  var r0=15,n=v.items.length,rt=r0+n,rs=rt+2;
+  var PLN=payLines(v),r0=15,n=v.items.length,rt=r0+n,rs=rt+2;
   /* 상품 표: 매입가액(판매가에서 수수료율만큼 뺀 공급단가) → 판매 수량 → 매입 총액 */
   C('A13','상품별 판매 내역',{sz:11,b:true});H(13,22);
   [['A14','No','center'],['B14:C14','상품명 · 옵션','left'],['D14','매입가액(공급단가)','right'],['E14','판매 수량','center'],['F14','매입 총액','right']].forEach(function(x){var o={sz:9,b:true,col:XC.HEAD,h:x[2],fill:XC.SOFT};x[0].indexOf(':')>0?M(x[0],x[1],o):C(x[0],x[1],o)});
   COLS.split('').forEach(function(k){var cl=ws.getCell(k+'14');cl.border={top:dark,bottom:thin};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:XC.SOFT}}});H(14,22);
-  v.items.forEach(function(p,i){var r=r0+i,s=splitOpt(p.name),list=!p.nb,amt=list?p.g:p.net;
+  v.items.forEach(function(p,i){var r=r0+i,s=splitOpt(p.name),list=!p.nb;
     C('A'+r,i+1,{sz:9,col:XC.MUT,h:'center'});
     M('B'+r+':C'+r,{richText:[{text:s.n+(mix&&p.nb?' *':''),font:{name:XF,size:10,bold:true,color:{argb:XC.INK}}}].concat(s.o||p.seg?[{text:'\n'+[s.o,p.seg?'판매 '+p.seg:''].filter(Boolean).join(' · '),font:{name:XF,size:9,color:{argb:XC.MUT}}}]:[])},{b:true,wrap:true});
     /* 판매가 기준에서 판매가×수량과 실제 합계가 다르면(가격 변경 등) 매입 총액은 값으로 넣어요 */
-    var fx=list&&Math.round(p.unit*p.q)===Math.round(p.g);
+    var fx=list&&Math.round(p.unit*p.q)===Math.round(p.g)&&Math.abs(r2(p.unit*k)*p.q-PLN[i])<0.005;
     C('D'+r,r2(stUnit(p,list)*k),{h:'right',fmt:'#,##0'});C('E'+r,p.q,{h:'center',fmt:'#,##0'});
-    C('F'+r,fx?{formula:'D'+r+'*E'+r,result:r2(p.unit*k*p.q)}:r2(amt*k),{b:true,h:'right',fmt:'#,##0'});
-    COLS.split('').forEach(function(k){ws.getCell(k+r).border={bottom:rowl}});H(r,s.o?34:24)});
+    C('F'+r,fx?{formula:'D'+r+'*E'+r,result:r2(p.unit*k*p.q)}:PLN[i],{b:true,h:'right',fmt:'#,##0'});
+    COLS.split('').forEach(function(k){ws.getCell(k+r).border={bottom:rowl}});H(r,s.o||p.seg?34:24)});
   C('A'+rt,null,{fill:XC.TOT});M('B'+rt+':C'+rt,{richText:[{text:'합계 ',font:{name:XF,size:10,bold:true,color:{argb:XC.INK}}},{text:'(VAT포함)',font:{name:XF,size:8,color:{argb:XC.MUT}}}]},{b:true,fill:XC.TOT});C('D'+rt,null,{fill:XC.TOT});
   C('E'+rt,{formula:'SUM(E'+r0+':E'+(rt-1)+')',result:v.q},{b:true,h:'center',fmt:'#,##0',fill:XC.TOT});
   C('F'+rt,{formula:'SUM(F'+r0+':F'+(rt-1)+')',result:v.pay},{b:true,h:'right',fmt:'#,##0',fill:XC.TOT});
@@ -739,7 +763,7 @@ function stPng(R,v){return lib('h2c','html2canvas').then(function(h2c){var st=do
 function pid(R){return R.from+'_'+R.to}
 function logDl(R,names,kind,ex){if(!cap.db)return;var id=pid(R),k=Date.now().toString(36)+Math.random().toString(36).slice(2,6),all=names.length>1&&names.length===R.vendors.length,ev={k:kind,by:cap.uid||'',at:nowISO(),v:all?'*':names[0],n:names.length},e={};if(ex)Object.assign(ev,ex);e[k]=ev;
   var cur=D.dlog[id]||(D.dlog[id]={from:R.from,to:R.to,e:{}});cur.e=cur.e||{};cur.e[k]=ev;soon();
-  var ref=cap.db.doc('dlog/'+id);ref.update({e:e}).catch(function(){return ref.set({from:R.from,to:R.to,e:cur.e})}).catch(function(){toast('받은 기록을 남기지 못했어요.')})}
+  var ref=cap.db.doc('dlog/'+id);ref.update({e:e}).catch(function(x){if(!x||x.code!=='not-found')throw x;return ref.set({from:R.from,to:R.to,e:cur.e})}).catch(function(){toast('받은 기록을 남기지 못했어요.')})}
 function dlEvents(R,name){var d=D.dlog[pid(R)],e=(d&&d.e)||{};return Object.keys(e).map(function(k){return e[k]}).filter(function(x){return x&&(x.v===name||x.v==='*')}).sort(function(a,b){return a.at<b.at?1:-1})}
 function whoName(id){var n=id&&D.names[id];return n||'누군가'}
 function needNames(){if(!cap.user||!cap.user.profiles)return;var ids={};Object.keys(D.dlog).forEach(function(p){var e=D.dlog[p].e||{};Object.keys(e).forEach(function(k){var b=e[k]&&e[k].by;if(b&&!(b in D.names))ids[b]=1})});var L=Object.keys(ids).slice(0,64);if(!L.length)return;
@@ -752,8 +776,8 @@ function dlList(R,name){var L=dlEvents(R,name);if(!L.length)return '<p class="sm
 function taxE(p,name){var d=D.tax[p],v=d&&d.v&&d.v[hid(name)];return v||{}}
 function txState(p,name){var e=taxE(p,name);return e.paid&&e.paid.skip?'skip':e.inv?'ok':'todo'}
 var taxQ={};
-function taxPut(p,from,to,patch){var d=D.tax[p]||(D.tax[p]={from:from,to:to,v:{}});d.v=d.v||{};Object.keys(patch).forEach(function(k){d.v[k]=Object.assign({},d.v[k]||{},patch[k])});soon();if(!cap.db)return;
-  var ref=cap.db.doc('tax/'+p);taxQ[p]=(taxQ[p]||Promise.resolve()).then(function(){return ref.update({v:patch}).catch(function(){return ref.set({from:from,to:to,v:d.v})})}).catch(function(){toast('저장하지 못했어요. 잠시 후 다시 해 주세요.')})}
+function taxPut(p,from,to,patch){var d=D.tax[p]||(D.tax[p]={from:from,to:to,v:{}});d.v=d.v||{};var was={};Object.keys(patch).forEach(function(k){was[k]=d.v[k]||{inv:null,paid:null};d.v[k]=Object.assign({},d.v[k]||{},patch[k])});soon();if(!cap.db)return;
+  var ref=cap.db.doc('tax/'+p);taxQ[p]=(taxQ[p]||Promise.resolve()).then(function(){return ref.update({v:patch}).catch(function(x){if(!x||x.code!=='not-found')throw x;return ref.set({from:from,to:to,v:d.v})})}).catch(function(){/* 저장이 안 됐으면 화면 표시도 되돌려요 */var c=D.tax[p];if(c&&c.v)Object.keys(was).forEach(function(k){c.v[k]=was[k]});soon();toast('저장하지 못해서 표시를 되돌렸어요. 잠시 후 다시 해 주세요.')})}
 function stamp(){return {by:cap.uid||'',at:nowISO()}}
 /* 지난 정산(저장한 기록) 중 아직 지급하지 않은 업체 = 이월 */
 /* 이월 = 마감한 지난 정산에서 세금계산서가 발급 전인 업체.
@@ -762,9 +786,11 @@ function lastClose(){var t='';D.hist.forEach(function(h){if(h.closed&&h.closed.a
 function carryList(R){var cur=R?pid(R):'',lc=lastClose(),out=[];D.hist.forEach(function(h){var p=h.from+'_'+h.to;if(p===cur||!h.vendors||!h.closed)return;Object.keys(h.vendors).forEach(function(n){var x=h.vendors[n];if(!(x.pay>0))return;var st=txState(p,n),e=taxE(p,n);if(st==='skip')return;if(st==='ok'&&!(e.inv.at>h.closed.at&&e.inv.at>lc))return;out.push({p:p,from:h.from,to:h.to,name:n,pay:x.pay,st:st})})});return out.sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:a.name.localeCompare(b.name,'ko')})}
 /* 이번 지급 대상 = 세금계산서 발급 완료 (이번 기간 + 이월) */
 function payList(R){var p=pid(R),L=[];R.vendors.forEach(function(v){if(v.pay>0&&txState(p,v.name)==='ok')L.push({p:p,from:R.from,to:R.to,name:v.name,pay:v.pay,carry:false})});carryList(R).forEach(function(c){if(c.st==='ok')L.push({p:c.p,from:c.from,to:c.to,name:c.name,pay:c.pay,carry:true})});return L}
+/* 세금계산서를 받은 뒤에 정산 금액이 바뀐 업체 → 계산서 금액과 지급액이 달라요 */
+function invOld(p,name,e){var h=histRec(p),c=h&&h.changed&&h.changed[name];return !!(c&&e.inv&&e.inv.at<=c.at&&c.pay0!==c.pay1)}
 function txBtn(p,name){var st=txState(p,name),e=taxE(p,name);
   if(st==='skip')return '<span class="pill">정산 대상 아님</span>';
-  return '<button class="tx'+(st==='ok'?' on':'')+'" data-act="inv" data-p="'+esc(p)+'" data-v="'+esc(name)+'" aria-pressed="'+(st==='ok')+'">'+(st==='ok'?'✓ 발급 완료 '+dtShort(e.inv.at).slice(0,5):'발급 전')+'</button>'}
+  return '<button class="tx'+(st==='ok'?' on':'')+'" data-act="inv" data-p="'+esc(p)+'" data-v="'+esc(name)+'" aria-pressed="'+(st==='ok')+'">'+(st==='ok'?'✓ 발급 완료 '+dtShort(e.inv.at).slice(0,5):'발급 전')+'</button>'+(st==='ok'&&invOld(p,name,e)?'<span class="small" style="display:block;color:var(--bad);margin-top:3px">발급 뒤 금액이 바뀌었어요 · 계산서 금액 확인</span>':'')}
 function taxCardHTML(R){var p=pid(R),cnt={todo:0,ok:0,skip:0};R.vendors.forEach(function(v){cnt[txState(p,v.name)]++});var CL=carryList(R),PL=payList(R),pt=PL.reduce(function(a,x){return a+x.pay},0);
   var h='<div class="card"><div class="row"><h3>세금계산서</h3></div>';
   var pc=PL.filter(function(x){return !x.carry}),pk=PL.filter(function(x){return x.carry}),sum=function(L){return L.reduce(function(a,x){return a+x.pay},0)};
@@ -794,6 +820,10 @@ function fileChk(X,buf,v){var ws=X.read(buf,{type:'array'}).Sheets['정산서'],
       for(var r=14;r<400;r++){var a=g('A'+r),b=g('B'+r);if(String(b||'').indexOf('합계')===0){tq=n0(g('E'+r));break}if(typeof a==='number'){n++;q+=n0(g('E'+r));amt+=n0(g('F'+r))}}
       for(var r2=14;r2<450;r2++)if(String(g('D'+r2)||'').indexOf('최종 정산 금액')===0){fin=g('F'+r2);break}
       var ok=nm===v.name&&n===v.items.length&&q===v.q&&tq===v.q&&Math.round(amt)===v.pay&&Math.round(n0(fin))===v.pay;return {ok:ok,q:q,pay:fin,n:n}}
+/* 지난 정산에서 쓴 판매가(없으면 지금 상품 목록 판매가)와 이번 판매가가 다른 상품 · 차이 큰 순 */
+function priceMoves(R){var last={},db={};D.hist.filter(function(h){return h.snap&&h.to<R.from}).sort(function(a,b){return a.to<b.to?-1:1}).forEach(function(h){Object.keys(h.vendors||{}).forEach(function(n){(h.vendors[n].items||[]).forEach(function(i){if(i[1]>0&&!i[5])last[i[0]]=i[1]})})});
+  (R.vendors||[]).forEach(function(v){v.items.forEach(function(p){db[p.name]=priceOf(p.name)})});var out=[];
+  R.vendors.forEach(function(v){if(v.manual)return;v.items.forEach(function(p){if(p.nb||!p.q)return;var l=last[p.name]||0,b=l||db[p.name];if(b>0&&p.unit>0&&b!==p.unit)out.push({v:v.name,n:p.name,last:l,db:db[p.name],u:p.unit,q:p.q,diff:(p.unit-b)*p.q})})});return out.sort(function(a,b){return a.diff-b.diff})}
 function runAudit(R){var c=cfg(),cv=catV(),chk=[];
   function add(id,label,st,detail,list){chk.push({id:id,label:label,st:st,detail:detail,list:list||[]})}
   /* 1) 리포트 원본에서 바로 집계 (정산 계산과 별개) */
@@ -813,8 +843,13 @@ function runAudit(R){var c=cfg(),cv=catV(),chk=[];
   var mb=[],tt={amt:0,fee:0,pay:0};R.vendors.forEach(function(v){var s0=0;v.items.forEach(function(p){if(Math.round(p.unit*p.q)!==Math.round(p.g))mb.push(v.name+' · '+p.name+' 판매가×수량 불일치');s0+=p.nb?p.net:p.g});if(Math.round(s0)!==Math.round(v.amt))mb.push(v.name+' · 매출 합계 불일치');if(v.fee!==Math.round(v.amt*v.rate/100))mb.push(v.name+' · 수수료 불일치');if(v.pay!==v.amt-v.fee)mb.push(v.name+' · 지급액 불일치');tt.amt+=v.amt;tt.fee+=v.fee;tt.pay+=v.pay});
   if(tt.amt!==R.tot.amt||tt.pay!==R.tot.pay)mb.push('전체 합계 불일치');add('calc','금액 계산',mb.length?'fail':'ok',mb.length?mb.length+'건 이상':'판매가×수량'+(R.vendors.some(function(v){return v.basis&&v.basis!=='list'})?'(실결제 상품은 실판매금액)':'')+' · 업체 합계 · 수수료 · 지급액 모두 맞아요 (지급 합계 '+won(R.tot.pay)+'원)',mb);
   var mi=R.vendors.filter(function(v){return missing(v.name).length}).map(function(v){return v.name+' · '+missing(v.name).join(', ')+' 비어 있음'});add('info','업체 정보',mi.length?'warn':'ok',mi.length?mi.length+'곳 정보가 비어 있어요(정산서에 노란 칸)':'모든 업체 정보가 채워져 있어요',mi);
-  add('pdiff','POS 판매가와 다른 상품',R.pdiff.length?'warn':'ok',R.pdiff.length?R.pdiff.length+'개 · 상품 목록 판매가로 정산했어요(차이 '+won(R.pdiff.reduce(function(a,x){return a+x.diff},0))+'원)':'모두 같아요',R.pdiff.map(function(x){return x.n+' · DB '+won(x.db)+' / POS '+x.pos.map(won).join('·')}));
+  if(R.live){var pm=priceMoves(R);add('pmove','판매가가 달라진 상품',pm.length?'warn':'ok',pm.length?pm.length+'개 · 팔린 날의 POS 판매가로 정산해요. 할인 행사로 잠깐 내린 가격이면 업체 지급액도 같이 줄어드니 확인해 주세요':'지난 정산·상품 목록과 판매가가 모두 같아요',pm.map(function(x){return x.v+' · '+x.n+' · '+(x.last?'지난 정산 '+won(x.last)+'원':'상품 목록 '+won(x.db)+'원')+' → '+won(x.u)+'원 · '+won(x.q)+'개 · 매출 차이 '+(x.diff>0?'+':'')+won(x.diff)+'원'}))}
+  else add('pdiff','POS 판매가와 다른 상품',R.pdiff.length?'warn':'ok',R.pdiff.length?R.pdiff.length+'개 · 상품 목록 판매가로 정산했어요(차이 '+won(R.pdiff.reduce(function(a,x){return a+x.diff},0))+'원)':'모두 같아요',R.pdiff.map(function(x){return x.n+' · DB '+won(x.db)+' / POS '+x.pos.map(won).join('·')}));
   var gp=gapDays(R.from,R.to);add('cover','판매 데이터가 있는 날',gp.out.length?'fail':gp.none.length?'warn':'ok',gp.out.length?gp.out.length+'일은 판매 데이터 자체가 없어요 · 정산에서 빠져요 ('+dayList(gp.out)+')':gp.none.length?'판매가 0건인 날 '+gp.none.length+'일 · 휴무일인지 확인해 주세요':'정산 기간의 모든 날에 판매 데이터가 있어요',gp.out.concat(gp.none).map(function(k){return dayList([k])+(gp.out.indexOf(k)>=0?' · 데이터 없음':' · 판매 0건')}));
+  if(early(R.to))add('early','판매 데이터 불러온 때','fail','정산 기간이 끝나기 전에 불러온 데이터예요'+(S.at?' ('+dtShort(S.at)+')':'')+' · '+dot(R.to).slice(5)+' 다음 날 다시 불러와 주세요',[]);
+  else add('early','판매 데이터 불러온 때','ok',dtShort(S.at)+'에 불러왔어요 · 정산 기간이 끝난 뒤예요',[]);
+  var ov=overlapOf(R.from,R.to);if(ov.length)add('overlap','다른 정산과 겹치는 날','fail',ov.map(function(x){return monthLabel(x.from,x.to)+'('+dot(x.from)+' ~ '+dot(x.to).slice(5)+')'}).join(', ')+' 정산과 겹쳐요 · 같은 판매가 두 번 정산돼요',[]);
+  var pt=(S.part||[]).filter(function(x){return x.d>=R.from&&x.d<=R.to});if(pt.length)add('part','일부만 취소된 주문','warn',pt.length+'건 · 주문 전체 수량으로 정산되니 취소한 상품을 확인해 주세요',pt.map(function(x){return dot(x.d).slice(5)+' · 할인 전 '+won(x.g)+'원 중 '+won(x.c)+'원 취소'}));
   var cross=R.from.slice(0,7)!==R.to.slice(0,7);add('period','정산 기간',cross?'warn':'ok',dot(R.from)+' ~ '+dot(R.to)+(cross?' · 두 달에 걸쳐 있어요(정산서 제목 '+monthLabel(R.from,R.to)+')':'')+(out?' · 기간 밖 판매 '+out+'줄은 제외':''),[]);
   var bz=bizRows().map(function(x){return x[0]}),bm=['상호','사업자등록번호','수신 메일'].filter(function(k){return bz.indexOf(k)<0});add('biz','세금계산서 발행 정보',bm.length||!c.mgrEmail?'warn':'ok',bm.length||!c.mgrEmail?(bm.concat(c.mgrEmail?[]:['담당자 메일'])).join(', ')+' 비어 있음 · 설정 탭에서 채워 주세요':'상호·사업자번호·수신 메일·담당자 메일 모두 들어가요',[]);
   /* 3) 실제 정산서 엑셀 파일을 만들어 다시 읽어서 대조 */
@@ -834,7 +869,7 @@ function qtyDiff(R){if(!R||!R.snap||!R.live)return [];var L=R.live,cur={},out=[]
   return out}
 function partialHTML(R,Q){if(!Q.length)return '';var ap=ui.pArm;
   return '<div class="notice" style="background:var(--accent-soft);color:var(--ink)"><b>판매 수량이나 정산 기준이 달라진 업체 '+Q.length+'곳</b> · 새 판매 데이터·설정 기준이에요. <b>변경분만 반영</b>을 누르면 이 업체들만 바뀌고, 나머지 업체는 확정 내용 그대로예요.<ul style="margin:6px 0 0;padding-left:18px">'+Q.map(function(x){return '<li><b>'+esc(x.name)+'</b> '+(x.kind==='new'?'<span class="pill acc">새 업체</span> ':x.kind==='gone'?(exclCfg().v.indexOf(x.name)>=0||(R.live&&R.live.exL&&R.live.exL[x.name])?'<span class="pill warn">정산 제외 · 목록에서 빠짐</span> ':'<span class="pill warn">판매 없음 · 목록에서 빠짐</span> '):'')+(x.basis?'<span class="pill acc">정산 기준 '+BASIS[x.basis[0]]+' → '+BASIS[x.basis[1]]+'</span> ':'')+'· 지급액 '+won(x.pay0)+' → '+won(x.pay1)+'원<br><span class="small muted">'+x.lines.slice(0,6).map(function(l){return esc(l.n)+' '+l.a+' → '+l.b+'개'}).join(' · ')+(x.lines.length>6?' 외 '+(x.lines.length-6)+'개':'')+'</span></li>'}).join('')+'</ul><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" data-act="partial">'+(ap?'한 번 더 누르면 '+Q.length+'곳 반영':'변경분만 반영 · '+Q.length+'곳')+'</button></div></div>'}
-function applyPartial(R,Q,b){var h=R.rec;if(!h||!Q.length)return;var doc=JSON.parse(JSON.stringify(h));delete doc.id;var t=nowISO(),who=cap.uid||'',mx=0;
+function applyPartial(R,Q,b){var h=R.rec;if(!h||!Q.length||!ready())return;var doc=JSON.parse(JSON.stringify(h));delete doc.id;var t=nowISO(),who=cap.uid||'',mx=0;
   Object.keys(doc.vendors||{}).forEach(function(n){mx=Math.max(mx,n0(doc.vendors[n].no))});
   doc.snap.iss=doc.snap.iss||{};doc.snap.vi=doc.snap.vi||{};doc.changed=doc.changed||{};
   Q.forEach(function(x){var prev=doc.vendors[x.name];
@@ -843,7 +878,7 @@ function applyPartial(R,Q,b){var h=R.rec;if(!h||!Q.length)return;var doc=JSON.pa
       var vi=vinfo(x.name);doc.snap.vi[x.name]={name:x.name,brand:vi.brand||'',biz:vi.biz||'',contact:vi.contact||'',phone:vi.phone||'',account:vi.account||''};doc.snap.iss[x.name]=TODAY}
     doc.changed[x.name]={at:t,by:who,kind:x.kind,pay0:x.pay0,pay1:x.pay1}});
   var tot={q:0,amt:0,fee:0,pay:0,g:0,net:0};Object.keys(doc.vendors).forEach(function(n){var v=doc.vendors[n];Object.keys(tot).forEach(function(k){tot[k]+=n0(v[k])})});doc.tot=tot;doc.file=S.file;doc.partialAt=t;
-  if(b)b.disabled=true;cap.db.doc('settlements/'+h.id).set(doc).then(function(){toast(Q.length+'곳만 새 판매 데이터로 반영했어요 · 나머지는 확정 내용 그대로예요')},function(){if(b)b.disabled=false;toast('저장하지 못했어요. 잠시 후 다시 해 주세요.')})}
+  if(b)b.disabled=true;putHist(h.id,h,doc).then(function(){toast(Q.length+'곳만 새 판매 데이터로 반영했어요 · 나머지는 확정 내용 그대로예요')},function(e){if(b)b.disabled=false;histErr(e)})}
 function snapHTML(R){if(!R.snap)return '';var d=R.diff||{amt:[],info:[]},c=R.confirmed||{};
   var chN=Object.keys((R.rec&&R.rec.changed)||{}).length;var h='<div class="card" style="border-color:var(--accent)"><div class="row"><span class="pill acc">확정됨</span>'+(chN?'<span class="pill warn">수정 '+chN+'곳</span>':'')+'<h3>'+esc(monthLabel(R.from,R.to))+' 정산 · '+(c.at?dtShort(c.at):'')+' 확정</h3></div><p class="small muted" style="margin:0">정산서·이미지·지급 금액은 <b>확정 당시 내용 그대로</b> 만들어져요. 나중에 상품 목록 가격이나 업체 정보가 바뀌어도 이미 보낸 정산서와 똑같이 다시 받을 수 있어요.</p>';
   var Q=qtyDiff(R);h+=partialHTML(R,Q);
@@ -1044,13 +1079,17 @@ function sendTest(b){var R=curR();if(!R)return;var tv=mailPlan(R,ui.mplan||[]).f
   (cap.mcp?Promise.resolve(cap.mcp):C2.use('mcp')).then(function(m){cap.mcp=m;if(!m)throw {code:'unavailable'};return mailBlob(R,tv.v).then(b64).then(function(c){return m.callTool('Gmail','send_message',{to:[to],subject:'[테스트] '+mailSubj(R),body:body,attachments:[{content:c,filename:stFile(R,tv.v),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]})})})
     .then(function(){b.disabled=false;if(pg)pg.textContent=to+'로 보냈어요 · 받은 메일의 보낸 사람·첨부를 확인해 주세요';toast('테스트 메일을 보냈어요')},function(e){b.disabled=false;var c=e&&e.code,msg=c==='server_not_connected'||c==='selection_required'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='needs_reauth'?'Gmail 연결이 끊겼어요. 커넥터에서 다시 연결해 주세요.':c==='not_granted'||c==='denied'?'Gmail 사용을 허용하지 않았어요. 다시 누르고 허용해 주세요.':c==='unavailable'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='file_mismatch'?(e.v+' 정산서 파일이 정산 내용과 달라서 발송을 멈췄어요. 보내지 않았어요. 정산 전 검수를 눌러 확인해 주세요.'):'테스트 메일을 보내지 못했어요'+(c?' ('+c+')':'')+'.';if(pg)pg.textContent=msg;toast(msg)})}
 var mailing=false;
-function sendMails(b){if(mailing)return;var R=curR();if(!R||!R.snap)return;var P=mailPlan(R,ui.mplan||[]).filter(function(x){return !x.why});if(!P.length)return;var C2=window.claude;if(!C2||!C2.use)return toast('이 화면에서는 메일을 보낼 수 없어요.');
-  mailing=true;b.disabled=true;var prog=document.getElementById('mprog'),okN=0,fail=[],subj=mailSubj(R),body=mailBody(R),XT='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/* 정산 기록 저장 직전에 한 번 더 읽어서, 그사이 다른 사람이 확정·수정했으면 덮어쓰지 않아요 */
+function putHist(id,ex,doc){var ref=cap.db.doc('settlements/'+id);return ref.get().then(function(s){var n=s.exists?DC(s.data()):null,sg=function(h){return h?[h.at||'',h.partialAt||'',(h.closed||{}).at||'',(h.confirmed||{}).at||''].join('|'):''};if(sg(n)!==sg(ex))throw {code:'changed'};return ref.set(doc)})}
+function histErr(e){toast(e&&e.code==='changed'?'방금 다른 곳에서 이 정산이 바뀌었어요. 저장하지 않았어요 · 화면을 확인하고 다시 눌러 주세요.':'저장하지 못했어요. 잠시 후 다시 해 주세요.')}
+window.addEventListener('beforeunload',function(e){if(mailing){e.preventDefault();e.returnValue=''}});
+function sendMails(b){if(mailing)return toast('지금 메일을 보내는 중이에요. 끝난 뒤에 다시 눌러 주세요.');var R=curR();if(!R||!R.snap)return;var P=mailPlan(R,ui.mplan||[]).filter(function(x){return !x.why});if(!P.length)return;var C2=window.claude;if(!C2||!C2.use)return toast('이 화면에서는 메일을 보낼 수 없어요.');
+  mailing=true;b.disabled=true;var prog=document.getElementById('mprog'),okN=0,fail=[],uns=[],subj=mailSubj(R),body=mailBody(R),XT='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   function st(i,html){var c=document.querySelector('#mrows tr[data-mi="'+i+'"] .mst');if(c)c.innerHTML=html}
   var STOP={file_mismatch:1,server_not_connected:1,selection_required:1,needs_reauth:1,not_granted:1,denied:1,unavailable:1,blocked_by_policy:1};
   (cap.mcp?Promise.resolve(cap.mcp):C2.use('mcp')).then(function(m){cap.mcp=m;if(!m)throw {code:'unavailable'};
     return P.reduce(function(p,x,i){return p.then(function(){if(prog)prog.textContent='보내는 중… '+(i+1)+' / '+P.length;st(i,'보내는 중…');
-      return mailBlob(R,x.v).then(b64).then(function(c){return m.callTool('Gmail','send_message',{to:x.to,subject:subj,body:body,attachments:[{content:c,filename:stFile(R,x.v),mimeType:XT}]})}).then(function(){okN++;st(i,'<span class="pill ok">보냄</span>');logDl(R,[x.name],'mail',{to:x.to.join(', ')})},function(e){if(e&&STOP[e.code])throw e;fail.push(x.name);st(i,'<span class="pill bad">실패</span>')}).then(function(){return new Promise(function(r){setTimeout(r,600)})})})},Promise.resolve())}).then(function(){mailing=false;b.textContent='보내기 끝';if(prog)prog.textContent=okN+'곳 보냄'+(fail.length?' · 실패 '+fail.length+'곳: '+fail.join(', ')+' · 잠시 후 그 업체만 다시 보내 주세요':' · 모두 보냈어요');toast(okN+'곳에 정산 메일을 보냈어요'+(fail.length?' · 실패 '+fail.length+'곳':''));ui.msel={};soon()},
+      return mailBlob(R,x.v).then(b64).then(function(c){return m.callTool('Gmail','send_message',{to:x.to,subject:subj,body:body,attachments:[{content:c,filename:stFile(R,x.v),mimeType:XT}]})}).then(function(){okN++;st(i,'<span class="pill ok">보냄</span>');logDl(R,[x.name],'mail',{to:x.to.join(', ')})},function(e){if(e&&STOP[e.code])throw e;if(e&&e.code==='unsure'){uns.push(x.name);st(i,'<span class="pill warn">확인 필요</span>');return}fail.push(x.name);st(i,'<span class="pill bad">실패</span>')}).then(function(){return new Promise(function(r){setTimeout(r,600)})})})},Promise.resolve())}).then(function(){mailing=false;b.textContent='보내기 끝';if(prog)prog.textContent=okN+'곳 보냄'+(uns.length?' · 보냈는지 알 수 없는 업체 '+uns.length+'곳: '+uns.join(', ')+' · 다시 보내기 전에 Gmail 보낸편지함을 확인해 주세요':'')+(fail.length?' · 실패 '+fail.length+'곳: '+fail.join(', ')+' · 잠시 후 그 업체만 다시 보내 주세요':uns.length?'':' · 모두 보냈어요');toast(okN+'곳에 정산 메일을 보냈어요'+(fail.length?' · 실패 '+fail.length+'곳':'')+(uns.length?' · 확인 필요 '+uns.length+'곳':''));ui.msel={};soon()},
     function(e){mailing=false;b.disabled=false;var c=e&&e.code,msg=c==='server_not_connected'||c==='selection_required'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='needs_reauth'?'Gmail 연결이 끊겼어요. 커넥터에서 다시 연결해 주세요.':c==='not_granted'||c==='denied'?'Gmail 사용을 허용하지 않았어요. 다시 누르고 허용해 주세요.':c==='unavailable'?'정산 메일이 아직 연결되지 않았어요. 관리자 탭 → 정산에서 공용 Gmail 앱 비밀번호를 넣어 주세요.':c==='file_mismatch'?(e.v+' 정산서 파일이 정산 내용과 달라서 발송을 멈췄어요. 보내지 않았어요. 정산 전 검수를 눌러 확인해 주세요.'):'메일을 보내지 못했어요'+(c?' ('+c+')':'')+'.';if(prog)prog.textContent=msg+(okN?' · 그 전까지 '+okN+'곳은 보냈어요':'');toast(msg)})}
 
 /* ---------- 상품 목록 불러오기 ---------- */
@@ -1072,11 +1111,11 @@ function curR(){if(!S)return null;var L=compute(),h=histRec(L.from+'_'+L.to);if(
 function findV(R,name){var L=R.vendors.concat(R.buy||[]);for(var i=0;i<L.length;i++)if(L[i].name===name)return L[i];return null}
 /* ---------- 올린 리포트를 함께 쓰기: reports/current 에 판매 줄을 압축해 저장하고, 모두가 같은 리포트·기간을 봐요 ---------- */
 function packReport(S){var ni={},names=[],ci={},cats=[],rows=S.rows.map(function(r){if(ni[r.n]==null){ni[r.n]=names.length;names.push(r.n)}var c=r.cat||'';if(ci[c]==null){ci[c]=cats.length;cats.push(c)}return [r.d,ni[r.n],ci[c],r.q,Math.round(r.g)].concat(r.net!=null?[Math.round(r.net)]:[])});
-  return {file:S.file,sheet:S.sheet||'',min:S.min,max:S.max,months:S.months,names:names,cats:cats,rows:JSON.stringify(rows),from:ui.from,to:ui.to,at:nowISO()}}
-function unpackReport(d){var rs=[];try{rs=JSON.parse(d.rows||'[]')}catch(e){}return {file:d.file,sheet:d.sheet,min:d.min,max:d.max,months:d.months||{},at:d.at,rows:rs.map(function(a){return {d:a[0],n:d.names[a[1]],cat:d.cats[a[2]],q:a[3],g:a[4],net:a[5]}})}}
+  return {file:S.file,sheet:S.sheet||'',min:S.min,max:S.max,months:S.months,names:names,cats:cats,rows:JSON.stringify(rows),part:S.part||[],from:ui.from,to:ui.to,at:nowISO()}}
+function unpackReport(d){var rs=[];try{rs=JSON.parse(d.rows||'[]')}catch(e){}return {file:d.file,sheet:d.sheet,min:d.min,max:d.max,months:d.months||{},at:d.at,part:d.part||[],rows:rs.map(function(a){return {d:a[0],n:d.names[a[1]],cat:d.cats[a[2]],q:a[3],g:a[4],net:a[5]}})}}
 var myRepAt='',perT=null;
 function shareReport(){if(!cap.db||!S)return;var doc=packReport(S);
-  if(new Blob([JSON.stringify(doc)]).size>230000&&ui.from){var f=parseK(ui.from),keep=dkey(new Date(f.getFullYear(),f.getMonth()-1,1)),S2={file:S.file,sheet:S.sheet,months:{},rows:S.rows.filter(function(r){return r.d>=keep})};S2.min=S2.rows.reduce(function(a,r){return !a||r.d<a?r.d:a},'');S2.max=S.max;S2.rows.forEach(function(r){var m=r.d.slice(0,7);S2.months[m]=(S2.months[m]||0)+1});doc=packReport(S2)}myRepAt=doc.at;S.at=doc.at;cap.db.doc('reports/current').set(doc).then(function(){setStat('판매 데이터를 함께 쓰는 중 · '+S.file)},function(){toast('판매 데이터를 다른 계정과 함께 쓰도록 저장하지 못했어요. 이 화면에서는 그대로 쓸 수 있어요.')})}
+  if(new Blob([JSON.stringify(doc)]).size>230000&&ui.from){var f=parseK(ui.from),keep=dkey(new Date(f.getFullYear(),f.getMonth()-1,1)),S2={file:S.file,sheet:S.sheet,part:S.part,months:{},rows:S.rows.filter(function(r){return r.d>=keep})};S2.min=S2.rows.reduce(function(a,r){return !a||r.d<a?r.d:a},'');S2.max=S.max;S2.rows.forEach(function(r){var m=r.d.slice(0,7);S2.months[m]=(S2.months[m]||0)+1});doc=packReport(S2)}myRepAt=doc.at;S.at=doc.at;cap.db.doc('reports/current').set(doc).then(function(){setStat('판매 데이터를 함께 쓰는 중 · '+S.file)},function(){toast('판매 데이터를 다른 계정과 함께 쓰도록 저장하지 못했어요. 이 화면에서는 그대로 쓸 수 있어요.')})}
 function sharePeriod(){if(!cap.db||!S)return;clearTimeout(perT);perT=setTimeout(function(){cap.db.doc('reports/current').update({from:ui.from,to:ui.to}).catch(function(){})},400)}
 function onReport(d){if(!d||!d.rows)return;var fresh=!S||S.at!==d.at;if(fresh){S=unpackReport(d);if(d.at!==myRepAt)toast('새 판매 데이터가 올라왔어요 · '+d.file)}if(d.from&&d.to&&(fresh||d.from!==ui.from||d.to!==ui.to)){ui.from=d.from;ui.to=d.to}soon()}
 /* ---------- 실시간 매출 불러오기 (토스 POS 연동 시트) ----------
@@ -1098,27 +1137,32 @@ function loadRT(btn){var C2=window.claude;if(!C2||!C2.use)return toast('이 화�
       ls.forEach(function(r){var d=rtDay(r[1]),n=String(r[4]||'').trim();if(!d||!n)return;var gg=nc(r[8]),sh=tot&&odis?Math.ceil(odis*gg/tot):0;
         out.push({d:d,n:n,cat:String(r[6]||''),q:nc(r[7]),g:gg,net:O?gg-nc(r[9])-sh:null})})});
     if(!out.length)throw {code:'empty'};
-    var rmin=out.reduce(function(a,r){return !a||r.d<a?r.d:a},''),rtD={};out.forEach(function(r){rtD[r.d]=1});
+    var rmin=out.reduce(function(a,r){return !a||r.d<a?r.d:a},''),rtD={},part=[];out.forEach(function(r){rtD[r.d]=1});
+    /* 그날 주문이 모두 취소됐어도 '데이터가 있는 날'이에요 → 취소 전에 받아 둔 줄이 남지 않게 */
+    L.forEach(function(r){var d=r&&r[0]?rtDay(r[1]):'';if(d)rtD[d]=1});
+    /* 일부만 취소된 주문 (주문 줄 12번째 칸 = 취소 금액, 서버가 넘겨줄 때만) */
+    if(O)O.forEach(function(r){if(r&&r[0]&&by[r[0]]&&nc(r[11])>0)part.push({d:rtDay(r[1]),g:nc(r[7]),c:nc(r[11])})});
     /* 실시간 데이터가 없는 날만 이전 데이터(매출 리포트)로 채워요 · 날짜별로 봐요 (실시간 시트에 예전 날짜가 몇 줄 섞여 있어도 그 사이 날짜를 버리지 않게) */
     var old=S?S.rows.filter(function(r){return !rtD[r.d]}):[];
     if(old.length&&!O)old=old.map(function(r){var o=Object.assign({},r);o.net=null;return o});
     var rows=old.concat(out),min='',max='',mc={};rows.forEach(function(r){if(!min||r.d<min)min=r.d;if(!max||r.d>max)max=r.d;var mm=r.d.slice(0,7);mc[mm]=(mc[mm]||0)+1});
     var keep=!!(ui.from&&ui.to);var oldD={};old.forEach(function(r){oldD[r.d]=1});var oldK=Object.keys(oldD).sort();
-    S={file:'실시간 매출'+(old.length?' + 리포트('+oldK.map(function(k){return dot(k).slice(5)}).slice(0,6).join(', ')+(oldK.length>6?' 외 '+(oldK.length-6)+'일':'')+')':''),sheet:'주문상품',rt:rmin,rows:rows,min:min,max:max,months:mc};
+    S={file:'실시간 매출'+(old.length?' + 리포트('+oldK.map(function(k){return dot(k).slice(5)}).slice(0,6).join(', ')+(oldK.length>6?' 외 '+(oldK.length-6)+'일':'')+')':''),sheet:'주문상품',rt:rmin,at:nowISO(),part:part,rows:rows,min:min,max:max,months:mc};
     if(!keep)defaultPeriod();ui.tab='make';render();shareReport();done();
     toast('실시간 매출 '+out.length+'줄을 불러왔어요'+(old.length?' · 실시간 데이터가 없는 '+oldK.length+'일은 리포트 '+old.length+'줄로 채웠어요':'')+(O?'':' · 주문 할인을 못 읽어 실결제 정산은 쓸 수 없어요'))
-  }).catch(function(e){done();var c=e&&e.code;toast(c==='unavailable'?'구글 시트 연결을 허용해야 불러올 수 있어요.':c==='empty'?'실시간 매출 시트가 비어 있어요.':'실시간 매출 시트를 읽지 못했어요. 이 계정에 시트 보기 권한이 있는지 확인해 주세요.')})}
+  }).catch(function(e){done();var c=e&&e.code;toast(c==='unavailable'?'정산을 다시 열고 눌러 주세요.':c==='empty'?'불러온 판매 내역이 없어요.':'판매 내역을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.')})}
 function loadFile(f){if(!f)return;toast('매출 리포트를 읽는 중이에요…');readReport(f).then(function(s){var keep=!!(ui.from&&ui.to);S=s;if(!keep)defaultPeriod();ui.tab='make';render();shareReport();toast('판매 '+s.rows.length+'줄을 읽었어요'+(keep?' · 정산 기간은 '+dot(ui.from)+' ~ '+dot(ui.to).slice(5)+' 그대로예요':' · 다른 계정에도 바로 보여요'))},function(e){var c=e&&e.code;toast(c==='shape'?'‘상품 주문 상세내역’ 시트를 찾지 못했어요. 토스포스 매출리포트 엑셀인지 확인해 주세요.':c==='empty'?'판매 내역이 비어 있어요.':'파일을 읽지 못했어요. 엑셀(.xlsx) 파일인지 확인해 주세요.')})}
 function aliasDoc(){return {list:Object.keys(D.aliases).map(function(k){return {n:k,v:D.aliases[k]}}).concat(Object.keys(D.plink).map(function(k){return {n:k,p:D.plink[k]}})),at:nowISO()}}
 var aliasPend={};
-function setAlias(name,v){v=String(v||'').trim();if(!v)return;var isP=!!catMap().it[v];if(isP){if(D.plink[name]===v)return;D.plink[name]=v;delete D.aliases[name]}else{if(D.aliases[name]===v)return;D.aliases[name]=v;delete D.plink[name]}aliasPend[name]=(isP?'p:':'v:')+v;render();cap.db.doc('config/aliases').set(aliasDoc()).then(function(){toast(name+' → '+v+(isP?' (DB 상품)':' (업체)')+' 연결했어요')},function(){toast('저장하지 못했어요.')})}
+function setAlias(name,v){v=String(v||'').trim();if(!v||!ready())return;var isP=!!catMap().it[v];if(isP){if(D.plink[name]===v)return;D.plink[name]=v;delete D.aliases[name]}else{if(D.aliases[name]===v)return;D.aliases[name]=v;delete D.plink[name]}aliasPend[name]=(isP?'p:':'v:')+v;render();cap.db.doc('config/aliases').set(aliasDoc()).then(function(){toast(name+' → '+v+(isP?' (DB 상품)':' (업체)')+' 연결했어요')},function(){toast('저장하지 못했어요.')})}
 document.addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.getAttribute('data-act'),v=b.getAttribute('data-v');
   if(a==='scrim'){if(ev.target===b)closeSheet();return}
   if(a==='tab'){ui.tab=v;saveUi();render();window.scrollTo(0,0);return}
   if(a==='close'){closeSheet();return}
+  if(/^(vsave|vimport|pcdel|dradd|drdel|exvadd|exvdel|excadd|excdel|ncadd|ncdel|nvadd|nvdel|cvadd|cvdel|ssave|aldel|alset|inv|skip|payok|payundo|payall|mclose|mopen|hclose|hdel)$/.test(a)&&!ready())return;
   if(a==='sync'){syncCatalog(false);return}
   if(a==='rtload'){loadRT(b);return}
-  if(a==='pv'){if(ev.target.closest('[data-act="dlone"],[data-act="dlimg"],.msel'))return;var R=curR(),vv=findV(R,v);if(!vv)return;openSheet('<div class="row"><h2>'+esc(v)+' 정산서</h2>'+(vv.buy?'<span class="pill">사입</span>':isDirect(v)?'<span class="pill acc">직접 전달</span>':'')+'<span class="sp"></span>'+(vv.buy||isDirect(v)?'':'<button class="btn" data-act="mailone" data-v="'+esc(v)+'">메일 보내기</button>')+'<button class="btn ghost" data-act="dlone" data-v="'+esc(v)+'">엑셀 받기</button><button class="btn ghost" data-act="dlimg" data-v="'+esc(v)+'">이미지 받기</button><button class="btn ghost" data-act="close">닫기</button></div>'+(!vv.buy&&missing(v).length?'<div class="notice">'+esc(missing(v).join(', '))+'이(가) 비어 있어요. 업체 정보 탭에서 채우면 정산서에 들어가요.</div>':'')+(carryOf(R,v)?'<div class="notice">이 업체는 지난 정산 이월분 '+won(carryOf(R,v))+'원이 따로 있어요. 이 정산서에는 들어가지 않아요. 그 정산의 세금계산서가 발급되면 이번 달분과 합쳐서 지급하면 돼요.</div>':'')+(vv.buy?'':'<div class="row" style="gap:8px"><span class="small muted">세금계산서</span>'+txBtn(pid(R),v)+(txState(pid(R),v)==='todo'?'<span class="sp"></span><button class="btn sm ghost" data-act="skip" data-p="'+esc(pid(R))+'" data-v="'+esc(v)+'">정산 대상 아님으로 표시</button>':'')+'</div>')+'<details class="card" style="gap:8px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">받은 기록 · '+dlEvents(R,v).length+'번</summary>'+dlList(R,v)+'</details>'+stHTML(R,vv));return}
+  if(a==='pv'){if(ev.target.closest('[data-act="dlone"],[data-act="dlimg"],.msel'))return;var R=curR(),vv=findV(R,v);if(!vv)return;openSheet('<div class="row"><h2>'+esc(v)+' 정산서</h2>'+(vv.buy?'<span class="pill">사입</span>':isDirect(v)?'<span class="pill acc">직접 전달</span>':'')+'<span class="sp"></span>'+(vv.buy||isDirect(v)?'':'<button class="btn" data-act="mailone" data-v="'+esc(v)+'">메일 보내기</button>')+'<button class="btn ghost" data-act="dlone" data-v="'+esc(v)+'">엑셀 받기</button><button class="btn ghost" data-act="dlimg" data-v="'+esc(v)+'">이미지 받기</button><button class="btn ghost" data-act="close">닫기</button></div>'+(!vv.buy&&missing(v).length?'<div class="notice">'+esc(missing(v).join(', '))+'이(가) 비어 있어요. 업체 정보 탭에서 채우면 정산서에 들어가요.'+(R.snap?' 이미 확정한 정산서는 <b>다시 확정하기</b>를 눌러야 바뀌어요.':'')+'</div>':'')+(carryOf(R,v)?'<div class="notice">이 업체는 지난 정산 이월분 '+won(carryOf(R,v))+'원이 따로 있어요. 이 정산서에는 들어가지 않아요. 그 정산의 세금계산서가 발급되면 이번 달분과 합쳐서 지급하면 돼요.</div>':'')+(vv.buy?'':'<div class="row" style="gap:8px"><span class="small muted">세금계산서</span>'+txBtn(pid(R),v)+(txState(pid(R),v)==='todo'?'<span class="sp"></span><button class="btn sm ghost" data-act="skip" data-p="'+esc(pid(R))+'" data-v="'+esc(v)+'">정산 대상 아님으로 표시</button>':'')+'</div>')+'<details class="card" style="gap:8px;padding:12px 14px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">받은 기록 · '+dlEvents(R,v).length+'번</summary>'+dlList(R,v)+'</details>'+stHTML(R,vv));return}
   if(a==='mailone'){openMail([v]);return}
   if(a==='mailsel'){var Rs=curR();openMail(Rs?Rs.vendors.map(function(x){return x.name}).filter(function(n){return ui.msel&&ui.msel[n]&&!isDirect(n)}):[]);return}
   if(a==='msall'){var vs0=ui.vsNames||[],all0=vs0.length&&vs0.every(function(n){return ui.msel&&ui.msel[n]});ui.msel=ui.msel||{};vs0.forEach(function(n){if(all0)delete ui.msel[n];else ui.msel[n]=1});render();return}
@@ -1138,13 +1182,13 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-ac
   if(a==='vfilt'){ui.vf=v;ui.vopen='';render();return}
   if(a==='tf'){ui.tf=v;render();return}
   if(a==='mf'){ui.mf=v;render();return}
-  if(a==='inv'||a==='skip'){var pp=b.getAttribute('data-p'),pr=pp.split('_'),st0=txState(pp,v),pt={},pd0=taxE(pp,v).paid;if(pd0&&!pd0.skip)return toast(v+' · 이미 지급 완료된 업체예요. 지급 관리 탭에서 지급 완료를 먼저 취소해 주세요.');pt[hid(v)]={name:v,inv:a==='skip'?(taxE(pp,v).inv||null):(st0==='ok'?null:stamp())};if(a==='skip')pt[hid(v)].paid=Object.assign(stamp(),{skip:true});taxPut(pp,pr[0],pr[1],pt);if(a==='skip'&&document.querySelector('.scrim'))closeSheet();toast(a==='skip'?v+' · 정산 대상 아님으로 표시했어요':st0==='ok'?v+' · 발급 완료를 취소했어요':v+' · 세금계산서 발급 완료');return}
+  if(a==='inv'||a==='skip'){var pp=b.getAttribute('data-p'),pr=pp.split('_'),st0=txState(pp,v),pt={},pd0=taxE(pp,v).paid;if(pd0&&!pd0.skip)return toast(v+' · 이미 지급 완료된 업체예요. 지급 관리 탭에서 지급 완료를 먼저 취소해 주세요.');pt[hid(v)]={name:v,inv:a==='skip'?(taxE(pp,v).inv||null):(st0==='ok'?null:stamp())};if(a==='skip')pt[hid(v)].paid=Object.assign(stamp(),{skip:true});taxPut(pp,pr[0],pr[1],pt);if(a==='inv'&&b.closest('#sheet'))b.outerHTML=txBtn(pp,v);if(a==='skip'&&document.querySelector('.scrim'))closeSheet();toast(a==='skip'?v+' · 정산 대상 아님으로 표시했어요':st0==='ok'?v+' · 발급 완료를 취소했어요':v+' · 세금계산서 발급 완료');return}
   if(a==='dlimg'){var Ri=curR(),vi2=findV(Ri,v);if(!vi2)return;b.disabled=true;toast('정산서 이미지를 만드는 중이에요…');stPng(Ri,vi2).then(function(bl){return save(imgFile(Ri,vi2),bl)}).then(function(){b.disabled=false;logDl(Ri,[vi2.name],'png');toast('정산서 이미지를 저장했어요')},function(e){b.disabled=false;dlErr(e)});return}
   if(a==='dlallimg'){var Rg=curR(),VG=Rg.vendors.slice();if(!VG.length)return;b.disabled=true;var zi,blobs=[];
     lib('jszip','JSZip').then(function(JZ){zi=new JZ();return VG.reduce(function(p,x,i){return p.then(function(){if(i%5===0)toast('정산서 이미지를 만드는 중이에요… '+i+' / '+VG.length);return stPng(Rg,x).then(function(bl){zi.file(imgFile(Rg,x),bl)})})},Promise.resolve())}).then(function(){return zi.generateAsync({type:'blob'})}).then(function(bl){return save(ymLabel(Rg.from,Rg.to)+' 정산내역서_이미지_전체_'+VG.length+'곳.zip',bl)}).then(function(){b.disabled=false;logDl(Rg,VG.map(function(x){return x.name}),'png');toast('정산서 이미지를 한 번에 저장했어요')},function(e){b.disabled=false;dlErr(e)});return}
   if(a==='dlana'){var R3=curR();b.disabled=true;anaBlob(R3).then(function(bl){return save('판매분석_'+R3.from.replace(/-/g,'')+'-'+R3.to.replace(/-/g,'')+'.xlsx',bl)}).then(function(){b.disabled=false;toast('판매 분석 엑셀을 저장했어요')},function(e){b.disabled=false;dlErr(e)});return}
   if(a==='partial'){var Rp=curR(),Qp=qtyDiff(Rp);if(!Qp.length)return;if(!ui.pArm){ui.pArm=true;render();clearTimeout(ui.pT);ui.pT=setTimeout(function(){ui.pArm=false;soon()},5000);return}ui.pArm=false;applyPartial(Rp,Qp,b);return}
-  if(a==='confirm'){var R4=compute(),ex=histRec(R4.from+'_'+R4.to),A4=ui.audit,ok4=A4&&A4.sig===audSig(curR())&&!A4.fail;if((ex&&ex.snap||!ok4)&&!ui.cfArm){ui.cfArm=true;render();clearTimeout(ui.cfT);ui.cfT=setTimeout(function(){ui.cfArm=false;soon()},5000);return}ui.cfArm=false;var id=R4.from+'_'+R4.to,doc={from:R4.from,to:R4.to,basis:R4.basis,file:S.file,at:nowISO(),tot:{q:R4.tot.q,amt:Math.round(R4.tot.amt),fee:R4.tot.fee,pay:R4.tot.pay,g:Math.round(R4.tot.g),net:Math.round(R4.tot.net)},vendors:{}};
+  if(a==='confirm'){if(!ready())return;if(overlapOf(ui.from,ui.to).length)return toast('이미 확정한 정산과 날짜가 겹쳐서 확정할 수 없어요. 정산 기간을 확인해 주세요.');var R4=compute(),ex=histRec(R4.from+'_'+R4.to),A4=ui.audit,ok4=A4&&A4.sig===audSig(curR())&&!A4.fail;if((ex&&ex.snap||!ok4)&&!ui.cfArm){ui.cfArm=true;render();clearTimeout(ui.cfT);ui.cfT=setTimeout(function(){ui.cfArm=false;soon()},5000);return}ui.cfArm=false;var id=R4.from+'_'+R4.to,doc={from:R4.from,to:R4.to,basis:R4.basis,file:S.file,at:nowISO(),tot:{q:R4.tot.q,amt:Math.round(R4.tot.amt),fee:R4.tot.fee,pay:R4.tot.pay,g:Math.round(R4.tot.g),net:Math.round(R4.tot.net)},vendors:{}};
     doc.makers=anaMakers(R4);doc.snap=makeSnap(R4);doc.confirmed={at:nowISO(),by:cap.uid||''};if(ex&&ex.closed)doc.closed=ex.closed;
     R4.vendors.forEach(function(x){doc.vendors[x.name]={no:x.no,basis:x.basis||'list',q:x.q,amt:Math.round(x.amt),g:Math.round(x.g),net:Math.round(x.net),rate:x.rate,fee:x.fee,pay:x.pay,items:x.items.map(function(p){return [p.name,p.unit,p.q,Math.round(p.g),Math.round(p.net),p.nb?1:0,p.seg||'']})}});
     /* 다시 확정할 때: 정산 번호·발행일은 그대로 두고(이미 보낸 정산서와 같게), 금액이 바뀐 업체·새 업체만 오늘 발행으로 표시해요 */
@@ -1155,7 +1199,7 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-ac
     /* 수기 입력 업체는 다시 확정해도 그대로 둬요 */
     var keepM=[];if(ex&&ex.vendors)Object.keys(ex.vendors).forEach(function(n){var xv=ex.vendors[n];if(!xv.manual)return;keepM.push(n);doc.vendors[n]=xv;if(ex.snap&&ex.snap.vi&&ex.snap.vi[n])doc.snap.vi[n]=ex.snap.vi[n];if(ex.snap&&ex.snap.iss&&ex.snap.iss[n]){doc.snap.iss=doc.snap.iss||{};doc.snap.iss[n]=ex.snap.iss[n]}if(ex.changed&&ex.changed[n]){doc.changed=doc.changed||{};doc.changed[n]=ex.changed[n]}});
     if(keepM.length){var tt={q:0,amt:0,fee:0,pay:0,g:0,net:0};Object.keys(doc.vendors).forEach(function(n){var vv=doc.vendors[n];Object.keys(tt).forEach(function(k){tt[k]+=n0(vv[k])})});doc.tot=tt}
-    b.disabled=true;cap.db.doc('settlements/'+id).set(doc).then(function(){b.disabled=false;toast(monthLabel(R4.from,R4.to)+' 정산서를 확정했어요'+(keepM.length?' · 수기 입력 '+keepM.length+'곳은 그대로 뒀어요':' · 이제 정산서는 이 내용 그대로 나와요'))},function(){b.disabled=false;toast('저장하지 못했어요. 잠시 후 다시 해 주세요.')});return}
+    b.disabled=true;putHist(id,ex,doc).then(function(){b.disabled=false;toast(monthLabel(R4.from,R4.to)+' 정산서를 확정했어요'+(keepM.length?' · 수기 입력 '+keepM.length+'곳은 그대로 뒀어요':' · 이제 정산서는 이 내용 그대로 나와요'))},function(e){b.disabled=false;histErr(e)});return}
   if(a==='mclose'||a==='mopen'){var Rc=curR(),hc=Rc&&Rc.rec;if(!hc)return;var k2=a==='mclose'?'clArm':'opArm';if(!ui[k2]){ui[k2]=true;render();clearTimeout(ui.clT);ui.clT=setTimeout(function(){ui.clArm=false;ui.opArm=false;soon()},5000);return}ui.clArm=false;ui.opArm=false;b.disabled=true;
     cap.db.doc('settlements/'+hc.id).update({closed:a==='mclose'?stamp():null}).then(function(){toast(a==='mclose'?monthLabel(Rc.from,Rc.to)+' 정산을 마감했어요 · 기록을 저장했어요':'마감을 풀었어요')},function(){b.disabled=false;toast('저장하지 못했어요. 잠시 후 다시 해 주세요.')});return}
   if(a==='hclose'){if(ui.hcl!==v){ui.hcl=v;render();return}ui.hcl='';b.disabled=true;cap.db.doc('settlements/'+v).update({closed:stamp()}).then(function(){toast('정산을 마감했어요')},function(){b.disabled=false;toast('저장하지 못했어요.')});return}
@@ -1174,7 +1218,7 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-ac
   if(a==='exvadd'||a==='exvdel'||a==='excadd'||a==='excdel'){var isV=a.charAt(2)==='v',add=/add$/.test(a),nx=add?(document.getElementById(isV?'ex-v':'ex-c').value||''):v;if(!nx)return toast(isV?'업체를 골라 주세요.':'카테고리를 골라 주세요.');var c6=Object.assign({},D.cfg||{}),E6=exclCfg(),key=isV?'v':'c',l6=E6[key].filter(function(x){return x!==nx});if(add)l6.push(nx);var ne={v:E6.v,c:E6.c};ne[key]=l6;c6.excl=ne;D.cfg=c6;render();cap.db.doc('config/main').set(c6).then(function(){toast((isV?'':'카테고리 ')+nx+(add?' · 사입으로 분류했어요':' · 다시 정산 업체로 돌렸어요'))},function(){toast('저장하지 못했어요.')});return}
   if(a==='ncadd'||a==='ncdel'){var pkc=ui.from+'_'+ui.to,nc=a==='ncdel'?v:(document.getElementById('nc-v').value||'');if(!nc)return toast('카테고리를 골라 주세요.');var c5=Object.assign({},D.cfg||{}),cc=Object.assign({},c5.netc||{}),lc=(cc[pkc]||[]).filter(function(x){return x!==nc});if(a==='ncadd')lc.push(nc);if(lc.length)cc[pkc]=lc;else delete cc[pkc];c5.netc=cc;D.cfg=c5;render();cap.db.doc('config/main').set(c5).then(function(){toast(a==='ncadd'?'카테고리 '+nc+' · 이번 기간만 실결제로 정산해요':'카테고리 '+nc+' · 다시 판매가로 정산해요')},function(){toast('저장하지 못했어요.')});return}
   if(a==='nvadd'||a==='nvdel'){var pk=ui.from+'_'+ui.to,nm=a==='nvdel'?v:(document.getElementById('nv-v').value||'');if(!nm)return toast('업체를 골라 주세요.');var c4=Object.assign({},D.cfg||{}),nv=Object.assign({},c4.netv||{}),ls=(nv[pk]||[]).filter(function(x){return x!==nm});if(a==='nvadd')ls.push(nm);if(ls.length)nv[pk]=ls;else delete nv[pk];c4.netv=nv;D.cfg=c4;render();cap.db.doc('config/main').set(c4).then(function(){toast(a==='nvadd'?nm+' · 이번 기간만 실결제로 정산해요':nm+' · 다시 판매가로 정산해요')},function(){toast('저장하지 못했어요.')});return}
-  if(a==='cvadd'||a==='cvdel'){var cv=Object.assign({},catV());if(a==='cvdel')delete cv[v];else{var kc=(document.getElementById('cv-c').value||'').trim(),kv=(document.getElementById('cv-v').value||'').trim();if(!kc||!kv)return toast('카테고리와 업체를 적어 주세요.');cv[kc]=kv}var c3=Object.assign({},D.cfg||{});c3.catv=cv;D.cfg=c3;render();cap.db.doc('config/main').set(c3).catch(function(){toast('저장하지 못했어요.')});return}
+  if(a==='cvadd'||a==='cvdel'){var cv=Object.assign({},catV());if(a==='cvdel')delete cv[v];else{var kc=(document.getElementById('cv-c').value||'').trim(),kv=(document.getElementById('cv-v').value||'').trim();if(!kc||!kv)return toast('카테고리와 업체를 적어 주세요.');cv[kc]=kv;document.getElementById('cv-c').value='';document.getElementById('cv-v').value=''}var c3=Object.assign({},D.cfg||{});c3.catv=cv;D.cfg=c3;render();cap.db.doc('config/main').set(c3).catch(function(){toast('저장하지 못했어요.')});return}
   if(a==='ssave'){var c2=Object.assign({},D.cfg||{});['rate','manager','mgrEmail','store','method','payDay'].concat(BIZF.map(function(f){return f[0]})).forEach(function(k){var e=document.getElementById('s-'+k);if(e)c2[k]=k==='rate'||k==='payDay'?n0(e.value):e.value.trim()});D.cfg=c2;cap.db.doc('config/main').set(c2).then(function(){toast('설정을 저장했어요');render()},function(){toast('저장하지 못했어요.')});return}
   if(a==='aldel'){delete D.aliases[v];delete D.plink[v];delete aliasPend[v];render();cap.db.doc('config/aliases').set(aliasDoc()).catch(function(){});return}
   if(a==='alset'){var inp=b.parentNode.querySelector('[data-alias]');if(inp){if(!inp.value.trim())return toast('업체를 고르거나 적어 주세요.');setAlias(inp.getAttribute('data-alias'),inp.value)}return}
@@ -1184,7 +1228,7 @@ document.addEventListener('change',function(ev){var t=ev.target;
   if(t.id==='rep-file'){var f=t.files&&t.files[0];t.value='';loadFile(f);return}
   if(t.hasAttribute&&t.hasAttribute('data-cert')){var cf=t.files&&t.files[0];var ck=t.getAttribute('data-cert');t.value='';certUp(ck,cf);return}
   if(t.id==='vover'){ui.vover=t.checked;return}
-  if(t.id==='p-from'||t.id==='p-to'){var val=t.value;if(!val)return;if(t.id==='p-from')ui.from=val;else ui.to=val;if(ui.from>ui.to){var x=ui.from;ui.from=ui.to;ui.to=x}render();sharePeriod();return}
+  if(t.id==='p-from'||t.id==='p-to'){var val=t.value;if(!val||val<'2026-01-01')return;if(t.id==='p-from')ui.from=val;else ui.to=val;if(ui.from>ui.to){if(t.id==='p-from'){var pf=parseK(ui.from);ui.to=dkey(new Date(pf.getFullYear(),pf.getMonth()+1,0))}else ui.from=ui.to.slice(0,8)+'01'}render();sharePeriod();return}
   if(t.hasAttribute&&t.hasAttribute('data-alias')){setAlias(t.getAttribute('data-alias'),t.value);return}
 });
 document.addEventListener('keydown',function(ev){var t=ev.target;if(ev.key==='Escape'&&document.querySelector('.scrim')){closeSheet();return}if(ev.key==='Enter'&&t.hasAttribute&&t.hasAttribute('data-alias')){ev.preventDefault();setAlias(t.getAttribute('data-alias'),t.value)}});
@@ -1196,6 +1240,7 @@ document.addEventListener('dragleave',function(ev){var d=ev.target.closest&&ev.t
 document.addEventListener('drop',function(ev){var d=ev.target.closest&&ev.target.closest('#drop');if(!d)return;ev.preventDefault();d.classList.remove('over');var f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];loadFile(f)});
 
 /* ---------- 시작 ---------- */
+function subErr(){loaded.err=true;setStat('저장된 내용을 읽지 못했어요 · 정산을 다시 열어 주세요',true);soon()}
 function rows(s){return s.docs.map(function(d){var o=Object.assign({},DC(d.data()));o.id=d.id;return o})}
 var rT=null;function soon(){clearTimeout(rT);rT=setTimeout(function(){if(composing){soon();return}render()},60)}
 render();
@@ -1205,16 +1250,16 @@ else Promise.all([C.use('db'),C.use('user')]).then(function(r){cap.db=r[0];cap.u
   if(!cap.db){cap.state='nodb';setStat('저장 공간에 연결하지 못했어요',true);render();return}
   (cap.user?Promise.all([cap.user.isOwner(),cap.user.canEdit()]):Promise.resolve([false,false])).then(function(x){cap.isOwner=!!x[0];cap.owner=!!(x[0]||x[1]);cap.state='ready';
     if(!cap.owner){setStat('보기 전용',true);render();return}
-    setStat((cap.isOwner?'주인 계정':'편집 권한 계정')+' · 자동 저장');var db=cap.db,catDone=false;
+    setStat('자동 저장');var db=cap.db,catDone=false;
     if(cap.user&&cap.user.id)cap.user.id().then(function(i){cap.uid=i||''},function(){});
-    db.collection('tax').onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=DC(d.data())});Object.keys(D.tax).forEach(function(k){if(!m[k]&&taxQ[k])m[k]=D.tax[k]});D.tax=m;soon()},function(){});
+    db.collection('tax').onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=DC(d.data())});Object.keys(D.tax).forEach(function(k){if(!m[k]&&taxQ[k])m[k]=D.tax[k]});D.tax=m;loaded.tax=true;soon()},subErr);
     db.collection('dlog').onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=DC(d.data())});D.dlog=m;needNames();soon()},function(){});
-    db.doc('config/main').onSnapshot(function(s){D.cfg=s.exists?DC(s.data()):null;soon()},function(){});
-    db.doc('config/aliases').onSnapshot(function(s){var d=s.exists?DC(s.data()):{},m={};if(d.map)Object.keys(d.map).forEach(function(k){m[k]=d.map[k]});var pl={};(d.list||[]).forEach(function(x){if(x&&x.n&&x.v)m[x.n]=x.v;if(x&&x.n&&x.p)pl[x.n]=x.p});Object.keys(aliasPend).forEach(function(k){var t=aliasPend[k].slice(0,2),val=aliasPend[k].slice(2);if((t==='p:'?pl[k]:m[k])===val)delete aliasPend[k];else if(t==='p:'){pl[k]=val;delete m[k]}else{m[k]=val;delete pl[k]}});D.aliases=m;D.plink=pl;CMAP=null;soon()},function(){});
+    db.doc('config/main').onSnapshot(function(s){D.cfg=s.exists?DC(s.data()):null;loaded.cfg=true;soon()},subErr);
+    db.doc('config/aliases').onSnapshot(function(s){var d=s.exists?DC(s.data()):{},m={};if(d.map)Object.keys(d.map).forEach(function(k){m[k]=d.map[k]});var pl={};(d.list||[]).forEach(function(x){if(x&&x.n&&x.v)m[x.n]=x.v;if(x&&x.n&&x.p)pl[x.n]=x.p});Object.keys(aliasPend).forEach(function(k){var t=aliasPend[k].slice(0,2),val=aliasPend[k].slice(2);if((t==='p:'?pl[k]:m[k])===val)delete aliasPend[k];else if(t==='p:'){pl[k]=val;delete m[k]}else{m[k]=val;delete pl[k]}});D.aliases=m;D.plink=pl;loaded.alias=true;CMAP=null;soon()},subErr);
     db.doc('catalog/products').get().then(function(s){if(s.exists){D.catalog=DC(s.data());CMAP=null}catDone=true;soon();autoSync()},function(){catDone=true;autoSync()});
-    db.collection('vendors').onSnapshot(function(s){D.vendors=rows(s);loaded.vendors=true;soon()},function(){loaded.vendors=true});
+    db.collection('vendors').onSnapshot(function(s){D.vendors=rows(s);loaded.vendors=true;soon()},subErr);
     db.doc('reports/current').onSnapshot(function(s){if(s.exists)onReport(DC(s.data()))},function(){});
-    db.collection('settlements').orderBy('from','desc').limit(36).onSnapshot(function(s){D.hist=rows(s);loaded.hist=true;soon()},function(){loaded.hist=true;soon()});
+    db.collection('settlements').orderBy('from','desc').limit(36).onSnapshot(function(s){D.hist=rows(s);loaded.hist=true;soon()},function(){loaded.hist=true;subErr()});
     render();
   })},function(){cap.state='nodb';render()});
 })();
