@@ -69,6 +69,8 @@ function ovOpen(o, cls) {
 function renderOverlay() {
   var o = ovEl(),
     h = '';
+  /* 손가락으로 끌어 닫는 중이면 손을 뗀 뒤에 (gesture.js · 끌던 것이 풀리지 않게) */
+  if (o.classList.contains('grab')) return void (o._redo = true);
   if (S.ep) {
     /* 이모지 창: 떠 있으면 검색칸은 두고 목록만 바꿔요 */
     ovOpen(o, 'ov on');

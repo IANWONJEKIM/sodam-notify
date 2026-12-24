@@ -678,6 +678,8 @@ function mapPage(ctx, edit) {
 /* 화면이 한 단계 들어가거나 나올 때만 움직임 */
 function moveTo(cls) {
   render();
+  /* 휴대폰의 들어가기·뒤로는 화면째 움직여요 (motion.js screenMotion) */
+  if (narrow() && cls !== 'mv-fade') return;
   var el = document.querySelector('.vgview');
   if (el) play(el, cls);
 }

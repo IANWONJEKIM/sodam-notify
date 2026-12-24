@@ -3,7 +3,7 @@ import { setRenderer, renderOverlay } from '../redraw.js';
 import './overlay.js'; // 떠 있는 창 그리기 (renderOverlay 신호를 맡아요)
 import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
-import { vis, joined, narrow, typingIn, redoLater, chan, dm, dmName, S } from '../state.js';
+import { vis, joined, narrow, typingIn, redoLater, acting, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
 import { grow } from '../ui/compose.js';
 import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
@@ -20,7 +20,7 @@ import { filesPanelHTML } from './files.js';
 import { POP } from '../pop.js';
 import { placeSettle } from '../settle.js';
 import { addHandles } from '../resize.js';
-import { screenMotion } from '../motion.js';
+import { beforeRender, screenMotion, dragging, afterDrag, sliding } from '../motion.js';
 import { snapFields, picking, syncEdit } from '../formkeep.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
@@ -37,12 +37,17 @@ function topHTML() {
    자음·모음이 갈라져요 → 치기를 멈출 때까지 미뤘다가 그려요 (state.js typingIn · 버튼을 누른 건 바로) */
 function render() {
   if (!S.u || !S.me) return;
+  /* 손가락으로 화면을 미는 중이면 손을 뗀 뒤에 (motion.js backDrag) */
+  if (dragging()) return afterDrag(render);
+  /* 화면이 넘어가는 0.3초 사이에 데이터가 오면 다 넘어간 뒤 한 번만 (움직임이 끊기지 않게) */
+  if (!acting() && sliding(render)) return;
   if (typingIn(document.getElementById('app')) || picking(document.getElementById('app')))
     return redoLater('render', render);
   applyPrefs();
   /* 관리 화면: 다시 그리기 전에 적던 값(직원 등록·채널 설정)을 먼저 담아 둬요 */
   if (S.view && S.view.k === 'admin') keepSf();
   if ((S.view && S.view.k === 'cset') || S.sp === 'cset') keepCf();
+  beforeRender();
   var app = document.getElementById('app'),
     kf = keepFields(),
     keep = snapComposer();
@@ -167,8 +172,25 @@ function ganttToday() {
   GTK = g.dataset.k;
   g.scrollLeft = +g.dataset.x;
 }
+/* 왼쪽 목록이 보던 자리: 채널을 누르거나 새 글이 와도 맨 위로 돌아가지 않게 (탭·활동 칸이 같을 때만) */
+var SLK = '',
+  SLT = 0;
+function keepList() {
+  var q = '#app > .shell > .side > .slist',
+    l = document.querySelector(q),
+    k = S.tab + (S.tab === 'act' ? S.actf || '' : ''),
+    same = k === SLK;
+  if (l && l.clientHeight) SLT = l.scrollTop;
+  SLK = k;
+  if (!same) SLT = 0;
+  return function () {
+    var n = document.querySelector(q);
+    if (n && SLT) n.scrollTop = SLT;
+  };
+}
 function keepScroll() {
-  var key = vkey(),
+  var sl = keepList(),
+    key = vkey(),
     lbl = curLabel(),
     pos = {},
     own = {},
@@ -189,6 +211,7 @@ function keepScroll() {
   });
   SCK = key;
   return function () {
+    sl();
     /* 같은 탭 안에서 다른 메뉴로 왔으면 위에서부터 */
     var same = curLabel() === lbl;
     document.querySelectorAll('#app .page, #app .side, #app .stmain, #app .stside').forEach(function (p, i) {

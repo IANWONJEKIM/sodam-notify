@@ -95,7 +95,8 @@ button {
   position: fixed;
   left: 50%;
   bottom: calc(24px + var(--sab));
-  transform: translateX(-50%);
+  /* translate 를 따로 쓰면 빌드가 transform 에 합쳐 자리가 어긋나요 → transform 하나로 */
+  transform: translate(-50%, 10px) scale(0.98);
   background: var(--ink);
   color: var(--surface);
   padding: 10px 16px;
@@ -106,18 +107,14 @@ button {
   max-width: calc(100% - 32px);
   text-align: center;
   opacity: 0;
-  translate: 0 10px;
-  scale: 0.98;
   transition:
     opacity 0.2s ease,
-    translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-    scale 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
 }
 .toast.on {
   opacity: 1;
-  translate: 0 0;
-  scale: 1;
+  transform: translate(-50%, 0);
 }
 /* 로그인 */
 .gate {
@@ -3419,7 +3416,13 @@ body.dropping .thread {
   flex-direction: column;
   color: #fff;
 }
+.lbbar,
+.lbp,
+.lbn {
+  z-index: 1; /* 확대한 사진이 버튼을 덮지 않게 */
+}
 .lbbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -3458,6 +3461,34 @@ body.dropping .thread {
 #lb,
 .lbimg {
   touch-action: none;
+}
+#lb {
+  animation: lbin 0.18s ease-out;
+  overflow: hidden;
+}
+#lb .lbimg {
+  animation: lbpop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#lb.out {
+  opacity: 0;
+  transition: opacity 0.18s ease-in;
+  pointer-events: none;
+}
+@keyframes lbin {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lbpop {
+  from {
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lb,
+  #lb .lbimg {
+    animation: none;
+  }
 }
 .lbp {
   left: 10px;
@@ -6191,6 +6222,12 @@ details.rhelp[open] {
   white-space: nowrap;
   text-align: right;
 }
+/* 휴대폰: 금액이 잘리지 않게 '판매가' 글자는 빼요 */
+@media (max-width: 899px) {
+  .brow .wpc {
+    display: none;
+  }
+}
 .brow > b {
   flex: none;
   font-variant-numeric: tabular-nums;
@@ -8833,6 +8870,7 @@ button.pptrow:hover,
 }
 .pjtx {
   display: flex;
+  flex: 1; /* 글이 길어도 색 네모와 같은 줄에 */
   flex-direction: column;
   min-width: 0;
 }
@@ -9667,24 +9705,21 @@ button.pptrow:hover,
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
-/* 휴대폰: 들어가기(오른쪽에서) · 뒤로(왼쪽에서) · 같은 칸 안 이동(페이드)
-   칸 자체가 아니라 안의 내용만 움직여요 (아래 탭 막대·칸 경계 손잡이는 그 자리에) */
-.mv-in > :not(.bot):not(.rsz) {
-  animation: mvIn 0.28s var(--ease-out);
+/* 칸 자체가 아니라 안의 내용만 움직여요 (아래 탭 막대·칸 경계 손잡이는 그 자리에)
+   --md = 움직이는 중에 다시 그려졌을 때 이어 갈 자리 */
+.mv-fade > :not(.bot):not(.rsz):not(.gz) {
+  animation: mvFade 0.18s ease-out var(--md, 0ms);
 }
-.mv-back > :not(.bot):not(.rsz) {
-  animation: mvBack 0.26s var(--ease-out);
+/* PC: 칸 안에서 한 단계 들어가기·나오기 (매장 지도) */
+.mv-in > * {
+  animation: mvIn 0.24s var(--ease-out);
 }
-.mv-fade > :not(.bot):not(.rsz) {
-  animation: mvFade 0.18s ease-out;
-}
-/* PC 오른쪽 칸: 옆에서 열림 */
-.mv-side > :not(.rsz) {
-  animation: mvSide 0.24s var(--ease-out);
+.mv-back > * {
+  animation: mvBack 0.24s var(--ease-out);
 }
 @keyframes mvIn {
   from {
-    transform: translateX(42px);
+    transform: translateX(28px);
     opacity: 0.35;
   }
 }
@@ -9692,6 +9727,113 @@ button.pptrow:hover,
   from {
     transform: translateX(-28px);
     opacity: 0.35;
+  }
+}
+/* PC 오른쪽 칸: 옆에서 열림 */
+.mv-side > :not(.rsz) {
+  animation: mvSide 0.24s var(--ease-out) var(--md, 0ms);
+}
+/* 달 넘기기: 넘긴 쪽에서 살짝 */
+.mv-nx {
+  animation: mvNx 0.22s var(--ease-out) var(--md, 0ms);
+}
+.mv-pv {
+  animation: mvPv 0.22s var(--ease-out) var(--md, 0ms);
+}
+/* 칩·탭으로 바뀐 내용 · 펼친 내용 */
+.mv-sw {
+  animation: mvSw 0.16s ease-out;
+}
+.mv-open,
+.mv-det > :not(summary) {
+  animation: mvOpen 0.2s var(--ease-out);
+}
+@keyframes mvNx {
+  from {
+    transform: translateX(28px);
+    opacity: 0.2;
+  }
+}
+@keyframes mvPv {
+  from {
+    transform: translateX(-28px);
+    opacity: 0.2;
+  }
+}
+@keyframes mvSw {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes mvOpen {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+/* 휴대폰 두 겹 화면 전환 (motion.js slide·backDrag): 밑 화면(-u) · 어둡게(gzd) · 위 화면(-o) · 아래 탭 막대(gzbot) */
+.shell.tr {
+  position: relative;
+}
+.shell.gz {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  background: none;
+  z-index: 1;
+}
+.shell.gz > .side,
+.shell.gz > .main,
+.shell.gz > .thread,
+.shell.tr > .gzl {
+  display: flex !important;
+  position: absolute;
+  inset: 0;
+}
+.shell.tr > .gzl {
+  z-index: 1;
+  pointer-events: none;
+}
+.shell.tr > .tr-u {
+  position: relative;
+  z-index: 1;
+}
+.gzd {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+.shell.gz.gz-o {
+  z-index: 3;
+}
+.shell.tr > .tr-o {
+  position: relative;
+  z-index: 3;
+}
+.shell.tr > .tr-o,
+.shell.gz.gz-o > * {
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.22);
+}
+.gzbot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+/* PC 오른쪽 칸 닫기 */
+@media (min-width: 900px) {
+  .shell.gz {
+    left: auto;
+    z-index: 7;
+  }
+  .shell.gz > .thread {
+    top: 0;
   }
 }
 @keyframes mvFade {
@@ -9786,9 +9928,26 @@ button.pptrow:hover,
     transform: scale(0.96) translateY(-4px);
   }
 }
+/* 끌어내려 닫은 창은 이미 내려가 있어요 → 닫는 움직임 없이 */
+.ov.dragged.out .sheet,
+.ov.dragged.out .dlg,
+.ov.dragged.out .cdrawer,
+.ov.dragged.out .ovbg {
+  animation: none;
+  visibility: hidden;
+}
+.ov.out .cdrawer {
+  animation: cdr-in 0.16s var(--ease-in) reverse both;
+}
 @media (prefers-reduced-motion: reduce) {
   .mv-in > *,
   .mv-back > *,
+  .mv-nx,
+  .mv-pv,
+  .mv-sw,
+  .mv-open,
+  .mv-det > *,
+  .cdrawer,
   .mv-fade > *,
   .mv-side > *,
   .mv-new,

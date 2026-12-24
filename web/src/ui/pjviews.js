@@ -221,7 +221,7 @@ function pjMonthHTML(L, ym, sel, nw) {
     first = pk(ym + '-01'),
     start = addD(ym + '-01', -first.getDay()),
     t = today(),
-    h = '<div class="mgrid pjm">';
+    h = '<div class="mgrid pjm" data-ym="' + ym + '">';
   WD.forEach(function (w, i) {
     h += '<div class="mwd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + w + '</div>';
   });

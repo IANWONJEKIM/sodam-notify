@@ -5,6 +5,7 @@ import { esc, safeUrl, num, toast, errMsg, dayLabel, hm, ms } from '../util.js';
 import { nameOf, convRef, convKey, narrow, S } from '../state.js';
 import { closeThread } from '../conv.js';
 import { render } from '../redraw.js';
+import { calm } from '../motion.js';
 import { sizeLabel, fileTag, localUrl } from '../files.js';
 import { msgRef } from '../messages.js';
 
@@ -218,11 +219,20 @@ function lbOpen(key, i) {
   S.lb = { list: imgs, i: Math.max(0, imgs.indexOf(f)) };
   lbDraw();
 }
-function lbDraw() {
+/* dir = 넘기는 쪽 (1 다음 · -1 앞) → 새 사진이 그쪽에서 들어와요 (원제님 2026-12-24 '물 흐르듯') */
+function lbDraw(dir) {
   var el = document.getElementById('lb');
   if (!S.lb) {
-    if (el) el.remove();
+    if (!el || el.classList.contains('out')) return;
+    /* 닫기: 흐려지며 사라진 뒤 치워요 */
+    if (calm()) return el.remove();
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 180);
     return;
+  }
+  if (el && el.classList.contains('out')) {
+    el.remove();
+    el = null;
   }
   if (!el) {
     el = document.createElement('div');
@@ -259,12 +269,28 @@ function lbDraw() {
         ic('chev') +
         '</button>'
       : '');
+  if (dir && !calm()) {
+    var im = zImg();
+    if (im && im.animate)
+      im.animate(
+        [
+          { transform: 'translateX(' + dir * 60 + '%)', opacity: 0 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 220, easing: LBE },
+      );
+  }
+  /* 앞뒤 사진은 미리 받아 둬요 (넘길 때 빈 화면이 안 보이게) */
+  if (L.length > 1)
+    [i + 1, i - 1].forEach(function (j) {
+      new Image().src = localUrl(L[(j + L.length) % L.length].u);
+    });
 }
 function lbMove(d) {
-  if (!S.lb) return;
+  if (!S.lb || S.lb.list.length < 2) return;
   var n = S.lb.list.length;
   S.lb.i = (S.lb.i + d + n) % n;
-  lbDraw();
+  lbDraw(d);
 }
 document.addEventListener('keydown', function (ev) {
   if (!S.lb) return;
@@ -276,11 +302,13 @@ document.addEventListener('keydown', function (ev) {
 });
 /* 휴대폰: 옆으로 밀어 넘기기 + 두 손가락 확대 (원제님 2026-12-05: 앱 전체는 확대를 막고, 크게 보기에서만)
    확대 1~5배 · 확대한 채 한 손가락으로 옮기기 · 두 번 톡 = 2.5배 ↔ 원래 · 확대 중엔 넘기기·톡 닫기 안 함 */
-var SW = null,
+var LBE = 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  SW = null,
   Z = { s: 1, x: 0, y: 0 },
   PZ = null,
   PAN = null,
-  lastTap = 0;
+  lastTap = 0,
+  tapT = 0;
 function zImg() {
   return document.querySelector('#lb .lbimg img');
 }
@@ -296,6 +324,54 @@ function zReset() {
   Z = { s: 1, x: 0, y: 0 };
   PZ = PAN = null;
 }
+/* 두 번 톡 확대·제자리로 돌아오기는 부드럽게 (손가락으로 벌리는 중엔 바로 따라오게) */
+function zGlide() {
+  var im = zImg();
+  if (!im || calm()) return;
+  im.style.transition = 'transform 0.22s ' + LBE;
+  setTimeout(() => (im.style.transition = ''), 240);
+}
+/* 한 손가락: 옆으로 = 앞뒤 사진 · 아래로 = 닫기 · 사진이 손가락을 따라와요 */
+function swMove(t) {
+  var dx = t.clientX - SW.x,
+    dy = t.clientY - SW.y,
+    im = zImg(),
+    el = document.getElementById('lb');
+  if (!SW.ax) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    SW.ax = dy > Math.abs(dx) ? 'y' : Math.abs(dx) > Math.abs(dy) ? 'x' : '';
+    if (!SW.ax) return void (SW = null);
+  }
+  if (!im || !el) return;
+  if (SW.ax === 'x') {
+    SW.d = S.lb.list.length > 1 ? dx : dx * 0.25; /* 한 장뿐이면 뻑뻑하게 */
+    if (!calm()) im.style.transform = 'translateX(' + SW.d + 'px)';
+  } else {
+    SW.d = Math.max(0, dy);
+    if (calm()) return;
+    im.style.transform = 'translateY(' + SW.d + 'px) scale(' + Math.max(0.8, 1 - SW.d / 1500) + ')';
+    el.style.background = 'rgba(5, 7, 12, ' + 0.94 * Math.max(0.2, 1 - SW.d / 500) + ')';
+  }
+}
+function swEnd(w, now) {
+  var v = Math.abs(w.d) / Math.max(1, now - w.t),
+    im = zImg(),
+    el = document.getElementById('lb');
+  if (!im || !el) return;
+  if (w.ax === 'x' && S.lb.list.length > 1 && (Math.abs(w.d) > 50 || (v > 0.4 && Math.abs(w.d) > 24)))
+    return lbMove(w.d < 0 ? 1 : -1);
+  if (w.ax === 'y' && (w.d > 90 || (v > 0.5 && w.d > 40))) {
+    S.lb = null;
+    if (!calm()) {
+      im.style.transition = 'transform 0.18s ease-in';
+      im.style.transform = 'translateY(100vh) scale(0.8)';
+    }
+    return lbDraw();
+  }
+  zGlide();
+  im.style.transform = '';
+  el.style.background = '';
+}
 function dist(t) {
   return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 }
@@ -309,11 +385,13 @@ document.addEventListener(
     var t = ev.touches;
     if (t.length === 2) {
       SW = null;
+      ev.target.closest('#lb').style.background = '';
       PAN = null;
       PZ = { d: dist(t), s: Z.s, m: mid(t), x: Z.x, y: Z.y };
     } else if (t.length === 1) {
-      if (Z.s > 1) PAN = { x0: t[0].clientX, y0: t[0].clientY, x: Z.x, y: Z.y };
-      else SW = t[0].clientX;
+      if (ev.target.closest('.lbbar')) SW = null;
+      else if (Z.s > 1) PAN = { x0: t[0].clientX, y0: t[0].clientY, x: Z.x, y: Z.y };
+      else SW = { x: t[0].clientX, y: t[0].clientY, ax: '', d: 0, t: ev.timeStamp };
     }
   },
   { passive: true },
@@ -321,7 +399,9 @@ document.addEventListener(
 document.addEventListener(
   'touchmove',
   function (ev) {
-    if (!S.lb || (!PZ && !PAN)) return;
+    if (!S.lb) return;
+    if (SW && ev.touches.length === 1) return swMove(ev.touches[0]);
+    if (!PZ && !PAN) return;
     var t = ev.touches;
     if (PZ && t.length === 2) {
       var m = mid(t);
@@ -344,22 +424,46 @@ document.addEventListener(
     if (ev.touches.length < 2) PZ = null;
     if (ev.touches.length === 0) PAN = null;
     if (SW != null) {
-      var dx = ev.changedTouches[0].clientX - SW;
+      var w = SW,
+        dx = ev.changedTouches[0].clientX - w.x;
       SW = null;
-      if (Math.abs(dx) > 50 && Z.s === 1) return lbMove(dx < 0 ? 1 : -1);
+      if (w.ax) {
+        if (ev.cancelable) ev.preventDefault();
+        return swEnd(w, ev.timeStamp);
+      }
       /* 두 번 톡 → 2.5배 · 확대 중이면 원래대로 */
       if (Math.abs(dx) < 10 && ev.target.closest && ev.target.closest('.lbimg img')) {
         var now = Date.now();
+        ev.preventDefault(); /* 한 번 톡 = 닫기 · 두 번째 톡이 올지 잠깐 기다려요 (바로 닫혀서 두 번 톡 확대가 안 되던 것) */
+        clearTimeout(tapT);
         if (now - lastTap < 300) {
           Z = Z.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 };
+          zGlide();
           zApply();
           lastTap = 0;
-          ev.preventDefault();
-        } else lastTap = now;
+        } else {
+          lastTap = now;
+          if (Z.s === 1)
+            tapT = setTimeout(function () {
+              if (!S.lb || Z.s > 1) return;
+              S.lb = null;
+              lbDraw();
+            }, 300);
+        }
       }
     }
   },
   { passive: false },
+);
+
+/* 전화·알림 등으로 손동작이 끊기면 제자리로 */
+document.addEventListener(
+  'touchcancel',
+  function () {
+    if (S.lb && SW && SW.ax) swEnd({ ax: SW.ax, d: 0, t: 0 }, 1);
+    SW = PZ = PAN = null;
+  },
+  { passive: true },
 );
 
 /* 대화의 사진·파일 모아보기 (오른쪽 칸 · 휴대폰 한 화면) */

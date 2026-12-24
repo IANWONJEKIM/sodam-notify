@@ -139,7 +139,7 @@ function gridHTML(fn) {
   var first = pk(C.ym + '-01'),
     start = addD(C.ym + '-01', -first.getDay()),
     t = today(),
-    h = '<div class="mgrid">';
+    h = '<div class="mgrid" data-ym="' + C.ym + '">';
   WD.forEach(function (w, i) {
     h += '<div class="mwd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + w + '</div>';
   });

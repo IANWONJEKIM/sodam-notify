@@ -1889,7 +1889,7 @@ function prodHTML(P) {
           esc(x.c) +
           '</span><span class="muted small w">' +
           pct(div(x.q, tq), 1) +
-          ' · 판매가 ' +
+          ' · <span class="wpc">판매가 </span>' +
           wonS(x.s) +
           '원</span><b>' +
           num(x.q) +

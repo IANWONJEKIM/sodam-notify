@@ -1,27 +1,31 @@
 /* 관리 → 데이터 연동 → 📤 일별 매출 시트로 보내기 (원제님 2026-12-05) · 관리자만
    서버(dayout)가 10분마다 '일별 매출' 탭에 날짜 | 상회 결제 건수 | 상회 할인 포함 매출 | 이츠 결제 건수 | 이츠 매출 */
 import { fns } from './firebase.js';
-import { esc, toast, hm, dayLabel } from './util.js';
+import { esc, toast, errMsg, hm, dayLabel } from './util.js';
 import { S } from './state.js';
 import { render } from './redraw.js';
 
 var BUSY = false;
 function call(d, ok) {
   BUSY = true;
-  render();
+  if (d.act !== 'info') render(); /* 처음 불러오기는 그리는 중에 불러요 → 그 화면이 이미 '불러오는 중' */
   return fns
     .httpsCallable('dayout', { timeout: 130000 })(d)
     .then(
       function (r) {
         var x = r.data || {};
-        if (x.err) toast(x.err);
-        else {
+        if (x.err) {
+          toast(x.err);
+          S.dayout = S.dayout || { fail: x.err };
+        } else {
           if (ok) toast(ok);
           S.dayout = x;
         }
       },
       function (e) {
         toast('하지 못했어요 · ' + ((e && e.message) || ''));
+        /* 못 불러왔다고 적어 둬요 → 다시 그릴 때마다 또 불러서 화면이 멈추지 않게 */
+        S.dayout = S.dayout || { fail: errMsg(e) };
       },
     )
     .then(function () {
@@ -40,6 +44,13 @@ export function dayoutHTML() {
       '<div class="card conncard" id="dayadm"><h3>📤 일별 매출 시트로 보내기 <span class="small muted">10분마다 자동</span></h3>' +
       '<p class="small muted" style="margin:0">한 줄에 하루: <b>날짜 · 소담상회 결제 건수 · 소담상회 할인 포함 매출 · 소담이츠 결제 건수 · 소담이츠 매출</b> (BOARD 와 같은 값 · 상회 매출은 할인 전 금액). 머리글에 <b>날짜·결제건수·매출</b> 칸이 있는 탭(예: 매출 기입)이 있으면 그 양식대로 날짜 줄을 찾아 숫자 칸만 채우고(오늘까지), 없으면 「일별 매출」 탭을 만들어 써요.</p>';
   if (!S.dayout) return h + '<p class="small muted" style="margin:0">불러오는 중…</p></div>';
+  if (x.fail)
+    return (
+      h +
+      '<div class="connrow err"><div class="connst small"><span class="bad">⚠ 불러오지 못했어요 · ' +
+      esc(x.fail) +
+      '</span></div><div class="connin"><button class="btn sm ghost" data-act="dayre">다시 시도</button></div></div></div>'
+    );
   if (c) {
     h +=
       '<div class="connrow' +
@@ -82,6 +93,11 @@ export function dayoutHTML() {
   return h;
 }
 export function dayoutActs(a) {
+  if (a === 'dayre') {
+    S.dayout = null;
+    render();
+    return true;
+  }
   if (a === 'dayrun') return (call({ act: 'run' }, '시트에 다시 썼어요'), true);
   if (a === 'daysave') {
     var e = document.getElementById('day-link'),

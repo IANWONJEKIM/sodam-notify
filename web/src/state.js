@@ -229,6 +229,10 @@ function typingIn(el) {
   if (!isText(a) || (el && !el.contains(a))) return false;
   return composing || Date.now() - lastType < 900;
 }
+/* 지금 사람이 누른 것 때문에 그리는 중인가요? (아니면 데이터가 와서) */
+function acting() {
+  return userAct;
+}
 /* 치는 중이면 잠시 뒤에 다시 해 보기 (같은 일은 한 번만 걸어 둬요) */
 var laterT = {};
 function redoLater(key, fn) {
@@ -267,6 +271,7 @@ export {
   isComposing,
   typingIn,
   redoLater,
+  acting,
   off,
   isAdmin,
   nameOf,
