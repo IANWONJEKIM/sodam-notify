@@ -1,4 +1,5 @@
 /* 입력 · 클릭 */
+import { actBlocked } from './featgate.js';
 import { syncEdit } from './formkeep.js';
 import { runActs } from './acts.js';
 import { pickPic, removePic } from './pic.js';
@@ -369,6 +370,8 @@ document.addEventListener('click', function (ev) {
     id = b.getAttribute('data-id'),
     rid = b.getAttribute('data-rid'),
     v = b.getAttribute('data-v');
+  /* 꺼 둔 기능의 버튼은 실행하지 않아요 (feat.js) */
+  if (actBlocked(a)) return;
   if (a === 'login') return login();
   if (a === 'emuas' && window.__as) return window.__as(v, b.textContent.replace(/ \(.*\)$/, ''));
   if (a === 'logout') {

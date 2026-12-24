@@ -1,6 +1,7 @@
 /* 🏖 휴무 신청 알림 (검수 3단계 2026-12-20, index.js 에서 나눔) */
 /* ══ 휴무 신청(승인제) 알림 ══ 신청 → 관리자에게 · 승인·반려 → 신청한 사람에게 (알림 시간과 상관없이) */
 /* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
+import { featOn } from './feats.js';
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
@@ -38,6 +39,7 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
     o.crew = mine.id;
     o.name = mine.name || o.name;
   }
+  if (!(await featOn('leave'))) return;
   const to = (await adminUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
@@ -51,7 +53,7 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
 /* 승인된 휴무를 본인이 취소(지움)하면 관리자에게 알려요 (대체 인력을 짜 두었을 수 있어서) */
 export const onOffRemoved = onDocumentDeleted('offreq/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
-  if (!o || o.st !== 'ok') return;
+  if (!o || o.st !== 'ok' || !(await featOn('leave'))) return;
   const to = (await adminUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
@@ -65,7 +67,7 @@ export const onOffRemoved = onDocumentDeleted('offreq/{id}', async (ev) => {
 export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
   const a = ev.data.before.data(),
     b = ev.data.after.data();
-  if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by) return;
+  if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by || !(await featOn('leave'))) return;
   const n = await sendTo(
     [b.by],
     b.st === 'ok' ? '✅ 휴무가 승인됐어요' : '휴무 신청이 반려됐어요',

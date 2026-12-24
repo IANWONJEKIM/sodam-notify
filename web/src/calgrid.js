@@ -34,6 +34,7 @@ function navHTML() {
     '</button><button class="chip" data-act="caltoday">오늘</button></div>'
   );
 }
+var FOLD = 12; /* 하루 근무자가 이보다 많으면 이름을 접어요 */
 function cellBits(k, V) {
   var b = [],
     me = myCrew();
@@ -64,24 +65,30 @@ function cellBits(k, V) {
     if (w.length) {
       var mine = me && w.some((x) => x.id === me.id);
       var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
-      b.push(
-        cnt +
-          '<span class="ce sh shl">' +
-          w
-            .map(function (x) {
-              return (
-                '<i class="' +
-                RKC[rkOf(x.c)] +
-                (me && x.id === me.id ? ' cme' : '') +
-                (C.pick && C.pick !== x.id ? ' dim' : '') +
-                '">' +
-                esc(given(x.c)) +
-                '</i>'
-              );
-            })
-            .join('') +
-          '</span>',
-      );
+      /* 사람이 많은 날은 이름 대신 '근무 14명' (누르면 이름 · 원제님 2026-12-24) · 골라 보는 사람은 이름도 */
+      if (w.length > FOLD) {
+        b.push('<span class="ce sh shc' + (mine ? ' cme' : '') + '">근무 ' + w.length + '명</span>');
+        w = C.pick ? w.filter((x) => x.id === C.pick) : [];
+      }
+      if (w.length)
+        b.push(
+          (w.length > 1 ? cnt : '') +
+            '<span class="ce sh shl">' +
+            w
+              .map(function (x) {
+                return (
+                  '<i class="' +
+                  RKC[rkOf(x.c)] +
+                  (me && x.id === me.id ? ' cme' : '') +
+                  (C.pick && C.pick !== x.id ? ' dim' : '') +
+                  '">' +
+                  esc(given(x.c)) +
+                  '</i>'
+                );
+              })
+              .join('') +
+            '</span>',
+        );
     }
   }
   /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */

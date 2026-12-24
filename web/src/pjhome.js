@@ -1,4 +1,5 @@
 /* 📁 프로젝트 페이지 · 📋 전체 업무 · ✅ To Do List (검수 3단계 2026-12-20, cal.js 에서 나눔) */
+import { on as featOn } from './feat.js';
 import { db } from './firebase.js';
 import { esc, pk, today, md, WD } from './util.js';
 import { stOf, numMap } from './tasks.js';
@@ -256,12 +257,11 @@ function todoHTML() {
       ),
     proj = [];
   Object.keys(C.ptask || {})
-    .filter((cid) => !(chan(cid) || {}).done)
+    .filter((cid) => featOn('proj') && !(chan(cid) || {}).done)
     .forEach((cid) => (C.ptask[cid] || []).forEach((x) => proj.push(x)));
+  /* 머리·칩은 '나' 페이지(me.js)가 그려요 */
   var h =
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
-    ic('back') +
-    '</button><h2>To Do List</h2></div><div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 적기 (Enter)"><label class="tddue"><span>기한</span><input class="inp" type="date" id="td-new-due" aria-label="기한"></label><button class="btn" data-act="tdadd" aria-label="추가">' +
+    '<div class="page tdpage"><div class="tdadd"><input class="inp" id="td-new" maxlength="120" placeholder="할 일 적기 (Enter)"><label class="tddue"><span>기한</span><input class="inp" type="date" id="td-new-due" aria-label="기한"></label><button class="btn" data-act="tdadd" aria-label="추가">' +
     ic('plus') +
     '</button></div>';
   /* 기한이 급한 것부터 (지난 것 → 오늘 → 가까운 날 → 기한 없음) */

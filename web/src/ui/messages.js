@@ -19,6 +19,7 @@ import {
   roProj,
   gone,
   goneUid,
+  rootMsg,
   S,
 } from '../state.js';
 import { phoneUI } from '../pop.js';
@@ -79,7 +80,7 @@ function bizCardHTML(c, rnh) {
     h += '<div class="bzf">' + (c.more ? '외 ' + c.more + '개' + (c.ft ? ' · ' : '') : '') + esc(c.ft || '') + '</div>';
   return h + '</div>';
 }
-import { listenMsgs as listenMore } from '../conv.js';
+import { listenMsgs as listenMore, reachLim } from '../conv.js';
 
 function msgHTML(x, prev, rid, root) {
   /* 알림 줄 (그룹 DM 나가기 등) */
@@ -388,9 +389,7 @@ function listHTML(L, rid) {
   return h;
 }
 function threadHTML() {
-  var root = S.msgs.filter(function (x) {
-    return x.id === S.thread;
-  })[0];
+  var root = rootMsg(S.thread);
   return (
     '<div class="top"><button class="back" data-act="tclose" aria-label="뒤로">' +
     ic('back') +
@@ -519,14 +518,20 @@ function doJump(el, inThread) {
       j.told = true;
       toast('메시지를 찾지 못했어요 (지워졌을 수 있어요)');
     } else if (!inThread && S.more && Date.now() - j.at < 8000 && !S.loadingMore) {
-      /* 더 위에 있으면 조금 더 불러와요 */
+      /* 더 위에 있으면 그 글이 있는 데까지 한 번에 불러와요 */
       S.loadingMore = true;
-      S.lim += 100;
       S.keepTop = true;
-      setTimeout(function () {
+      reachLim(j.mid).then(function (n) {
         S.loadingMore = false;
-      }, 600);
-      listenMore();
+        if (S.jump !== j) return;
+        if (!n) {
+          j.told = j.done = true;
+          return toast('메시지를 찾지 못했어요 (지워졌거나 너무 오래됐어요)');
+        }
+        j.at = Date.now();
+        S.lim = Math.max(S.lim, n);
+        listenMore();
+      });
     }
     return;
   }
@@ -542,9 +547,7 @@ function renderThread() {
   if (!el) return;
   if (typingIn(el)) return redoLater('thread', renderThread);
   var hold = takeHold('tmsgs', S.thread || '');
-  var root = S.msgs.filter(function (x) {
-      return x.id === S.thread;
-    })[0],
+  var root = rootMsg(S.thread),
     near = (hold ? hold.near : el.scrollHeight - el.scrollTop - el.clientHeight < 80) && !S.menuKeep,
     ot = hold ? hold.top : el.scrollTop;
   var kf = keepEdit(el);

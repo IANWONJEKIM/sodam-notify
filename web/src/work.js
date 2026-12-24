@@ -1,4 +1,5 @@
 /* 🗓 근무 관리 (관리자, 검수 3단계 2026-12-20, cal.js 에서 나눔): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 · 근무 종류 — 관리자 탭 '근무'·'매장 일정' (calAdmPage) */
+import { on as featOn } from './feat.js';
 import { esc, today, md, WD, addD } from './util.js';
 import { S, narrow } from './state.js';
 import { ic } from './ui/icons.js';
@@ -74,23 +75,25 @@ function calAdmPage(k) {
   startCal();
   watchMonth(C.ym);
   if (k === 'ev') return { t: '매장 일정', h: evAdmHTML() };
-  if (!WTABS.some((x) => x[0] === C.atab)) C.atab = 'shift';
+  if (!WTABS.some((x) => x[0] === C.atab) || (C.atab === 'brk' && !featOn('brk'))) C.atab = 'shift';
   var tab = C.atab,
     wait = calWaitN();
   var h =
     '<div class="atabs">' +
-    WTABS.map(function (x) {
-      return (
-        '<button class="chip" data-act="atab" data-v="' +
-        x[0] +
-        '" aria-pressed="' +
-        (tab === x[0]) +
-        '">' +
-        x[1] +
-        (x[0] === 'shift' && wait ? ' <b class="cnt">' + wait + '</b>' : '') +
-        '</button>'
-      );
-    }).join('') +
+    WTABS.filter((x) => x[0] !== 'brk' || featOn('brk'))
+      .map(function (x) {
+        return (
+          '<button class="chip" data-act="atab" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          (tab === x[0]) +
+          '">' +
+          x[1] +
+          (x[0] === 'shift' && wait ? ' <b class="cnt">' + wait + '</b>' : '') +
+          '</button>'
+        );
+      })
+      .join('') +
     '</div>';
   if (tab === 'shift') h += shiftAdmHTML();
   else if (tab === 'brk') h += brkAdmHTML();
@@ -99,6 +102,7 @@ function calAdmPage(k) {
 }
 /* 휴무 승인 기다리는 수 ('처리할 것') */
 function calWaitN() {
+  if (!featOn('leave')) return 0;
   startCal();
   return (C.off || []).filter((o) => o.st === 'wait').length;
 }
@@ -128,9 +132,8 @@ function shiftAdmHTML() {
         '월 근무 <b class="adays">' +
         crewDaysIn(p, C.ym) +
         '일</b> · 종류를 고르고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
-      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. 휴무 신청은 달력과 ' +
-        (narrow() ? '목록' : '오른쪽') +
-        '에 보여요') +
+      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. ' +
+        (featOn('leave') ? '휴무 신청은 달력과 ' + (narrow() ? '목록' : '오른쪽') + '에 보여요' : '')) +
     '</p><div class="pickrow">' +
     crew
       .map(function (c) {
@@ -304,6 +307,7 @@ function evAdmHTML() {
   return h + '</div>';
 }
 function offSideHTML() {
+  if (!featOn('leave')) return '';
   var t = today(),
     L = (C.off || []).slice().sort((a, b) => a.date.localeCompare(b.date)),
     wait = L.filter((o) => o.st === 'wait'),

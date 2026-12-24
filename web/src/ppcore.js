@@ -6,23 +6,10 @@ import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { firebase } from './firebase.js';
 import { render } from './redraw.js';
+import { on, featCfg } from './feat.js'; /* 기능 켜고 끄기는 feat.js 한 곳 */
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
 var ON = false; /* 구독 열쇠: 늘 pp:… · 상세 화면에서만 ppd:… (stopDetail 이 끔) */
-var FEAT = [
-  ['okr', 'OKR (목표·핵심 결과)'],
-  ['ck', '주간 체크인 · 알림'],
-  ['eval', '평가'],
-  ['oo', '1:1 면담'],
-  ['kudo', '칭찬 카드'],
-  ['att', '출퇴근 기록 · 근무시간'],
-  ['card', '직원 카드 · 서류함 · 연차'],
-  ['cl', '입사·퇴사 체크리스트'],
-];
-/* 홈 PEOPLE 에 보여 줄 게 하나라도 켜져 있는지 */
-function homeOn() {
-  return ['eval', 'oo', 'kudo', 'att', 'card', 'cl'].some(on);
-}
 var CTYPE = { full: '정규직', contract: '계약직', part: '아르바이트' };
 var KK = { num: '숫자', pct: '%', won: '금액', done: '완료 여부' };
 var AUTO = { '': '직접 적기', sales: 'BOARD 매출(기간 합)', orders: 'BOARD 결제 건수(기간 합)', aov: 'BOARD 객단가' };
@@ -85,7 +72,7 @@ function fail(e) {
 /* PEOPLE 탭은 없어졌어요(2026-12-08) → OKR(BOARD)·홈 👥 PEOPLE·관리자 탭 OKR·HR 설정에서 보일 때 다시 그려요
    (예전 S.tab === 'people' 조건이 남아 있어 바뀐 내용이 바로 안 보였음 · 2026-12-10 정리) */
 function soon() {
-  if (S.tab === 'board' || S.tab === 'admin' || (S.view && S.view.k === 'people')) render();
+  if (S.tab === 'board' || S.tab === 'admin' || (S.view && (S.view.k === 'people' || S.view.k === 'mine'))) render();
 }
 function snap(s) {
   return s.docs.map(function (d) {
@@ -95,9 +82,8 @@ function snap(s) {
   });
 }
 function cfg() {
-  var c = P.cfg || {};
+  var c = P.cfg || featCfg() || {};
   return {
-    off: c.off || {},
     unit: c.unit || 'q',
     ckDay: c.ckDay == null ? 5 : +c.ckDay,
     ckTime: c.ckTime || '17:00',
@@ -106,9 +92,6 @@ function cfg() {
     onT: c.onT || ['근로계약서 받기', '보건증 받기', '앱 계정 등록', '매장 안내', 'POS 사용법 안내'],
     offT: c.offT || ['유니폼·열쇠 반납', '앱 계정 끄기', '마지막 급여 정리', '근무 명단 퇴사 처리'],
   };
-}
-function on(f) {
-  return !cfg().off[f];
 }
 function staffList() {
   return Object.keys(S.staff)
@@ -437,7 +420,6 @@ function cycBar() {
   );
 }
 export {
-  homeOn,
   P,
   on,
   cycOf,
@@ -447,7 +429,6 @@ export {
   startPeople,
   okr,
   hrAdm,
-  FEAT,
   FV,
   fail,
   stopDetail,

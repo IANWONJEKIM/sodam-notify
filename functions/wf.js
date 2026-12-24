@@ -11,6 +11,7 @@
      todo : {who 'p'(시작한 사람)|uid, title, due ''|0|1|3|7(며칠 뒤)} 그 사람의 To Do List 에 넣기
      note : {who 'p'|uid, text} 그 사람에게 알림(활동 + 휴대폰 알림)
    글 속 바꾸기: {사람}(@부르기) {채널} {날짜} {답변} {질문 이름} */
+import { featOn } from './feats.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { seoulNow, schedDue, fill } from './wfrules.js';
@@ -199,6 +200,7 @@ export async function once(id, key) {
 }
 /* 켜진 워크플로 (조건 종류별) */
 export async function wfsOf(k) {
+  if (!(await featOn('wf'))) return []; /* 워크플로를 꺼 두면 시작하지 않아요 */
   const s = await db().collection(dataPath('wf')).where('on', '==', true).get();
   return s.docs.filter((d) => (d.data().trig || {}).k === k).map((d) => ({ id: d.id, wf: d.data() }));
 }

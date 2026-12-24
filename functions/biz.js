@@ -1,6 +1,8 @@
 /* 🔔 업무 알림 (원제님 2026-12-03) — 정한 채널에 'SODAM STORE' 이름으로(원제님 2026-12-17, 예전 '소다미'·'🔔 업무 알림') 표 카드(card, bizrules.js)를 올려요.
    글이 올라가면 채널 알림(onChannelMsg)이 멤버 각자의 알림 설정대로 휴대폰 알림을 보내요.
    규칙(종류·글)은 bizrules.js · 설정 bizn/cfg {ch:{종류:채널id}} · 매일 11시 기록 bizn/day {last} */
+import { BIZ_FEAT } from './featrules.js';
+import { featOn } from './feats.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
@@ -18,6 +20,7 @@ export async function bizPost(k, text, ch, card) {
   try {
     const cid = (ch || (await cfg()))[k];
     if (!cid || !text) return false;
+    if (!(await featOn(BIZ_FEAT[k]))) return false; /* 꺼 둔 기능의 알림은 안 올려요 */
     const c = (
       await db()
         .doc('channels/' + cid)

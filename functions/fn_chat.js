@@ -1,6 +1,7 @@
 /* 💬 대화 (검수 3단계 2026-12-20, index.js 에서 나눔): 메시지·답글 알림 · 반응·새 채널·채널 입장(워크플로) · 워크플로 바로가기 · 들어오는 웹훅 · 투표 */
 /* ══ ⚡ 워크플로 ══ (wf.js) 정해진 시각은 tick 에서 · 반응·새 멤버는 문서가 바뀔 때 · 바로가기는 wfRun */
 /* 🗳 투표 (poll.js): 대화 멤버 중 지금 직원인 사람(uid) */
+import { featOn } from './feats.js';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onRequest, onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -31,7 +32,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const { cid, mid } = ev.params;
   const lp = addPreview(ev.data.ref, m);
   const c = (await db.doc('channels/' + cid).get()).data();
-  if (!c) return lp;
+  if (!c || (c.kind === 'proj' && !(await featOn('proj')))) return lp;
   const users = await activeStaff(await usersByEmail(c.mem || []));
   const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : m.bot.k === 'biz' ? '' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
@@ -71,7 +72,7 @@ async function onReply(k, cid, mid, rid, m, ref) {
   if (!m || m.del) return;
   const lp = addPreview(ref, m);
   const conv = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid).get()).data();
-  if (!conv) return lp;
+  if (!conv || (conv.kind === 'proj' && !(await featOn('proj')))) return lp;
   const root = (await db.doc((k === 'c' ? 'channels/' : 'dms/') + cid + '/msgs/' + mid).get()).data() || {};
   const users = await activeStaff(k === 'c' ? await usersByEmail(conv.mem || []) : await usersByUid(conv.m || []));
   const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : '⚡ ') + m.bot.n : await nameOf(m.uid);
@@ -155,6 +156,7 @@ export const onChannelJoin = onDocumentUpdated('channels/{cid}', async (ev) => {
 /* 바로가기(양식): 직원이 채널 ⚡ 에서 시작 · 그 채널을 볼 수 있어야 해요 */
 export const wfRun = onCall(async (req) => {
   if (!(await isStaffReq(req))) throw new HttpsError('permission-denied', '직원만 쓸 수 있어요');
+  if (!(await featOn('wf'))) throw new HttpsError('failed-precondition', '워크플로 기능이 꺼져 있어요');
   const d = req.data || {},
     id = String(d.id || ''),
     cid = String(d.cid || '');
@@ -200,6 +202,7 @@ export const hook = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
   if (req.method !== 'POST') return res.status(405).json({ ok: false, err: 'POST로 보내 주세요' });
   const key = hookKey(req.path, req.query);
   if (!key) return res.status(404).json({ ok: false, err: '주소가 맞지 않아요' });
+  if (!(await featOn('wf'))) return res.status(404).json({ ok: false, err: '주소가 맞지 않거나 꺼져 있어요' });
   const ref = db.doc(dataPath('hooks/' + key));
   const h = await db.runTransaction(async (t) => {
     const d = await t.get(ref);

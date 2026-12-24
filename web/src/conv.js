@@ -2,7 +2,7 @@
 import { listen, unlisten } from './listen.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg, ms } from './util.js';
-import { convKey, convRef, dmId, chan, dm, nameOf, narrow, S } from './state.js';
+import { convKey, convRef, dmId, chan, dm, nameOf, narrow, rootMsg, S } from './state.js';
 import { phoneUI } from './pop.js';
 import { pjSplit } from './resize.js';
 import { unread } from './unread.js';
@@ -62,6 +62,24 @@ function openConv(v) {
     var t = document.getElementById('ta');
     if (t && !phoneUI()) t.focus();
   }, 50);
+}
+/* 예전 글로 바로 가기: 그 글까지 보이려면 몇 개를 불러와야 하는지 (못 찾았거나 3,000개보다 멀면 0) */
+function reachLim(mid) {
+  var col = convRef(S.view).collection('msgs');
+  return col
+    .doc(mid)
+    .get()
+    .then(function (d) {
+      var at = d.exists && d.data().at;
+      if (!at) return 0;
+      return col
+        .where('at', '>=', at)
+        .orderBy('at', 'desc')
+        .limit(3000)
+        .get()
+        .then((s) => (s.size >= 3000 ? 0 : s.size + 20));
+    })
+    .catch(() => 0);
 }
 function listenMsgs() {
   var v = S.view;
@@ -147,14 +165,23 @@ document.addEventListener('visibilitychange', function () {
 });
 function openThread(mid) {
   unlisten('conv:thread');
+  unlisten('conv:troot');
   unlisten('conv:tcm');
   S.task = null;
   S.prof = null;
   S.thread = mid;
   seenThread(S.view.k, S.view.id, mid);
   S.replies = [];
+  S.troot = null;
   S.pane = 'thread';
   var v = S.view;
+  /* 검색 등으로 아주 예전 스레드를 열면 원래 글이 아직 안 불러와져 있어요 → 그 글만 따로 */
+  if (!rootMsg(mid))
+    listen('conv:troot', convRef(v).collection('msgs').doc(mid), function (d) {
+      if (S.thread !== mid || !d.exists) return;
+      S.troot = Object.assign({}, d.data(), { id: d.id });
+      renderThread();
+    });
   listen(
     'conv:thread',
     convRef(v).collection('msgs').doc(mid).collection('replies').orderBy('at'),
@@ -181,6 +208,7 @@ function openThread(mid) {
 }
 function closeThread(silent) {
   unlisten('conv:thread');
+  unlisten('conv:troot');
   unlisten('conv:tcm');
   S.thread = null;
   S.replies = [];
@@ -268,4 +296,16 @@ function leaveGroup(id) {
       },
     );
 }
-export { leaveGroup, stopConv, openConv, listenMsgs, markRead, openThread, closeThread, openDM, openGroup, GMAX };
+export {
+  reachLim,
+  leaveGroup,
+  stopConv,
+  openConv,
+  listenMsgs,
+  markRead,
+  openThread,
+  closeThread,
+  openDM,
+  openGroup,
+  GMAX,
+};

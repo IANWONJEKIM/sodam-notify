@@ -2,3 +2,4 @@ node_modules
 dist
 .emu
 web/index.html
+web/public/settle.html

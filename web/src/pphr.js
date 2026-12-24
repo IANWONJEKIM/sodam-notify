@@ -239,9 +239,9 @@ function cardListHTML() {
       '</span><span class="sp"></span>' +
       warn.map((w) => '<b class="pill warn">' + w + '</b>').join('') +
       (clOpen && on('cl') ? '<b class="pill info">입사 할 일 ' + clOpen + '</b>' : '') +
-      (on('card') && lvOn(lvArgsP(e).cfg, lvArgsP(e).lv)
+      (on('leave') && lvOn(lvArgsP(e).cfg, lvArgsP(e).lv)
         ? '<span class="small">' + lvShort(lvBox(e)) + '</span>'
-        : L && on('card')
+        : L && on('leave')
           ? '<span class="small">연차 ' + L.left + '</span>'
           : '') +
       '</button>';
@@ -336,7 +336,7 @@ function personHTML(email) {
       '</span><span class="sp"></span><button class="btn" data-act="pphrsave" data-v="' +
       esc(email) +
       '">저장</button></div></div>';
-    h += '<div class="card"><h3>연차</h3>' + leaveHTML(email, adm) + '</div>';
+    if (on('leave')) h += '<div class="card"><h3>연차</h3>' + leaveHTML(email, adm) + '</div>';
     if (adm)
       h +=
         '<div class="card"><h3>🔒 관리자 메모 <small class="muted">(본인에게 안 보여요)</small></h3><textarea class="inp" id="hr-memo" rows="3" maxlength="2000">' +

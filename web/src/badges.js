@@ -6,6 +6,7 @@ import { listen, unlistenAll } from './listen.js';
 import { S, UN, isAdmin } from './state.js';
 import { dcol } from './store.js';
 import { render } from './redraw.js';
+import { on as featOn } from './feat.js';
 
 var B = { req: 0, rcv: 0, iss: 0, work: 0, dp: 0 };
 var T = null;
@@ -65,9 +66,18 @@ function startBadges() {
   });
 }
 function toolBadges() {
-  return { stock: B.req + B.rcv + B.iss + B.work, vmd: B.dp };
+  var n = badgeN();
+  return { stock: n.req + n.rcv + n.work, vmd: n.dp };
 }
 function badgeN() {
-  return Object.assign({}, B, { rcv: B.rcv + B.iss });
+  /* 꺼 둔 기능은 세지 않아요 */
+  var r = featOn('rcv');
+  return {
+    req: featOn('order') ? B.req : 0,
+    rcv: r ? B.rcv + B.iss : 0,
+    iss: r ? B.iss : 0,
+    work: r ? B.work : 0,
+    dp: featOn('vmd') ? B.dp : 0,
+  };
 }
-export { startBadges, toolBadges, badgeN };
+export { startBadges, toolBadges, badgeN, orderer };

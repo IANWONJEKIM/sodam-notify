@@ -8,6 +8,7 @@
      반차는 근무에서 안 빠지고(휴게조도 그대로) 날짜 상세에만 표시 · 근무 일수 0.5일
    - users/{uid}/cal/{id} {title, s, t1, memo, rem 분}  내 일정 · users/{uid}/todo/{id} {title, due, dueT, done, doneAt, memo, rem, link}
    - 알림: 내 일정·할 일은 리마인더(users/{uid}/rem/ev_·td_)로 · 휴무 신청·결과는 서버가 */
+import { on as featOn } from './feat.js';
 import { onActs } from './acts.js';
 import { db, firebase, FV } from './firebase.js';
 import { esc, toast, today, md, addD } from './util.js';
@@ -109,6 +110,7 @@ function calHTML() {
   startCal();
   if (['month', 'off', 'add', 'admin'].indexOf(C.mode) < 0) C.mode = 'month';
   if (C.mode === 'admin' && !isAdmin()) C.mode = 'month';
+  if (C.mode === 'off' && !featOn('leave')) C.mode = 'month';
   watchMonth(C.ym);
   if (C.mode === 'off') return offPickHTML();
   if (C.mode === 'add') return addHTML();
@@ -148,7 +150,7 @@ function calHTML() {
     '">' +
     ic('plus') +
     ' 내 일정</button>' +
-    (me ? '<button class="btn ghost" data-act="calmode" data-v="off">휴무 신청</button>' : '') +
+    (me && featOn('leave') ? '<button class="btn ghost" data-act="calmode" data-v="off">휴무 신청</button>' : '') +
     '</div>';
   return h;
 }
@@ -370,7 +372,8 @@ function calDayHTML() {
         '</span>'
       );
     };
-    if (w.length) {
+    if (!featOn('brk')) h += '<div class="brkbox brkone"><div class="brkl">' + w.map(nm).join('') + '</div></div>';
+    else if (w.length) {
       h += '<div class="brkgrid">';
       [1, 2, 3].forEach(function (g) {
         var L = br.w.filter((x) => br.m[x.id] === g);

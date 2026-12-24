@@ -18,6 +18,7 @@ import { emoOf } from './emoji.js';
 import { threadList, threadNew } from '../threads.js';
 import { isMuted } from '../side.js';
 import { others } from '../accounts.js';
+import { on as featOn, tabOn } from '../feat.js';
 
 var TABS = [
   ['home', '홈', ic('home')],
@@ -74,8 +75,13 @@ function actSeenAt() {
 function actNew() {
   var t = actSeenAt();
   return S.acts.filter(function (a) {
-    return a.at && ms(a.at) > t;
+    return actOk(a) && a.at && ms(a.at) > t;
   }).length;
+}
+/* 프로젝트를 꺼 두면 프로젝트에서 온 활동은 숨겨요 (기록은 그대로) */
+function actOk(a) {
+  if (featOn('proj')) return true;
+  return a.t !== 'proj' && a.t !== 'tk' && !(a.k === 'c' && (chan(a.cid) || {}).kind === 'proj');
 }
 function savedOpen() {
   return S.saved.filter(function (s) {
@@ -85,7 +91,8 @@ function savedOpen() {
 function tabBtns(cls) {
   var b = badges();
   /* 관리자 탭은 관리자에게만 (BOARD 아래) */
-  return TABS.concat(isAdmin() ? [['admin', '관리자', ic('shield')]] : [])
+  return TABS.filter((t) => tabOn(t[0]))
+    .concat(isAdmin() ? [['admin', '관리자', ic('shield')]] : [])
     .map(function (t) {
       var n = b[t[0]];
       return (
@@ -172,7 +179,7 @@ function actTabHTML() {
   var seen = S.actPrev != null ? S.actPrev : actSeenAt(),
     f = S.actf || 'all',
     L = S.acts.filter(function (a) {
-      return f === 'all' || a.t === f;
+      return actOk(a) && (f === 'all' || a.t === f);
     });
   var h =
     '<div class="tabhd"><h2>내 활동</h2></div><div class="chips tchips">' +

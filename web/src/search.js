@@ -1,14 +1,17 @@
 /* 검색 · 빠른 이동(Ctrl/⌘+K)
    Firestore엔 글자 검색이 없어서, 내가 들어간 대화마다 최근 메시지 500개를 한 번 불러와
    이 기기 안에서 찾아요 (5분 동안 다시 안 불러요). 메시지가 아주 많아지면 색인 방식으로 바꿔요.
-   스레드 답글은 아직 안 찾아요. */
+   스레드 답글도 찾아요(답글이 달린 글만 이어서 읽음) · '더 예전 메시지에서 찾기' = 대화마다 1,000개씩 더 예전으로, 맨 처음까지 (원제님 2026-12-24)
+   SR.data[대화] {at, k, id, msgs(찾을 글·답글, 답글은 th=원래 글 id), cur(다음에 이어 읽을 자리), end(처음까지 다 읽음), from(여기까지 읽음 ms), rp{원래 글 id: 마지막 답글 시각}} */
+import { onActs } from './acts.js';
 import { ic } from './ui/icons.js';
 import { db } from './firebase.js';
 import { esc, ms, hm, dayLabel } from './util.js';
 import { nameOf, chan, dm, dmName, joined, vis, S } from './state.js';
 import { av } from './ui/common.js';
 
-var LIMIT = 500;
+var LIMIT = 500,
+  MORE = 1000;
 var SR = { data: {}, busy: 0, total: 0 };
 /* 검색할 대화: 들어간 채널·프로젝트 + 글이 있는 DM */
 function convs() {
@@ -29,48 +32,141 @@ function convName(k, id) {
   var d = dm(id);
   return d ? '💬 ' + dmName(d) : 'DM';
 }
+/* 한 번에 8개씩만 물어봐요 (답글이 달린 글이 많아도 몰리지 않게) */
+function pool(L, fn) {
+  var i = 0,
+    next = function () {
+      return i < L.length ? fn(L[i++]).then(next, next) : Promise.resolve();
+    };
+  return Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(next));
+}
+function ref(x) {
+  return db
+    .collection(x.k === 'c' ? 'channels' : 'dms')
+    .doc(x.id)
+    .collection('msgs');
+}
+/* 한 쪽을 읽어 합쳐요: older 면 이어서 더 예전 것, 아니면 최근 것(이미 읽어 둔 예전 것은 그대로) */
+function page(x, older) {
+  var c = SR.data[x.key],
+    n = older ? MORE : LIMIT,
+    q = ref(x).orderBy('at', 'desc').limit(n);
+  if (older && c && c.cur) q = q.startAfter(c.cur);
+  return q.get().then(function (s) {
+    var D = s.docs,
+      raw = D.map(function (d) {
+        var o = d.data();
+        o.id = d.id;
+        return o;
+      }),
+      last = D[D.length - 1],
+      low = last ? ms(last.data().at) : 0,
+      end = D.length < n,
+      keep = c ? c.msgs : [];
+    if (!older) keep = end ? [] : keep.filter((m) => ms(m.rootAt || m.at) < low);
+    var nw = {
+      at: older && c ? c.at : Date.now(),
+      k: x.k,
+      id: x.id,
+      msgs: keep.concat(raw.filter((o) => !o.del)),
+      /* 최근 것만 다시 읽었을 땐, 더 예전까지 읽어 둔 자리를 지켜요 */
+      cur: older || !c || !c.cur ? last || (c && c.cur) : c.cur,
+      end: older || !c || !c.cur ? end : c.end,
+      from: older || !c || !c.cur ? low || (c && c.from) || 0 : c.from,
+      rp: Object.assign({}, c && c.rp),
+    };
+    SR.data[x.key] = nw;
+    /* 답글: 답글이 달린 글만 · 그대로인 스레드는 다시 안 읽어요 */
+    var R = raw.filter((o) => o.rc > 0);
+    return pool(R, function (o) {
+      var was = ((c && c.msgs) || []).filter((m) => m.th === o.id),
+        la = ms(o.lastReplyAt);
+      if (nw.rp[o.id] && nw.rp[o.id] === la && was.length) {
+        nw.msgs = nw.msgs.filter((m) => m.th !== o.id).concat(was);
+        return Promise.resolve();
+      }
+      return ref(x)
+        .doc(o.id)
+        .collection('replies')
+        .get()
+        .then(function (rs) {
+          nw.msgs = nw.msgs
+            .filter((m) => m.th !== o.id)
+            .concat(
+              rs.docs
+                .map((d) => Object.assign({}, d.data(), { id: d.id, th: o.id, rootAt: o.at }))
+                .filter((m) => !m.del),
+            );
+          nw.rp[o.id] = la;
+        });
+    });
+  });
+}
+function run(L, older, onDone) {
+  SR.busy += L.length;
+  SR.total = older ? L.length : convs().length;
+  SR.older = older;
+  L.forEach(function (x) {
+    page(x, older)
+      .catch(function () {
+        /* 못 읽었으면 다음에 다시 (읽어 둔 것은 그대로) */
+        if (!SR.data[x.key]) SR.data[x.key] = { at: Date.now(), k: x.k, id: x.id, msgs: [], end: true, rp: {} };
+        else SR.err = true;
+      })
+      .then(function () {
+        SR.busy--;
+        onDone();
+      });
+  });
+}
 /* 필요한 대화만 불러와요 (한 번 불러오면 5분 동안 그대로) */
 function load(onDone) {
   var L = convs().filter(function (x) {
     var c = SR.data[x.key];
     return !c || Date.now() - c.at > 5 * 6e4;
   });
-  if (!L.length) return;
-  SR.busy += L.length;
-  SR.total = convs().length;
-  L.forEach(function (x) {
-    db.collection(x.k === 'c' ? 'channels' : 'dms')
-      .doc(x.id)
-      .collection('msgs')
-      .orderBy('at', 'desc')
-      .limit(LIMIT)
-      .get()
-      .then(
-        function (s) {
-          SR.data[x.key] = {
-            at: Date.now(),
-            k: x.k,
-            id: x.id,
-            msgs: s.docs
-              .map(function (d) {
-                var o = d.data();
-                o.id = d.id;
-                return o;
-              })
-              .filter(function (o) {
-                return !o.del;
-              }),
-          };
-        },
-        function () {
-          SR.data[x.key] = { at: Date.now(), k: x.k, id: x.id, msgs: [] };
-        },
-      )
-      .then(function () {
-        SR.busy--;
-        onDone();
-      });
+  if (!L.length || SR.busy) return;
+  run(L, false, onDone);
+}
+/* 아직 처음까지 안 읽은 대화 (대화를 골랐으면 그것만) */
+function olderL() {
+  var f = S.srch || {};
+  return convs().filter(function (x) {
+    var c = SR.data[x.key];
+    return c && !c.end && (!f.cv || f.cv === x.key);
   });
+}
+function loadOlder(onDone) {
+  var L = olderL();
+  if (!L.length || SR.busy) return;
+  SR.err = false;
+  run(L, true, onDone);
+  onDone();
+}
+/* 맨 아래 한 줄: 어디까지 찾았는지 + 더 찾기 */
+function footHTML() {
+  if (SR.busy) return '';
+  var L = olderL();
+  if (!L.length) return '<p class="small muted srhint">처음 메시지부터 스레드 답글까지 모두 찾았어요.</p>';
+  var from = Math.max.apply(
+      null,
+      L.map((x) => SR.data[x.key].from || 0),
+    ),
+    d = new Date(from);
+  return (
+    '<div class="srmore"><button class="btn ghost" data-act="srold">더 예전 메시지에서 찾기</button><p class="small muted">' +
+    (SR.err
+      ? '일부를 불러오지 못했어요 · 다시 눌러 주세요'
+      : from
+        ? d.getFullYear() +
+          '년 ' +
+          (d.getMonth() + 1) +
+          '월 ' +
+          d.getDate() +
+          '일 뒤 메시지는 모두 찾았어요 (스레드 답글 포함)'
+        : '최근 메시지를 찾았어요') +
+    '</p></div>'
+  );
 }
 function since(p) {
   var d = new Date();
@@ -176,7 +272,13 @@ function resultsHTML() {
     (R.length > 100 ? '100+' : R.length) +
     '개' +
     (SR.busy
-      ? ' <span class="muted small">· 불러오는 중… (' + (SR.total - SR.busy) + '/' + SR.total + ')</span>'
+      ? ' <span class="muted small">· ' +
+        (SR.older ? '더 예전 것을 찾는 중' : '불러오는 중') +
+        '… (' +
+        (SR.total - SR.busy) +
+        '/' +
+        SR.total +
+        ')</span>'
       : '') +
     '</h4>';
   if (!R.length && !SR.busy) h += '<p class="muted srhint">찾는 메시지가 없어요.</p>';
@@ -186,13 +288,14 @@ function resultsHTML() {
       .map(function (x) {
         return (
           '<button class="srr srm" data-act="gomsg" data-v="' +
-          esc([x.c.k, x.c.id, x.m.id, ''].join('/')) +
+          esc([x.c.k, x.c.id, x.m.th || x.m.id, x.m.th ? x.m.id : ''].join('/')) +
           '">' +
           av(x.m.uid, 1) +
           '<span class="srb"><span class="srt"><b>' +
           esc(nameOf(x.m.uid)) +
           '</b> <span class="muted small">' +
           esc(convName(x.c.k, x.c.id)) +
+          (x.m.th ? ' · 답글' : '') +
           ' · ' +
           esc(dayLabel(x.m.at)) +
           ' ' +
@@ -203,9 +306,11 @@ function resultsHTML() {
         );
       })
       .join('') +
-    '</div><p class="small muted srhint">대화마다 최근 메시지 ' +
-    LIMIT +
-    '개까지 찾아요. 스레드 답글은 아직 안 찾아요.</p>';
+    '</div>' +
+    (R.length > 100
+      ? '<p class="small muted srhint">가장 최근 100개만 보여요. 보낸 사람·기간으로 좁혀 보세요.</p>'
+      : '') +
+    footHTML();
   return h;
 }
 function searchHTML() {
@@ -316,4 +421,9 @@ function qsHTML() {
   );
 }
 
+onActs('srold', 45, function (a) {
+  if (a !== 'srold') return;
+  loadOlder(refreshResults);
+  return true;
+});
 export { load, searchHTML, refreshResults, qsHTML, qsListHTML, qsList };

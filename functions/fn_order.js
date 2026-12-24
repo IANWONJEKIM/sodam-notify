@@ -1,5 +1,6 @@
 /* 📦 OPS 알림 (검수 3단계 2026-12-20, index.js 에서 나눔): 발주 요청 · 발주서 · 이슈 · 로스 · DP 요청 */
 /* ══ STOCK 발주 알림 ══ 새 요청 → 발주 담당(관리자·MD) · 변경·불가·완료 → 요청한 사람 (알림 시간과 상관없이) */
+import { featOn } from './feats.js';
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
@@ -8,7 +9,7 @@ import { oreqTitle, oreqChange, poChange, kvCard, oreqBrands, mdS } from './bizr
 import { ordererUids, sendTo, APP, byName, nameOf } from './fn_base.js';
 export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
-  if (!o || o.st !== 'open') return;
+  if (!o || o.st !== 'open' || !(await featOn('order'))) return;
   const to = (await ordererUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
@@ -35,6 +36,7 @@ export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) =
 export const onOreqUpd = onDocumentUpdated(dataPath('oreq') + '/{id}', async (ev) => {
   const a = ev.data.before.data(),
     b = ev.data.after.data();
+  if (!(await featOn('order'))) return;
   const bk = oreqChange(a, b);
   if (bk === 'oreqr')
     await bizPost(

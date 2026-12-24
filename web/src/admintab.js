@@ -6,8 +6,10 @@ import { render } from './redraw.js';
 import { adminHTML } from './admin.js';
 import { ic } from './ui/icons.js';
 import { mainHTML } from './ui/layout.js';
-import { ppAdmin, featHTML, okrCfgHTML } from './peopletab.js';
-import { on as featOn, startPeople } from './ppcore.js';
+import { ppAdmin, okrCfgHTML } from './peopletab.js';
+import { featHTML } from './featpage.js';
+import { startPeople } from './ppcore.js';
+import { on as featOn } from './feat.js';
 import { calAdmPage, calWaitN } from './cal.js';
 import { attWaitN } from './att.js';
 import { badgeN } from './badges.js';
@@ -62,10 +64,24 @@ var KEYS = [].concat.apply(
 var NAME = {};
 GROUPS.forEach((g) => g[1].forEach((x) => (NAME[x[0]] = x[1])));
 var PPV = ['att', 'leave', 'card', 'eval', 'oo'];
+/* 메뉴 → 기능 (여기 없는 메뉴는 늘 보여요) */
+var MF = {
+  work: 'cal',
+  ev: 'cal',
+  leave: 'leave',
+  att: 'att',
+  eval: 'eval',
+  oo: 'oo',
+  okr: 'okr',
+  kpi: 'kpi',
+  settle: 'settle',
+};
+/* 처리할 것 → 기능 */
+var RF = { off: 'leave', fix: 'att', req: 'order', rcv: 'rcv', dp: 'vmd' };
 /* 기능 켜고 끄기에서 끈 것은 메뉴에서도 빠져요 (원제님 2026-12-23: 껐는데 메뉴가 그대로였음) */
 function shown(k) {
   if (k === 'card') return featOn('card') || featOn('cl');
-  return ['att', 'eval', 'oo', 'okr'].indexOf(k) < 0 || featOn(k);
+  return !MF[k] || featOn(MF[k]);
 }
 function cur() {
   var a = S.admt || 'todo';
@@ -85,29 +101,31 @@ function adminSide() {
   if (!isAdmin() || !unlocked()) return '';
   startPeople();
   var c = cur();
-  return GROUPS.map(function (g) {
-    return (
-      (g[0] ? '<p class="admgrp">' + g[0] + '</p>' : '') +
-      g[1]
-        .filter((x) => shown(x[0]))
-        .map(function (x) {
-          return (
-            '<button class="si' +
-            (c === x[0] ? ' on' : '') +
-            '" data-act="admt" data-v="' +
-            x[0] +
-            '"><span class="hash">' +
-            ic(x[2]) +
-            '</span><span class="nm">' +
-            x[1] +
-            '</span>' +
-            (x[0] === 'todo' && todoN() ? '<b class="cnt">' + todoN() + '</b>' : '') +
-            '</button>'
-          );
-        })
-        .join('')
-    );
-  }).join('');
+  return GROUPS.filter((g) => g[1].some((x) => shown(x[0])))
+    .map(function (g) {
+      return (
+        (g[0] ? '<p class="admgrp">' + g[0] + '</p>' : '') +
+        g[1]
+          .filter((x) => shown(x[0]))
+          .map(function (x) {
+            return (
+              '<button class="si' +
+              (c === x[0] ? ' on' : '') +
+              '" data-act="admt" data-v="' +
+              x[0] +
+              '"><span class="hash">' +
+              ic(x[2]) +
+              '</span><span class="nm">' +
+              x[1] +
+              '</span>' +
+              (x[0] === 'todo' && todoN() ? '<b class="cnt">' + todoN() + '</b>' : '') +
+              '</button>'
+            );
+          })
+          .join('')
+      );
+    })
+    .join('');
 }
 /* ── 처리할 것: 관리자가 손대야 하는 것만 한 줄씩 · 누르면 그 화면으로 ── */
 function todoRows() {
@@ -119,7 +137,7 @@ function todoRows() {
     ['rcv', '입고/검수 진행 중', b.rcv, 'OPS → 입고/검수'],
     ['dp', 'DP 요청 진열 대기', b.dp, 'VMD → DP 요청'],
     ['sys', '확인할 서버 작업', healthBad(), '자동화 → 서버 상태'],
-  ].filter((r) => r[0] !== 'fix' || featOn('att'));
+  ].filter((r) => !RF[r[0]] || featOn(RF[r[0]]));
 }
 function todoN() {
   return todoRows()

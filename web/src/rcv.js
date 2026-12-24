@@ -10,6 +10,7 @@
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
+import { on as featOn } from './feat.js';
 import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
 import { esc, safeUrl, toast, errMsg, dk, today, md, mdS, n0 } from './util.js';
@@ -315,9 +316,12 @@ function taskRow(p) {
   if (isEats(p)) return h + '</div>';
   if (!dp)
     h +=
+      (featOn('vmd')
+        ? '<button class="tk dp" data-act="rdp" data-v="' +
+          p.id +
+          '|req">DP 요청<small>VMD에 진열 요청</small></button>'
+        : '') +
       '<button class="tk dp" data-act="rdp" data-v="' +
-      p.id +
-      '|req">DP 요청<small>VMD에 진열 요청</small></button><button class="tk dp" data-act="rdp" data-v="' +
       p.id +
       '|stock">적재 완료<small>진열 없이 보관</small></button>';
   else {

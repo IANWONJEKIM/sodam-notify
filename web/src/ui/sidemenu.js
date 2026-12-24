@@ -3,6 +3,7 @@ import { esc } from '../util.js';
 import { chan, dm, dmName, joined, convKey, narrow, isAdmin, S } from '../state.js';
 import { side, secOf } from '../side.js';
 import { POP } from '../pop.js';
+import { on as featOn } from '../feat.js';
 
 function keyName(k) {
   if (k.indexOf('c_') === 0) {
@@ -82,7 +83,7 @@ function menuItems(k, g, pick, panel) {
   /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) · PC 오른쪽 칸에도 */
   var here = k === convKey() && (narrow() || panel);
   h +=
-    (here ? it('cvopen', '📝', '캔버스 · 같이 쓰는 문서', '') : '') +
+    (here && featOn('canvas') ? it('cvopen', '📝', '캔버스 · 같이 쓰는 문서', '') : '') +
     (here && S.pins.length ? it('pins', '📌', '고정된 메시지 ' + S.pins.length, '') : '') +
     (here && c
       ? it('cinfo', '👥', '멤버 ' + (c.mem || []).length + '명 · 채널 정보', ' data-id="' + esc(c.id) + '"')

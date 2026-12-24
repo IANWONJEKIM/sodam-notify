@@ -4,6 +4,7 @@
 import { S } from './state.js';
 import { db } from './firebase.js';
 import { toast, errMsg } from './util.js';
+import { on as featOn } from './feat.js';
 
 /* [이름, 설명, 인자 이름(있으면 Enter 로 실행), 실행] */
 var CMDS = [
@@ -24,6 +25,20 @@ var CMDS = [
   ['투표', '투표 만들기', '', () => run([['pollnew']])],
   ['검색', '메시지·사람·채널 찾기', '찾을 말', (x) => search(x)],
 ];
+/* 명령 → 기능 (꺼 두면 목록에서 빠져요) */
+var CF = {
+  휴무: 'leave',
+  일정: 'cal',
+  캘린더: 'cal',
+  발주: 'order',
+  DP: 'vmd',
+  워크플로: 'wf',
+  캔버스: 'canvas',
+  투표: 'poll',
+};
+function cmdOn(c) {
+  return !CF[c[0]] || featOn(CF[c[0]]);
+}
 /* 버튼을 누른 것처럼 (이미 있는 동작을 그대로 써요) */
 function run(steps) {
   steps.forEach(function (s) {
@@ -66,7 +81,7 @@ function slashList(pre) {
   var m = /^\/(\S{0,10})$/.exec(pre);
   if (!m) return null;
   var q = m[1].toLowerCase();
-  return CMDS.filter((c) => c[0].toLowerCase().indexOf(q) === 0 || c[1].indexOf(q) >= 0);
+  return CMDS.filter((c) => cmdOn(c) && (c[0].toLowerCase().indexOf(q) === 0 || c[1].indexOf(q) >= 0));
 }
 function find(name) {
   return CMDS.filter((c) => c[0].toLowerCase() === String(name).toLowerCase())[0];
@@ -78,6 +93,10 @@ function runSlash(text) {
   var c = find(m[1]);
   /* 없는 명령이면 그냥 글로 보내요 (예: /path · 쓰던 글이 사라지지 않게) */
   if (!c) return false;
+  if (!cmdOn(c)) {
+    toast('지금은 꺼 둔 기능이에요 · /' + c[0]);
+    return true;
+  }
   c[3](m[2] || '');
   return true;
 }

@@ -1,4 +1,5 @@
 /* 관리 · 새 DM · 채널 설정 */
+import { on as featOn } from './feat.js';
 import { connHTML } from './conn.js';
 import { wfAdminHTML } from './wf.js';
 import { hooksAdminHTML } from './hooks.js';
@@ -38,7 +39,16 @@ function adminHTML() {
   var tabs = '';
   if (tab === 'ch') return '<div class="page">' + tabs + chAdminHTML() + '</div>';
   if (tab === 'auto')
-    return '<div class="page">' + tabs + healthHTML() + bizAdminHTML() + wfAdminHTML() + hooksAdminHTML() + '</div>';
+    return (
+      '<div class="page">' +
+      tabs +
+      healthHTML() +
+      bizAdminHTML() +
+      (featOn('wf')
+        ? wfAdminHTML() + hooksAdminHTML()
+        : '<p class="small muted">워크플로·웹훅은 꺼 두었어요 · 시스템 → 기능 켜고 끄기에서 켜요.</p>') +
+      '</div>'
+    );
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
   if (tab === 'settle') return settleAdminHTML();
   /* 직원 칸: 등록 한 줄 + 거르기 + 직원마다 한 줄 (팀·직급은 관리자가 직접 적어요 · 원제님 2026-12-02) */

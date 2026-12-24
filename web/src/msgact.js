@@ -6,9 +6,10 @@ import { boardGo } from './board.js';
 import { attGo } from './peopletab.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { convKey, convRef, chan, dm, dmName, joined, S } from './state.js';
+import { convKey, convRef, chan, dm, dmName, joined, rootMsg, S } from './state.js';
 import { openConv, openThread } from './conv.js';
 import { render } from './redraw.js';
+import { on as featOn } from './feat.js';
 
 /* 지금 보고 있는 메시지(또는 스레드 답글) 찾기 */
 function findMsg(id, rid) {
@@ -16,9 +17,7 @@ function findMsg(id, rid) {
     return S.replies.filter(function (x) {
       return x.id === rid;
     })[0];
-  return S.msgs.filter(function (x) {
-    return x.id === id;
-  })[0];
+  return rootMsg(id);
 }
 function short(t) {
   t = String(t || '').replace(/\s+/g, ' ');
@@ -187,6 +186,12 @@ function jump(t) {
   if (t.k === 'tool') {
     S.pendJump = null;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    /* 알림을 눌렀는데 그 기능이 꺼져 있으면 알려만 줘요 */
+    var fk = t.tab === 'people' ? 'okr' : t.tab === 'att' ? 'att' : t.sub || 'inv';
+    if (!featOn(fk)) {
+      toast('지금은 꺼 둔 기능이에요');
+      return render();
+    }
     if (t.tab === 'people') boardGo('okr');
     else if (t.tab === 'att') attGo(t.adm);
     else stockGo(t.sub);
@@ -200,6 +205,10 @@ function jump(t) {
   }
   S.pendJump = null;
   if (!c) return toast('이 대화를 볼 수 없어요');
+  if (c.kind === 'proj' && !featOn('proj')) {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    return toast('지금은 꺼 둔 기능이에요 · 프로젝트');
+  }
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   /* 활동 탭에서 왔으면 활동 목록을 그대로 두고, 그 밖(도구 탭 등)에서는 홈으로 */
   if (S.tab !== 'act') S.tab = 'home';

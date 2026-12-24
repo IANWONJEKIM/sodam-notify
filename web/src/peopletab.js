@@ -31,7 +31,6 @@ import {
   startPeople,
   okr,
   hrAdm,
-  FEAT,
   FV,
   fail,
   stopDetail,
@@ -60,7 +59,7 @@ import { personHTML, cardListHTML, leaveAdmHTML } from './pphr.js';
 /* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
    P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
           | 'admin' 관리자 탭 → 인력 관리 (직원 카드 · 근태 · 평가 · 1:1 면담)
-          | 'home'  홈 → PEOPLE (내 평가 · 1:1 면담 · 칭찬 · 내 근태 · 내 정보·서류) — 관리자도 여기선 직원 화면 */
+          | 'home'  '나' 페이지(me.js)의 칩 (내 평가 · 1:1 면담 · 칭찬 · 내 근태 · 내 정보·서류) — 관리자도 여기선 직원 화면 */
 function menu() {
   var adm = isAdmin(),
     L = [];
@@ -75,7 +74,7 @@ function menu() {
     if (on('att')) L.push(['att', 'clock', '근태']);
     if (on('eval')) L.push(['eval', 'doc', '평가']);
     if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
-    L.push(['leave', 'clock', '연차·월차']);
+    if (on('leave')) L.push(['leave', 'clock', '연차·월차']);
   } else {
     if (on('eval')) L.push(['eval', 'doc', '내 평가']);
     if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
@@ -137,8 +136,9 @@ function ppPage(mode, nochip, extra) {
   startPeople();
   var v = curV(),
     nm = mode === 'board' ? 'OKR' : mode === 'admin' ? '인력 관리' : 'PEOPLE';
-  if (!v) return { t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 이 기능을 모두 꺼 두었어요.</p>') };
-  if (!P.cfg || !P.okr) return { t: nm, btn: '', h: wrap('<p class="muted stempty">불러오는 중…</p>') };
+  if (!v)
+    return { v: '', t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 이 기능을 모두 꺼 두었어요.</p>') };
+  if (!P.cfg || !P.okr) return { v: v, t: nm, btn: '', h: wrap('<p class="muted stempty">불러오는 중…</p>') };
   if (v === 'okr' || v === 'tree' || v === 'ck') {
     if (P.f) return { t: P.f.id ? 'OKR 수정' : '새 OKR', btn: '', h: wrap(okrFormHTML()) };
     if (P.ckf) return { t: '체크인', btn: '', h: wrap(ckFormHTML()) };
@@ -155,21 +155,16 @@ function ppPage(mode, nochip, extra) {
   else if (v === 'card') body = P.who ? personHTML(P.who) : cardListHTML();
   else if (v === 'me') body = personHTML(S.email);
   else if (v === 'leave') body = leaveAdmHTML();
-  return { t: nm, btn: topBtn(v), h: wrap((nochip ? '' : chipsHTML(v)) + body + (extra || '')) };
+  return { v: v, t: nm, btn: topBtn(v), h: wrap((nochip ? '' : chipsHTML(v)) + body + (extra || '')) };
 }
-/* 홈 → PEOPLE (To Do List 아래 줄을 누르면) */
-function peopleHomeHTML() {
-  var r = ppPage('home');
-  return (
-    '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
-    ic('back') +
-    '</button><h2>' +
-    r.t +
-    '</h2><span class="sp"></span>' +
-    r.btn +
-    '</div>' +
-    r.h
-  );
+/* '나' 페이지(me.js) 칩: [열쇠, 이름] · 칩을 누르면 homeGo */
+function homeMenu() {
+  P.mode = 'home';
+  return menu().map((m) => [m[0], m[2]]);
+}
+function homeGo(v) {
+  P.mode = 'home';
+  goView(v);
 }
 function topBtn(v) {
   /* OKR 추가는 버튼 하나 · 나의·팀·회사는 만들기 화면의 '단계'에서 골라요 (원제님 2026-12-08) */
@@ -220,23 +215,6 @@ function ppAdmin(v) {
   var r = ppPage('admin', true, extra);
   r.t = ADM_T[v] || r.t;
   return r;
-}
-function featHTML() {
-  startPeople();
-  return (
-    '<div class="page"><div class="card"><h3>👥 PEOPLE 기능 켜고 끄기</h3><p class="small muted" style="margin:0">끈 기능은 메뉴에서 사라져요. 적어 둔 기록은 그대로 남고, 다시 켜면 보여요.</p>' +
-    FEAT.map(
-      (f) =>
-        '<label class="row ppsw"><input type="checkbox" data-act="ppfeat" data-v="' +
-        f[0] +
-        '"' +
-        (on(f[0]) ? ' checked' : '') +
-        '> ' +
-        f[1] +
-        '</label>',
-    ).join('') +
-    '</div></div>'
-  );
 }
 function okrCfgHTML() {
   startPeople();
@@ -304,12 +282,6 @@ function peopleActs(a, b, id, v) {
   if (String(a).indexOf('ppat') === 0) return attActs(a, v, P.cfg || {});
   var g = (x) => document.getElementById(x);
   switch (a) {
-    case 'pphome':
-      P.mode = 'home';
-      S.view = { k: 'people' };
-      S.pane = 'conv';
-      render();
-      return true;
     case 'ppv':
       goView(v);
       return true;
@@ -698,11 +670,6 @@ function peopleActs(a, b, id, v) {
       return true;
     }
     /* 관리자 설정 */
-    case 'ppfeat': {
-      /* 켤 때도 false 로 적어요 — 칸을 지우면 merge 저장이 예전 '끔'을 그대로 남겨서 다시 켜지지 않았어요 (원제님 2026-12-23) */
-      cfgSet({ off: { [v]: !b.checked } });
-      return true;
-    }
     case 'ppckgo':
       /* OKR 체크인 현황 = BOARD → OKR → 체크인 현황 */
       P.vm = P.vm || {};
@@ -824,7 +791,7 @@ function attGo(adm) {
   S.pane = 'conv';
 }
 onActs('people', 90, peopleActs);
-export { ppPage, peopleHomeHTML, startPeople, ckDue, attGo, ppAdmin, featHTML, okrCfgHTML };
+export { ppPage, homeMenu, homeGo, startPeople, ckDue, attGo, ppAdmin, okrCfgHTML };
 /* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
 document.addEventListener('change', function (ev) {
   if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;

@@ -1,4 +1,5 @@
 /* ✏️ 입력창 (서식 막대·보내기·예약·투표 버튼) · 글 넣기 도우미 · 칸 늘리기 — 검수 2단계 2026-12-20 ui/common.js 에서 나눔 */
+import { on as featOn } from '../feat.js';
 import { schedBarHTML } from '../sched.js';
 import { hasPend } from '../files.js';
 import { ic } from './icons.js';
@@ -66,7 +67,7 @@ function compHTML(id, ph) {
     '" aria-label="사진·파일 올리기" title="사진·파일">' +
     ic('clip') +
     '</button>' +
-    (id === 'ta'
+    (id === 'ta' && featOn('poll')
       ? '<button class="cbt" data-act="pollnew" aria-label="투표 만들기" title="투표">' + ic('poll') + '</button>'
       : '') +
     '<textarea id="' +

@@ -6,7 +6,9 @@ import { S, UN, isAdmin } from './state.js';
 import { dref } from './store.js';
 import { esc, toast, errMsg } from './util.js';
 import { render } from './redraw.js';
-import { BIZ, bizCh } from '../../functions/bizrules.js';
+import { BIZ as BIZ0, bizCh } from '../../functions/bizrules.js';
+import { BIZ_FEAT } from '../../functions/featrules.js';
+import { on as featOn } from './feat.js';
 
 var ON = false;
 function startBiz() {
@@ -57,6 +59,7 @@ function bizAdminHTML() {
     chs = (S.channels || []).filter(function (c) {
       return !c.gone;
     }),
+    BIZ = BIZ0.filter((b) => featOn(BIZ_FEAT[b[0]])) /* 꺼 둔 기능의 알림은 안 보여요 (고른 채널은 그대로) */,
     grp = '',
     n = 0,
     h = '';

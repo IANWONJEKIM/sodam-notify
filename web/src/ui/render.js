@@ -22,6 +22,7 @@ import { placeSettle } from '../settle.js';
 import { addHandles } from '../resize.js';
 import { beforeRender, screenMotion, dragging, afterDrag, sliding } from '../motion.js';
 import { snapFields, picking, syncEdit } from '../formkeep.js';
+import { featGuard } from '../featgate.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -43,6 +44,7 @@ function render() {
   if (!acting() && sliding(render)) return;
   if (typingIn(document.getElementById('app')) || picking(document.getElementById('app')))
     return redoLater('render', render);
+  featGuard();
   applyPrefs();
   /* 관리 화면: 다시 그리기 전에 적던 값(직원 등록·채널 설정)을 먼저 담아 둬요 */
   if (S.view && S.view.k === 'admin') keepSf();

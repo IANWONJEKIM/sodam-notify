@@ -11256,3 +11256,361 @@ button.pgrow:hover {
     transition: none;
   }
 }
+
+/* ══ 🔌 기능 켜고 끄기 (featpage.js · 원제님 2026-12-24) ══ 한 줄 = 이름 · 설명 · 스위치 */
+.ftcard {
+  gap: 0;
+  padding: 12px 16px 6px;
+}
+.ftcard h3 {
+  margin: 0 0 4px;
+}
+.ftr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
+.ftn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ftn b {
+  flex: none;
+  font-size: 14px;
+}
+.ftn small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ftr.off .ftn b {
+  color: var(--muted);
+}
+.ftsw {
+  flex: none;
+  width: 56px;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.ftsw i {
+  display: block;
+  position: relative;
+  width: 46px;
+  height: 27px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  transition: background 0.2s var(--ease-out);
+}
+.ftsw i::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--ease-out);
+}
+.ftsw[aria-checked='true'] i {
+  background: var(--accent);
+}
+.ftsw[aria-checked='true'] i::after {
+  transform: translateX(19px);
+}
+.ftsw:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ftask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin: 0 0 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+  animation: mvNew 0.22s var(--ease-out);
+}
+.ftask > span:first-child {
+  flex: 1 1 220px;
+}
+.ftab {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* ══ 🙂 나 페이지 (me.js · 원제님 2026-12-24) ══ */
+.mechips {
+  padding: 8px 16px 4px;
+  margin: 0;
+  flex: none;
+}
+.page.mepage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px 28px;
+  align-content: start;
+  align-items: start;
+  max-width: none;
+  padding-left: 16px;
+  padding-right: max(16px, calc(100% - 1080px));
+}
+/* 할 일도 '나' 칩과 같은 왼쪽 줄에 */
+.mechips ~ .page.tdpage {
+  max-width: none;
+  padding-left: 16px;
+  padding-right: max(16px, calc(100% - 860px));
+}
+.mecol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.mes {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mes h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.mes .ppclock {
+  padding: 12px 14px;
+}
+.mewait {
+  min-height: 78px;
+}
+.mee,
+.mee0 {
+  margin: 8px 2px 0;
+}
+.mesch {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  padding: 8px 2px 0;
+  cursor: pointer;
+}
+.mesch span {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-height: 28px;
+  font-size: 14px;
+}
+.mesch b {
+  flex: 0 0 42px;
+  font-size: 12.5px;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+.mer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  min-height: 46px;
+}
+.mei {
+  flex: 0 0 34px;
+  text-align: center;
+  color: var(--accent-text);
+}
+.mebx {
+  flex: 0 0 34px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.mebx svg {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  color: transparent;
+}
+@media (hover: hover) {
+  .mebx:hover svg {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+}
+.meg {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 0;
+}
+button.meg {
+  cursor: pointer;
+}
+.meg b {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meg small {
+  flex: 0 2 auto;
+  min-width: 44px;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.med {
+  margin-left: auto;
+  flex: none;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.med.now {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.med.late {
+  color: var(--bad);
+  font-weight: 700;
+}
+.mew {
+  flex: 0 0 56px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mer.dn {
+  min-height: 40px;
+}
+.mer.dn .meg b {
+  font-weight: 500;
+}
+.meall {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.meh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.meh h3 {
+  flex: 1;
+  margin: 0;
+}
+.meh .seg {
+  display: flex;
+  gap: 4px;
+}
+.mesum {
+  margin: 6px 0 2px;
+}
+.menote {
+  margin: 10px 0 0;
+}
+.btiles.met {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+button.btile {
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+/* 휴대폰 홈 맨 위 '오늘 할 일' 카드 한 줄 */
+.mecard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 20px);
+  margin: 8px 10px 6px;
+  min-height: 50px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.mecard b {
+  flex: none;
+}
+.mecard em {
+  font-style: normal;
+  margin-left: 2px;
+}
+.mecard span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+  font-size: 13px;
+}
+.srmore {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0 20px;
+}
+.srmore p {
+  margin: 0;
+  text-align: center;
+}
+.ce.shc {
+  font-weight: 600;
+}
+.brkone .brkl {
+  flex-wrap: wrap;
+}
+@media (max-width: 899px) {
+  .page.mepage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .mechips {
+    padding: 8px 12px 4px;
+  }
+}

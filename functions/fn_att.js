@@ -3,6 +3,8 @@
    - attPunch: GPS 확인을 켜면 출근·퇴근은 여기로만 (보안 규칙이 직원의 직접 쓰기를 막아요) · 좌표는 저장하지 않고 거리(m)만
    - attfix/{id}: 고치기 요청 → 관리자에게 · 승인·반려 → 요청한 사람에게
    - attMissDue: 매일 10시 한 번, 어제 근무인데 출근·퇴근 기록이 없는 사람에게 알림 */
+import { isOn } from './featrules.js';
+import { featOn } from './feats.js';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -22,7 +24,7 @@ export const attPunch = onCall(async (req) => {
     d = req.data || {},
     k = d.k === 'out' ? 'out' : 'in';
   const cfg = (await db.doc(dataPath('people/cfg')).get()).data() || {};
-  if ((cfg.off || {}).att) throw new HttpsError('failed-precondition', '출퇴근 기능이 꺼져 있어요');
+  if (!isOn(cfg.off, 'att')) throw new HttpsError('failed-precondition', '출퇴근 기능이 꺼져 있어요');
   const g = geoCheck(cfg.geo, { lat: d.lat, lng: d.lng, acc: d.acc });
   const r = (cfg.geo && cfg.geo.r) || ATT_DEF.r;
   if (!g.ok) return { ok: false, why: g.why, d: g.d, r };
@@ -62,7 +64,7 @@ function fixTxt(o) {
 }
 export const onAttFix = onDocumentCreated('attfix/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
-  if (!o || o.st !== 'wait') return;
+  if (!o || o.st !== 'wait' || !(await featOn('att'))) return;
   const to = (await adminUids()).filter((u) => u !== o.by);
   const who = o.by ? await nameOf(o.by) : o.email;
   const n = await sendTo(
@@ -77,7 +79,7 @@ export const onAttFix = onDocumentCreated('attfix/{id}', async (ev) => {
 export const onAttFixDecided = onDocumentUpdated('attfix/{id}', async (ev) => {
   const a = ev.data.before.data(),
     b = ev.data.after.data();
-  if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by) return;
+  if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by || !(await featOn('att'))) return;
   const n = await sendTo(
     [b.by],
     b.st === 'ok' ? '✅ 출퇴근 기록을 수정했어요' : '출퇴근 수정 요청이 반려됐어요',
@@ -94,7 +96,7 @@ async function attMissDue(now) {
     y = addDay(day, -1);
   const go = await db.runTransaction(async (tx) => {
     const c = (await tx.get(ref)).data() || {};
-    if (c.lastMiss === day || (c.off || {}).att || !c.attFrom || y < c.attFrom) return false;
+    if (c.lastMiss === day || !isOn(c.off, 'att') || !c.attFrom || y < c.attFrom) return false;
     tx.set(ref, { lastMiss: day }, { merge: true });
     return c;
   });

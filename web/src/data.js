@@ -1,4 +1,5 @@
 /* 데이터 구독 */
+import { startFeat } from './feat.js';
 import { listen } from './listen.js';
 import { listenSched } from './sched.js';
 import { startPoll } from './poll.js';
@@ -6,8 +7,8 @@ import { startBadges } from './badges.js';
 import { refreshPush } from './push.js';
 import { auth, db, FV } from './firebase.js';
 import { ms, toast, errMsg } from './util.js';
-import { isAdmin, chan, vis, joined, soon, narrow, S, UN } from './state.js';
-import { stopConv, openConv } from './conv.js';
+import { isAdmin, chan, vis, soon, narrow, S, UN } from './state.js';
+import { stopConv } from './conv.js';
 import { autoJoin } from './chmem.js';
 import { readHash, jump } from './msgact.js';
 import { POP } from './pop.js';
@@ -113,10 +114,9 @@ function start() {
     autoJoin();
     if (S.pendJump) jump(S.pendJump);
     if (!S.view && !narrow() && !S.pendJump) {
-      var f0 = S.channels.filter(function (c) {
-        return joined(c) && c.kind !== 'proj';
-      })[0];
-      if (f0) openConv({ k: 'c', id: f0.id });
+      /* PC 첫 화면 = '나' 페이지 (원제님 2026-12-24) · 새 창은 pendJump 로 그 대화를 열어요 */
+      S.view = { k: 'mine' };
+      S.pane = 'conv';
     }
     soon();
   }
@@ -176,6 +176,7 @@ function start() {
     function () {},
     MD,
   );
+  startFeat();
   listenThreads(UN);
   /* 접속 중 표시: 앱을 열어 둔 동안 5분마다 기록 */
   startPresence();

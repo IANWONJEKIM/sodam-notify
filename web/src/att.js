@@ -18,7 +18,7 @@ import { planOf, judge, missOf, DEF, TYPES_DEF, kstMin, hmToMs } from '../../fun
 
 var FV = firebase.firestore.FieldValue;
 var A = {};
-var ON = false,
+var ON = 0 /* 0 안 들음 · 1 내 것만(직원·'나' 페이지) · 2 모두(관리자 근태 화면) */,
   MUN = {};
 function noop() {}
 function fail(e) {
@@ -50,19 +50,22 @@ function minsOf(a) {
   return i && o && o > i ? (o - i) / 60000 : 0;
 }
 function soon() {
-  if (S.tab === 'admin' || (S.view && S.view.k === 'people')) render();
+  if (S.tab === 'admin' || (S.view && (S.view.k === 'people' || S.view.k === 'mine'))) render();
 }
 
 /* ── 데이터 ── */
 function startAtt(adm) {
-  if (ON) return;
-  ON = true;
-  UN.push(function () {
-    unlistenAll('att:');
-    MUN = {};
-    ON = false;
-    A = {};
-  });
+  var lv = adm ? 2 : 1;
+  if (ON >= lv) return;
+  if (ON) A.off = A.att = A.fix = null; /* 내 것만 듣다가 모두로 넓혀요 (같은 열쇠라 바꿔 끼워짐) */
+  else
+    UN.push(function () {
+      unlistenAll('att:');
+      MUN = {};
+      ON = 0;
+      A = {};
+    });
+  ON = lv;
   var from = addD(today(), -100);
   listen(
     'att:cal/crew',
@@ -85,7 +88,7 @@ function startAtt(adm) {
   );
   listen(
     'att:offreq',
-    dcol('offreq').where('date', '>=', from),
+    adm ? dcol('offreq').where('date', '>=', from) : dcol('offreq').where('email', '==', S.email),
     function (s) {
       A.off = snap(s).filter((o) => o.st === 'ok');
       soon();
@@ -330,8 +333,8 @@ function msgHTML() {
     '</div>'
   );
 }
-/* 직원: 내 근태 */
-function meHTML(c0) {
+/* 오늘 카드: 내 근무 · 출근/퇴근 버튼 (내 근태 화면과 '나' 페이지가 같이 써요) */
+function clockHTML(c0, punchOn) {
   var t = today(),
     e = S.email,
     me = attOn(e, t),
@@ -359,24 +362,50 @@ function meHTML(c0) {
       (A.geoAsk === 'in' ? '출근' : '퇴근') +
       '</button></div></div>'
     : '';
-  var ym = ymNow(),
-    R = rowsOf(e, ym, c0),
-    tot = R.reduce((s, r) => s + minsOf(r.a), 0),
-    days = R.filter((r) => r.a && r.a.in).length;
   return (
     '<div class="card ppclock"><div class="att-now"><b>' +
     md(t) +
     '</b><span class="small muted">' +
     (p ? '오늘 ' + planTxt(p) : '오늘은 근무가 아니에요') +
-    '</span><span class="small">' +
-    st +
     '</span>' +
-    (c0.geo.on ? '<span class="small muted">📍 매장 근처에서만 찍혀요</span>' : '') +
+    (punchOn
+      ? '<span class="small">' +
+        st +
+        '</span>' +
+        (c0.geo.on ? '<span class="small muted">📍 매장 근처에서만 찍혀요</span>' : '')
+      : '') +
     '</div>' +
-    btn +
+    (punchOn ? btn : '') +
     '</div>' +
-    ask +
-    msgHTML() +
+    (punchOn ? ask + msgHTML() : '')
+  );
+}
+/* '나' 페이지: 오늘 카드 · 이번 달 근무일(지난 날/모두) */
+function attTodayHTML(pc, punchOn) {
+  startAtt(false);
+  return ready() ? clockHTML(ac(pc), punchOn) : '<div class="card ppclock mewait"></div>';
+}
+function attMonth(pc) {
+  if (!ready() || !crewOf(S.email)) return null;
+  var c0 = ac(pc),
+    t = today(),
+    n = { past: 0, all: 0 };
+  for (var k = t.slice(0, 8) + '01', end = mEnd(t.slice(0, 7)); k <= end; k = addD(k, 1))
+    if (planFor(S.email, k, c0)) {
+      n.all++;
+      if (k <= t) n.past++;
+    }
+  return n;
+}
+/* 직원: 내 근태 */
+function meHTML(c0) {
+  var e = S.email,
+    ym = ymNow(),
+    R = rowsOf(e, ym, c0),
+    tot = R.reduce((s, r) => s + minsOf(r.a), 0),
+    days = R.filter((r) => r.a && r.a.in).length;
+  return (
+    clockHTML(c0, true) +
     ymBar() +
     '<p class="small muted">' +
     days +
@@ -867,4 +896,4 @@ function attWaitN() {
   startAtt(isAdmin());
   return (A.fix || []).filter((f) => f.st === 'wait').length;
 }
-export { attHTML, attCfgHTML, attActs, attReset, attWaitN };
+export { attHTML, attCfgHTML, attActs, attReset, attWaitN, attTodayHTML, attMonth };

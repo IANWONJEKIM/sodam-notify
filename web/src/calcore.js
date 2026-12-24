@@ -1,4 +1,5 @@
 /* 📅 캘린더 공통 (검수 3단계 2026-12-20, cal.js 에서 나눔): 상태 C · 데이터 듣기 · 근무·휴무·연차 계산 · 저장 도우미 */
+import { on as featOn } from './feat.js';
 import { listen, unlistenAll } from './listen.js';
 import { db, firebase, FV } from './firebase.js';
 import { esc, toast, errMsg, dk, pk, today, WD, addD } from './util.js';
@@ -58,7 +59,8 @@ function pjScope(V) {
 }
 /* 구글 캘린더를 가져오면 보기 체크에 한 줄 더 */
 function visL() {
-  return C.gc && C.gc.list ? VIS_L.concat([['gc', '구글 캘린더']]) : VIS_L;
+  var L = VIS_L.filter((x) => x[0] !== 'pj' || featOn('proj'));
+  return C.gc && C.gc.list ? L.concat([['gc', '구글 캘린더']]) : L;
 }
 var ALARMS = [
   [0, '알림 없음'],
@@ -272,7 +274,9 @@ function loadProj() {
 /* ── 계산 ── */
 function vis() {
   var p = ((S.users[S.u.uid] || {}).prefs || {}).cal || {};
-  return Object.assign({}, VIS_DEF, p);
+  var o = Object.assign({}, VIS_DEF, p);
+  if (!featOn('proj')) o.pj = false; /* 프로젝트를 꺼 두면 달력에도 안 그려요 */
+  return o;
 }
 function types() {
   return C.cfg.types && C.cfg.types.length ? C.cfg.types : TYPES_DEF;

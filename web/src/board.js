@@ -19,7 +19,7 @@ import { play } from './motion.js';
 import { ic } from './ui/icons.js';
 import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
-import { on as featOn } from './ppcore.js';
+import { on as featOn } from './feat.js';
 import { xlsExport, xlsPanel } from './boardxls.js';
 import { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI } from './boardkpi.js';
 import * as BR from '../../functions/boardrules.js';
@@ -786,7 +786,9 @@ var MENU = [
 ];
 function menuL() {
   /* 기능 켜고 끄기에서 OKR 을 끄면 메뉴에서도 빠져요 */
-  return MENU.filter((m) => (m[0] !== 'chk' || isAdmin()) && (m[0] !== 'okr' || featOn('okr')));
+  return MENU.filter(
+    (m) => (m[0] !== 'chk' || isAdmin()) && featOn(m[0] === 'okr' ? 'okr' : m[0] === 'kpi' ? 'kpi' : 'board'),
+  );
 }
 function boardSide() {
   return withPane('a', sideHTML);
@@ -999,12 +1001,15 @@ function boardPage() {
   needSales(froms.sort()[0], onSales);
   if (B.v === 'settle') B.v = 'home'; /* 정산은 OPS 로 옮겼어요 (2026-12-08) */
   if (B.v === 'ach') B.v = 'kpi'; /* 달성 기록은 KPI 안으로 (2026-12-08) */
-  if (B.v === 'okr' && !featOn('okr')) B.v = 'home';
+  /* 끈 메뉴를 보고 있었으면 켜진 첫 메뉴로 (비교하기의 B 쪽도) */
+  var ML = menuL();
+  [BA, BB].forEach(function (x) {
+    if (x && !ML.some((m) => m[0] === x.v)) x.v = (ML[0] || MENU[0])[0];
+  });
   if (B.v === 'okr') {
     var r = ppPage('board');
     return top(r.t, r.btn, r.t === 'OKR') + r.h;
   }
-  if (B.v === 'chk' && !isAdmin()) B.v = 'home';
   if (cmpOn()) return cmpPage();
   var title = (MENU.filter((m) => m[0] === B.v)[0] || MENU[0])[2],
     sto = storeOf(),

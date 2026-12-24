@@ -1,5 +1,6 @@
 /* 👥 PEOPLE 서버 규칙 (2026-12-08) — 주간 체크인 알림 시각 · OKR 주기 · 그 주 월요일
    앱 people.js 와 같은 계산 · 다른 모듈을 불러오지 않아요 (CI 는 functions 패키지를 안 깔아요) */
+import { isOn } from './featrules.js';
 function pad(n) {
   return (n < 10 ? '0' : '') + n;
 }
@@ -28,8 +29,7 @@ export function cycId(k, unit) {
 /* 지금 체크인 알림을 보낼 때인지: 정한 요일·시각부터 10분 안 · 그날 한 번(lastCk) · 체크인 기능이 꺼져 있으면 안 보냄 */
 export function ckDueKey(cfg, ms) {
   cfg = cfg || {};
-  const off = cfg.off || {};
-  if (off.okr || off.ck) return '';
+  if (!isOn(cfg.off, 'ck')) return '';
   const s = seoulOf(ms),
     day = cfg.ckDay == null ? 5 : +cfg.ckDay,
     t = String(cfg.ckTime || '17:00').split(':'),

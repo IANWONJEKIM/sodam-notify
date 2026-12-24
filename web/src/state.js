@@ -3,6 +3,7 @@ import { db } from './firebase.js';
 import { OWNER } from './util.js';
 import { render } from './redraw.js';
 import { unlistenAll } from './listen.js';
+import { on as featOn } from './feat.js';
 
 var S = {
   u: null,
@@ -105,8 +106,12 @@ function dmName(d) {
   );
 }
 /* 내가 들어간 채널 (공개 채널도 mem = 들어간 사람) */
+/* 프로젝트 기능을 꺼 두면 프로젝트는 어디에서도 안 보여요 (목록·검색·전달·안 읽음 · 기록은 그대로) */
+function projOff(c) {
+  return !!c && c.kind === 'proj' && !featOn('proj');
+}
 function joined(c) {
-  return !!c && (c.mem || []).indexOf(S.email) >= 0;
+  return !!c && !projOff(c) && (c.mem || []).indexOf(S.email) >= 0;
 }
 function chan(id) {
   for (var i = 0; i < S.channels.length; i++) if (S.channels[i].id === id) return S.channels[i];
@@ -117,7 +122,7 @@ function dm(id) {
   return null;
 }
 function vis(c) {
-  return !c.priv || (c.mem || []).indexOf(S.email) >= 0;
+  return !projOff(c) && (!c.priv || (c.mem || []).indexOf(S.email) >= 0);
 }
 /* 퇴사 처리한 사람 (staff.active false) — 읽음 숫자·@멘션·담당 고르기에서 빼요 (원제님 2026-12-11 검수 C1·C2) */
 function gone(e) {
@@ -262,7 +267,14 @@ function narrow() {
   return window.innerWidth < 900;
 }
 
+/* 지금 연 스레드의 원래 글: 화면에 불러온 글에 없으면(아주 예전 글) 따로 읽어 둔 것 (conv.js openThread) */
+function rootMsg(id) {
+  return (
+    S.msgs.filter((x) => x.id === id)[0] || (S.troot && S.troot.id === id && S.thread === id ? S.troot : undefined)
+  );
+}
 export {
+  rootMsg,
   gone,
   goneUid,
   roProj,

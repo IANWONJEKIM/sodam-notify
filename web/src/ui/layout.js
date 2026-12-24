@@ -1,5 +1,5 @@
 /* 사이드바 · 가운데 화면 */
-import { calHTML, todoHTML, pjHomeHTML } from '../cal.js';
+import { calHTML, pjHomeHTML } from '../cal.js';
 import { menuPanelHTML } from './sidemenu.js';
 import { urgBarHTML, zzBadge } from './notify.js';
 import { ic } from './icons.js';
@@ -30,12 +30,12 @@ import { boardHTML } from '../ui/board.js';
 import { pjSplit } from '../resize.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { infoBtn, infoBox } from '../tabinfo.js';
-import { homeOn } from '../ppcore.js';
+import { on as featOn } from '../feat.js';
 import { adminSide } from '../admintab.js';
 import { stockSide } from '../stock.js';
 import { vmdSide } from '../vmd.js';
 import { boardSide } from '../board.js';
-import { peopleHomeHTML } from '../peopletab.js';
+import { mePage, meSideHTML } from '../me.js';
 import { wfEditHTML, wfBtnHTML } from '../wf.js';
 import { meEditHTML, setHTML } from './profile.js';
 import { stBadge, stOf, stUntilLabel } from '../people.js';
@@ -88,7 +88,7 @@ function meHTML() {
 /* 📁 프로젝트 (원제님 2026-12-18): 홈 목록 캘린더 아래 · 누르면 프로젝트 페이지 · 안 읽은 프로젝트 수 */
 function pjSideHTML() {
   var L = S.channels.filter((c) => c.kind === 'proj' && joined(c) && vis(c));
-  if (!L.length && !isAdmin()) return '';
+  if (!featOn('proj') || (!L.length && !isAdmin())) return '';
   var sd = side(),
     n = L.filter(
       (c) =>
@@ -123,19 +123,15 @@ function sideHTML() {
   var sd = side(),
     h =
       ws +
-      '<div class="slist"><button class="si' +
-      (S.view && S.view.k === 'cal' ? ' on' : '') +
-      '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>' +
-      pjSideHTML() +
-      '<button class="si' +
-      (S.view && S.view.k === 'todo' ? ' on' : '') +
-      '" data-act="todoopen"><span class="hash">✅</span><span class="nm">To Do List</span></button>' +
-      /* 👥 직원 PEOPLE (원제님 2026-12-08: 탭 대신 To Do List 아래) */
-      (homeOn()
+      '<div class="slist">' +
+      /* 🙂 나 (원제님 2026-12-24): 예전 To Do List·PEOPLE 을 합친 나만의 페이지 */
+      meSideHTML() +
+      (featOn('cal')
         ? '<button class="si' +
-          (S.view && S.view.k === 'people' ? ' on' : '') +
-          '" data-act="pphome"><span class="hash">👥</span><span class="nm">PEOPLE</span></button>'
-        : '');
+          (S.view && S.view.k === 'cal' ? ' on' : '') +
+          '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>'
+        : '') +
+      pjSideHTML();
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {
@@ -354,9 +350,8 @@ function mainHTML() {
   if (v.k === 'search') return searchHTML();
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
-  if (v.k === 'todo') return todoHTML();
   if (v.k === 'pjs') return pjHomeHTML();
-  if (v.k === 'people') return peopleHomeHTML();
+  if (v.k === 'mine' || v.k === 'todo' || v.k === 'people') return mePage();
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,
     ph =
@@ -377,7 +372,7 @@ function mainHTML() {
     '</span></button>';
   /* 📝 캔버스: 이 대화에서 같이 쓰는 문서 (휴대폰은 그림만) */
   var cvb =
-    v.k === 'c' || v.k === 'd'
+    (v.k === 'c' || v.k === 'd') && featOn('canvas')
       ? '<button class="btn sm ghost' +
         (S.cv ? ' on' : '') +
         '" data-act="' +

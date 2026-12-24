@@ -4,6 +4,7 @@
    - 판매: sales/{날짜}.prods{상품명: [금액, 수량, 카테고리]} 최근 30일
    - 상품별 최소 재고·유통기한·메모: stockx/{상품ID} {min, exp:[{d, q}], memo, by, at} (직원 누구나)
    데이터 위치는 store.js dataPath() 한 곳에서 */
+import { on as featOn } from './feat.js';
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { xid, invCalc, invList, hit } from '../../functions/opsrules.js';
@@ -266,6 +267,7 @@ function badge(it, c) {
 }
 function stockHTML() {
   startStock();
+  subNow();
   if (!K.opened) {
     K.opened = true;
     pull();
@@ -561,7 +563,8 @@ function detailHTML() {
   h +=
     '<div class="row stexadd"><input class="inp" type="date" id="st-exd" aria-label="유통기한"><input class="inp" type="number" inputmode="numeric" min="0" id="st-exq" placeholder="수량(선택)" aria-label="수량"><button class="btn sm" data-act="stexadd">추가</button></div></section>';
   /* 발주 요청에 담기 — 판매 중단 상품은 발주하지 않아요 (원제님 2026-12-10, 다시 팔려면 맨 아래 '판매 재개') */
-  if (x.stop)
+  if (!featOn('order')) h += '';
+  else if (x.stop)
     h +=
       '<section class="stsec"><p class="lbl">발주 요청</p><p class="small muted" style="margin:0">판매 중단 상품이라 발주 요청에 담을 수 없어요.</p></section>';
   else
@@ -758,9 +761,10 @@ function stockOpened() {
 /* 왼쪽 메뉴: 상품 · 발주 · 입고/검수 · 로스/이동 · 정산 (홈 목록과 같은 모양) */
 function stockSide() {
   startStock();
-  var cur = SUBS.indexOf(K.sub) >= 0 ? K.sub : 'list',
+  var cur = subNow(),
     on = S.tpane !== 'list' || !narrow(),
     it = function (v, icon, name, n) {
+      if (!featOn(SF[v])) return '';
       return (
         '<button class="si' +
         (on && cur === v ? ' on' : '') +
@@ -811,6 +815,13 @@ function stockGo(sub) {
   if (K.sub === 'mv') moveGo('loss');
 }
 var SUBS = ['order', 'rcv', 'mv', 'settle'];
+/* 메뉴 → 기능 (끈 메뉴를 보고 있었으면 켜진 첫 메뉴로) */
+var SF = { list: 'inv', order: 'order', rcv: 'rcv', mv: 'mv', settle: 'settle' };
+function subNow() {
+  var c = SUBS.indexOf(K.sub) >= 0 ? K.sub : 'list';
+  if (!featOn(SF[c])) c = ['list'].concat(SUBS).filter((x) => featOn(SF[x]))[0] || 'list';
+  return (K.sub = c);
+}
 /* 재고가 바뀌었는지 알아보는 표시 (VMD·BOARD 계산 캐시용 · 이름 바뀜 기록도 같이) */
 function invVer() {
   return (
