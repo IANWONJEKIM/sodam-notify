@@ -310,7 +310,7 @@ function viewHTML() {
     topGrid(false) +
     '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음' +
     (M.map.fl[M.fl].fx.some((q) => q.ob) ? ' · <span class="pgkey ob"></span> 구조물' : '') +
-    '<br>색이 진할수록 잘 팔리는 자리 <span class="pgkey lv-lo"></span> 덜 팔림 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 잘 팔림 · % = 같은 카테고리 다른 자리보다</p></div>'
+    '<br>색이 진할수록 판매 우수 위치 <span class="pgkey lv-lo"></span> 판매 저조 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 판매 우수 · % = 같은 카테고리 다른 위치보다</p></div>'
   );
 }
 /* 오른쪽 칸 (PC) */
@@ -393,7 +393,7 @@ function blockHTML() {
       (h ? '<span class="pill">' + P.HT[h] + '</span>' : '') +
       '</div>' +
       (x.bl.t === 'st'
-        ? '<p class="small muted">적재 블록이에요. 진열 자리로 치지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
+        ? '<p class="small muted">적재 블록이에요. 진열 위치로 치지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
         : '');
   if (M.pick) return head + pickHTML() + '</div>';
   return (
@@ -430,7 +430,7 @@ function pickHTML() {
     q = M.q.replace(/\s+/g, '').toLowerCase();
   M.pick.forEach((b) => all.indexOf(b) < 0 && all.unshift(b));
   return (
-    '<p class="lbl">브랜드 고르기 · ' +
+    '<p class="lbl">브랜드 선택 · ' +
     M.pick.length +
     '개</p><input class="inp" id="vgq" placeholder="브랜드 검색" value="' +
     esc(M.q) +
@@ -472,7 +472,7 @@ function editHTML() {
       fx.id +
       '"><div class="stf"><button class="btn ghost sm vpback" data-act="vgtop">' +
       ic('back') +
-      ' 탑뷰</button><b class="vgttl">' +
+      ' 평면도</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
       '</b>' +
       '<span class="sp"></span>' +
@@ -565,7 +565,7 @@ function usedNos(except) {
     .sort(P.byNo);
 }
 function usedTxt(L) {
-  return L.length ? '이미 쓰는 것: ' + esc(L.join(', ')) : '';
+  return L.length ? '이미 사용 중인 것: ' + esc(L.join(', ')) : '';
 }
 /* 블록 번호 입력 (직접) */
 function blNoInput(fx, except) {
@@ -594,7 +594,7 @@ function fxForm() {
     '> 진열대</label><p class="small muted">' +
     (F.ob
       ? '벽·계산대·계단·기둥 같은 구조물로 등록해요. 지도에만 보이고 DP 기록에는 안 나와요.'
-      : 'DP 기록에서 고를 수 있는 구역이에요.') +
+      : 'DP 기록에서 선택할 수 있는 구역이에요.') +
     '</p><p class="lbl">' +
     (F.ob ? '이름 (선택)' : '구역 기호') +
     '</p><input class="inp" id="vgnm" data-own maxlength="' +
@@ -619,7 +619,7 @@ function fxForm() {
         '" data-act="vgdel" data-v="fx">' +
         (M.delx === 'fx'
           ? '한 번 더 누르면 삭제' +
-            (bl.length ? ' (블록 ' + bl.length + '개 · 브랜드 ' + P.brandsOn(M.place, bl) + '개 자리 없어짐)' : '')
+            (bl.length ? ' (블록 ' + bl.length + '개 · 브랜드 ' + P.brandsOn(M.place, bl) + '개 배치 해제)' : '')
           : fx.fx.ob
             ? '구조물 삭제'
             : '구역 삭제') +
@@ -660,7 +660,7 @@ function frontAside() {
       '</div><button class="btn sm ' +
       (M.delx === 'bl' ? 'danger' : 'ghost') +
       '" data-act="vgdel" data-v="bl">' +
-      (M.delx === 'bl' ? '한 번 더 누르면 삭제' + (n ? ' (브랜드 ' + n + '개 자리 빠짐)' : '') : '블록 삭제') +
+      (M.delx === 'bl' ? '한 번 더 누르면 삭제' + (n ? ' (브랜드 ' + n + '개 배치 해제)' : '') : '블록 삭제') +
       '</button></div>'
     );
   }
@@ -829,7 +829,7 @@ function mapActs(a, b, id, v) {
       if (M.pick) toggle(M.pick, v);
       b.setAttribute('aria-pressed', M.pick.indexOf(v) >= 0);
       var ttl = document.querySelector('.vgside .lbl');
-      if (ttl && /브랜드 고르기/.test(ttl.textContent)) ttl.textContent = '브랜드 고르기 · ' + M.pick.length + '개';
+      if (ttl && /브랜드 선택/.test(ttl.textContent)) ttl.textContent = '브랜드 선택 · ' + M.pick.length + '개';
       return true;
     case 'vgpcancel':
       M.pick = null;

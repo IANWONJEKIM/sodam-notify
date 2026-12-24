@@ -494,7 +494,7 @@ function detailHTML() {
         '</p>'
       : '') +
     (p.st === 'issue'
-      ? '<p class="onote bad">이슈·부족이 있어 업체 확인을 기다려요. <b>이슈</b> 탭에서 추가 입고 또는 입고 완료를 골라요.</p>'
+      ? '<p class="onote bad">이슈·부족이 있어 업체 확인을 기다려요. <b>이슈</b> 탭에서 추가 입고 또는 입고 완료를 선택해요.</p>'
       : '') +
     '<div class="rprog"><i style="width:' +
     (s.t ? Math.round((s.d / s.t) * 100) : 0) +
@@ -514,7 +514,7 @@ function detailHTML() {
     h += '<button class="btn ghost" data-act="rreopen">검수 다시 열기</button>';
   /* 잘못 올라간 발주서 지우기 (원제님 2026-12-15): 발주 담당만 · 검수 전(받은 수량·완료·이슈 하나도 없음)만 · 두 번 눌러 */
   if (canDel(p))
-    h += '<button class="btn ghost" data-act="rpodel">' + (R.delAsk ? '정말 삭제' : '발주서 삭제') + '</button>';
+    h += '<button class="btn ghost" data-act="rpodel">' + (R.delAsk ? '삭제 확인' : '발주서 삭제') + '</button>';
   h += '<span class="sp"></span>';
   if (p.st === 'wait')
     h += '<button class="btn" data-act="rwaitok" data-v="' + p.id + '">확인 완료 · 작업으로</button>';
@@ -634,7 +634,7 @@ function save() {
   return db
     .runTransaction(function (tx) {
       return tx.get(ref).then(function (d) {
-        if (!d.exists) throw new Error('발주서가 지워졌어요');
+        if (!d.exists) throw new Error('발주서가 삭제됐어요');
         var o = d.data(),
           L = (o.lines || []).slice();
         chg.forEach(function (i) {
@@ -1019,7 +1019,7 @@ function prodPick(f) {
         esc(f.n) +
         '</b>' +
         (f.b ? '<small class="muted">' + esc(f.b) + '</small>' : '') +
-        (f.poId ? '' : '<button class="btn sm ghost" data-act="rpclr">바꾸기</button>') +
+        (f.poId ? '' : '<button class="btn sm ghost" data-act="rpclr">변경</button>') +
         '</div>'
       : '<input class="inp" id="r-pq" type="search" placeholder="바코드 끝자리 · 상품명" autocomplete="off"><div id="r-pres"></div>') +
     '</div>'
@@ -1114,7 +1114,7 @@ function formHTML() {
   h += '<div class="row">';
   /* 지우기는 기록한 사람이나 발주 담당만 (규칙과 같게) */
   if (f.id && (f.by === S.u.uid || isOrderer()))
-    h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>';
+    h += '<button class="btn ghost" data-act="rfdel">' + (f.del ? '삭제 확인' : '삭제') + '</button>';
   return (
     h +
     '<span class="sp"></span><button class="btn" data-act="rfsave"' +
@@ -1318,7 +1318,7 @@ function rcvActs(a, b, id, v) {
     var p1 = cur();
     /* 완료로 표시했는데 받은 수량이 빈 품목이 있으면 막아요 (빈 칸을 '다 받음'으로 보면 부족을 놓쳐요) */
     var emp = (R.pol || []).filter((l) => l.st === 'ok' && (l.got === '' || l.got == null)).length;
-    if (emp) return (toast('받은 수량이 빈 품목이 ' + emp + '개 있어요 · 수량을 적어 주세요'), true);
+    if (emp) return (toast('받은 수량이 빈 품목이 ' + emp + '개 있어요 · 수량을 입력해 주세요'), true);
     clearTimeout(saveT);
     R.dirty = true;
     b.disabled = true;
@@ -1337,7 +1337,7 @@ function rcvActs(a, b, id, v) {
           .then(function () {
             toast(
               go
-                ? (ni ? '이슈 ' + ni + '건' : '모자란 품목 ' + ns + '개') + '이 있어 이슈 탭의 업체 확인으로 옮겼어요'
+                ? (ni ? '이슈 ' + ni + '건' : '부족 품목 ' + ns + '개') + '이 있어 이슈 탭의 업체 확인으로 옮겼어요'
                 : '검수를 마쳤어요 · 작업으로 옮겼어요',
             );
             R.sel = null;
@@ -1445,7 +1445,7 @@ function rcvActs(a, b, id, v) {
           q = e ? Math.round(n0(e.value)) : 0;
         if (q > 0) add.push({ l: x.l, q: q });
       });
-      if (!add.length) return (toast('추가로 받을 수량을 1개 이상 적어 주세요'), true);
+      if (!add.length) return (toast('추가로 받을 수량을 1개 이상 입력해 주세요'), true);
     }
     var dmE = document.querySelector('[data-rdm="' + rp.id + '"]'),
       dm = dmE ? dmE.value.trim().slice(0, 300) : '',
@@ -1519,7 +1519,7 @@ function rcvActs(a, b, id, v) {
     var pref = dcol('po').doc(rp.id);
     db.runTransaction(function (tx) {
       return tx.get(pref).then(function (d) {
-        if (!d.exists || d.data().st !== 'issue' || d.data().moreId) throw new Error('이미 다른 분이 처리했어요');
+        if (!d.exists || d.data().st !== 'issue' || d.data().moreId) throw new Error('이미 처리된 항목이에요');
         bt3.ops.forEach((f) => f(tx));
       });
     }).then(
@@ -1688,11 +1688,11 @@ function saveForm(btn) {
   keepF();
   var f = R.f,
     t = Date.now();
-  if (!f.n) return toast('상품을 골라 주세요');
+  if (!f.n) return toast('상품을 선택해 주세요');
   if (f.k === 'is') {
-    if (!(f.types || []).length) return toast('이슈 유형을 골라 주세요');
-    if (f.poId && f.li != null && (f.gotQ === '' || f.gotQ == null)) return toast('실제로 들어온 수량을 적어 주세요');
-    if (f.id && f.st === 'done' && !String(f.res || '').trim()) return toast('완료하려면 조치 내용을 적어 주세요');
+    if (!(f.types || []).length) return toast('이슈 유형을 선택해 주세요');
+    if (f.poId && f.li != null && (f.gotQ === '' || f.gotQ == null)) return toast('실제로 들어온 수량을 입력해 주세요');
+    if (f.id && f.st === 'done' && !String(f.res || '').trim()) return toast('완료하려면 조치 내용을 입력해 주세요');
     var o = {
       poId: f.poId || '',
       poTitle: f.poTitle || '',
@@ -1744,8 +1744,8 @@ function saveForm(btn) {
     );
     return;
   }
-  if (!f.type) return toast('사유를 골라 주세요');
-  if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 적어 주세요');
+  if (!f.type) return toast('사유를 선택해 주세요');
+  if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 입력해 주세요');
   var o2 = {
     type: f.type,
     pid: f.id0 || f.pid || '',

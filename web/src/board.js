@@ -534,7 +534,7 @@ function hourCard(d) {
       '" role="img" aria-label="시간대별 매출">' +
       g +
       '</svg></div><p class="bsel small">' +
-      (sel == null ? '가장 바쁜 시간 ' : '') +
+      (sel == null ? '피크 시간대 ' : '') +
       '<b>' +
       s +
       '시</b> · 매출 ' +
@@ -919,7 +919,7 @@ function diffHTML() {
         (r) =>
           '<div><span class="k">' +
           r.k +
-          (R.avg && r.sum ? ' <small>하루 평균</small>' : '') +
+          (R.avg && r.sum ? ' <small>일평균</small>' : '') +
           '</span><b class="' +
           (!r.d ? '' : r.d * r.dir > 0 ? 'up' : 'down') +
           '">' +
@@ -932,7 +932,7 @@ function diffHTML() {
       )
       .join('') +
     '</div><p class="small muted">A − B' +
-    (R.avg ? ' · 날 수가 달라서(A ' + X.n + '일 · B ' + Y.n + '일) 합계 대신 영업일 하루 평균으로 비교' : '') +
+    (R.avg ? ' · 날 수가 달라서(A ' + X.n + '일 · B ' + Y.n + '일) 합계 대신 영업일 일평균으로 비교' : '') +
     (X.live !== Y.live ? ' · 오늘은 아직 영업 중' : '') +
     '</p>'
   );
@@ -1068,7 +1068,7 @@ function boardBody(sto) {
             TODAY() +
             '" value="' +
             esc(P.t) +
-            '" aria-label="끝나는 날"></div>'
+            '" aria-label="종료일"></div>'
           : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
         '</div>' +
         (sto === 'sang' && !cmpOn() ? xlsPanel(P) : '');
@@ -1121,7 +1121,7 @@ function chkHTML() {
     if (Math.abs(df) <= 2) return void tot.ok++;
     var ls = p.lpSrc || {},
       why = p.old
-        ? '예전 기록' +
+        ? '이전 기록' +
           (ls.est || est ? ' · 지금 가격으로 추정 ' + (ls.est || est) + '개' : '') +
           (ls.none ? ' · 가격 모름 ' + ls.none + '개' : '')
         : est
@@ -1151,8 +1151,8 @@ function chkHTML() {
   var left = Math.round(tot.s - tot.g - tot.x);
   return (
     '<div class="btiles">' +
-    tile('맞는 날', num(tot.ok), '일', '', 'main') +
-    tile('차이 있는 날', num(bad.length), '일', '', bad.length ? 'warn' : '') +
+    tile('일치', num(tot.ok), '일', '', 'main') +
+    tile('불일치', num(bad.length), '일', '', bad.length ? 'warn' : '') +
     tile('기록 없는 영업일', num(miss.length), '일', '', miss.length ? 'warn' : '') +
     '</div>' +
     card(
@@ -1164,32 +1164,32 @@ function chkHTML() {
           ...(Math.round(tot.x)
             ? [
                 ['+ 판매·0원 아닌 주문의 정가', tot.x],
-                ['= 맞아야 할 판매가 합계', tot.g + tot.x],
+                ['= 기준 판매가 합계', tot.g + tot.x],
               ]
             : []),
           ['상품 판매가 합계 (엑셀 상품 시트)', tot.s],
-          ['남은 차이', left],
+          ['잔여 차이', left],
         ]
           .map(
             (r) =>
               '<div class="brow"><span class="nm">' +
               r[0] +
               '</span><b' +
-              (r[0] === '남은 차이' && Math.abs(r[1]) > 2 ? ' class="down"' : '') +
+              (r[0] === '잔여 차이' && Math.abs(r[1]) > 2 ? ' class="down"' : '') +
               '>' +
               won(r[1]) +
               '원</b></div>',
           )
           .join('') +
-        '</div><p class="small muted">0원(전액 할인) 주문도 정가는 할인 포함 매출에, 같은 금액은 할인에 들어가요(포스 리포트처럼). 남은 차이가 0원이면 두 숫자가 맞아요.</p>',
+        '</div><p class="small muted">0원(전액 할인) 주문도 정가는 할인 포함 매출에, 같은 금액은 할인에 들어가요(포스 리포트처럼). 잔여 차이가 0원이면 두 숫자가 맞아요.</p>',
     ) +
     card(
-      '차이 있는 날',
-      bad.length ? bad.length + '일 · 판매가 − 맞아야 할 값' : '',
+      '불일치',
+      bad.length ? bad.length + '일 · 판매가 − 기준 값' : '',
       bad.length
         ? row('', '차이', '할인 포함', '이유', 'hd') +
             bad.map((x) => row(md(x.d), (x.df > 0 ? '+' : '') + won(x.df), wonS(x.g), esc(x.why))).join('')
-        : '<p class="small muted">모든 날이 맞아요.</p>',
+        : '<p class="small muted">모든 날짜가 일치해요.</p>',
     ) +
     card(
       '기록 없는 영업일',
@@ -1198,7 +1198,7 @@ function chkHTML() {
         ? '<div class="chips">' +
             miss.map((d) => '<span class="chip">' + md(d) + '</span>').join('') +
             '</div><p class="small muted">그날 매출이 정말 없었는지, 가져오기가 빠졌는지 확인해 주세요. 휴무였다면 KPI 설정 → 임시 공휴일에 넣으면 여기서 빠져요.</p>'
-        : '<p class="small muted">빠진 날이 없어요.</p>',
+        : '<p class="small muted">누락된 날이 없어요.</p>',
     )
   );
 }
@@ -1334,7 +1334,7 @@ function homeHTML(P, pbar) {
     (Q.f === Q.t ? '' : ' ~ ' + md(Q.t)) +
     (liveDay(P)
       ? ') 같은 시각까지와 비교 (어림) · 방문자는 마감 뒤 비교</p>'
-      : ')과 비교' + (one ? '' : ' · 방문자는 하루 평균으로 비교') + '</p>');
+      : ')과 비교' + (one ? '' : ' · 방문자는 일평균으로 비교') + '</p>');
   /* 하루만 볼 때는 시간대별로 · 여러 날을 견주는 카드(평일/주말·최고/최저)는 빼요 */
   if (one) return h + hourCard(P.f) + compHTML();
   var cd = datesIn(P.f, P.t).filter((d) => (POS[d] || (SH[d] && SH[d].vis)) && (!B.dtf || dtype(d) === B.dtf));
@@ -1434,16 +1434,16 @@ function splitHTML(P) {
     A2 = agg(Qp.f, Qp.t, 'wd'),
     B2 = agg(Qp.f, Qp.t, 'we');
   var R = [
-    ['하루 매출', (T) => T.daily, '원'],
-    ['하루 구매', (T) => T.ordersD, '건'],
-    ['하루 방문자', (T) => T.visD, '명'],
+    ['일매출', (T) => T.daily, '원'],
+    ['일 구매', (T) => T.ordersD, '건'],
+    ['일 방문자', (T) => T.visD, '명'],
     ['구매율', (T) => T.conv, '%'],
   ];
   var f = (v, u) =>
     v == null || !isFinite(v) ? '—' : u === '%' ? pct(v, 2) : u === '원' ? wonS(v) : num(v, u === '건' ? 1 : 0);
   return card(
     '평일 vs 주말·공휴일',
-    '하루 평균',
+    '일평균',
     '<div class="bgrid4"><span></span><span class="hd">평일 <small>' +
       A.cDays +
       '일</small></span><span class="hd">주말·공휴일 <small>' +
@@ -1624,7 +1624,7 @@ function salesHTML(P) {
   var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
   if (P.f !== P.t)
     h += card(
-      '요일별 하루 평균 매출',
+      '요일별 일평균 매출',
       '마감된 날',
       hbars(
         wdO.map((w) => ({
@@ -1686,7 +1686,7 @@ function salesHTML(P) {
             WD[hp[0]] +
             '요일 ' +
             hp[1] +
-            '시대</b> · 하루 평균 ' +
+            '시대</b> · 일평균 ' +
             won(hc ? hc[0] / T.wd[hp[0]].n : 0) +
             '원 · ' +
             (hc ? hc[1] : 0) +
@@ -1833,7 +1833,7 @@ function searchRes() {
     T = agg(P.f, P.t),
     toks = B.psq.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length)
-    return '<p class="small muted">브랜드·상품 이름 일부를 넣으면 고른 기간의 상품별 판매량·총판매액과 지금 재고가 나와요.</p>';
+    return '<p class="small muted">브랜드·상품 이름 일부를 넣으면 선택한 기간의 상품별 판매량·총판매액과 지금 재고가 나와요.</p>';
   var BM = brandMap(),
     hit = (x) =>
       toks.every(
@@ -1852,7 +1852,7 @@ function searchRes() {
     L.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
   });
   L.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
-  if (!L.length) return '<p class="small muted">찾는 브랜드·상품이 없어요. 이름 일부만 넣어 보세요.</p>';
+  if (!L.length) return '<p class="small muted">일치하는 브랜드·상품이 없어요. 이름 일부만 넣어 보세요.</p>';
   var sold = L.filter((p) => !p.zero).length;
   return (
     '<p class="small"><b>' +
@@ -2041,7 +2041,7 @@ function brandHTML(P) {
       '상위 10곳 비중',
       pct(div(D.top10, D.tq), 0),
       '',
-      '<span class="bd flat">판매 수량 · 높을수록 몇 곳에 몰림</span>',
+      '<span class="bd flat">판매 수량 · 높을수록 소수 브랜드에 집중</span>',
     ) +
     tile(
       '새로 팔린 브랜드',
@@ -2064,8 +2064,8 @@ function brandHTML(P) {
       : '<p class="muted small">해당하는 브랜드가 없어요.</p>';
   if (cmpOk)
     h +=
-      card('많이 오른 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
-      card('많이 떨어진 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
+      card('판매 증가 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
+      card('판매 감소 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
   var MP = D.MP,
     TL = D.all,
     cats = {};
@@ -2129,9 +2129,9 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 안 팔린 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 판매 없는 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
       D.nz +
-      '곳도 0개로 넣었어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
+      '곳도 0개로 추가했어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );
   return h;
 }
@@ -2145,7 +2145,7 @@ function trafficHTML(P) {
         '방문자',
         visTxt(T),
         T.visDays ? '명' : '',
-        '<span class="bd flat">' + (T.visDays ? '하루 평균 ' + num(T.visD) + '명' : '아직 기록이 없어요') + '</span>',
+        '<span class="bd flat">' + (T.visDays ? '일평균 ' + num(T.visD) + '명' : '아직 기록이 없어요') + '</span>',
         'main',
       ) +
       tile('구매율', pct(T.conv, 2), '', '<span class="bd flat">소담상회 구매 ÷ 방문자</span>') +
@@ -2160,7 +2160,7 @@ function trafficHTML(P) {
     if (POS[d]) x.o += POS[d].orders;
   });
   h += card(
-    '요일별 하루 평균 방문자',
+    '요일별 일평균 방문자',
     '',
     hbars(
       [1, 2, 3, 4, 5, 6, 0]
@@ -2319,7 +2319,7 @@ function paneActs(a, b, id, v) {
         { merge: true },
       )
       .then(
-        () => toast(+mon.slice(5) + '월 수준을 바꿨어요'),
+        () => toast(+mon.slice(5) + '월 수준을 변경했어요'),
         (e) => toast('저장하지 못했어요 · ' + errMsg(e)),
       );
     return true;
@@ -2350,7 +2350,7 @@ function paneActs(a, b, id, v) {
   if (a === 'bhol') {
     var e = document.getElementById('b-hol'),
       dv = e && e.value;
-    if (!dv) return (toast('날짜를 골라 주세요'), true);
+    if (!dv) return (toast('날짜를 선택해 주세요'), true);
     e.value = '';
     if ((SET.hol || []).indexOf(dv) < 0) saveSet({ hol: (SET.hol || []).concat([dv]).sort() });
     return true;

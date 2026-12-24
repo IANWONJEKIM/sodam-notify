@@ -18,7 +18,7 @@ var ST_PRESET = [
   ['🤒', '병가', 'today'],
 ];
 var ST_UNTIL = [
-  ['', '지우지 않기'],
+  ['', '유지'],
   ['30m', '30분'],
   ['1h', '1시간'],
   ['4h', '4시간'],
@@ -76,7 +76,7 @@ function saveStatus(e, t, code) {
     .update({ st: st })
     .then(
       function () {
-        toast(st ? '상태를 바꿨어요' : '상태를 삭제했어요');
+        toast(st ? '상태를 변경했어요' : '상태를 삭제했어요');
       },
       function (x) {
         toast(errMsg(x));

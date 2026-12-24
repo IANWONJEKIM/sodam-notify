@@ -67,7 +67,7 @@ function newVer(S) {
     bar.className = 'newver';
     bar.setAttribute('role', 'status');
     bar.innerHTML =
-      '<span>새 버전이 있어요</span><button type="button" class="go">새로 열기</button><button type="button" class="x" aria-label="나중에">✕</button>';
+      '<span>새 버전이 출시됐어요</span><button type="button" class="go">업데이트</button><button type="button" class="x" aria-label="나중에">✕</button>';
     bar.querySelector('.go').addEventListener('click', function () {
       go(this);
     });

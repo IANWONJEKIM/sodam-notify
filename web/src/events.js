@@ -398,7 +398,7 @@ document.addEventListener('click', function (ev) {
     S.mem = null;
     renderOverlay();
     return pinEnsure(S.u.uid, true).then(function (ok) {
-      if (ok) toast('계정 PIN 을 바꿨어요');
+      if (ok) toast('계정 PIN을 변경했어요');
     });
   }
   if (a === 'pinrelogin') return pinRelogin();
@@ -1607,7 +1607,7 @@ function tkEdSave(id) {
     memo = me ? me.value.trim().slice(0, 4000) : x.memo || '';
   if (!title) {
     ti.focus();
-    return toast('업무 제목을 적어 주세요.');
+    return toast('업무 제목을 입력해 주세요.');
   }
   var up = {};
   if (title !== x.title) up.title = title.slice(0, 200);

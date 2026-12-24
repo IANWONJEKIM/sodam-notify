@@ -46,14 +46,14 @@ import { LV, KMIN, lvIdx, prevMon, nextMon, kOpts, kBase, levelStep } from '../.
 /* ── KPI ── */
 var KDEF = [
   { k: 'salesM', nm: '월 매출', u: '원', dir: 1, month: true },
-  { k: 'salesWD', grp: 'sales', ty: 'wd', nm: '평일 하루 매출', u: '원', dir: 1, val: (p) => p.sales },
-  { k: 'salesWE', grp: 'sales', ty: 'we', nm: '주말·공휴일 하루 매출', u: '원', dir: 1, val: (p) => p.sales },
-  { k: 'ordersWD', grp: 'orders', ty: 'wd', nm: '평일 하루 구매 건수', u: '건', dir: 1, val: (p) => p.orders, dg: 1 },
+  { k: 'salesWD', grp: 'sales', ty: 'wd', nm: '평일 일평균 매출', u: '원', dir: 1, val: (p) => p.sales },
+  { k: 'salesWE', grp: 'sales', ty: 'we', nm: '주말·공휴일 일평균 매출', u: '원', dir: 1, val: (p) => p.sales },
+  { k: 'ordersWD', grp: 'orders', ty: 'wd', nm: '평일 일평균 구매', u: '건', dir: 1, val: (p) => p.orders, dg: 1 },
   {
     k: 'ordersWE',
     grp: 'orders',
     ty: 'we',
-    nm: '주말·공휴일 하루 구매 건수',
+    nm: '주말·공휴일 일평균 구매',
     u: '건',
     dir: 1,
     val: (p) => p.orders,
@@ -123,7 +123,7 @@ function recommend(def, mon) {
           mon.slice(5) * 1 +
           '월 영업일 ' +
           od.length +
-          '일 × 요일별 하루 평균 매출(' +
+          '일 × 요일별 일평균 매출(' +
           win +
           ', ' +
           Sm.days.length +
@@ -139,7 +139,10 @@ function recommend(def, mon) {
       if (v != null && isFinite(v)) vals.push(v);
     });
     if (!vals.length)
-      return { opts: [], why: win + '에 ' + (def.ty ? DTN[def.ty] + ' ' : '') + '데이터가 없어요. 직접 넣어 주세요.' };
+      return {
+        opts: [],
+        why: win + '에 ' + (def.ty ? DTN[def.ty] + ' ' : '') + '데이터가 없어요. 직접 입력해 주세요.',
+      };
     var base2 = kBase(def, nd, POS, SH, vals);
     return {
       opts: mk(base2),
@@ -163,7 +166,7 @@ function ruleLevel(mon) {
     if (!Object.keys(POS).some((d) => d.slice(0, 7) === pm))
       return { lv: 'keep', why: +pm.slice(5) + '월 기록이 없어 유지로 시작해요.' };
     var P = achSum(datesIn(pm + '-01', mEnd(pm)));
-    if (!P.hitN) return { lv: 'keep', why: +pm.slice(5) + '월에는 하루 목표가 없어서 유지로 시작해요.' };
+    if (!P.hitN) return { lv: 'keep', why: +pm.slice(5) + '월에는 일일 목표가 없어서 유지로 시작해요.' };
     var r = P.hit / P.hitN,
       pl = lvIdx((KPI[pm] && KPI[pm].auto) || (pm < '2026-09' ? 'keep' : ruleLevel(pm).lv)),
       nl = levelStep(pl, r);
@@ -171,7 +174,7 @@ function ruleLevel(mon) {
       lv: LV[nl][0],
       why:
         +pm.slice(5) +
-        '월 하루 목표 매출 ' +
+        '월 일일 목표 매출 ' +
         P.hit +
         '/' +
         P.hitN +
@@ -336,12 +339,12 @@ function kpiProgHTML() {
           wonS(exp) +
           '원 · 이대로면 마감 약 ' +
           wonS(fc) +
-          '원 · 하루 목표 달성 ' +
+          '원 · 일일 목표 달성 ' +
           S2.hit +
           '/' +
           S2.hitN +
           '일'
-        : '하루 목표 오늘 ' + wonS(dayTarget(td, 'sales')) + '원부터 시작해요') +
+        : '일일 목표 오늘 ' + wonS(dayTarget(td, 'sales')) + '원부터 시작해요') +
       '</p>',
   );
 }
@@ -385,7 +388,7 @@ function kpiSetHTML() {
         )
       : '<p><span class="pill ok">' + LV[li][1] + ' ×' + LV[li][2] + '</span></p>') +
       '<p class="small muted">' +
-      esc(K.lvSrc === 'manual' ? '자동 규칙으로는: ' + rl.why : K.why || rl.why) +
+      esc(K.lvSrc === 'manual' ? '자동 규칙 기준: ' + rl.why : K.why || rl.why) +
       '</p>' +
       '<p class="small muted">기준(평균) = ' +
       md(Sm.from) +
@@ -394,7 +397,7 @@ function kpiSetHTML() {
       (Sm.lyN ? ' + 작년 같은 달' : '') +
       ' 매출 기록 ' +
       Sm.days.length +
-      '일. 규칙: 지난달 하루 목표 매출 달성일 70% 이상 → 한 단계 상향, 50~70% 그대로, 50% 미만 → 한 단계 하향(유지 아래로는 안 내려감).' +
+      '일. 규칙: 지난달 일일 목표 매출 달성일 70% 이상 → 한 단계 상향, 50~70% 그대로, 50% 미만 → 한 단계 하향(유지 아래로는 안 내려감).' +
       '</p>' +
       wxNote(mon),
   );
@@ -531,7 +534,7 @@ function kpiViewHTML() {
         td +
         '" value="' +
         esc(P.t) +
-        '" aria-label="끝나는 날"></div>'
+        '" aria-label="종료일"></div>'
       : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
     '</div>';
   h += card(
@@ -557,7 +560,7 @@ function kpiViewHTML() {
           '</span></div>'
         );
       }).join('') +
-      '</div><p class="small muted">매출 목표 = 기간 안 하루 목표의 합. 하루 지표(평일·주말 매출·건수·구매율)는 그 종류 날의 하루 평균(오늘은 마감 전이라 빼요). 할인율·취소율은 상한이라 목표보다 낮으면 달성이에요.</p>',
+      '</div><p class="small muted">매출 목표 = 기간 안 일일 목표의 합. 일별 지표(평일·주말 매출·건수·구매율)는 그 종류 날의 일평균(오늘은 마감 전이라 빼요). 할인율·취소율은 상한이라 목표보다 낮으면 달성이에요.</p>',
   );
   if (live) h += todayHTML(true) + kpiProgHTML();
   h += kpiDailyHTML(P) + achHTML();
@@ -585,7 +588,7 @@ function kpiDailyHTML(P) {
   var Sm = achSum(all);
   return card(
     '일별 달성',
-    '하루 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
+    '일일 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
     '<div class="brows">' +
       ds
         .map(function (d) {
@@ -617,7 +620,7 @@ function kpiDailyHTML(P) {
           );
         })
         .join('') +
-      '</div><p class="small muted">하루 목표 = 월 목표를 요일별 평소 매출 비중으로 나눈 값' +
+      '</div><p class="small muted">일일 목표 = 월 목표를 요일별 평소 매출 비중으로 나눈 값' +
       (mon >= WX_FROM ? '(날씨 보정 포함)' : '') +
       '. 오늘은 마감 전이라 진행 중이에요.</p>',
   );

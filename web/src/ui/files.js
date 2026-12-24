@@ -72,7 +72,7 @@ document.addEventListener(
       if (b) {
         b.classList.add('gone');
         b.disabled = true;
-        b.innerHTML = '<span class="small muted">기간이 지나 지워진 사진이에요</span>';
+        b.innerHTML = '<span class="small muted">기간이 지나 삭제된 사진이에요</span>';
       }
     }
   },
@@ -586,7 +586,7 @@ function filesPanelHTML() {
   }
   return (
     h +
-    '<p class="small muted fvnote">채팅 사진·파일은 올린 지 90일이 지나면 자동으로 지워져요. 업무 댓글에 올린 것은 남아요.</p></div>'
+    '<p class="small muted fvnote">채팅 사진·파일은 올린 지 90일이 지나면 자동으로 삭제돼요. 업무 댓글에 올린 것은 남아요.</p></div>'
   );
 }
 

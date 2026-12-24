@@ -185,7 +185,7 @@ export async function dayoutAct(d, by, now, email) {
   const act = String((d && d.act) || 'info');
   if (act === 'save') {
     const id = sheetIdOf(d.link);
-    if (!id) return { err: '구글 시트 링크를 붙여 넣어 주세요' };
+    if (!id) return { err: '구글 시트 링크를 붙여넣어 주세요' };
     if (!writeOk(id, await srcIds()))
       return { err: '데이터 연동에서 읽어 오는 시트(원본)에는 쓸 수 없어요. 새 시트를 만들어 주세요.' };
     try {

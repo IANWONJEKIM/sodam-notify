@@ -25,9 +25,9 @@ var KEY = 'sodam_admin_ok';
 /* 관리자 기능 한곳에 (원제님 2026-12-20): 처리할 것 + 사람 · 매장 운영 · 소통 · 시스템
    [키, 이름, 아이콘] · 예전 키 hr(인력 관리) · people(OKR·HR 설정)은 cur() 에서 새 키로 */
 var GROUPS = [
-  ['', [['todo', '처리할 것', 'check']]],
+  ['', [['todo', '대기 업무', 'check']]],
   [
-    '사람',
+    '인사',
     [
       ['staff', '직원', 'users'],
       ['work', '근무', 'clock'],
@@ -47,13 +47,13 @@ var GROUPS = [
       ['settle', '정산', 'doc'],
     ],
   ],
-  ['소통', [['ch', '채널', 'reply']]],
+  ['커뮤니케이션', [['ch', '채널', 'reply']]],
   [
     '시스템',
     [
       ['auto', '자동화', 'clock'],
       ['data', '데이터 연동', 'link'],
-      ['feat', '기능 켜고 끄기', 'users'],
+      ['feat', '기능 관리', 'users'],
     ],
   ],
 ];
@@ -133,7 +133,7 @@ function todoRows() {
   return [
     ['off', '휴무 승인 대기', calWaitN(), '근무 → 근무 배치'],
     ['fix', '출퇴근 수정 요청', attWaitN(), '근태'],
-    ['req', '발주 요청 (아직 발주 전)', b.req, 'OPS → 발주'],
+    ['req', '발주 요청 (미발주)', b.req, 'OPS → 발주'],
     ['rcv', '입고/검수 진행 중', b.rcv, 'OPS → 입고/검수'],
     ['dp', 'DP 요청 진열 대기', b.dp, 'VMD → DP 요청'],
     ['sys', '확인할 서버 작업', healthBad(), '자동화 → 서버 상태'],
@@ -149,7 +149,7 @@ function todoHTML() {
     any = L.some((r) => r[2] > 0);
   return (
     '<div class="page"><div class="card admtodo">' +
-    (any ? '' : '<p class="small muted" style="margin:0">지금 처리할 게 없어요.</p>') +
+    (any ? '' : '<p class="small muted" style="margin:0">대기 중인 업무가 없어요.</p>') +
     L.map(function (r) {
       return (
         '<button class="admtr' +
@@ -216,9 +216,9 @@ function adminTabHTML() {
     var c = calAdmPage(k);
     return hd(c.t) + c.h;
   }
-  if (k === 'todo') return hd('처리할 것') + todoHTML();
+  if (k === 'todo') return hd('대기 업무') + todoHTML();
   if (k === 'okr') return hd('OKR') + okrCfgHTML();
-  if (k === 'feat') return hd('기능 켜고 끄기') + featHTML();
+  if (k === 'feat') return hd('기능 관리') + featHTML();
   if (k === 'kpi') return hd(NAME[k]) + jumpHTML(k);
   return hd(NAME[k]) + adminHTML();
 }
@@ -237,7 +237,7 @@ function tryPin() {
     v = p.v;
   crypto.subtle.digest('SHA-256', new TextEncoder().encode('sodam-admin:' + v)).then(function (b) {
     if (hex(b) !== PIN_H) {
-      if (err) err.textContent = 'PIN 이 맞지 않아요';
+      if (err) err.textContent = 'PIN이 맞지 않아요';
       if (e) {
         e.value = '';
         e.focus();

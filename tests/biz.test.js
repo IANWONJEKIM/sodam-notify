@@ -58,7 +58,7 @@ describe('업무 알림 규칙', () => {
     for (const k of ['out', 'low', 'exp', 'vmdw']) expect(dailyText(k, d)).toBe('');
     for (const k of ['out', 'low', 'exp', 'vmdw']) expect(dailyCard(k, d)).toBe(null);
   });
-  it('이번 주 VMD 생각거리: 매주 첫 영업일 한 번 · 자리·제안·지키는 브랜드 · 예전 채널 이어 받기', () => {
+  it('이번 주 VMD 인사이트: 매주 첫 영업일 한 번 · 자리·제안·지키는 브랜드 · 예전 채널 이어 받기', () => {
     /* 2026-12-21 월(정기 휴무) → 22 화가 첫 영업일 */
     expect(['21', '22', '23', '27'].map((x) => weekFirst('2026-12-' + x, [1], []))).toEqual([
       false,
@@ -80,14 +80,14 @@ describe('업무 알림 규칙', () => {
     };
     const c = dailyCard('vmdw', { vmd: R });
     expect(c.rows.map((x) => x.c[0])).toEqual([
-      '잘 팔리는 자리 · 1F 창가',
-      '잘 팔리는 자리 · 1F 벽',
-      '덜 팔리는 자리 · 1F 섬',
+      '판매 우수 위치 · 1F 창가',
+      '판매 우수 위치 · 1F 벽',
+      '판매 저조 위치 · 1F 섬',
       '가',
-      '자리 지키는 중 2개',
+      '배치 유지 중 2개',
     ]);
     expect(c.ft).toContain('20일째');
-    expect(dailyText('vmdw', { vmd: R })).toMatch(/이번 주 VMD 생각거리/);
+    expect(dailyText('vmdw', { vmd: R })).toMatch(/이번 주 VMD 인사이트/);
     expect(dailyCard('vmdw', { vmd: { ok: true, fx: {}, hints: [], keep: [] } })).toBe(null);
   });
   it('발주서 상태: 입고 완료 대기 → 작업 → 입고 완료', () => {

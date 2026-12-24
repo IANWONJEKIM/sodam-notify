@@ -60,7 +60,7 @@ describe('연차·월차 계산', () => {
   });
   it('신청 막기: 월차는 달마다 · 연차는 해마다', () => {
     const offs = [off('2026-03-06', 'mon')];
-    expect(lvCheck(cfg, M, '', offs, E, ['2026-03-20'], '', 'mon')).toMatch('3월 월차가 모자라요');
+    expect(lvCheck(cfg, M, '', offs, E, ['2026-03-20'], '', 'mon')).toMatch('3월 월차가 부족해요');
     expect(lvCheck(cfg, M, '', offs, E, ['2026-04-20'], '', 'mon')).toBe('');
     expect(lvCheck(cfg, M, '', offs, E, ['2026-04-20', '2026-04-21'], '', 'mon')).toMatch('4월');
     expect(lvCheck(cfg, M, '', offs, E, ['2026-04-20', '2026-04-21'], 'am', 'mon')).toBe('');
@@ -69,6 +69,6 @@ describe('연차·월차 계산', () => {
     expect(lvCheck(cfg, { ann: 1 }, '', [], E, ['2026-03-20', '2026-03-21'], '', 'ann')).toMatch('2026년 연차');
     expect(lvCheck(cfg, { ann: 1 }, '', [], E, ['2026-12-31', '2027-01-02'], '', 'ann')).toBe('');
     expect(lvCheck({ on: false }, {}, '', [], E, ['2026-03-20'], '', 'ann')).toBe('');
-    expect(lvCheck(cfg, {}, '', [], E, ['2026-03-20'], '', '')).toMatch('골라');
+    expect(lvCheck(cfg, {}, '', [], E, ['2026-03-20'], '', '')).toMatch('선택해');
   });
 });

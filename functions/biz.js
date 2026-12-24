@@ -99,7 +99,7 @@ export async function runBizDaily(ms) {
   /* 계산이 실패해도 다른 알림은 그대로 */
   if (vw)
     d.vmd = await vmdWeek(items, xs, now.date).catch((e) => {
-      logger.error('VMD 생각거리 실패', { e: String(e) });
+      logger.error('VMD 인사이트 실패', { e: String(e) });
       return null;
     });
   let n = 0;

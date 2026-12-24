@@ -89,7 +89,7 @@ export async function runWf(id, wf, ctx, sendTo, APP) {
           .get()
       ).data();
       if (!ch) {
-        err = '보낼 채널이 없어요(지운 채널)';
+        err = '보낼 채널이 없어요(삭제된 채널)';
         continue;
       }
       const text = fill(a.text, c);

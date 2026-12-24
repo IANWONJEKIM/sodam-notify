@@ -312,7 +312,7 @@ var WHY = {
   acc: '위치가 아직 정확하지 않아요 · 창가로 가거나 잠시 뒤 다시 눌러 주세요',
   nopos: '위치를 받지 못했어요 · 잠시 뒤 다시 눌러 주세요',
   unset: '관리자가 매장 위치를 아직 정하지 않았어요',
-  done: '이미 찍었어요',
+  done: '이미 기록됐어요',
   noin: '오늘 출근 기록이 없어요 · 아래 날짜에서 수정 요청을 보내 주세요',
 };
 function msgHTML() {
@@ -355,7 +355,7 @@ function clockHTML(c0, punchOn) {
         '">' +
         (k === 'in' ? '출근' : '퇴근') +
         '</button>'
-      : '<span class="pill ok">오늘 근무 끝 · ' + hrsTxt(minsOf(me)) + '</span>';
+      : '<span class="pill ok">오늘 근무 종료 · ' + hrsTxt(minsOf(me)) + '</span>';
   var ask = A.geoAsk
     ? '<div class="att-msg"><b>📍 위치 확인 동의</b><span class="small">출근·퇴근을 누를 때만 휴대폰 위치로 매장 근처인지 확인해요. 위치(좌표)는 저장하지 않고, 매장에서 떨어진 거리만 기록에 남아요.</span>' +
       '<div class="row"><span class="sp"></span><button class="btn ghost" data-act="ppatgeono">취소</button><button class="btn" data-act="ppatgeook">동의하고 ' +
@@ -372,7 +372,7 @@ function clockHTML(c0, punchOn) {
       ? '<span class="small">' +
         st +
         '</span>' +
-        (c0.geo.on ? '<span class="small muted">📍 매장 근처에서만 찍혀요</span>' : '')
+        (c0.geo.on ? '<span class="small muted">📍 매장 근처에서만 기록돼요</span>' : '')
       : '') +
     '</div>' +
     (punchOn ? btn : '') +
@@ -411,7 +411,7 @@ function meHTML(c0) {
     days +
     '일 · ' +
     hrsTxt(tot) +
-    ' · 잘못 찍혔거나 빠진 날은 그 줄의 "수정 요청"</p>' +
+    ' · 잘못 기록됐거나 누락된 날은 그 줄의 "수정 요청"</p>' +
     (R.length ? R.map((r) => rowHTML(e, r, 'me')).join('') : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
   );
 }
@@ -539,7 +539,7 @@ function admHTML(c0) {
       ic('back') +
       ' 모두</button><b>' +
       esc(sname(A.who)) +
-      '</b></div><p class="small muted">시각을 수정하면 바로 저장돼요 · 빠진 날도 시각을 넣으면 기록이 생겨요.</p>' +
+      '</b></div><p class="small muted">시각을 수정하면 바로 저장돼요 · 누락된 날도 시각을 넣으면 기록이 생겨요.</p>' +
       (R.length
         ? R.map((r) => rowHTML(A.who, r, 'edit')).join('')
         : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
@@ -609,7 +609,7 @@ function attCfgHTML(pc) {
     '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간으로 따져요. 근무 시간과 반차 시각은 관리자 탭 → 근무 → 근무 명단 → 근무 종류에서 바꿔요. 연장·야간은 표시하지 않아요.</p>' +
     '<label class="row small">지각 유예 <input class="inp" type="number" id="pa-grace" min="0" max="60" value="' +
     c0.grace +
-    '" style="width:80px"> 분</label><label class="row small">누락 세기 시작 <input class="inp" type="date" id="pa-from" value="' +
+    '" style="width:80px"> 분</label><label class="row small">누락 집계 시작일 <input class="inp" type="date" id="pa-from" value="' +
     esc(c0.from) +
     '"></label><p class="small muted" style="margin:0">이날부터 근무인데 출퇴근 기록이 없으면 누락으로 표시하고 다음 날 아침 본인에게 알려요. 비워 두면 누락을 세지 않아요.</p><h4 style="margin:6px 0 0">📍 GPS 출퇴근 확인</h4>' +
     '<div class="row"><span class="small">' +
@@ -630,7 +630,7 @@ function attCfgHTML(pc) {
     '</button></div><label class="row small">반경 <input class="inp" type="number" id="pa-r" min="30" max="1000" step="10" value="' +
     (g.r || DEF.r) +
     '" style="width:90px"> m</label>' +
-    '<p class="small muted" style="margin:0">켜면 매장 반경 안에서만 출근·퇴근이 찍혀요(처음 한 번 위치 확인 동의). 좌표는 저장하지 않고 거리만 남겨요. 실내에선 위치가 수십 m 튈 수 있어 100m 안팎을 권해요. 켜기 전에 서버 배포와 보안 규칙 게시가 끝나 있어야 해요.</p>' +
+    '<p class="small muted" style="margin:0">켜면 매장 반경 안에서만 출근·퇴근이 기록돼요(처음 한 번 위치 확인 동의). 좌표는 저장하지 않고 거리만 남겨요. 실내에선 위치가 수십 m 튈 수 있어 100m 안팎을 권해요. 켜기 전에 서버 배포와 보안 규칙 게시가 끝나 있어야 해요.</p>' +
     '<div class="row"><span class="sp"></span><button class="btn" data-act="ppatcfgsave">저장</button></div></div>'
   );
 }
@@ -647,12 +647,12 @@ function direct(k) {
   if (k === 'in')
     return dref('att/' + id)
       .set({ email: S.email, date: t, in: FV.serverTimestamp(), by: S.u.uid })
-      .then(() => toast('출근했어요 · 오늘도 화이팅'), fail);
+      .then(() => toast('출근이 기록됐어요'), fail);
   var y = attOn(S.email, addD(t, -1));
   if (!attOn(S.email, t) && y && y.in && !y.out && new Date().getHours() < 6) id = S.email + '_' + addD(t, -1);
   return dref('att/' + id)
     .update({ out: FV.serverTimestamp() })
-    .then(() => toast('퇴근했어요 · 수고했어요'), fail);
+    .then(() => toast('퇴근이 기록됐어요'), fail);
 }
 function punch(k, pc) {
   var c0 = ac(pc);
@@ -678,17 +678,17 @@ function punch(k, pc) {
           function (r) {
             var d = r.data || {};
             A.busy = null;
-            if (d.ok) toast(k === 'in' ? '출근했어요 · 오늘도 화이팅' : '퇴근했어요 · 수고했어요');
+            if (d.ok) toast(k === 'in' ? '출근이 기록됐어요' : '퇴근이 기록됐어요');
             else
               A.msg =
                 d.why === 'far'
-                  ? { t: '매장에서 ' + d.d + 'm 떨어져 있어요 · ' + d.r + 'm 안에서만 찍혀요', retry: k }
-                  : { t: WHY[d.why] || '찍지 못했어요', retry: d.why === 'acc' || d.why === 'nopos' ? k : '' };
+                  ? { t: '매장에서 ' + d.d + 'm 떨어져 있어요 · ' + d.r + 'm 안에서만 기록돼요', retry: k }
+                  : { t: WHY[d.why] || '기록하지 못했어요', retry: d.why === 'acc' || d.why === 'nopos' ? k : '' };
             render();
           },
           function (e) {
             A.busy = null;
-            A.msg = { t: '찍지 못했어요 · ' + errMsg(e), retry: k };
+            A.msg = { t: '기록하지 못했어요 · ' + errMsg(e), retry: k };
             render();
           },
         );
@@ -793,8 +793,8 @@ function attActs(a, v, pc) {
       var fi = val('af-in'),
         fo = val('af-out'),
         why = val('af-why').trim().slice(0, 200);
-      if (!fi && !fo) return (toast('출근이나 퇴근 시각을 넣어 주세요'), true);
-      if (!why) return (toast('사유를 적어 주세요'), true);
+      if (!fi && !fo) return (toast('출근이나 퇴근 시각을 입력해 주세요'), true);
+      if (!why) return (toast('사유를 입력해 주세요'), true);
       dcol('attfix')
         .add({ email: S.email, date: v, in: fi, out: fo, why: why, st: 'wait', by: S.u.uid, at: Date.now() })
         .then(function () {

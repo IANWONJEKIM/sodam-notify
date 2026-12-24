@@ -69,7 +69,7 @@ export const tossAct = onCall({ timeoutSeconds: 540, memory: '512MiB', secrets: 
   if (act === 'backfill') {
     const store = String(d.store || '');
     const from = String(d.from || '');
-    if (!STORE_ID[store]) throw new HttpsError('invalid-argument', '매장을 골라 주세요');
+    if (!STORE_ID[store]) throw new HttpsError('invalid-argument', '매장을 선택해 주세요');
     if (!/^20\d\d-\d\d-\d\d$/.test(from) || from < '2025-01-01')
       throw new HttpsError('invalid-argument', '날짜를 확인해 주세요');
     const k = tossKeys()[store];

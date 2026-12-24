@@ -20,7 +20,7 @@ var FB = [
 ];
 function fbarHTML(id) {
   return (
-    '<div class="fbar" role="toolbar" aria-label="글 꾸미기"' +
+    '<div class="fbar" role="toolbar" aria-label="서식"' +
     (narrow() && !S.fbar ? ' hidden' : '') +
     '>' +
     FB.map(function (f) {
@@ -58,7 +58,7 @@ function compHTML(id, ph) {
     (narrow()
       ? '<button class="cbt' +
         (S.fbar ? ' on' : '') +
-        '" data-act="fbar" aria-label="글 꾸미기" aria-pressed="' +
+        '" data-act="fbar" aria-label="서식" aria-pressed="' +
         !!S.fbar +
         '">Aa</button>'
       : '') +
@@ -95,7 +95,7 @@ function compHTML(id, ph) {
       ? ''
       : '<p class="hint">' +
         (prefs().enter === 'newline' ? 'Ctrl+Enter 보내기 · Enter 줄 바꿈' : 'Enter 보내기 · Shift+Enter 줄 바꿈') +
-        ' · @이름 으로 부르기 · *굵게* _기울임_ - 목록</p>') +
+        ' · @이름으로 멘션 · *굵게* _기울임_ - 목록</p>') +
     '</div>'
   );
 }

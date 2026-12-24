@@ -53,7 +53,7 @@ function dropFile(p) {
 function upload(file) {
   if (busy) return;
   if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|gif|heic)$/i.test(file.name || ''))
-    return toast('사진 파일을 골라 주세요');
+    return toast('사진 파일을 선택해 주세요');
   busy = true;
   toast('사진을 올리는 중…');
   var uid = S.u.uid,
@@ -77,7 +77,7 @@ function upload(file) {
       function () {
         busy = false;
         if (old && old !== path) dropFile(old);
-        toast('프로필 사진을 바꿨어요');
+        toast('프로필 사진을 변경했어요');
         render();
       },
       function (e) {

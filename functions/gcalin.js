@@ -23,7 +23,7 @@ async function fetchIcs(url) {
   if (r.status === 404 || r.status === 403 || r.status === 401) throw new Error('주소가 맞지 않거나 바뀌었어요');
   if (!r.ok) throw new Error('구글에서 받지 못했어요 (' + r.status + ')');
   const buf = await r.arrayBuffer();
-  if (buf.byteLength > MAX) throw new Error('캘린더가 너무 커요');
+  if (buf.byteLength > MAX) throw new Error('캘린더 용량이 너무 커요');
   const text = new TextDecoder('utf-8').decode(buf);
   if (text.indexOf('BEGIN:VCALENDAR') < 0) throw new Error('캘린더 글이 아니에요');
   return text;
@@ -66,7 +66,7 @@ export async function gcalIn(uid, data, ms) {
     const url = String((data || {}).url || '').trim();
     if (!gcalUrlOk(url))
       return {
-        err: "구글 캘린더의 'iCal 형식의 비공개 주소'를 붙여 넣어 주세요 (https://calendar.google.com/calendar/ical/…/basic.ics)",
+        err: "구글 캘린더의 'iCal 형식의 비공개 주소'를 붙여넣어 주세요 (https://calendar.google.com/calendar/ical/…/basic.ics)",
       };
     await db()
       .doc('gcal/' + uid)

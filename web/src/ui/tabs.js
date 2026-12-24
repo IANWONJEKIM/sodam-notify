@@ -215,7 +215,7 @@ function actTabHTML() {
   if (f === 'sv') return h + '</div>' + savedTabHTML();
   if (f === 'sch') return h + schedListHTML(whereName) + '</div>';
   if (!L.length)
-    h += '<p class="tempty">아직 활동이 없어요.<br>누가 나를 @부르거나, 내 글에 반응·답글을 달면 여기 모여요.</p>';
+    h += '<p class="tempty">아직 활동이 없어요.<br>나를 멘션하거나, 내 글에 반응·답글을 달면 여기 모여요.</p>';
   L.forEach(function (a) {
     var nw = a.at && ms(a.at) > seen,
       bot = String(a.from || '').indexOf('wf_') === 0,
@@ -231,11 +231,11 @@ function actTabHTML() {
                 ? '님이 업무 담당으로 지정했어요'
                 : '업무 담당이 됐어요'
               : a.t === 'men'
-                ? '님이 나를 불렀어요'
+                ? '님이 나를 멘션했어요'
                 : a.t === 'rp'
                   ? '님이 내 글에 답글을 달았어요'
                   : a.t === 'rem'
-                    ? '님 메시지 · ⏰ 나중에 알려 달라고 했어요'
+                    ? '님 메시지 · ⏰ 리마인더'
                     : '님이 ' + emoOf(a.emo) + ' 반응했어요';
     h +=
       '<button class="trow ac' +

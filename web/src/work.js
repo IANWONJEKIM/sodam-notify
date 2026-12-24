@@ -131,8 +131,8 @@ function shiftAdmHTML() {
         +C.ym.slice(5) +
         '월 근무 <b class="adays">' +
         crewDaysIn(p, C.ym) +
-        '일</b> · 종류를 고르고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
-      : '사람을 고른 뒤 날짜를 눌러 근무를 넣고 빼요. ' +
+        '일</b> · 종류를 선택하고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
+      : '사람을 선택한 뒤 날짜를 눌러 근무를 넣고 빼요. ' +
         (featOn('leave') ? '휴무 신청은 달력과 ' + (narrow() ? '목록' : '오른쪽') + '에 보여요' : '')) +
     '</p><div class="pickrow">' +
     crew
@@ -235,7 +235,7 @@ function brkAdmHTML() {
     ic('chev') +
     '</button><input class="inp bdate" type="date" id="b-date" value="' +
     k +
-    '" aria-label="날짜 고르기"></div>';
+    '" aria-label="날짜 선택"></div>';
   if (!r.w.length) return h + '<p class="muted">이날은 근무자가 없어요.</p></div></div>';
   h +=
     '<p class="small ' +
@@ -288,7 +288,7 @@ function evAdmHTML() {
       '">수정</button><button class="btn sm ghost" data-act="evdel" data-v="' +
       esc(e.id) +
       '">' +
-      (C.evDel === e.id ? '정말 삭제' : '삭제') +
+      (C.evDel === e.id ? '삭제 확인' : '삭제') +
       '</button></div></div>'
     );
   };
@@ -392,7 +392,7 @@ function daysHTML(c) {
 function crewHTML() {
   var staff = Object.keys(S.staff || {}).sort();
   var h =
-    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 올라가는 사람이에요. Gmail을 연결하면 그 사람이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요. 고정 근무 요일을 고르면 계약 종료일까지 그 요일은 자동으로 근무예요(바꾸면 오늘부터 적용).</p>';
+    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 올라가는 사람이에요. Gmail을 연결하면 그 사람이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요. 고정 근무 요일을 선택하면 계약 종료일까지 그 요일은 자동으로 근무예요(바꾸면 오늘부터 적용).</p>';
   crewAll().forEach(function (c) {
     if (c.gone) return;
     h +=
@@ -459,7 +459,7 @@ function crewHTML() {
       '<button class="btn sm ghost" data-act="crewgone" data-v="' +
       esc(c.id) +
       '">' +
-      (C.goneAsk === c.id ? '정말 퇴사 처리' : '퇴사') +
+      (C.goneAsk === c.id ? '퇴사 처리 확인' : '퇴사') +
       '</button></div>';
   });
   h +=
@@ -492,7 +492,7 @@ function typesHTML() {
     lbl +
     '">';
   return (
-    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">지각·조퇴 기준 시간이에요. 오전 반차는 적힌 시각에 출근, 오후 반차와 Early Off는 적힌 시각에 퇴근이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 바꾼 시간은 지난 기록의 지각·조퇴에도 적용돼요. 삭제하면 그 종류로 넣어 둔 근무는 그 사람의 기본 근무로 보여요.</p>' +
+    '<div class="card"><h3>근무 종류</h3><p class="small muted" style="margin:0">지각·조퇴 기준 시간이에요. 오전 반차는 적힌 시각에 출근, 오후 반차와 Early Off는 적힌 시각에 퇴근이에요. 첫 번째가 기본이고, 사람마다 "기본 근무"를 바꿀 수 있어요. 바꾼 시간은 지난 기록의 지각·조퇴에도 적용돼요. 삭제하면 그 종류로 등록된 근무는 그 사람의 기본 근무로 보여요.</p>' +
     '<div class="tyrow tyhd small muted" aria-hidden="true"><span>이름</span><span>근무 시간</span><span>오전 반차 출근</span><span>오후 반차 퇴근</span><span>Early Off 퇴근</span></div>' +
     T.map(function (t, i) {
       var h = halfOfType(t, P.cfg);
@@ -514,7 +514,7 @@ function typesHTML() {
           ? '<button class="btn sm ghost" data-act="tydel" data-v="' +
             i +
             '">' +
-            (C.tyDel === String(i) ? '정말 삭제' : '삭제') +
+            (C.tyDel === String(i) ? '삭제 확인' : '삭제') +
             '</button>'
           : '') +
         '<p class="small tybad"' +

@@ -50,7 +50,7 @@ describe('투표 규칙', () => {
   });
   it('항목 더하기: 허용했거나 만든 사람 · 겹침 · 20개까지', () => {
     const p = mk();
-    expect(() => addOpt(p, '짜장', 'uB')).toThrow('더할 수 없어요');
+    expect(() => addOpt(p, '짜장', 'uB')).toThrow('추가할 수 없어요');
     expect(addOpt(p, '짜장', 'uA').o[3]).toEqual({ t: '짜장', n: 0, by: 'uA' });
     const q = mk({ add: true });
     expect(() => addOpt(q, '김밥', 'uB')).toThrow('이미');

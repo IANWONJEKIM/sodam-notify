@@ -17,8 +17,8 @@ describe('구역 (탑뷰)', () => {
     expect(a.faces.map((f) => f.id)).toEqual(['f']);
     expect([P.fxName(a), P.fxName(b)]).toEqual(['A 구역', '7 구역']);
     expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: ' ' }, 'q')).toContain('입력해');
-    expect(P.setFx(m, 'b', { no: 'a' })).toContain('이미 쓰는');
-    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: 'A' }, 'q')).toContain('이미 쓰는');
+    expect(P.setFx(m, 'b', { no: 'a' })).toContain('이미 사용 중인');
+    expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: 'A' }, 'q')).toContain('이미 사용 중인');
     expect(P.setFx(m, 'b', { no: 'A-1' })).toContain('1~4자');
     expect(P.setFx(m, 'b', { no: 'b' })).toBe('');
     expect(b.no).toBe('B');
@@ -34,7 +34,7 @@ describe('구역 (탑뷰)', () => {
     expect(Object.keys(P.daySnap(m, { m: {} })?.fx || { a: 1, b: 1 })).toEqual(['a', 'b']);
     expect(P.addBlock(m, 'o1', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toContain('진열대가 아니에요');
     /* 구조물 ↔ 진열대: 진열대로 바꾸면 기호를 확인, 블록이 있으면 구조물로 못 바꿈 */
-    expect(P.setFx(m, 'o3', { no: 'A', ob: false })).toContain('이미 쓰는');
+    expect(P.setFx(m, 'o3', { no: 'A', ob: false })).toContain('이미 사용 중인');
     expect(P.setFx(m, 'o3', { no: 'B', ob: false })).toBe('');
     expect(P.addBlock(m, 'o3', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toBe('');
     expect(P.setFx(m, 'o3', { no: 'B', ob: true })).toContain('블록이 있어서');
@@ -103,8 +103,8 @@ describe('블록 (정면)', () => {
     expect(B.map((x) => x.label)).toEqual(['7-1', '7-2']);
     const at = { x: 4, y: 0, w: 1, h: 1 };
     expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '')).toContain('입력해');
-    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '2')).toContain('이미 쓰는');
-    expect(P.setBlockNo(m, 'b2', '1')).toContain('이미 쓰는');
+    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '2')).toContain('이미 사용 중인');
+    expect(P.setBlockNo(m, 'b2', '1')).toContain('이미 사용 중인');
     expect(P.setBlockNo(m, 'b2', '10')).toBe('');
     expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '3')).toBe('');
     expect(P.blNos(P.findFx(m, 'b').fx)).toEqual(['1', '3', '10']);

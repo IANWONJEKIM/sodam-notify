@@ -61,7 +61,7 @@ function toggleFav(k) {
     on = s.fav.indexOf(k) >= 0;
   detach(s, k);
   if (!on) s.fav.push(k);
-  toast(on ? '즐겨찾기에서 뺐어요' : '⭐ 즐겨찾기에 넣었어요');
+  toast(on ? '즐겨찾기에서 제외했어요' : '⭐ 즐겨찾기에 추가했어요');
   return saveSide(s);
 }
 function toggleMute(k) {
@@ -72,7 +72,7 @@ function toggleMute(k) {
         return x !== k;
       })
     : s.mute.concat([k]);
-  toast(on ? '음소거를 풀었어요' : '🔕 음소거했어요');
+  toast(on ? '음소거를 해제했어요' : '🔕 음소거했어요');
   return saveSide(s);
 }
 /* 섹션으로 옮기기 (secId 없으면 원래 자리로) */
@@ -89,7 +89,7 @@ function newSec(name, firstKey) {
   name = String(name || '')
     .trim()
     .slice(0, 20);
-  if (!name) return toast('섹션 이름을 적어 주세요');
+  if (!name) return toast('섹션 이름을 입력해 주세요');
   var s = side(),
     id = 's' + Date.now().toString(36);
   if (s.secs.length >= 12) return toast('섹션은 12개까지 만들 수 있어요');

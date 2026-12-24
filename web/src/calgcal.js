@@ -65,7 +65,7 @@ function rosterLinkHTML() {
           '" data-act="rlnew"' +
           (g.busy ? ' disabled' : '') +
           '>' +
-          (g.sure ? '정말 새로 만들기 (예전 링크 끊김)' : '새로 만들기') +
+          (g.sure ? '재발급 확인 (기존 링크 만료)' : '새로 만들기') +
           '</button><button class="btn sm ghost" data-act="rloff"' +
           (g.busy ? ' disabled' : '') +
           '>링크 해제</button></div>'
@@ -110,13 +110,13 @@ function gcalHTML() {
           ic('copy') +
           ' 복사</button></div>' +
           '<div class="obtns"><a class="btn ghost" href="https://calendar.google.com/calendar/r/settings/addbyurl" target="_blank" rel="noopener">구글 캘린더 열기</a></div>' +
-          '<p class="small muted" style="margin:0">주소를 아는 사람은 내 일정을 볼 수 있어요. 남에게 보내지 말고, 새었으면 <b>주소 새로 만들기</b>로 바꿔요(예전 주소는 바로 끊겨요).</p>' +
+          '<p class="small muted" style="margin:0">주소를 아는 사람은 내 일정을 볼 수 있어요. 외부에 공유하지 말고, 유출되면 <b>주소 재발급</b>로 바꿔요(기존 주소는 즉시 만료돼요).</p>' +
           '<div class="obtns"><button class="btn sm ' +
           (g.sure ? 'danger' : 'ghost') +
           '" data-act="gcalnew"' +
           (g.busy ? ' disabled' : '') +
           '>' +
-          (g.sure ? '정말 새로 만들기 (예전 주소 끊김)' : '주소 새로 만들기') +
+          (g.sure ? '재발급 확인 (기존 주소 만료)' : '주소 재발급') +
           '</button><button class="btn sm ghost" data-act="gcaloff"' +
           (g.busy ? ' disabled' : '') +
           '>연결 해제</button></div>'
@@ -155,7 +155,7 @@ function ginHTML() {
       '" data-act="ginoff"' +
       (G.busy ? ' disabled' : '') +
       '>' +
-      (G.sure ? '정말 해제' : '연결 해제') +
+      (G.sure ? '해제 확인' : '연결 해제') +
       '</button></div>';
   else
     h +=
@@ -197,9 +197,9 @@ function ginCall(d) {
 function calVisSheet() {
   var V = vis();
   return (
-    '<div class="ovbg" data-act="calvis"></div><div class="cdrawer" role="dialog" aria-label="보일 캘린더"><div class="cdr-h"><b>캘린더</b><button class="ib" data-act="calvis" aria-label="닫기">' +
+    '<div class="ovbg" data-act="calvis"></div><div class="cdrawer" role="dialog" aria-label="표시할 캘린더"><div class="cdr-h"><b>캘린더</b><button class="ib" data-act="calvis" aria-label="닫기">' +
     ic('x') +
-    '</button></div><p class="lbl">보일 캘린더</p><div class="calvis sh">' +
+    '</button></div><p class="lbl">표시할 캘린더</p><div class="calvis sh">' +
     visL()
       .map(function (x) {
         return (
@@ -220,7 +220,7 @@ function calVisSheet() {
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
     ' 구글 캘린더 연결</button>' +
-    (crewAll().length ? '<p class="lbl">사람 골라 보기</p>' + pickHTML('sh') : '') +
+    (crewAll().length ? '<p class="lbl">근무자 선택</p>' + pickHTML('sh') : '') +
     '</div>'
   );
 }

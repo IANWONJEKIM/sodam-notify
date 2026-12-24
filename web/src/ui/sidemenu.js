@@ -83,7 +83,7 @@ function menuItems(k, g, pick, panel) {
   /* 휴대폰: 대화 머리를 비우려고 캔버스·고정·멤버·설정을 이 메뉴로 옮겼어요 (슬랙 모바일처럼) · PC 오른쪽 칸에도 */
   var here = k === convKey() && (narrow() || panel);
   h +=
-    (here && featOn('canvas') ? it('cvopen', '📝', '캔버스 · 같이 쓰는 문서', '') : '') +
+    (here && featOn('canvas') ? it('cvopen', '📝', '캔버스 · 공유 문서', '') : '') +
     (here && S.pins.length ? it('pins', '📌', '고정된 메시지 ' + S.pins.length, '') : '') +
     (here && c
       ? it('cinfo', '👥', '멤버 ' + (c.mem || []).length + '명 · 채널 정보', ' data-id="' + esc(c.id) + '"')
@@ -93,8 +93,8 @@ function menuItems(k, g, pick, panel) {
     (!narrow() && !POP ? it('popout', '🗗', '새 창으로 열기', V) : '') +
     it('simfav', '⭐', fav ? '즐겨찾기 해제' : '즐겨찾기', V) +
     it('simpick', '📁', '섹션으로 옮기기' + (cur ? ' · 지금: ' + esc(sectionName(cur)) : ''), V) +
-    it('simmute', mu ? '🔔' : '🔕', mu ? '음소거 풀기' : '음소거', V) +
-    (POP ? '' : it('reord', '↕', '순서 바꾸기', ' data-v="' + esc(g) + '"')) +
+    it('simmute', mu ? '🔔' : '🔕', mu ? '음소거 해제' : '음소거', V) +
+    (POP ? '' : it('reord', '↕', '순서 변경', ' data-v="' + esc(g) + '"')) +
     (c && joined(c)
       ? it('cleave', '🚪', c.kind === 'proj' ? '프로젝트 나가기' : '채널 나가기', ' data-id="' + esc(c.id) + '"', 'bad')
       : '') +
@@ -125,10 +125,10 @@ function secMenuHTML() {
     esc(sd.secs[i].name) +
     '" aria-label="섹션 이름"><button class="btn" data-act="secren"' +
     V +
-    '>이름 바꾸기</button></div><div class="sheet-list">' +
+    '>이름 변경</button></div><div class="sheet-list">' +
     (i > 0 ? it('secup', '↑', '섹션 위로', V) : '') +
     (i < sd.secs.length - 1 ? it('secdn', '↓', '섹션 아래로', V) : '') +
-    it('reord', '↕', '안의 순서 바꾸기', V) +
+    it('reord', '↕', '안의 순서 변경', V) +
     it('secdel', '🗑', '섹션 삭제 (안의 채널은 원래 자리로)', V, 'bad') +
     '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'
   );

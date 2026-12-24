@@ -278,7 +278,7 @@ function reqCard(r) {
   (r.edits || []).forEach(function (c) {
     h +=
       '<p class="onote">요청 수정 · ' +
-      (c.lines || []).map((x) => esc(x.n) + ' ' + x.from + '→' + (x.to || '빠짐')).join(', ') +
+      (c.lines || []).map((x) => esc(x.n) + ' ' + x.from + '→' + (x.to || '누락')).join(', ') +
       '</p>';
   });
   if (r.st === 'rejected')
@@ -317,7 +317,7 @@ function reqCard(r) {
       '<button class="btn sm ghost" data-act="oordx" data-v="' +
       r.id +
       '">' +
-      (O.ordx === r.id ? '정말 취소 (발주 전으로)' : '발주 완료 취소') +
+      (O.ordx === r.id ? '취소 확인 (발주 전으로)' : '발주 완료 취소') +
       '</button>';
   if (mine && live) b += '<button class="btn sm ghost" data-act="oedit" data-v="' + r.id + '">요청 수정</button>';
   if ((mine || od) && live)
@@ -325,7 +325,7 @@ function reqCard(r) {
       '<button class="btn sm ghost" data-act="odel" data-v="' +
       r.id +
       '">' +
-      (O.del === r.id ? '정말 취소' : '요청 취소') +
+      (O.del === r.id ? '취소 확인' : '요청 취소') +
       '</button>';
   if (r.poId && (O.po || []).some((p) => p.id === r.poId))
     b += '<button class="btn sm ghost" data-act="opo" data-v="' + r.poId + '">발주서 보기</button>';
@@ -389,7 +389,7 @@ function poDetailHTML() {
     p.id +
     '">입고/검수에서 열기</button>' +
     (isOrderer()
-      ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '정말 삭제' : '발주서 삭제') + '</button>'
+      ? '<button class="btn sm ghost" data-act="opodel">' + (O.poDel ? '삭제 확인' : '발주서 삭제') + '</button>'
       : '') +
     '</div><div class="ocard"><div class="ohd">' +
     chPill(p.ch) +
@@ -800,7 +800,7 @@ function reqSt(id, okSt, data) {
   return db.runTransaction(function (tx) {
     return tx.get(ref).then(function (d) {
       if (!d.exists || okSt.indexOf(d.data().st) < 0)
-        throw new Error('그사이 다른 분이 상태를 바꿨어요 · 화면을 다시 확인해 주세요');
+        throw new Error('다른 사용자가 먼저 상태를 변경했어요 · 화면을 다시 확인해 주세요');
       tx.update(ref, data);
     });
   });
@@ -898,7 +898,7 @@ function upFormHTML(f) {
     '</h3><p class="small muted" style="margin:0">' +
     esc(U.file) +
     ' · 머리글 ' +
-    (U.hr >= 0 ? U.hr + 1 + '번째 줄' : '못 찾음') +
+    (U.hr >= 0 ? U.hr + 1 + '번째 줄' : '찾을 수 없음') +
     (U.sheet ? ' · 시트 「' + esc(U.sheet) + '」' : '') +
     '</p><div class="ochs">' +
     CH.map(
@@ -926,7 +926,7 @@ function upFormHTML(f) {
     '<details class="oman"' +
     (U.map.n == null || U.map.q == null ? ' open' : '') +
     '><summary class="small muted">엑셀 열 맞추기' +
-    (U.map.n != null && U.map.q != null ? ' · 자동으로 맞췄어요' : ' · 상품명·수량 열을 골라 주세요') +
+    (U.map.n != null && U.map.q != null ? ' · 자동으로 맞췄어요' : ' · 상품명·수량 열을 선택해 주세요') +
     '</summary><div class="ogrid">' +
     PO_COLS.map(
       (k) =>
@@ -936,7 +936,7 @@ function upFormHTML(f) {
         '<select class="inp" data-map="' +
         k[0] +
         '"><option value="">' +
-        (k[3] ? '골라 주세요' : '없음') +
+        (k[3] ? '선택해 주세요' : '없음') +
         '</option>' +
         head
           .map(
@@ -975,11 +975,11 @@ function upFormHTML(f) {
         .join('') +
       (L.length > 12 ? '<li class="muted">외 ' + (L.length - 12) + '개</li>' : '') +
       '</ul>'
-    : '<p class="muted">상품명과 수량 열을 골라 주세요. 수량이 0이거나 빈 줄, 합계 줄은 빼요.</p>';
+    : '<p class="muted">상품명과 수량 열을 선택해 주세요. 수량이 0이거나 빈 줄, 합계 줄은 빼요.</p>';
   var op = openReqs();
   if (op.length)
     h +=
-      '<p class="lbl">발주 완료로 바꿀 요청 · 이 발주서에 담긴 요청을 골라요</p><div class="ochs">' +
+      '<p class="lbl">발주 완료로 바꿀 요청 · 이 발주서에 담긴 요청을 선택해요</p><div class="ochs">' +
       op
         .map(
           (r) =>
@@ -1258,7 +1258,7 @@ function orderActs(a, b, id, v) {
     var mb = (document.getElementById('o-mb') || {}).value || '',
       mn = (document.getElementById('o-mn') || {}).value || '',
       mq = Math.round(n0((document.getElementById('o-mq') || {}).value));
-    if (!mn.trim()) return (toast('상품명을 적어 주세요'), true);
+    if (!mn.trim()) return (toast('상품명을 입력해 주세요'), true);
     var L2 = cart();
     L2.push({ id: '', n: mn.trim().slice(0, 80), b: '', br: mb.trim().slice(0, 40), q: mq > 0 ? mq : 1, x: true });
     setCart(L2);
@@ -1321,7 +1321,7 @@ function orderActs(a, b, id, v) {
   }
   if (a === 'orejsave' && r) {
     var why = ((document.getElementById('of-why') || {}).value || '').trim();
-    if (!why) return (toast('발주 불가 사유를 적어 주세요'), true);
+    if (!why) return (toast('발주 불가 사유를 입력해 주세요'), true);
     reqSt(v, ['open', 'checked'], {
       st: 'rejected',
       prevSt: r.st,
@@ -1363,7 +1363,7 @@ function orderActs(a, b, id, v) {
     if (chg) {
       var w = ((document.getElementById('of-why') || {}).value || '').trim();
       if (!diff.length) return (toast('바뀐 수량이 없어요'), true);
-      if (!w) return (toast('변경 사유를 적어 주세요'), true);
+      if (!w) return (toast('변경 사유를 입력해 주세요'), true);
       if (NL.every((l) => !l.q)) return (toast('모두 0이면 발주 불가로 표시해 주세요'), true);
       dcol('oreq')
         .doc(v)
@@ -1373,7 +1373,7 @@ function orderActs(a, b, id, v) {
         })
         .then(function () {
           O.form = null;
-          toast('발주 수량을 바꿨어요');
+          toast('발주 수량을 변경했어요');
           render();
         }, fail);
     } else {

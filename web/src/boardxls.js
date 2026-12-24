@@ -287,10 +287,10 @@ function xlsBook(EX, P, opt) {
       }),
     );
     var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
-    sec(ws, '요일별 하루 평균 매출', '마감된 영업일 기준 (오늘 제외)');
+    sec(ws, '요일별 일평균 매출', '마감된 영업일 기준 (오늘 제외)');
     table(
       ws,
-      [['요일'], ['영업일', XN.cnt], ['하루 평균 매출', XN.won, 1], ['하루 평균 구매', XN.cnt], ['객단가', XN.won]],
+      [['요일'], ['영업일', XN.cnt], ['일평균 매출', XN.won, 1], ['일평균 구매', XN.cnt], ['객단가', XN.won]],
       wdO.map(function (w) {
         var W = T.wd[w];
         return [
@@ -306,7 +306,7 @@ function xlsBook(EX, P, opt) {
     if (hk.length && wdO.length) {
       var hs = hk[0],
         nh = hk[hk.length - 1] - hs + 1;
-      sec(ws, '요일 × 시간대 매출 지도', '그 요일 하루 평균 · 진할수록 매출이 커요', 1, Math.min(ws.__n, nh + 1));
+      sec(ws, '요일 × 시간대 매출 지도', '그 요일 일평균 · 진할수록 매출이 커요', 1, Math.min(ws.__n, nh + 1));
       var r0 = ws.__r;
       cell(ws, r0, 1, '', { fill: XC.soft });
       for (var x = 0; x < nh; x++)
@@ -402,7 +402,7 @@ function xlsBook(EX, P, opt) {
     sec(
       wp,
       '상품별 판매',
-      '전체 ' + PR.length + '개 · 판매 수량 순 · 안 팔린 상품(0개) 포함 · 머리글의 ▼로 정렬·필터할 수 있어요',
+      '전체 ' + PR.length + '개 · 판매 수량 순 · 판매 없는 상품(0개) 포함 · 머리글의 ▼로 정렬·필터할 수 있어요',
     );
     table(
       wp,
@@ -429,7 +429,7 @@ function xlsBook(EX, P, opt) {
         v: byQ[0] ? byQ[0].k : '—',
         s: byQ[0] ? num(byQ[0].q) + '개 · ' + ((byQ[0].q / D.tq) * 100).toFixed(1) + '%' : '',
       },
-      { k: '상위 10개 브랜드 비중', v: D.top10 / D.tq, fmt: '0%', s: '판매 수량 쏠림 정도' },
+      { k: '상위 10개 브랜드 비중', v: D.top10 / D.tq, fmt: '0%', s: '판매 수량 집중도' },
       {
         k: '새로 팔린 브랜드',
         v: D.cmpOk ? D.nw : '—',
@@ -439,7 +439,7 @@ function xlsBook(EX, P, opt) {
     ]);
     if (D.cmpOk) {
       var r2 = wbd.__r;
-      sec(wbd, '많이 오른 브랜드', Q.lbl + ' 대비 · 수량', 1, 4);
+      sec(wbd, '판매 증가 브랜드', Q.lbl + ' 대비 · 수량', 1, 4);
       var e3 = table(
         wbd,
         [['#'], ['브랜드'], ['늘어난 수량', XN.cnt, 1], ['증감', XN.dlt]],
@@ -447,7 +447,7 @@ function xlsBook(EX, P, opt) {
         { keep: 1 },
       );
       wbd.__r = r2;
-      sec(wbd, '많이 떨어진 브랜드', Q.lbl + ' 대비 · 수량', 5, 4);
+      sec(wbd, '판매 감소 브랜드', Q.lbl + ' 대비 · 수량', 5, 4);
       var e4 = table(
         wbd,
         [['#'], ['브랜드'], ['줄어든 수량', XN.cnt, 1], ['증감', XN.dlt]],
@@ -506,11 +506,11 @@ function xlsPeriod() {
 }
 function xlsExport(btn) {
   var o = B.xopt;
-  if (!o.sales && !o.prod && !o.brand) return toast('넣을 시트를 하나 이상 골라 주세요');
+  if (!o.sales && !o.prod && !o.brand) return toast('넣을 시트를 하나 이상 선택해 주세요');
   var P = xlsPeriod();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(P.f) || !/^\d{4}-\d{2}-\d{2}$/.test(P.t))
-    return toast('시작일과 끝나는 날을 골라 주세요');
-  if (P.f > P.t) return toast('시작일이 끝나는 날보다 늦어요');
+    return toast('시작일과 종료일을 선택해 주세요');
+  if (P.f > P.t) return toast('시작일이 종료일보다 늦어요');
   if (btn) {
     btn.disabled = true;
     btn.textContent = '만드는 중…';
@@ -567,7 +567,7 @@ function xlsPanel(P) {
           td +
           '" value="' +
           esc(X.t) +
-          '" aria-label="끝나는 날"></div>'
+          '" aria-label="종료일"></div>'
         : '') +
       '<div class="stf">' +
       [
@@ -587,7 +587,7 @@ function xlsPanel(P) {
             '</button>',
         )
         .join('') +
-      '</div><p class="small muted">고른 것마다 시트 하나씩 들어가요. 그래프는 칸 안의 막대와 색 지도로 보여 줘요.</p>' +
+      '</div><p class="small muted">선택한 것마다 시트 하나씩 들어가요. 그래프는 칸 안의 막대와 색 지도로 보여 줘요.</p>' +
       '<div class="obtns"><button class="btn" data-act="bxgo">' +
       ic('download') +
       ' 다운로드</button><button class="btn ghost" data-act="bxls">닫기</button></div>',

@@ -192,7 +192,7 @@ function evFormHTML() {
     esc(f.title || '') +
     '"><div class="row"><label class="small">시작<input class="inp" type="date" id="ev-s" value="' +
     esc(f.s || today()) +
-    '"></label><label class="small">끝(여러 날)<input class="inp" type="date" id="ev-e" value="' +
+    '"></label><label class="small">종료일(여러 날)<input class="inp" type="date" id="ev-e" value="' +
     esc(f.e || '') +
     '"></label></div><div class="row"><label class="small">시각<input class="inp" type="time" id="ev-t1" value="' +
     esc(f.t1 || '') +

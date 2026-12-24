@@ -418,7 +418,7 @@ function hints(R, T) {
     F = R.fx,
     G = { lift: [], after: [], try: [], long: [] },
     N = (f) => f.fl + ' ' + f.name,
-    base = (f) => '같은 카테고리 다른 자리보다 ' + pct(f.rel) + ' (기록 ' + f.days + '일 · 브랜드 ' + f.nb + '개)',
+    base = (f) => '같은 카테고리 다른 위치보다 ' + pct(f.rel) + ' (기록 ' + f.days + '일 · 브랜드 ' + f.nb + '개)',
     at = (b, id) => (b.locs || []).some((o) => o.fx === id),
     fl = Object.keys(F).map((k) => F[k]),
     hi = fl.filter((f) => f.lv === 'hi').sort((a, b) => b.rel - a.rel),
@@ -448,10 +448,10 @@ function hints(R, T) {
       b: weak.name,
       fx: f.id,
       hd: N(f),
-      t: '잘 팔리는 자리예요. ' + base(f) + ' · 지금 ' + weak.name + ' ' + per10(weak.nd),
+      t: '판매 우수 위치예요. ' + base(f) + ' · 지금 ' + weak.name + ' ' + per10(weak.nd),
       q: strong
-        ? '더 잘 팔리는 ' + strong.name + '(' + per10(strong.nd) + ')을 여기 놓아 보면 어떨까요?'
-        : '이 자리에 더 잘 맞는 브랜드가 있을까요?',
+        ? '판매가 더 좋은 ' + strong.name + '(' + per10(strong.nd) + ')을 여기 놓아 보면 어떨까요?'
+        : '이 위치에 더 잘 맞는 브랜드가 있을까요?',
       mv: strong ? { b: strong.name, to: f.id } : null,
     });
   });
@@ -469,8 +469,8 @@ function hints(R, T) {
       b: b.name,
       fx: f.id,
       hd: b.name,
-      t: '잘 팔리는 브랜드(' + per10(b.nd) + ')인데 덜 팔리는 자리 ' + N(f) + '에 있어요. ' + base(f),
-      q: to ? N(to) + ' 같은 다른 자리에서는 어떨까요?' : '다른 자리에서는 어떨까요?',
+      t: '판매 우수 브랜드(' + per10(b.nd) + ')인데 판매 저조 위치 ' + N(f) + '에 있어요. ' + base(f),
+      q: to ? N(to) + ' 같은 다른 위치에서는 어떨까요?' : '다른 위치에서는 어떨까요?',
       mv: { b: b.name, to: to ? to.id : '' },
     });
   });
@@ -488,7 +488,7 @@ function hints(R, T) {
         w: Math.abs(Math.log(Math.max(0.05, 1 + o.rel))) * Math.sqrt(o.bn + o.an),
         t:
           mdS(l.date) +
-          ' 진열을 바꾸기 전 14일 ' +
+          ' 진열 변경 전 14일 ' +
           o.bn +
           '건 → 뒤 14일 ' +
           o.an +
@@ -497,10 +497,10 @@ function hints(R, T) {
           ')' +
           (o.cf != null ? ' · 같은 카테고리는 ' + pct(o.cf) : ''),
         q: !o.an
-          ? '14일 동안 안 팔렸어요. 품절이었을까요, 자리에서 잘 안 보였을까요?'
+          ? '14일 동안 안 팔렸어요. 품절이었을까요, 위치에서 잘 안 보였을까요?'
           : o.rel > 0
-            ? '자리 덕분일까요, 행사·계절일까요, 우연일까요? 비슷한 브랜드에도 해 볼 만할까요?'
-            : '자리 때문일까요, 재고·계절일까요, 우연일까요? 전후 사진을 같이 보면 어떨까요?',
+            ? '위치 효과일까요, 행사·계절일까요, 우연일까요? 비슷한 브랜드에도 해 볼 만할까요?'
+            : '위치 때문일까요, 재고·계절일까요, 우연일까요? 전후 사진을 같이 보면 어떨까요?',
       });
     if (b.keep || used[bn]) return;
     (b.locs || []).forEach(function (q) {
@@ -514,7 +514,7 @@ function hints(R, T) {
         hd: bn,
         w: (b.grade === 'B' ? 1e6 : 0) + b.n30 /* 중간쯤 팔리는 브랜드가 부담 없이 비교하기 좋아요 */,
         t: N(F[q.fx]) + '에만 ' + q.stay + '일째예요. ' + per10(b.nd),
-        q: '다른 자리에서 2주만 비교해 보면 어떨까요?',
+        q: '다른 위치에서 2주만 비교해 보면 어떨까요?',
         mv: { b: bn, to: '' },
       });
     });

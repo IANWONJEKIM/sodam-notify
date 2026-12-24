@@ -157,7 +157,7 @@ function pinFail(msg, cancel) {
         toast(msg);
       });
   gate(
-    'PIN 없이는 이 계정을 열 수 없어요.<br><span class="small">PIN 을 잊었으면 구글로 다시 로그인한 뒤 새로 정해요.</span>' +
+    'PIN 없이는 이 계정을 열 수 없어요.<br><span class="small">PIN을 잊었으면 구글로 다시 로그인한 뒤 새로 정해요.</span>' +
       '</p><button class="btn" data-act="pinrelogin">구글로 다시 로그인</button>' +
       others()
         .map(function (a) {

@@ -154,7 +154,7 @@ function footHTML() {
     ),
     d = new Date(from);
   return (
-    '<div class="srmore"><button class="btn ghost" data-act="srold">더 예전 메시지에서 찾기</button><p class="small muted">' +
+    '<div class="srmore"><button class="btn ghost" data-act="srold">이전 메시지까지 검색</button><p class="small muted">' +
     (SR.err
       ? '일부를 불러오지 못했어요 · 다시 눌러 주세요'
       : from
@@ -200,7 +200,7 @@ function resultsHTML() {
       .toLowerCase(),
     h = '';
   if (!q && !f.from && !f.cv)
-    return '<p class="muted srhint">찾을 말을 적어 보세요. 보낸 사람·채널·기간으로 좁힐 수도 있어요.</p>';
+    return '<p class="muted srhint">검색어를 입력해 보세요. 보낸 사람·채널·기간으로 좁힐 수도 있어요.</p>';
   /* 채널 · 사람 (글자만 있을 때) */
   if (q && !f.from && !f.cv) {
     var CH = S.channels.filter(function (c) {
@@ -273,7 +273,7 @@ function resultsHTML() {
     '개' +
     (SR.busy
       ? ' <span class="muted small">· ' +
-        (SR.older ? '더 예전 것을 찾는 중' : '불러오는 중') +
+        (SR.older ? '이전 메시지 검색 중' : '불러오는 중') +
         '… (' +
         (SR.total - SR.busy) +
         '/' +
@@ -281,7 +281,7 @@ function resultsHTML() {
         ')</span>'
       : '') +
     '</h4>';
-  if (!R.length && !SR.busy) h += '<p class="muted srhint">찾는 메시지가 없어요.</p>';
+  if (!R.length && !SR.busy) h += '<p class="muted srhint">검색 결과가 없어요.</p>';
   h +=
     '<div class="srl">' +
     R.slice(0, 100)
@@ -396,7 +396,7 @@ function qsList() {
 function qsListHTML() {
   var L = qsList(),
     sel = Math.min((S.qs && S.qs.sel) || 0, Math.max(0, L.length - 1));
-  if (!L.length) return '<p class="muted small" style="margin:8px">찾는 곳이 없어요.</p>';
+  if (!L.length) return '<p class="muted small" style="margin:8px">검색 결과가 없어요.</p>';
   return L.map(function (x, i) {
     return (
       '<button class="qsr' +
@@ -417,7 +417,7 @@ function qsHTML() {
     esc(S.qs.q || '') +
     '"><div class="qsl" id="qs-l">' +
     qsListHTML() +
-    '</div><p class="small muted" style="margin:0">↑↓ 고르기 · Enter 열기 · Esc 닫기</p></div>'
+    '</div><p class="small muted" style="margin:0">↑↓ 선택 · Enter 열기 · Esc 닫기</p></div>'
   );
 }
 

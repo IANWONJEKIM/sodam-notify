@@ -18,7 +18,7 @@ function clean(s, n) {
 export function makePoll(d, by, now) {
   d = d || {};
   const q = clean(d.q, MAX_Q);
-  if (!q) throw new Error('투표 제목을 적어 주세요');
+  if (!q) throw new Error('투표 제목을 입력해 주세요');
   const seen = {},
     o = [];
   for (const x of Array.isArray(d.opts) ? d.opts : []) {
@@ -27,12 +27,12 @@ export function makePoll(d, by, now) {
     seen[t] = 1;
     o.push({ t, n: 0 });
   }
-  if (o.length < 2) throw new Error('항목을 2개 이상 적어 주세요 (같은 항목은 하나로 쳐요)');
+  if (o.length < 2) throw new Error('항목을 2개 이상 입력해 주세요 (같은 항목은 하나로 쳐요)');
   if (o.length > MAX_OPT) throw new Error('항목은 ' + MAX_OPT + '개까지예요');
   let end = Number(d.end) || 0;
   if (end) {
-    if (end < now + 60e3) throw new Error('마감 시각은 지금보다 뒤로 골라 주세요');
-    if (end > now + MAX_END) throw new Error('마감은 30일 안으로 골라 주세요');
+    if (end < now + 60e3) throw new Error('마감 시각은 지금보다 뒤로 선택해 주세요');
+    if (end > now + MAX_END) throw new Error('마감은 30일 안으로 선택해 주세요');
     end = Math.floor(end);
   }
   const anon = !!d.anon;
@@ -45,14 +45,14 @@ export function isOpen(p, now) {
 }
 /* 고른 항목 번호 확인: 숫자·범위·겹침 · 복수 선택이 아니면 하나까지 · 빈 목록 = 투표 취소 */
 export function cleanSel(p, sel) {
-  if (!Array.isArray(sel)) throw new Error('고른 항목을 다시 확인해 주세요');
+  if (!Array.isArray(sel)) throw new Error('선택한 항목을 다시 확인해 주세요');
   const out = [];
   for (const x of sel) {
     const i = Number(x);
     if (!Number.isInteger(i) || i < 0 || i >= p.o.length) throw new Error('없는 항목이에요');
     if (out.indexOf(i) < 0) out.push(i);
   }
-  if (!p.multi && out.length > 1) throw new Error('하나만 고를 수 있어요');
+  if (!p.multi && out.length > 1) throw new Error('하나만 선택할 수 있어요');
   return out.sort((a, b) => a - b);
 }
 /* 투표 반영: 예전 선택(prev)을 빼고 새 선택(sel)을 더한 poll 을 새로 돌려줘요 (원래 것은 그대로) */
@@ -84,9 +84,9 @@ export function applyVote(p, prev, sel, uid) {
 }
 /* 참여자 항목 추가 */
 export function addOpt(p, t, uid) {
-  if (!p.add && uid !== p.by) throw new Error('이 투표는 항목을 더할 수 없어요');
+  if (!p.add && uid !== p.by) throw new Error('이 투표는 항목을 추가할 수 없어요');
   t = clean(t, MAX_T);
-  if (!t) throw new Error('항목을 적어 주세요');
+  if (!t) throw new Error('항목을 입력해 주세요');
   if (p.o.some((x) => x.t === t)) throw new Error('이미 있는 항목이에요');
   if (p.o.length >= MAX_ALL) throw new Error('항목은 ' + MAX_ALL + '개까지예요');
   const q = JSON.parse(JSON.stringify(p));

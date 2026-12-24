@@ -14,7 +14,7 @@ var CMDS = [
   ['캘린더', '캘린더 열기', '', () => run([['cal']])],
   ['발주', '발주 요청 작성', '', () => run([['tabgo', 'stock'], ['stsub', 'order'], ['onew']])],
   ['DP', 'DP 기록 남기기', '', () => run([['tabgo', 'vmd'], ['vnew']])],
-  ['상태', '내 상태 바꾸기', '', () => run([['stopen']])],
+  ['상태', '내 상태 변경', '', () => run([['stopen']])],
   [
     '워크플로',
     '이 채널의 ⚡ 바로가기',
@@ -23,7 +23,7 @@ var CMDS = [
   ],
   ['캔버스', '이 대화의 캔버스 열기', '', () => run([['cvopen']])],
   ['투표', '투표 만들기', '', () => run([['pollnew']])],
-  ['검색', '메시지·사람·채널 찾기', '찾을 말', (x) => search(x)],
+  ['검색', '메시지·사람·채널 찾기', '검색어', (x) => search(x)],
 ];
 /* 명령 → 기능 (꺼 두면 목록에서 빠져요) */
 var CF = {
@@ -63,8 +63,8 @@ function todo(x) {
     .collection('todo')
     .add({ title: t, due: '', dueT: '', done: false, memo: '', rem: 0, at: Date.now() })
     .then(
-      () => toast('✅ To Do List 에 넣었어요 · ' + t),
-      (e) => toast('넣지 못했어요 · ' + errMsg(e)),
+      () => toast('✅ To Do List 에 추가했어요 · ' + t),
+      (e) => toast('추가하지 못했어요 · ' + errMsg(e)),
     );
 }
 function search(x) {
@@ -94,7 +94,7 @@ function runSlash(text) {
   /* 없는 명령이면 그냥 글로 보내요 (예: /path · 쓰던 글이 사라지지 않게) */
   if (!c) return false;
   if (!cmdOn(c)) {
-    toast('지금은 꺼 둔 기능이에요 · /' + c[0]);
+    toast('현재 사용하지 않는 기능이에요 · /' + c[0]);
     return true;
   }
   c[3](m[2] || '');

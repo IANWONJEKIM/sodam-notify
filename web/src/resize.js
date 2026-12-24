@@ -45,7 +45,7 @@ function addHandles() {
     var h = document.createElement('div');
     h.className = 'rsz';
     h.setAttribute('data-rz', k);
-    h.title = '끌어서 너비 바꾸기 · 두 번 누르면 처음대로';
+    h.title = '드래그하여 너비 조절 · 더블클릭하면 초기화';
     el.appendChild(h);
   }
   if (!POP) put(app.querySelector('.shell > .main'), 'sw');

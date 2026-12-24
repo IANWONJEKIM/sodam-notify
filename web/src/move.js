@@ -260,11 +260,11 @@ function formHTML() {
       '</p>';
   h += '<div class="row">';
   if (edit && (f.by === S.u.uid || isOrderer()))
-    h += '<button class="btn ghost" data-act="mvdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>';
+    h += '<button class="btn ghost" data-act="mvdel">' + (f.del ? '삭제 확인' : '삭제') + '</button>';
   return h + '<span class="sp"></span><button class="btn" data-act="mvsave">저장</button></div></div>';
 }
 function pickRes(q) {
-  return pickHTML(q, 'mvpick', { empty: '찾는 상품이 없어요. 아래에서 직접 적어 주세요.' });
+  return pickHTML(q, 'mvpick', { empty: '일치하는 상품이 없어요. 아래에서 직접 입력해 주세요.' });
 }
 
 /* 다시 그리기 전에 적던 값 붙잡기 */
@@ -399,13 +399,13 @@ function save(btn) {
     t = Date.now();
   var from = String(f.from || '').trim(),
     to = String(f.to || '').trim();
-  if (!f.date) return toast('이동 날짜를 골라 주세요');
-  if (!from || !to) return toast('출고지와 목적지를 적어 주세요');
+  if (!f.date) return toast('이동 날짜를 선택해 주세요');
+  if (!from || !to) return toast('출고지와 목적지를 입력해 주세요');
   var L = f.lines.filter((l) => String(l.n || '').trim() || String(l.q || '').trim());
-  if (!L.length) return toast('상품을 하나 이상 담아 주세요');
+  if (!L.length) return toast('상품을 하나 이상 추가해 주세요');
   for (var i = 0; i < L.length; i++) {
-    if (!String(L[i].n || '').trim()) return toast('상품명을 적어 주세요');
-    if (!(n0(L[i].q) > 0)) return toast((L[i].n || '상품') + ' 수량을 1개 이상 적어 주세요');
+    if (!String(L[i].n || '').trim()) return toast('상품명을 입력해 주세요');
+    if (!(n0(L[i].q) > 0)) return toast((L[i].n || '상품') + ' 수량을 1개 이상 입력해 주세요');
   }
   var base = {
     pack: f.pack || '',

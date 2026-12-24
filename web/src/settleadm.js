@@ -42,12 +42,12 @@ function settleAdminHTML() {
     '<div class="page">' +
     '<div class="card"><h3>💰 정산 PIN</h3><p class="small muted" style="margin:0">BOARD → 정산은 이 PIN 4자리를 아는 사람만 열 수 있어요(한 번 열면 12시간). ' +
     (p && p.set
-      ? '지금 PIN 이 정해져 있어요 · ' + when(p.at) + ' 바꿈. 바꾸면 열려 있던 사람도 다시 넣어야 해요.'
-      : '<b>아직 PIN 이 없어요.</b> 정해야 정산을 열 수 있어요.') +
+      ? '지금 PIN이 정해져 있어요 · ' + when(p.at) + ' 바꿈. 바꾸면 열려 있던 사람도 다시 넣어야 해요.'
+      : '<b>아직 PIN이 없어요.</b> 정해야 정산을 열 수 있어요.') +
     '</p><div class="row"><input class="inp" id="sp-new" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="새 PIN 4자리" aria-label="새 정산 PIN" style="max-width:160px"><button class="btn" data-act="sppin"' +
     (BUSY === 'pin' ? ' disabled' : '') +
     '>' +
-    (p && p.set ? 'PIN 바꾸기' : 'PIN 설정') +
+    (p && p.set ? 'PIN 변경' : 'PIN 설정') +
     '</button></div></div>' +
     '<div class="card"><h3>✉️ 정산 메일 <span class="small muted">회사 공용 Gmail · ominbpt@gmail.com</span></h3>' +
     '<p class="small muted" style="margin:0">정산 메일은 서버가 이 계정으로 보내요. 그 계정의 <b>앱 비밀번호(16자리)</b>를 넣으면 바로 아래 주소로 테스트 메일을 보내 확인해요. 비밀번호는 서버만 읽는 곳에 두고 여기엔 끝 4자리만 보여요.</p>' +
@@ -92,7 +92,7 @@ function call(name, data, k, okMsg) {
         toast(d.err ? d.err : okMsg);
       },
       function (e) {
-        toast('하지 못했어요 · ' + ((e && e.message) || ''));
+        toast('처리하지 못했어요 · ' + ((e && e.message) || ''));
       },
     )
     .then(function () {
@@ -107,15 +107,15 @@ document.addEventListener('click', function (ev) {
   if (a === 'sppin') {
     var e = document.getElementById('sp-new'),
       v = e ? e.value.trim() : '';
-    if (!/^\d{4}$/.test(v)) return toast('숫자 4자리를 넣어 주세요');
+    if (!/^\d{4}$/.test(v)) return toast('숫자 4자리를 입력해 주세요');
     e.value = '';
     e.blur();
-    return call('settlePinSet', { pin: v }, 'pin', '정산 PIN 을 정했어요');
+    return call('settlePinSet', { pin: v }, 'pin', '정산 PIN을 정했어요');
   }
   if (a === 'smsave') {
     var p = document.getElementById('sm-pass'),
       t = document.getElementById('sm-test');
-    if ((!p || !p.value.trim()) && !META.mail) return toast('앱 비밀번호를 넣어 주세요');
+    if ((!p || !p.value.trim()) && !META.mail) return toast('앱 비밀번호를 입력해 주세요');
     var pass = p ? p.value : '',
       fr = document.getElementById('sm-from'),
       nm = document.getElementById('sm-name');
@@ -138,7 +138,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'smdel') {
     if (b.getAttribute('data-sure') !== '1') {
       b.setAttribute('data-sure', '1');
-      b.textContent = '정말 해제';
+      b.textContent = '해제 확인';
       b.classList.add('danger');
       return;
     }

@@ -109,7 +109,7 @@ function hooksAdminHTML() {
       return !c.gone;
     });
   return (
-    '<div class="card" id="hookadm"><h3>🔗 들어오는 웹훅 <span class="small muted">다른 서비스 → 채널에 글</span></h3>' +
+    '<div class="card" id="hookadm"><h3>🔗 수신 웹훅 <span class="small muted">외부 서비스 → 채널 메시지</span></h3>' +
     '<div class="row"><input class="inp" id="hf-name" maxlength="40" placeholder="이름 (예: 재고 알림)" style="flex:1 1 160px" value="' +
     esc(f.name) +
     '"><select class="inp" id="hf-cid" style="flex:1 1 140px"><option value="">글을 올릴 채널</option>' +
@@ -138,7 +138,7 @@ function hooksAdminHTML() {
                 return w.id === h.wf;
               })[0]
             : null,
-        where = h.kind === 'wf' ? '⚡ ' + (wf ? wf.name : '지운 워크플로') : c ? '# ' + c.name : '(없는 채널)',
+        where = h.kind === 'wf' ? '⚡ ' + (wf ? wf.name : '삭제된 워크플로') : c ? '# ' + c.name : '(없는 채널)',
         open = S.hko === h.id;
       return (
         '<div class="hkrow' +
@@ -168,13 +168,13 @@ function hooksAdminHTML() {
             '" data-act="hkdel" data-id="' +
             esc(h.id) +
             '">' +
-            (S.hkdel === h.id ? '정말 삭제' : '주소 삭제') +
+            (S.hkdel === h.id ? '삭제 확인' : '주소 삭제') +
             '</button></div>'
           : '') +
         '</div>'
       );
     }).join('') +
-    '<p class="small muted" style="margin:0">주소를 아는 사람은 누구나 글을 올릴 수 있어요. 밖에 알리지 말고, 새면 지우고 새로 만들어요. 한 주소에 1분 30번까지.</p></div>'
+    '<p class="small muted" style="margin:0">주소를 아는 사람은 누구나 글을 올릴 수 있어요. 외부에 공유하지 말고, 유출되면 삭제 후 재발급해요. 한 주소에 1분 30번까지.</p></div>'
   );
 }
 /* 주소 + 보내는 법 (Apps Script 예) */
@@ -205,8 +205,8 @@ function hookActs(a, b, id, v) {
       c = document.getElementById('hf-cid'),
       name = n ? n.value.trim() : '',
       cid = c ? c.value : '';
-    if (!name) return (toast('이름을 적어 주세요'), true);
-    if (!cid) return (toast('글을 올릴 채널을 골라 주세요'), true);
+    if (!name) return (toast('이름을 입력해 주세요'), true);
+    if (!cid) return (toast('글을 올릴 채널을 선택해 주세요'), true);
     var k = newKey();
     b.disabled = true;
     dcol('hooks')

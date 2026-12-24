@@ -23,7 +23,7 @@ function call(d, ok) {
         }
       },
       function (e) {
-        toast('하지 못했어요 · ' + ((e && e.message) || ''));
+        toast('처리하지 못했어요 · ' + ((e && e.message) || ''));
         /* 못 불러왔다고 적어 둬요 → 다시 그릴 때마다 또 불러서 화면이 멈추지 않게 */
         S.dayout = S.dayout || { fail: errMsg(e) };
       },
@@ -74,7 +74,7 @@ export function dayoutHTML() {
       '</button><button class="btn sm ghost' +
       (S.dayCut ? ' bad' : '') +
       '" data-act="dayoff">' +
-      (S.dayCut ? '정말 해제' : '연결 해제') +
+      (S.dayCut ? '해제 확인' : '연결 해제') +
       '</button></div></div>';
     return h + '</div>';
   }
@@ -102,7 +102,7 @@ export function dayoutActs(a) {
   if (a === 'daysave') {
     var e = document.getElementById('day-link'),
       v = e ? e.value.trim() : '';
-    if (!v) return (toast('시트 링크를 붙여 넣어 주세요'), true);
+    if (!v) return (toast('시트 링크를 붙여넣어 주세요'), true);
     return (call({ act: 'save', link: v }, '연결했어요 · 시트에 썼어요'), true);
   }
   if (a === 'daymail') {

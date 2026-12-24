@@ -77,7 +77,7 @@ async function apiTest(key, secret, extra) {
       if (h && h.resultCode === '00') return { ok: true, msg: '어제 날씨를 불러왔어요 (관측소 ' + stn + ')' };
       if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE ACCESS DENIED|INVALID/i.test(t))
         return { ok: false, msg: '키가 아직 등록되지 않았거나 맞지 않아요 (발급 직후엔 1~2시간 걸릴 수 있어요)' };
-      return { ok: false, msg: '응답이 이상해요 · ' + ((h && h.resultMsg) || String(r.status)) };
+      return { ok: false, msg: '응답이 올바르지 않아요 · ' + ((h && h.resultMsg) || String(r.status)) };
     } catch (e) {
       return { ok: false, msg: '연결하지 못했어요 · ' + String((e && e.message) || e).slice(0, 80) };
     }
@@ -99,7 +99,7 @@ export const apiKeySave = onCall({ timeoutSeconds: 60 }, async (req) => {
   /* 키 칸을 비우고 저장 = 키는 그대로 두고 매장 ID 같은 칸만 바꾸기 */
   if (!sec) {
     const old = (await sref.get()).data();
-    if (!old || !old.secret) throw new HttpsError('invalid-argument', 'API 키를 넣어 주세요');
+    if (!old || !old.secret) throw new HttpsError('invalid-argument', 'API 키를 입력해 주세요');
     sec = old.secret;
   } else if (sec.length < 8 || sec.length > 500)
     throw new HttpsError('invalid-argument', 'API 키 길이를 확인해 주세요');

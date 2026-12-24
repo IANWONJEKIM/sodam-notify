@@ -310,7 +310,7 @@ function sideHTML() {
 }
 function mainHTML() {
   var v = S.view;
-  if (!v) return '<div class="top"><h2>소담</h2></div><div class="empty">왼쪽에서 채널이나 DM을 골라 주세요.</div>';
+  if (!v) return '<div class="top"><h2>소담</h2></div><div class="empty">왼쪽에서 채널이나 DM을 선택해 주세요.</div>';
   if (v.k === 'admin')
     return (
       '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
@@ -377,7 +377,7 @@ function mainHTML() {
         (S.cv ? ' on' : '') +
         '" data-act="' +
         (S.cv ? 'tclose' : 'cvopen') +
-        '" aria-label="캔버스" title="캔버스 · 같이 쓰는 문서">' +
+        '" aria-label="캔버스" title="캔버스 · 공유 문서">' +
         ic('doc') +
         (narrow() ? '' : ' 캔버스') +
         '</button>'
@@ -518,7 +518,7 @@ function browseList() {
             '</div>'
           );
         }).join('')
-      : '<p class="muted" style="margin:0">' + (q ? '찾는 채널이 없어요.' : '아직 채널이 없어요.') + '</p>')
+      : '<p class="muted" style="margin:0">' + (q ? '일치하는 채널이 없어요.' : '아직 채널이 없어요.') + '</p>')
   );
 }
 /* PC 오른쪽 칸 (원제님 2026-12-08): 고정 · 멤버·채널 정보 · 채널 설정 · ⋯ 메뉴 — 대화는 그대로 두고 옆에 */
@@ -613,7 +613,7 @@ function cinfoHTML(c, panel) {
     (isAdmin() ? '<button class="btn ghost" data-act="cset" data-id="' + esc(c.id) + '">설정</button>' : '') +
     (j
       ? S.cleave === c.id
-        ? '<button class="btn danger" data-act="cleave" data-id="' + esc(c.id) + '">정말 나가기</button>'
+        ? '<button class="btn danger" data-act="cleave" data-id="' + esc(c.id) + '">나가기 확인</button>'
         : '<button class="btn ghost" data-act="cleave" data-id="' + esc(c.id) + '">채널 나가기</button>'
       : !c.priv
         ? '<button class="btn" data-act="cjoin" data-id="' + esc(c.id) + '">참여하기</button>'

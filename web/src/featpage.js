@@ -32,7 +32,7 @@ function row(f) {
     (ASK === f.k && s.sw
       ? '<div class="ftask"><span>' +
         esc(s.stops.join('·')) +
-        '도 같이 쉬어요. 다시 켜면 그대로 돌아와요.</span><span class="ftab"><button class="btn sm ghost" data-act="ftno">취소</button><button class="btn sm" data-act="ftyes" data-v="' +
+        '도 함께 중지돼요. 다시 켜면 이전 상태로 복원돼요.</span><span class="ftab"><button class="btn sm ghost" data-act="ftno">취소</button><button class="btn sm" data-act="ftyes" data-v="' +
         f.k +
         '">끄기</button></span></div>'
       : '')
@@ -41,7 +41,7 @@ function row(f) {
 function featHTML() {
   var g = '',
     h =
-      '<div class="page ftpage"><p class="small muted" style="margin:0">끈 기능은 모두의 메뉴·알림·숫자에서 바로 빠져요. 기록은 그대로 남고, 다시 켜면 보여요. 대화·알림·직원·나·할 일은 늘 켜져 있어요.</p>';
+      '<div class="page ftpage"><p class="small muted" style="margin:0">끈 기능은 전 직원의 메뉴·알림·숫자에서 바로 제외돼요. 기록은 그대로 남고, 다시 켜면 보여요. 대화·알림·직원·나·할 일은 늘 켜져 있어요.</p>';
   FEATS.forEach(function (f) {
     if (f.g !== g) {
       h += (g ? '</div>' : '') + '<div class="card ftcard"><h3>' + esc(f.g) + '</h3>';

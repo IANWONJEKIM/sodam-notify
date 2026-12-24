@@ -175,7 +175,7 @@ export const wfRun = onCall(async (req) => {
       const v = String(((d.ans || {})[f.l] == null ? '' : d.ans[f.l]) || '').slice(0, 1000);
       if (f.req && !v.trim()) throw new HttpsError('invalid-argument', f.l + ' 칸을 채워 주세요');
       if (f.t === 'pick' && v && (f.o || []).indexOf(v) < 0)
-        throw new HttpsError('invalid-argument', f.l + ' 값을 다시 골라 주세요');
+        throw new HttpsError('invalid-argument', f.l + ' 값을 다시 선택해 주세요');
       ans[f.l] = v;
     }
   /* 같은 사람이 같은 바로가기를 1분에 5번까지 (알림·할 일이 계속 쌓이지 않게) */

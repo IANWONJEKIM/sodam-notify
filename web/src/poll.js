@@ -163,7 +163,7 @@ function pollCardHTML(x, rnh) {
     var nv = members().filter(function (u) {
       return !votedBy(p, u);
     }).length;
-    if (nv) foot += '<button class="lk" data-act="pvwho" data-v="-1"' + ids + '>안 한 사람 ' + nv + '명</button>';
+    if (nv) foot += '<button class="lk" data-act="pvwho" data-v="-1"' + ids + '>미참여자 ' + nv + '명</button>';
   }
   foot += '<span class="sp"></span>';
   if (choosing)
@@ -186,9 +186,9 @@ function pollCardHTML(x, rnh) {
     h +=
       '<div class="pvown"><button class="lk" data-act="pvnudge"' +
       ids +
-      '>안 한 사람에게 알리기</button><button class="lk" data-act="pvend"' +
+      '>미참여자에게 알림</button><button class="lk" data-act="pvend"' +
       ids +
-      (S.pvendc === mid ? ' aria-pressed="true">한 번 더 누르면 끝나요' : '>투표 끝내기') +
+      (S.pvendc === mid ? ' aria-pressed="true">한 번 더 누르면 종료' : '>투표 종료') +
       '</button></div>';
   return h + '</div>';
 }
@@ -231,8 +231,8 @@ function whoHTML() {
     G.sort(function (a, b) {
       return (b[0] === w.i) - (a[0] === w.i);
     });
-  var body = G.map((g) => g[1]).join('') + grp('안 한 사람', nv);
-  if (w.i === -1) body = grp('안 한 사람', nv) + G.map((g) => g[1]).join('');
+  var body = G.map((g) => g[1]).join('') + grp('미참여자', nv);
+  if (w.i === -1) body = grp('미참여자', nv) + G.map((g) => g[1]).join('');
   return (
     '<div class="ovbg" data-act="pvwclose"></div><div class="sheet rxw" role="dialog" aria-label="투표한 사람"><div class="grab"></div>' +
     '<p class="rxw-h">🗳 ' +
@@ -339,9 +339,9 @@ function makeHTML() {
       .join('') +
     (m.o.length < MAX_OPT ? '<button class="lk pvmore" data-act="pmkadd">+ 항목 추가</button>' : '') +
     '</div>' +
-    sw('multi', '복수 선택', '여러 항목을 고를 수 있어요') +
-    sw('anon', '익명 투표', '누가 뭘 골랐는지 아무도 몰라요 · 만든 뒤엔 못 바꿔요') +
-    sw('add', '참여자 항목 추가', '참여한 사람도 항목을 더할 수 있어요') +
+    sw('multi', '복수 선택', '여러 항목을 선택할 수 있어요') +
+    sw('anon', '익명 투표', '누가 무엇을 선택했는지 공개되지 않아요 · 생성 후에는 변경할 수 없어요') +
+    sw('add', '참여자 항목 추가', '참여한 사람도 항목을 추가할 수 있어요') +
     '<div class="pvendk"><b>마감</b><div class="chips">' +
     ENDS.filter(function (e) {
       return e[0] !== '18' || new Date().getHours() < 17;
@@ -381,11 +381,11 @@ function submit() {
     })
     .filter(Boolean);
   m.err = !m.q.trim()
-    ? '투표 제목을 적어 주세요'
+    ? '투표 제목을 입력해 주세요'
     : o.length < 2
-      ? '항목을 2개 이상 적어 주세요'
+      ? '항목을 2개 이상 입력해 주세요'
       : m.end === 'x' && !endOf('x', m.x)
-        ? '마감 시각을 골라 주세요'
+        ? '마감 시각을 선택해 주세요'
         : '';
   if (m.err) return draw();
   m.busy = true;
@@ -527,7 +527,7 @@ function pollActs(a, b, id, v) {
     S.pvendc = '';
     call({ op: 'end', mid: id }).then(
       function () {
-        toast('🗳 투표를 끝냈어요');
+        toast('🗳 투표를 종료했어요');
       },
       function (e) {
         toast((e && e.message) || errMsg(e));

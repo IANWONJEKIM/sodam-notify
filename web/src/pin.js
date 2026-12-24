@@ -150,7 +150,7 @@ function submit() {
     if (pin !== P.first) {
       P.mode = 'set';
       P.buf = '';
-      P.err = '두 번 누른 PIN 이 달라요. 처음부터 다시 설정해 주세요';
+      P.err = '두 번 누른 PIN이 달라요. 처음부터 다시 설정해 주세요';
       P.sub = '이 계정으로 바꿔 들어올 때 쓸 4자리';
       return draw();
     }
@@ -194,14 +194,14 @@ function submit() {
         close();
         return f && f();
       }
-      P.err = 'PIN 이 맞지 않아요 (' + n + '/' + MAXTRY + ')';
+      P.err = 'PIN이 맞지 않아요 (' + n + '/' + MAXTRY + ')';
       draw();
     })
     .catch(function () {
       if (!P) return;
       P.busy = false;
       P.buf = '';
-      P.err = '이 브라우저에서는 PIN 을 확인할 수 없어요 (https 주소로 열어 주세요)';
+      P.err = '이 브라우저에서는 PIN을 확인할 수 없어요 (https 주소로 열어 주세요)';
       draw();
     });
 }
@@ -298,19 +298,19 @@ function pinGate(uid, onFail) {
             return a.app === APP_NAME;
           })[0],
           alts: others(),
-          sub: '위 계정의 4자리 PIN 을 눌러 주세요',
+          sub: '위 계정의 4자리 PIN을 눌러 주세요',
           done: ok,
           fail: function () {
             ss('sodam_pin_for', null);
             tries(0, 0);
-            onFail && onFail('PIN 을 ' + MAXTRY + '번 틀려서 이 기기에서 로그아웃했어요. 구글로 다시 로그인해 주세요');
+            onFail && onFail('PIN을 ' + MAXTRY + '번 틀려서 이 기기에서 로그아웃했어요. 구글로 다시 로그인해 주세요');
             res(false);
           },
           cancel: function () {
             onFail && onFail('', true);
             res(false);
           },
-          cancelLabel: 'PIN 을 잊었어요 · 다른 계정으로',
+          cancelLabel: 'PIN을 잊었어요 · 다른 계정으로',
         });
       open({
         mode: 'set',
@@ -332,8 +332,8 @@ function pinEnsure(uid, force) {
       open(
         {
           mode: 'set',
-          title: rec ? '계정 PIN 바꾸기' : '먼저 이 계정 PIN 을 정해요',
-          sub: rec ? '새 4자리를 눌러 주세요' : '다른 계정을 추가하면 계정을 바꿀 때마다 PIN 을 물어요',
+          title: rec ? '계정 PIN 변경' : '이 계정의 PIN을 먼저 설정해 주세요',
+          sub: rec ? '새 4자리를 눌러 주세요' : '다른 계정을 추가하면 계정을 바꿀 때마다 PIN을 물어요',
           onSet: function (pin) {
             return savePin(uid, pin);
           },

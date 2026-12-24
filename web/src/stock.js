@@ -196,7 +196,7 @@ function pickHTML(q, act, o) {
     L = o.noStop ? M.filter((it) => !isStop(it)) : M,
     nStop = M.length - L.length;
   return (
-    (nStop ? '<p class="small muted">판매 중단 상품 ' + nStop + '개는 뺐어요.</p>' : '') +
+    (nStop ? '<p class="small muted">판매 중단 상품 ' + nStop + '개는 제외했어요.</p>' : '') +
     '<div class="opres">' +
     L.slice(0, 8)
       .map(
@@ -220,7 +220,7 @@ function pickHTML(q, act, o) {
           '</span></button>',
       )
       .join('') +
-    (L.length ? '' : '<p class="small muted">' + (o.empty || '맞는 상품이 없어요.') + '</p>') +
+    (L.length ? '' : '<p class="small muted">' + (o.empty || '일치하는 상품이 없어요.') + '</p>') +
     '</div>'
   );
 }
@@ -440,7 +440,7 @@ function resHTML() {
             '</span></button>'
           );
         }).join('')
-      : '<p class="muted stempty">맞는 상품이 없어요.</p>');
+      : '<p class="muted stempty">일치하는 상품이 없어요.</p>');
   if (r.out.length > n)
     h += '<button class="btn ghost stmore" data-act="stmore">' + (r.out.length - n) + '개 더 보기</button>';
   h = '<p class="small muted stcnt">' + r.out.length + '개</p>' + h;
@@ -708,7 +708,7 @@ function stockActs(a, b, id, v) {
   if (a === 'stexadd') {
     var d = document.getElementById('st-exd'),
       q = document.getElementById('st-exq');
-    if (!d || !d.value) return (toast('유통기한 날짜를 골라 주세요'), true);
+    if (!d || !d.value) return (toast('유통기한 날짜를 선택해 주세요'), true);
     var L = ((xOf(K.sel) || {}).exp || []).slice();
     if (L.length >= 30) return (toast('유통기한은 30개까지 적을 수 있어요'), true);
     var e = { d: d.value };

@@ -7,14 +7,14 @@ export const WARN_AFTER = 24 * 3600e3;
 
 export const JOB_NAMES = {
   sched: '예약 메시지',
-  rem: '나중에 알려줘',
+  rem: '리마인더',
   wf: '워크플로(정해진 시각)',
   biz: '업무 알림(매일 11시)',
   vmdday: 'VMD 하루 배치 기록',
   gcal: '구글 캘린더 가져오기',
   toss: '토스 매출 대조',
-  pv: '하루 요약 다시 계산',
-  old: '예전 날 판매가 채우기',
+  pv: '일별 요약 다시 계산',
+  old: '과거 판매가 보완',
   people: 'OKR 체크인 알림',
   att: '출퇴근 누락 알림',
   poll: '투표 마감',

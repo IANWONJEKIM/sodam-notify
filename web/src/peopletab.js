@@ -136,8 +136,7 @@ function ppPage(mode, nochip, extra) {
   startPeople();
   var v = curV(),
     nm = mode === 'board' ? 'OKR' : mode === 'admin' ? '인력 관리' : 'PEOPLE';
-  if (!v)
-    return { v: '', t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 이 기능을 모두 꺼 두었어요.</p>') };
+  if (!v) return { v: '', t: nm, btn: '', h: wrap('<p class="muted stempty">관리자가 사용을 중지한 기능이에요.</p>') };
   if (!P.cfg || !P.okr) return { v: v, t: nm, btn: '', h: wrap('<p class="muted stempty">불러오는 중…</p>') };
   if (v === 'okr' || v === 'tree' || v === 'ck') {
     if (P.f) return { t: P.f.id ? 'OKR 수정' : '새 OKR', btn: '', h: wrap(okrFormHTML()) };
@@ -195,7 +194,7 @@ function ppAdmin(v) {
     return {
       t: ADM_T[v],
       btn: '',
-      h: wrap('<p class="muted stempty">이 기능은 꺼져 있어요. 관리자 탭 → 기능 켜고 끄기에서 켜요.</p>'),
+      h: wrap('<p class="muted stempty">이 기능은 꺼져 있어요. 관리자 탭 → 기능 관리에서 켜요.</p>'),
     };
   var extra = '';
   if (P.cfg && v === 'att' && !P.who)
@@ -417,7 +416,7 @@ function peopleActs(a, b, id, v) {
     case 'ppreopen':
       dref('okr/' + v)
         .update({ st: 'on' })
-        .then(() => okrLog(v, 'reopen', '마감을 풀었어요'), fail);
+        .then(() => okrLog(v, 'reopen', '마감을 해제했어요'), fail);
       return true;
     case 'ppokrdel':
       if (!two(v)) return true;
@@ -587,7 +586,7 @@ function peopleActs(a, b, id, v) {
     case 'ppkudo': {
       var to = g('kd-to').value,
         tx = (g('kd-text').value || '').trim();
-      if (!to || !tx) return (toast('받는 사람과 내용을 적어 주세요'), true);
+      if (!to || !tx) return (toast('받는 사람과 내용을 입력해 주세요'), true);
       /* 두 번 눌러도 한 번만 (검수 C5): 글을 먼저 비우고, 실패하면 되돌려요 */
       g('kd-text').value = '';
       g('kd-to').selectedIndex = 0;

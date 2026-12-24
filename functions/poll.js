@@ -72,7 +72,7 @@ export async function pollCall(req, X) {
       md = meta.data();
     if (!p || !md || md.cid !== cid || md.k !== k) throw new HttpsError('not-found', '투표를 찾지 못했어요');
     if (p.by !== uid) throw new HttpsError('permission-denied', '만든 사람만 알릴 수 있어요');
-    if (!isOpen(p, now)) throw new HttpsError('failed-precondition', '끝난 투표예요');
+    if (!isOpen(p, now)) throw new HttpsError('failed-precondition', '종료된 투표예요');
     if (md.nudgeAt && now - md.nudgeAt < 10 * 60e3)
       throw new HttpsError('resource-exhausted', '조금 전에 알렸어요 · 10분 뒤에 다시 알릴 수 있어요');
     const voters = (await pref.collection('v').get()).docs.map((x) => x.id);
@@ -87,7 +87,7 @@ export async function pollCall(req, X) {
     const p = m.exists && !m.data().del && m.data().poll,
       md = meta.data();
     if (!p || !md || md.cid !== cid || md.k !== k) throw new HttpsError('not-found', '투표를 찾지 못했어요');
-    if (!isOpen(p, now)) throw new HttpsError('failed-precondition', '끝난 투표예요');
+    if (!isOpen(p, now)) throw new HttpsError('failed-precondition', '종료된 투표예요');
 
     if (op === 'vote') {
       const vref = pref.collection('v').doc(uid),
@@ -125,7 +125,7 @@ export async function pollCall(req, X) {
       t.update(pref, { due: FieldValue.delete() });
       return { ok: true };
     }
-    throw new HttpsError('invalid-argument', '모르는 요청이에요');
+    throw new HttpsError('invalid-argument', '잘못된 요청이에요');
   });
 }
 
@@ -149,7 +149,7 @@ export async function pollDue(now, X) {
     n++;
     await X.sendTo(
       [md.by],
-      '🗳 투표가 끝났어요',
+      '🗳 투표가 종료됐어요',
       (p.q + ' · ' + topLine(p)).slice(0, 180),
       linkOf(X.APP, md.k, md.cid, doc.id),
       'pollend_' + doc.id,

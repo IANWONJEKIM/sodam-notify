@@ -75,7 +75,7 @@ function apiHTML(k, c) {
         '" data-act="apidel" data-v="' +
         k +
         '">' +
-        (S.apiDel === k ? '정말 해제' : '연결 해제') +
+        (S.apiDel === k ? '해제 확인' : '연결 해제') +
         '</button>'
       : '') +
     '</div>' +
@@ -279,7 +279,7 @@ function connActs(a, b, id, v) {
       secret = ki ? ki.value.trim() : '',
       ex = {};
     if (!secret && !((S.conn || {})[v] || {}).api) {
-      toast('API 키를 넣어 주세요');
+      toast('API 키를 입력해 주세요');
       return true;
     }
     ex[API[v].ex[0]] = xi ? xi.value.trim() : '';
@@ -344,7 +344,7 @@ function connActs(a, b, id, v) {
     var inp = document.getElementById('cn-' + v),
       link = inp ? inp.value.trim() : '';
     if (a === 'connsave' && !link) {
-      toast('시트 링크를 붙여 넣어 주세요');
+      toast('시트 링크를 붙여넣어 주세요');
       return true;
     }
     var keep = keepInputs();

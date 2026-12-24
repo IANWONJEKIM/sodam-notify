@@ -238,7 +238,7 @@ function sheetHTML() {
 function fwdList() {
   var L = fwdTargets(S.fwd.q),
     to = S.fwd.to;
-  if (!L.length) return '<p class="muted small" style="margin:8px 4px">찾는 대화가 없어요.</p>';
+  if (!L.length) return '<p class="muted small" style="margin:8px 4px">일치하는 대화가 없어요.</p>';
   return L.slice(0, 50)
     .map(function (t) {
       var on = to && to.k === t.k && to.id === t.id;
@@ -293,7 +293,7 @@ function delHTML() {
   var d = S.delc,
     x = findMsg(d.id, d.rid);
   return (
-    '<div class="ovbg" data-act="ovclose"></div><div class="dlg delc" role="alertdialog" aria-label="메시지 삭제"><h3>정말 삭제할까요?</h3>' +
+    '<div class="ovbg" data-act="ovclose"></div><div class="dlg delc" role="alertdialog" aria-label="메시지 삭제"><h3>삭제할까요?</h3>' +
     (x && x.text ? '<div class="fwdq"><div class="tx">' + fmt(String(x.text).slice(0, 200)) + '</div></div>' : '') +
     '<p class="small muted" style="margin:0">삭제하면 되돌릴 수 없어요.' +
     (!d.rid && x && x.rc > 0 ? ' 답글이 있어서 "삭제된 메시지예요"로 남아요.' : '') +

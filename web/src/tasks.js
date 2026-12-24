@@ -175,7 +175,7 @@ function tkAdd() {
     N = S.tkn || {};
   if (!title) {
     if (t) t.focus();
-    return toast('업무 제목을 적어 주세요.');
+    return toast('업무 제목을 입력해 주세요.');
   }
   if (N.start && N.due && N.start > N.due) return toast('마감일이 시작일보다 빨라요. 기간을 확인해 주세요.');
   var ref = convRef().collection('tasks').doc(),
@@ -231,7 +231,7 @@ function subRef(tid, sid) {
 }
 function subAdd(tid, title, who, due) {
   title = String(title || '').trim();
-  if (!title) return toast('세부업무를 적어 주세요.');
+  if (!title) return toast('세부업무를 입력해 주세요.');
   var L = (S.subs && S.subs[tid]) || [],
     ord = L.length ? L[L.length - 1].ord + 1 : 1,
     b = db.batch();
@@ -290,7 +290,7 @@ function subDel(tid, sid) {
       });
     })
     .catch(function (e) {
-      toast('지우지 못했어요 · ' + errMsg(e));
+      toast('삭제하지 못했어요 · ' + errMsg(e));
     });
 }
 

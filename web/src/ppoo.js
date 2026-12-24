@@ -71,7 +71,7 @@ function ooDetailHTML(o) {
       ? '<button class="btn sm ghost danger" data-act="ppoodel" data-v="' +
         esc(o.id) +
         '">' +
-        (P.del === o.id ? '정말 삭제' : '삭제') +
+        (P.del === o.id ? '삭제 확인' : '삭제') +
         '</button>'
       : '') +
     '</div><h3 style="margin:0">' +

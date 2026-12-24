@@ -162,9 +162,9 @@ function msgHTML(x, prev, rid, root) {
     /* 읽음 숫자(카카오톡처럼): 보낸 사람 빼고 아직 안 읽은 사람 수 · 글 바로 뒤에, 모두 읽으면 안 보여요 */
     var rn = !rid && !root && !x.del ? unreadBy(x) : 0,
       rnh = rn
-        ? ' <span class="rdn" title="안 읽은 사람 ' +
+        ? ' <span class="rdn" title="읽지 않은 사람 ' +
           rn +
-          '명" aria-label="안 읽은 사람 ' +
+          '명" aria-label="읽지 않은 사람 ' +
           rn +
           '명">' +
           rn +
@@ -318,8 +318,8 @@ function menuItems(x, rid, ids) {
   /* 완료된 프로젝트: 고정·고치기·지우기 없음 */
   var ro = roProj();
   return (
-    (rid || ro ? '' : it('pin', ic('pin'), x.pinAt ? '고정 풀기' : '채널에 고정')) +
-    it('remind', ic('clock'), '나중에 알려줘') +
+    (rid || ro ? '' : it('pin', ic('pin'), x.pinAt ? '고정 해제' : '채널에 고정')) +
+    it('remind', ic('clock'), '리마인더') +
     it('totodo', ic('check'), '할 일로 만들기') +
     it('fwd', ic('fwd'), '전달하기') +
     it('link', ic('link'), '링크 복사') +
@@ -516,7 +516,7 @@ function doJump(el, inThread) {
     /* 오래된 메시지라 아직 안 불러왔으면 알려 줘요 (한 번만) */
     if (!inThread && S.msgs.length && !S.more && !j.told) {
       j.told = true;
-      toast('메시지를 찾지 못했어요 (지워졌을 수 있어요)');
+      toast('메시지를 찾지 못했어요 (삭제됐을 수 있어요)');
     } else if (!inThread && S.more && Date.now() - j.at < 8000 && !S.loadingMore) {
       /* 더 위에 있으면 그 글이 있는 데까지 한 번에 불러와요 */
       S.loadingMore = true;
@@ -526,7 +526,7 @@ function doJump(el, inThread) {
         if (S.jump !== j) return;
         if (!n) {
           j.told = j.done = true;
-          return toast('메시지를 찾지 못했어요 (지워졌거나 너무 오래됐어요)');
+          return toast('메시지를 찾지 못했어요 (삭제됐거나 너무 오래됐어요)');
         }
         j.at = Date.now();
         S.lim = Math.max(S.lim, n);

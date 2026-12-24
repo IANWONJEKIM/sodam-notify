@@ -123,7 +123,7 @@ function calHTML() {
     ic('back') +
     '</button>' +
     (narrow()
-      ? '<button class="ib calmenu" data-act="calvis" aria-label="보일 캘린더 고르기">' + ic('menu') + '</button>'
+      ? '<button class="ib calmenu" data-act="calvis" aria-label="표시할 캘린더 선택">' + ic('menu') + '</button>'
       : '') +
     '<h2>캘린더</h2>' +
     (adm ? '<button class="btn sm ghost" data-act="calmode" data-v="admin">관리</button>' : '') +
@@ -202,7 +202,7 @@ function offPickHTML() {
     );
   h += '<div class="calbar">' + navHTML() + '</div>';
   h +=
-    '<p class="small muted calme">쉬고 싶은 날을 모두 눌러 고른 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 쉬는 사람 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
+    '<p class="small muted calme">휴무 희망일을 모두 눌러 선택한 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 휴무자 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
   h +=
     '<div class="page calpage"><div class="calmain">' +
     gridHTML(function (k) {
@@ -309,9 +309,9 @@ function addHTML() {
     '</div><div class="page"><div class="card addcard">' +
     '<label class="fld">내용<input class="inp" id="my-title" maxlength="80" placeholder="예: 치과" value="' +
     esc(f.title || '') +
-    '"></label><div class="row2"><label class="fld">시작하는 날<input class="inp" type="date" id="my-s" value="' +
+    '"></label><div class="row2"><label class="fld">시작일<input class="inp" type="date" id="my-s" value="' +
     esc(f.s || today()) +
-    '"></label><label class="fld">끝나는 날 (선택)<input class="inp" type="date" id="my-e" value="' +
+    '"></label><label class="fld">종료일 (선택)<input class="inp" type="date" id="my-e" value="' +
     esc(f.e || '') +
     '"></label></div><div class="row2"><label class="fld">시간 (선택)<input class="inp" type="time" id="my-t1" value="' +
     esc(f.t1 || '') +
@@ -759,7 +759,7 @@ function calActs(a, b, id, v) {
     );
   if (a === 'ginsave') {
     var gu = document.getElementById('gin-url');
-    if (!gu || !gu.value.trim()) return (toast('주소를 붙여 넣어 주세요'), true);
+    if (!gu || !gu.value.trim()) return (toast('주소를 붙여넣어 주세요'), true);
     return (ginCall({ act: 'save', url: gu.value.trim() }), true);
   }
   if (a === 'ginsync') return (ginCall({ act: 'sync' }), true);
@@ -847,7 +847,7 @@ function calActs(a, b, id, v) {
         t2: g2('ev-t2'),
         memo: g2('ev-memo'),
       };
-    if (!ev.title || !ev.s) return (toast('이름과 시작일을 적어 주세요'), true);
+    if (!ev.title || !ev.s) return (toast('이름과 시작일을 입력해 주세요'), true);
     if (ev.e && ev.e < ev.s) ev.e = '';
     var L2 = (C.ev || []).filter((e) => e.id !== ev.id).concat([ev]);
     C.evForm = null;
@@ -902,9 +902,9 @@ function calActs(a, b, id, v) {
       rm = document.getElementById('my-rem'),
       sd = document.getElementById('my-s'),
       ed = document.getElementById('my-e');
-    if (!t || !t.value.trim()) return (toast('내용을 적어 주세요'), true);
-    if (!sd || !sd.value) return (toast('날짜를 골라 주세요'), true);
-    if (ed && ed.value && ed.value < sd.value) return (toast('끝나는 날이 시작하는 날보다 앞이에요'), true);
+    if (!t || !t.value.trim()) return (toast('내용을 입력해 주세요'), true);
+    if (!sd || !sd.value) return (toast('날짜를 선택해 주세요'), true);
+    if (ed && ed.value && ed.value < sd.value) return (toast('종료일이 시작일보다 빨라요'), true);
     var eid = newId(),
       o2 = {
         title: t.value.trim().slice(0, 80),
@@ -1158,9 +1158,9 @@ function tySave(t) {
   }
   if (v === old.id) return void (t.value = v);
   var no = !v
-    ? '이름을 적어 주세요'
+    ? '이름을 입력해 주세요'
     : v === 'x' || v === '근무'
-      ? '쓸 수 없는 이름이에요'
+      ? '사용할 수 없는 이름이에요'
       : T.some((x) => x.id === v)
         ? '같은 이름이 이미 있어요'
         : '';
@@ -1171,7 +1171,7 @@ function tySave(t) {
   typeRename(old.id, v).then(
     function () {
       if (C.aType === old.id) C.aType = v;
-      toast('이름을 바꿨어요 · 넣어 둔 근무도 같이');
+      toast('이름을 변경했어요 · 등록된 근무도 같이');
     },
     function (e) {
       if (t.isConnected) t.value = old.id;

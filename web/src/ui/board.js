@@ -509,7 +509,7 @@ function cardHTML(t, inline) {
         '" data-act="tkdel" data-id="' +
         esc(t.id) +
         '">' +
-        (S.tkdel === t.id ? '정말 삭제' : ic('trash')) +
+        (S.tkdel === t.id ? '삭제 확인' : ic('trash')) +
         '</button>'
       : '') +
     '</div>';
@@ -613,7 +613,7 @@ function cardHTML(t, inline) {
     '<div class="tsec tkcms"><p class="lbl">댓글 ' +
     (t.cc ? num(t.cc) : '') +
     '</p><div id="tkcm"></div>' +
-    (inline ? compHTML('tkc', '댓글 달기 · @이름으로 부르기') : '') +
+    (inline ? compHTML('tkc', '댓글 달기 · @이름으로 멘션') : '') +
     '</div></div>'
   );
 }
@@ -658,7 +658,7 @@ function renderCmts() {
               ? '<button class="x" data-act="cmdel" data-id="' +
                 esc(x.id) +
                 '">' +
-                (S.cmdel === x.id ? '정말 삭제' : '삭제') +
+                (S.cmdel === x.id ? '삭제 확인' : '삭제') +
                 '</button>'
               : '') +
             '</div><div class="tx">' +

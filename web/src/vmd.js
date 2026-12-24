@@ -247,7 +247,7 @@ var MENU = [
   ['map', 'layout', '매장 지도'],
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
-  ['perf', 'chart', '자리 분석'],
+  ['perf', 'chart', '위치 분석'],
 ];
 function vmdSide() {
   startVmd();
@@ -346,10 +346,10 @@ function mapView() {
 }
 /* ── 진열 제안 (생각거리) ── */
 var KIND = {
-  lift: ['잘 팔리는 자리', 'ok'],
-  try: ['덜 팔리는 자리', 'warn'],
-  after: ['옮긴 뒤', 'info'],
-  long: ['비교해 보기', ''],
+  lift: ['판매 우수 위치', 'ok'],
+  try: ['판매 저조 위치', 'warn'],
+  after: ['이동 후', 'info'],
+  long: ['비교 검토', ''],
 };
 /* 자리 기록이 얼마나 쌓였나 (지도·배치가 없으면 무엇부터 할지) */
 function recHTML(R) {
@@ -358,22 +358,22 @@ function recHTML(R) {
     h = '<div class="ocard vrec"><div class="vrecb"><b>';
   if (!R.hasMap)
     h +=
-      '자리 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 넣으면, 그날부터 매일 밤 배치가 기록돼요.' +
+      '배치 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 넣으면, 그날부터 매일 밤 배치가 기록돼요.' +
       (narrow() ? ' 지도는 PC에서 만들어요.' : '') +
       '</small></div>' +
       (narrow() ? '' : '<button class="btn sm" data-act="vgedit">매장 지도 만들기</button>');
   else if (!st.done)
     h +=
-      '지도에 브랜드를 넣어 주세요</b><small class="muted">배치를 넣은 날부터 어느 자리에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
+      '지도에 브랜드를 배치해 주세요</b><small class="muted">배치를 넣은 날부터 어느 위치에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
   else
     h +=
-      '자리 기록 ' +
+      '배치 기록 ' +
       R.nrec +
       '일' +
       (R.nrec < DMIN ? ' / ' + DMIN + '일' : '') +
       '</b><small class="muted">' +
       (R.nrec < DMIN
-        ? DMIN + '일이 쌓이면 자리끼리 비교하기 시작해요. 오래 쌓일수록 믿을 만해져요.'
+        ? DMIN + '일이 쌓이면 위치끼리 비교하기 시작해요. 오래 쌓일수록 믿을 만해져요.'
         : '오래 쌓일수록 믿을 만해져요.') +
       (st.done < st.total ? ' 배치를 넣은 블록 ' + st.done + '/' + st.total : '') +
       '</small></div>' +
@@ -381,13 +381,13 @@ function recHTML(R) {
         ? '<i class="vbar"><i style="width:' + Math.round((100 * R.nrec) / DMIN) + '%"></i></i>'
         : V.v === 'perf'
           ? ''
-          : '<button class="btn sm ghost" data-act="vsub" data-v="perf">자리 분석</button>');
+          : '<button class="btn sm ghost" data-act="vsub" data-v="perf">위치 분석</button>');
   return h + '</div>';
 }
 function hintHTML(R) {
   var L = hintList(R),
     h =
-      '<p class="small muted rhelp">지금까지의 데이터로 본 <b>생각거리</b>예요. 정답이 아니니 매장을 함께 보고 판단해 주세요.</p>' +
+      '<p class="small muted rhelp">지금까지의 데이터로 본 <b>인사이트</b>예요. 정답이 아니니 매장을 함께 보고 판단해 주세요.</p>' +
       recHTML(R);
   h += L.map(function (x, i) {
     var kd = KIND[x.k];
@@ -426,9 +426,9 @@ function keepHTML(R) {
     (V.kopen ? ' on' : '') +
     '" data-act="vkeep" aria-expanded="' +
     !!V.kopen +
-    '"><span class="vpb"><b>자리 지키는 중 ' +
+    '"><span class="vpb"><b>배치 유지 중 ' +
     R.keep.length +
-    '</b><small class="muted">막 팔리기 시작했거나 옮긴 지 얼마 안 됐어요. 데이터가 쌓이도록 그대로 두면 좋아요.</small></span><span class="vpch">' +
+    '</b><small class="muted">판매를 시작했거나 이동한 지 얼마 되지 않았어요. 데이터가 쌓일 때까지 배치 유지를 권장해요.</small></span><span class="vpch">' +
     ic('chev') +
     '</span></button>' +
     (V.kopen
@@ -443,7 +443,7 @@ function keepHTML(R) {
               esc(b) +
               '</b><span class="small muted">' +
               md(k.d) +
-              (k.why === 'new' ? ' 처음 팔림' : ' 옮김') +
+              (k.why === 'new' ? ' 첫 판매' : ' 옮김') +
               '</span><span class="small">' +
               md(k.until) +
               '까지</span></div>'
@@ -460,7 +460,7 @@ function topHTML(R) {
     S0 = L.filter((b) => b.n30).sort((a, b) => b.n30 - a.n30 || b.q30 - a.q30),
     zero = L.filter((b) => !b.n30 && b.stock > 0).length;
   return (
-    '<div class="ocard"><div class="ohd"><b class="otl">요즘 많이 팔린 브랜드</b><span class="small muted">최근 30일 판매 건수</span></div><div class="vtops">' +
+    '<div class="ocard"><div class="ohd"><b class="otl">최근 판매 상위 브랜드</b><span class="small muted">최근 30일 판매 건수</span></div><div class="vtops">' +
     S0.slice(0, 6)
       .map(
         (b) =>
@@ -474,7 +474,9 @@ function topHTML(R) {
       )
       .join('') +
     '</div>' +
-    (zero ? '<p class="small muted" style="margin:0">재고가 있는데 30일 동안 안 팔린 브랜드 ' + zero + '개</p>' : '') +
+    (zero
+      ? '<p class="small muted" style="margin:0">재고가 있는데 30일 동안 판매 없는 브랜드 ' + zero + '개</p>'
+      : '') +
     '<div class="oact"><button class="btn sm ghost" data-act="vbrgo" data-v="">브랜드별로 보기</button></div></div>'
   );
 }
@@ -484,7 +486,7 @@ function moveTxt(l) {
       t3 = l.out
         ? '진열 제외'
         : l.to && l.to.fx
-          ? l.to.fl + ' ' + l.to.name + ' (' + (l.to.lb || []).join(', ') + ')' + (l.keep ? ' · 원래 자리도' : '')
+          ? l.to.fl + ' ' + l.to.name + ' (' + (l.to.lb || []).join(', ') + ')' + (l.keep ? ' · 기존 위치도' : '')
           : '';
     return (f3 ? f3 + ' → ' : '') + t3;
   }
@@ -604,16 +606,16 @@ function fxSt(f) {
   return !f.bd
     ? ['', '아직 기록이 없어요']
     : f.lv === 'hi'
-      ? ['ok', '잘 팔리는 자리']
+      ? ['ok', '판매 우수 위치']
       : f.lv === 'lo'
-        ? ['warn', '덜 팔리는 자리']
+        ? ['warn', '판매 저조 위치']
         : !f.cmp
-          ? ['', '비교할 같은 카테고리 자리가 없어요']
+          ? ['', '비교할 같은 카테고리 위치가 없어요']
           : !f.enough
-            ? ['', '쌓이는 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
+            ? ['', '데이터 수집 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
             : Math.abs(f.rel) >= 0.2
               ? ['', '차이가 있지만 아직 우연일 수 있어요']
-              : ['', '다른 자리와 비슷해요'];
+              : ['', '다른 위치와 비슷해요'];
 }
 function fxTxt(f) {
   return f.bd ? '브랜드 하나당 ' + per10(f.nd) + ' · ' + f.days + '일 · 브랜드 ' + f.nb + '개 기록' : '기록 0일';
@@ -634,7 +636,7 @@ function fixHTML(R) {
         open: V.pfx === f.id,
         cls: f.lv,
         num: f.rel == null || !f.enough ? '—' : pct(f.rel),
-        unit: '다른 자리보다',
+        unit: '다른 위치보다',
         ttl: esc(f.fl + ' ' + f.name),
         sub: '<b class="' + (f.lv ? 'vlv ' + f.lv : 'vlv') + '">' + fxSt(f)[1] + '</b> · ' + fxTxt(f),
         body: () => fixDetail(f),
@@ -644,7 +646,7 @@ function fixHTML(R) {
   return (
     one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
-      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 자리</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요.</p><div class="stf">' +
+      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
       (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')
@@ -654,16 +656,16 @@ function fixDetail(f) {
   return (
     '<p class="small" style="margin:0">' +
     (f.same
-      ? '<b>같은 브랜드끼리 비교</b> · 여기와 다른 자리에 모두 있던 브랜드 ' +
+      ? '<b>같은 브랜드끼리 비교</b> · 여기와 다른 위치에 모두 있던 브랜드 ' +
         f.same.n +
         '개는 여기서 ' +
         pct(f.same.rel) +
         (f.same.sure ? '' : ' (아직 우연일 수 있어요)')
-      : '<span class="muted">여기와 다른 자리에 7일 이상씩 있던 브랜드가 생기면 같은 브랜드끼리도 비교해요.</span>') +
+      : '<span class="muted">여기와 다른 위치에 7일 이상씩 있던 브랜드가 생기면 같은 브랜드끼리도 비교해요.</span>') +
     '</p>' +
     (f.brs.length
       ? table(
-          ['브랜드', '있던 날', '팔린 건수', '10일에'],
+          ['브랜드', '배치 일수', '판매 건수', '10일에'],
           f.brs.map((x) => [
             esc(x.b) + (f.now.indexOf(x.b) >= 0 ? ' <span class="small muted">지금</span>' : ''),
             x.days + '일',
@@ -680,7 +682,7 @@ function fixDetail(f) {
 function locTxt(b) {
   if (!b.locs) return '';
   var s = b.locs.map((o) => o.fl + ' ' + o.lb.join(', ')).join(' · ');
-  return s ? '자리 ' + s : '자리 미등록';
+  return s ? '위치 ' + s : '위치 미등록';
 }
 function brandHTML(R) {
   var q = nn(V.bq || ''),
@@ -705,10 +707,10 @@ function brandHTML(R) {
           ' <span class="small muted">' +
           esc(b.cat) +
           (b.grade ? ' · 판매 ' + b.grade : '') +
-          (b.keep ? ' · 자리 지키는 중' : '') +
+          (b.keep ? ' · 배치 유지 중' : '') +
           '</span>',
         sub:
-          '하루 평균 ' +
+          '일평균 ' +
           qty1(b.qd) +
           '개 · ' +
           wonK(b.rd) +
@@ -721,7 +723,7 @@ function brandHTML(R) {
   });
   return (
     one('vpbr', '브랜드', rows, V.pbr) ||
-    '<p class="small muted rhelp">자리와 상관없이 최근 30일 판매예요. 건수 = 그날 팔린 상품마다 1건(많이 사 간 한 번도 1건) · 판매 A·B·C는 같은 카테고리 안 순위예요.</p>' +
+    '<p class="small muted rhelp">위치와 상관없이 최근 30일 판매예요. 건수 = 그날 팔린 상품마다 1건(많이 사 간 한 번도 1건) · 판매 A·B·C는 같은 카테고리 안 순위예요.</p>' +
       '<input class="inp stq" id="v-bq" type="search" placeholder="브랜드 검색" autocomplete="off" value="' +
       esc(V.bq || '') +
       '"><div class="stf">' +
@@ -739,7 +741,7 @@ function brandHTML(R) {
         ? L.slice(0, V.more || 40)
             .map((b) => rows[b.name]())
             .join('')
-        : '<p class="muted stempty">맞는 브랜드가 없어요.</p>') +
+        : '<p class="muted stempty">일치하는 브랜드가 없어요.</p>') +
       (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
   );
 }
@@ -748,19 +750,19 @@ function brandDetail(R, b) {
     ps = b.prods.slice(0, 15);
   return (
     (b.keep
-      ? '<p class="small" style="margin:0"><b>자리 지키는 중</b> · ' +
+      ? '<p class="small" style="margin:0"><b>배치 유지 중</b> · ' +
         md(b.keep.d) +
         (b.keep.why === 'new' ? ' 처음 팔렸어요. ' : ' 옮겼어요. ') +
         md(b.keep.until) +
         '까지 그대로 두면 데이터가 쌓여요.</p>'
       : '') +
-    '<p class="lbl">지나온 자리</p>' +
+    '<p class="lbl">위치 이력</p>' +
     (b.path && b.path.length
       ? table(
-          ['자리', '기간', '있던 날', '10일에'],
+          ['위치', '기간', '배치 일수', '10일에'],
           b.path.map((x) => [esc(x.name), mdS(x.a) + '~' + mdS(x.z), x.days + '일', qty1(x.nd * 10) + '건']),
         )
-      : '<p class="small muted" style="margin:0">아직 자리 기록이 없어요. 지도에 배치를 넣은 날부터 쌓여요.</p>') +
+      : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 지도에 배치를 넣은 날부터 쌓여요.</p>') +
     (b.st && b.st.length ? '<p class="small muted" style="margin:0">적재 ' + esc(b.st.join(', ')) + '</p>' : '') +
     '<p class="lbl">상품별 최근 30일</p>' +
     table(
@@ -786,7 +788,7 @@ function dpHTML(R) {
       .filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand])
       .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
   return (
-    '<p class="small muted rhelp">진열을 바꾸기 전 14일과 뒤 14일의 판매예요. 행사·계절·재고 때문에도, 우연히도 크게 달라질 수 있어서 효과라고 단정하지 않아요. 같은 카테고리의 변화와 함께 봐 주세요.</p><div class="stf">' +
+    '<p class="small muted rhelp">진열 변경 전 14일과 변경 후 14일의 판매예요. 행사·계절·재고 때문에도, 우연히도 크게 달라질 수 있어서 효과라고 단정하지 않아요. 같은 카테고리의 변화와 함께 봐 주세요.</p><div class="stf">' +
     chips('vpspan', PSPAN, V.pspan) +
     '<span class="small muted">' +
     L.length +
@@ -801,8 +803,8 @@ function dpHTML(R) {
 }
 /* [큰 글, 작은 글] */
 function dpNum(o) {
-  if (!o.fin) return ['D+' + Math.min(14, o.dn), '쌓이는 중'];
-  if (o.rel == null) return ['—', o.bn ? '기록 모자람' : o.an ? '전 판매 없음' : '판매 없음'];
+  if (!o.fin) return ['D+' + Math.min(14, o.dn), '데이터 수집 중'];
+  if (o.rel == null) return ['—', o.bn ? '기록 부족' : o.an ? '전 판매 없음' : '판매 없음'];
   return [pct(o.rel), o.few ? '판매 적음' : '건수 변화'];
 }
 function dpCard(R, l) {
@@ -1026,9 +1028,9 @@ function setHTML() {
   h +=
     '</div><div class="ocard"><h3>제안 기준</h3><div class="ogrid">' +
     [
-      ['cool', '옮긴 뒤 자리 지키기(일)', r.cool],
-      ['newd', '처음 팔린 뒤 자리 지키기(일)', r.newd],
-      ['daily', '한 번에 보여 줄 제안 수', r.daily],
+      ['cool', '이동 후 배치 유지(일)', r.cool],
+      ['newd', '첫 판매 후 배치 유지(일)', r.newd],
+      ['daily', '표시할 제안 수', r.daily],
     ]
       .map(
         (x) =>
@@ -1144,11 +1146,7 @@ function blockPick(f) {
         });
     });
     h += bs
-      ? '<p class="lbl" style="margin:8px 0 0">블록 고르기 · ' +
-        t.bl.length +
-        '개</p><div class="vtbl">' +
-        bs +
-        '</div>'
+      ? '<p class="lbl" style="margin:8px 0 0">블록 선택 · ' + t.bl.length + '개</p><div class="vtbl">' + bs + '</div>'
       : '<p class="small muted">이 구역에는 진열 블록이 없어요. 플라노그램 편집에서 블록을 만들어요.</p>';
   }
   return h;
@@ -1252,7 +1250,7 @@ function formHTML() {
     h +=
       '<div class="row"><b>' +
       esc(f.brand) +
-      '</b><span class="sp"></span><button class="btn sm ghost" data-act="vbx">바꾸기</button></div><p class="small muted" style="margin:0">옮긴 상품 ' +
+      '</b><span class="sp"></span><button class="btn sm ghost" data-act="vbx">변경</button></div><p class="small muted" style="margin:0">이동한 상품 ' +
       (f.items || []).length +
       ' / ' +
       its.length +
@@ -1277,7 +1275,7 @@ function formHTML() {
   h += '</div></div>';
   /* 2 원래 자리 */
   h +=
-    '<div class="vstep"><b>2</b><div><div class="row"><p class="lbl" style="margin:0">원래 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-new"' +
+    '<div class="vstep"><b>2</b><div><div class="row"><p class="lbl" style="margin:0">기존 위치</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-new"' +
     (f.fromNew ? ' checked' : '') +
     '> 신규 진열</label></div>' +
     (f.fromNew
@@ -1289,12 +1287,12 @@ function formHTML() {
           : '<p class="small muted" style="margin:0">' +
             (f.brand
               ? '매장 지도에 이 브랜드 배치가 없어요. 처음이면 신규 진열에 체크해요.'
-              : '브랜드를 고르면 지금 자리가 나와요.') +
+              : '브랜드를 선택하면 지금 위치가 나와요.') +
             '</p>') +
     '</div></div>';
   /* 3 옮긴 자리 */
   h +=
-    '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">옮긴 자리</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
+    '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">이동 위치</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
     (f.out ? ' checked' : '') +
     '> 진열 제외</label></div>' +
     (f.out
@@ -1304,7 +1302,7 @@ function formHTML() {
           (f.from && f.from.fx && !f.fromNew && !f.id
             ? '<label class="rchk small"><input type="checkbox" id="vf-keep"' +
               (f.keep ? ' checked' : '') +
-              '> 원래 자리도 그대로 둠 (진열을 늘렸어요)</label>'
+              '> 기존 위치 유지 (진열 확대)</label>'
             : '')
         : locPick('to', f.to || {})) +
     '</div></div>';
@@ -1342,7 +1340,7 @@ function formHTML() {
       '</textarea></label>';
   h +=
     '<div class="row">' +
-    (f.id ? '<button class="btn ghost" data-act="vfdel">' + (f.del ? '정말 삭제' : '삭제') + '</button>' : '') +
+    (f.id ? '<button class="btn ghost" data-act="vfdel">' + (f.del ? '삭제 확인' : '삭제') + '</button>' : '') +
     '<span class="sp"></span><button class="btn" data-act="vfsave"' +
     (f.up ? ' disabled' : '') +
     '>저장</button></div>';
@@ -1355,17 +1353,17 @@ function keepNote(f) {
   return k
     ? '<p class="small rhelp">' +
         md(k.d) +
-        (k.why === 'new' ? ' 처음 팔리기 시작한 브랜드예요. ' : ' 옮긴 브랜드예요. ') +
+        (k.why === 'new' ? ' 판매를 시작한 지 얼마 되지 않은 브랜드예요. ' : ' 이동한 브랜드예요. ') +
         '<b>' +
         md(k.until) +
-        '까지</b> 그대로 두면 이 자리의 데이터가 쌓여요. 그래도 옮길 까닭이 있으면 옮겨도 돼요.</p>'
+        '까지</b> 그대로 두면 이 위치의 데이터가 쌓여요. 그래도 옮길 이유가 있으면 옮겨도 돼요.</p>'
     : '';
 }
 function brandRes(q) {
   q = String(q || '')
     .trim()
     .toLowerCase();
-  if (!q) return '<p class="small muted">브랜드명 일부를 적어 주세요.</p>';
+  if (!q) return '<p class="small muted">브랜드명 일부를 입력해 주세요.</p>';
   var o = brandsAll(),
     L = Object.keys(o)
       .filter((b) => b.toLowerCase().indexOf(q) >= 0)
@@ -1384,7 +1382,7 @@ function brandRes(q) {
             '</span><span></span></button>',
         ).join('') +
         '</div>'
-    : '<p class="small muted">맞는 브랜드가 없어요.</p>';
+    : '<p class="small muted">일치하는 브랜드가 없어요.</p>';
 }
 function setBrand(f, b) {
   f.brand = b;
@@ -1470,9 +1468,9 @@ function saveF(btn) {
   keepF();
   var f = V.f,
     t = Date.now();
-  if (!f.brand) return toast('브랜드를 골라 주세요');
+  if (!f.brand) return toast('브랜드를 선택해 주세요');
   if (f.v3) return saveF3(btn);
-  if (!f.out && !(f.to && f.to.z)) return toast('옮긴 자리의 구역을 골라 주세요 (진열 제외면 체크)');
+  if (!f.out && !(f.to && f.to.z)) return toast('이동 위치의 구역을 선택해 주세요 (진열 제외면 체크)');
   var o = {
     v: 2,
     date: f.date || today(),
@@ -1518,7 +1516,7 @@ function saveF(btn) {
 function saveF3(btn) {
   var f = V.f,
     t = Date.now();
-  if (!f.out && !(f.to && f.to.bl && f.to.bl.length)) return toast('옮긴 블록을 골라 주세요 (진열 제외면 체크)');
+  if (!f.out && !(f.to && f.to.bl && f.to.bl.length)) return toast('이동한 블록을 선택해 주세요 (진열 제외면 체크)');
   var o = {
       v: 3,
       date: f.date || today(),
@@ -1550,7 +1548,7 @@ function saveF3(btn) {
         pl = ds[1].data() || { m: {} },
         to = f.out ? null : P.snapOf(m, f.to.bl);
       if (!f.out && !to) {
-        var e = new Error('고른 블록이 지도에서 없어졌어요. 다시 골라 주세요');
+        var e = new Error('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
         e.vg = 1;
         throw e;
       }
@@ -1567,7 +1565,7 @@ function saveF3(btn) {
     function () {
       V.f = null;
       V.v = f.reqId ? 'req' : V.v === 'map' ? 'map' : 'log';
-      toast('DP 기록을 저장했어요 · 매장 지도 배치도 바꿨어요');
+      toast('DP 기록을 저장했어요 · 매장 지도 배치도 변경했어요');
       render();
     },
     function (e) {

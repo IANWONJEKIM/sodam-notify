@@ -57,11 +57,11 @@ function evFormHTML() {
   );
 }
 var EVDEF = [
-  { l: '업무 성과', d: '맡은 일을 해낸 정도' },
+  { l: '업무 성과', d: '맡은 업무의 달성도' },
   { l: '고객 응대', d: '친절·응대 품질' },
   { l: '팀워크', d: '동료와 협업' },
-  { l: '성장', d: '새로 배우고 나아진 점' },
-  { l: '근태', d: '지각·결근 없이 성실하게' },
+  { l: '성장', d: '학습과 개선' },
+  { l: '근태', d: '근태 성실도' },
 ];
 function evSave() {
   var g = (id) => (document.getElementById(id) || {}).value || '';
@@ -83,8 +83,8 @@ function evSave() {
             }
           : { l: s.slice(0, 30), d: '' };
       });
-  if (!name) return toast('이름을 적어 주세요.');
-  if (!items.length) return toast('항목을 하나 이상 적어 주세요.');
+  if (!name) return toast('이름을 입력해 주세요.');
+  if (!items.length) return toast('항목을 하나 이상 입력해 주세요.');
   var d = { name: name.slice(0, 40), from: g('ev-from'), to: g('ev-to'), items: items };
   var p = P.evf.id
     ? dref('evc/' + P.evf.id).update(d)

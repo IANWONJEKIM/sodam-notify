@@ -73,7 +73,7 @@ export function lvCheck(cfg, lv, hire, offs, email, days, kind, lt) {
   if (!lvOn(cfg, lv)) return '';
   var c = lvCost({ kind: kind });
   if (!c || lt === 'free') return '';
-  if (lt !== 'ann' && lt !== 'mon') return '연차·월차·무급 중에 골라 주세요';
+  if (lt !== 'ann' && lt !== 'mon') return '연차·월차·무급 중에 선택해 주세요';
   if (lt !== lvType(cfg, lv)) return (lt === 'ann' ? '연차' : '월차') + ' 대상이 아니에요';
   var need = {};
   (days || []).forEach(function (d) {
@@ -88,7 +88,7 @@ export function lvCheck(cfg, lv, hire, offs, email, days, kind, lt) {
     if (need[k] > left + 1e-9)
       return (
         (lt === 'ann' ? k + '년 연차' : +k.slice(5) + '월 월차') +
-        '가 모자라요 (남은 ' +
+        '가 부족해요 (남은 ' +
         Math.max(0, left) +
         '일 · 필요 ' +
         need[k] +

@@ -51,7 +51,7 @@ async function sendScheduled(ref, d) {
     rid = '';
   if (d.th) {
     const pr = db.doc(base + '/msgs/' + d.th);
-    if (!(await pr.get()).exists) return ref.update({ st: 'fail', err: '원래 글이 지워졌어요' });
+    if (!(await pr.get()).exists) return ref.update({ st: 'fail', err: '원래 글이 삭제됐어요' });
     rid = (await pr.collection('replies').add(m)).id;
     mid = d.th;
     await pr.update({
@@ -106,7 +106,7 @@ async function sendReminder(ref, d) {
       at: FieldValue.serverTimestamp(),
     });
     /* 내가 정한 시각이라 알림 시간 밖이어도 보내요 */
-    await sendTo([uid], '⏰ 나중에 알려줘', (who ? who + ': ' : '') + (d.text || '메시지'), link, 'rem_' + ref.id);
+    await sendTo([uid], '⏰ 리마인더', (who ? who + ': ' : '') + (d.text || '메시지'), link, 'rem_' + ref.id);
   }
   return ref.update({ st: 'done', doneAt: FieldValue.serverTimestamp() });
 }
@@ -242,7 +242,7 @@ async function peopleDue(now) {
   const n = await sendTo(
     to,
     '👥 이번 주 OKR 체크인',
-    '지금 값과 자신감을 적어 주세요 · 1분이면 돼요',
+    '지금 값과 자신감을 입력해 주세요 · 1분이면 충분해요',
     APP + '#people',
     'okrck_' + wk,
   );

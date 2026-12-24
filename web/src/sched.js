@@ -111,7 +111,7 @@ function tpHTML() {
   var tp = S.tp,
     tomorrow = new Date(at(1, 11)),
     dv = tomorrow.getFullYear() + '-' + pad(tomorrow.getMonth() + 1) + '-' + pad(tomorrow.getDate());
-  var title = tp.m === 'rem' ? '언제 알려 드릴까요?' : tp.m === 'move' ? '언제로 바꿀까요?' : '언제 보낼까요?';
+  var title = tp.m === 'rem' ? '리마인더 시각' : tp.m === 'move' ? '변경할 시각' : '예약 시각';
   return (
     '<div class="ovbg" data-act="ovclose"></div><div class="sheet tp" role="dialog" aria-label="' +
     title +
@@ -130,7 +130,7 @@ function tpHTML() {
         );
       })
       .join('') +
-    '</div><div class="tpc"><p class="lbl">직접 고르기</p><div class="row"><input class="inp" type="date" id="tp-d" value="' +
+    '</div><div class="tpc"><p class="lbl">직접 선택</p><div class="row"><input class="inp" type="date" id="tp-d" value="' +
     dv +
     '" aria-label="날짜"><input class="inp" type="time" id="tp-t" value="11:00" step="300" aria-label="시각"><button class="btn" data-act="tpcustom">확인</button></div></div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'
   );
@@ -143,7 +143,7 @@ function openTp(o) {
 function chosen(ms) {
   var tp = S.tp;
   if (!tp) return;
-  if (!ms || ms < Date.now() + 30000) return toast('지금보다 뒤의 시각을 골라 주세요');
+  if (!ms || ms < Date.now() + 30000) return toast('지금보다 뒤의 시각을 선택해 주세요');
   S.tp = null;
   renderOverlay();
   if (tp.m === 'sched') makeSched(tp.w, ms);
@@ -164,7 +164,7 @@ function fail(e) {
 function makeSched(w, ms) {
   var t = document.getElementById(w),
     text = ((t && t.value) || '').replace(/\s+$/, '');
-  if (!text.trim() && !hasPend(w)) return toast('보낼 글을 먼저 적어 주세요');
+  if (!text.trim() && !hasPend(w)) return toast('메시지를 먼저 입력해 주세요');
   if (busy(w)) return toast('사진·파일을 올리는 중이에요. 다 올라간 뒤에 예약해 주세요');
   var fs = takeFiles(w) || [],
     v = S.view,
@@ -238,7 +238,7 @@ function schedActs(a, b, id, v) {
   if (a === 'schopen') {
     var t = document.getElementById(v);
     if (!t || (!t.value.trim() && !hasPend(v))) {
-      toast('보낼 글을 먼저 적어 주세요');
+      toast('메시지를 먼저 입력해 주세요');
       return true;
     }
     openTp({ m: 'sched', w: v });
@@ -300,7 +300,7 @@ document.addEventListener(
       LPS.fired = Date.now();
       var t = document.getElementById(w);
       if (t && (t.value.trim() || hasPend(w))) openTp({ m: 'sched', w: w });
-      else toast('보낼 글을 먼저 적고 길게 눌러 주세요');
+      else toast('메시지를 먼저 입력하고 길게 눌러 주세요');
     }, 550);
   },
   { passive: true },
@@ -324,7 +324,7 @@ function schedListHTML(whereName) {
   var S1 = S.sched || [],
     R = S.rems || [];
   if (!S1.length && !R.length)
-    return '<p class="tempty">예약한 메시지·리마인더가 없어요.<br>보내기 옆 ▾(휴대폰은 보내기 길게 누르기)로 예약하고,<br>메시지 메뉴의 "나중에 알려줘"로 리마인더를 만들어요.</p>';
+    return '<p class="tempty">예약한 메시지·리마인더가 없어요.<br>보내기 옆 ▾(휴대폰은 보내기 길게 누르기)로 예약하고,<br>메시지 메뉴의 "리마인더"로 리마인더를 만들어요.</p>';
   var h = '';
   if (S1.length)
     h +=
@@ -349,7 +349,7 @@ function schedListHTML(whereName) {
               esc(x.id) +
               '">지금 보내기</button><button class="btn sm ghost" data-act="schmove" data-id="' +
               esc(x.id) +
-              '">시간 바꾸기</button>'
+              '">시간 변경</button>'
             : '') +
           '<button class="btn sm ghost" data-act="schdel" data-id="' +
           esc(x.id) +
@@ -360,7 +360,7 @@ function schedListHTML(whereName) {
       }).join('');
   if (R.length)
     h +=
-      '<p class="lbl schh">나중에 알려줘 ' +
+      '<p class="lbl schh">리마인더 ' +
       R.length +
       '</p>' +
       R.map(function (x) {

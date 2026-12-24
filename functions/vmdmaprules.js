@@ -118,13 +118,13 @@ function noOf(m, p, except) {
 function noErr(m, no, except) {
   return (
     noBad(no, '구역 기호를') ||
-    (allFx(m).some((q) => q.fx.no === no && q.fx.id !== except) ? '이미 쓰는 구역 기호예요: ' + no : '')
+    (allFx(m).some((q) => q.fx.no === no && q.fx.id !== except) ? '이미 사용 중인 구역 기호예요: ' + no : '')
   );
 }
 function blNoErr(fx, no, except) {
   return (
     noBad(no, '블록 번호를') ||
-    (blNos(fx, except).indexOf(no) >= 0 ? '이 구역에서 이미 쓰는 번호예요: ' + fx.no + '-' + no : '')
+    (blNos(fx, except).indexOf(no) >= 0 ? '이 구역에서 이미 사용 중인 번호예요: ' + fx.no + '-' + no : '')
   );
 }
 /* 번호 순서: 1, 2, 10, A … */
@@ -189,7 +189,7 @@ function setFx(m, id, p) {
   if (!f) return '구역이 없어요';
   var fx = f.fx;
   if (p.ob && fxBlocks(fx).length)
-    return '블록이 있어서 진열대 체크를 풀 수 없어요. 정면 편집에서 블록을 먼저 삭제해 주세요';
+    return '블록이 있어서 진열대 체크를 해제할 수 없어요. 정면 편집에서 블록을 먼저 삭제해 주세요';
   var q = noOf(m, p, id);
   if (q.e) return q.e;
   fx.no = q.no;

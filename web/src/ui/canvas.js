@@ -79,7 +79,7 @@ function menuHTML(b, i) {
     '" data-act="cvdel" data-id="' +
     esc(b.id) +
     '">' +
-    (S.cvDel === b.id ? '정말 지울까요?' : '🗑 삭제') +
+    (S.cvDel === b.id ? '삭제할까요?' : '🗑 삭제') +
     '</button></div>';
   return h;
 }

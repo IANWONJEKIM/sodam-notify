@@ -46,7 +46,7 @@ function adminHTML() {
       bizAdminHTML() +
       (featOn('wf')
         ? wfAdminHTML() + hooksAdminHTML()
-        : '<p class="small muted">워크플로·웹훅은 꺼 두었어요 · 시스템 → 기능 켜고 끄기에서 켜요.</p>') +
+        : '<p class="small muted">워크플로·웹훅은 꺼 두었어요 · 시스템 → 기능 관리에서 켜요.</p>') +
       '</div>'
     );
   if (tab === 'data') return '<div class="page">' + tabs + connHTML() + '</div>';
@@ -123,7 +123,7 @@ function adminHTML() {
     '</div><div id="slist">' +
     '<p class="small muted" id="sq20"' +
     (nShow ? ' hidden' : '') +
-    '>맞는 직원이 없어요.</p>' +
+    '>일치하는 직원이 없어요.</p>' +
     shown
       .map(function (e) {
         var s = S.staff[e],
@@ -205,7 +205,7 @@ function chAdminHTML() {
           esc(c.id) +
           '">설정</button>' +
           (S.cdel === c.id
-            ? '<button class="btn sm danger" data-act="cdel" data-id="' + esc(c.id) + '">정말 삭제</button>'
+            ? '<button class="btn sm danger" data-act="cdel" data-id="' + esc(c.id) + '">삭제 확인</button>'
             : '<button class="btn sm ghost" data-act="cdel" data-id="' + esc(c.id) + '">삭제</button>') +
           '</div>'
         );
@@ -272,10 +272,10 @@ function newdmHTML() {
     '<p class="small muted" style="margin:0">' +
     (sel.length
       ? sel.map(nameOf).map(esc).join(', ') + (others.length >= 2 ? ' · 그룹 DM ' + (others.length + 1) + '명' : '')
-      : '여러 명을 고르면 그룹 DM이 돼요 (나 포함 ' + GMAX + '명까지)') +
+      : '여러 명을 선택하면 그룹 DM이 돼요 (나 포함 ' + GMAX + '명까지)') +
     '</p>';
   return (
-    '<div class="page"><div class="card"><h3>누구와 대화할까요?</h3>' +
+    '<div class="page"><div class="card"><h3>대화 상대 선택</h3>' +
     go +
     '<input class="inp" id="ndq" type="search" placeholder="이름·팀·직급으로 찾기" aria-label="직원 찾기" autocomplete="off" value="' +
     esc(S.ndq || '') +
@@ -318,7 +318,7 @@ function newdmHTML() {
     })
       ? ' hidden'
       : '') +
-    '>찾는 직원이 없어요.</p>' +
+    '>일치하는 직원이 없어요.</p>' +
     '</div></div></div>'
   );
 }
@@ -346,7 +346,7 @@ function adminAct(a, b) {
       em = String(f.email || '')
         .trim()
         .toLowerCase();
-    if (!f.name || !f.name.trim()) return toast('이름을 적어 주세요.');
+    if (!f.name || !f.name.trim()) return toast('이름을 입력해 주세요.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast('Gmail 주소를 확인해 주세요.');
     if (S.staff[em]) return toast('이미 등록된 Gmail이에요.');
     db.collection('staff')
@@ -395,10 +395,11 @@ function adminAct(a, b) {
         function (r) {
           toast(
             on
-              ? '복직 처리했어요 · 다시 들어올 수 있어요' + (r.ch ? ' · 공개 채널 ' + r.ch + '개에 다시 넣었어요' : '')
-              : '퇴사 처리했어요 · 이제 이 계정은 못 들어와요' +
-                  (r.ch ? ' · 채널 ' + r.ch + '개에서 뺐어요' : '') +
-                  (r.crew ? ' · 근무 명단에서 오늘부터 뺐어요' : ''),
+              ? '복직 처리했어요 · 다시 접속할 수 있어요' +
+                  (r.ch ? ' · 공개 채널 ' + r.ch + '개에 다시 추가했어요' : '')
+              : '퇴사 처리했어요 · 이제 이 계정은 접속할 수 없어요' +
+                  (r.ch ? ' · 채널 ' + r.ch + '개에서 제외했어요' : '') +
+                  (r.crew ? ' · 근무 명단에서 오늘부터 제외했어요' : ''),
           );
         },
         function (x) {
@@ -532,7 +533,7 @@ function csetHTML() {
     '></div>';
   h +=
     '<div><p class="lbl">설명 (선택)</p><input class="inp" id="cf-topic" maxlength="120" placeholder="' +
-    (proj ? '목표나 한 줄 설명' : '무슨 이야기를 하는 곳인지') +
+    (proj ? '목표나 한 줄 설명' : '채널의 용도') +
     '" value="' +
     esc(f.topic) +
     '"' +
@@ -616,7 +617,7 @@ function csetHTML() {
       '<div class="row"><span class="sp"></span>' +
       (f.id
         ? S.cdel === f.id
-          ? '<button class="btn danger" data-act="cdel" data-id="' + esc(f.id) + '">정말 삭제</button>'
+          ? '<button class="btn danger" data-act="cdel" data-id="' + esc(f.id) + '">삭제 확인</button>'
           : '<button class="btn ghost" data-act="cdel" data-id="' + esc(f.id) + '">삭제</button>'
         : '') +
       '<button class="btn ghost" data-act="csback">취소</button><button class="btn" data-act="cfsave">' +
@@ -637,14 +638,14 @@ function csetSave() {
   var n = String(f.name || '')
     .trim()
     .replace(/^#/, '');
-  if (!n) return toast('이름을 적어 주세요.');
+  if (!n) return toast('이름을 입력해 주세요.');
   if (
     S.channels.some(function (c) {
       return c.name === n && c.id !== f.id;
     })
   )
     return toast('같은 이름이 이미 있어요.');
-  if (f.kind === 'proj' && f.start && f.end && f.end < f.start) return toast('끝나는 날이 시작하는 날보다 빨라요.');
+  if (f.kind === 'proj' && f.start && f.end && f.end < f.start) return toast('종료일이 시작일보다 빨라요.');
   var d = {
     name: n.slice(0, 30),
     topic: String(f.topic || '')
@@ -653,7 +654,7 @@ function csetSave() {
   };
   if (f.priv || f.kind) {
     d.mem = f.mem.slice();
-    if (!d.mem.length) return toast('멤버를 한 명 이상 넣어 주세요.');
+    if (!d.mem.length) return toast('멤버를 한 명 이상 추가해 주세요.');
   }
   if (f.kind === 'proj') {
     d.start = f.start || '';
@@ -791,7 +792,7 @@ document.addEventListener('change', function (ev) {
     .update({ name: v })
     .then(
       function () {
-        toast(v + '님으로 이름을 바꿨어요');
+        toast(v + '님으로 이름을 변경했어요');
       },
       function (x) {
         toast(errMsg(x));

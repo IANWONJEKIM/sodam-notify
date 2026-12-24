@@ -35,7 +35,7 @@ function togglePin(id) {
     .update(on ? { pinAt: FV.serverTimestamp(), pinBy: S.u.uid } : { pinAt: FV.delete(), pinBy: FV.delete() })
     .then(
       function () {
-        toast(on ? '📌 고정했어요' : '고정을 풀었어요');
+        toast(on ? '📌 고정했어요' : '고정을 해제했어요');
       },
       function (e) {
         toast(errMsg(e));
@@ -102,7 +102,7 @@ function toggleSave(id, rid) {
     : ref.delete()
   ).then(
     function () {
-      toast(on ? '🔖 나중에 보기에 넣었어요' : '나중에 보기에서 뺐어요');
+      toast(on ? '🔖 나중에 보기에 추가했어요' : '나중에 보기에서 제외했어요');
     },
     function (e) {
       toast(errMsg(e));
@@ -189,7 +189,7 @@ function jump(t) {
     /* 알림을 눌렀는데 그 기능이 꺼져 있으면 알려만 줘요 */
     var fk = t.tab === 'people' ? 'okr' : t.tab === 'att' ? 'att' : t.sub || 'inv';
     if (!featOn(fk)) {
-      toast('지금은 꺼 둔 기능이에요');
+      toast('현재 사용하지 않는 기능이에요');
       return render();
     }
     if (t.tab === 'people') boardGo('okr');
@@ -207,7 +207,7 @@ function jump(t) {
   if (!c) return toast('이 대화를 볼 수 없어요');
   if (c.kind === 'proj' && !featOn('proj')) {
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    return toast('지금은 꺼 둔 기능이에요 · 프로젝트');
+    return toast('현재 사용하지 않는 기능이에요 · 프로젝트');
   }
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   /* 활동 탭에서 왔으면 활동 목록을 그대로 두고, 그 밖(도구 탭 등)에서는 홈으로 */

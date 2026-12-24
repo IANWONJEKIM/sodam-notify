@@ -14,7 +14,7 @@ import { startHooks, ensureWfHook, hookOfWf, howHTML } from './hooks.js';
 var ON = false;
 var WD = ['일', '월', '화', '수', '목', '금', '토'];
 var TRIG = [
-  ['sched', '⏰ 정해진 시각', '매주 고른 요일·시각에'],
+  ['sched', '⏰ 정해진 시각', '매주 선택한 요일·시각에'],
   ['react', '😀 이모지 반응', '메시지에 그 이모지가 달리면'],
   ['join', '👋 새 멤버', '채널에 누가 들어오면'],
   ['manual', '⚡ 바로가기', '직원이 채널 ⚡ 에서 시작 (양식)'],
@@ -29,7 +29,7 @@ var ACT = [
 var FT = [
   ['text', '짧은 글'],
   ['long', '긴 글'],
-  ['pick', '고르기'],
+  ['pick', '선택'],
   ['date', '날짜'],
 ];
 var DUE = [
@@ -165,9 +165,9 @@ function chOpts(cur, first) {
   var miss = cur && !L.some((c) => c.id === cur);
   return (
     '<option value="">' +
-    (first || '고르기') +
+    (first || '선택') +
     '</option>' +
-    (miss ? '<option value="' + esc(cur) + '" selected>(지운 채널)</option>' : '') +
+    (miss ? '<option value="' + esc(cur) + '" selected>(삭제된 채널)</option>' : '') +
     L.map(function (c) {
       return (
         '<option value="' +
@@ -192,7 +192,7 @@ function whoOpts(cur, withP) {
     });
   var miss = cur && cur !== 'p' && !L.some((e) => userOfEmail(e) === cur);
   return (
-    '<option value="">고르기</option>' +
+    '<option value="">선택</option>' +
     (withP ? '<option value="p"' + (cur === 'p' ? ' selected' : '') + '>시작한 사람</option>' : '') +
     (miss ? '<option value="' + esc(cur) + '" selected>(없는 사람)</option>' : '') +
     L.map(function (e) {
@@ -234,7 +234,7 @@ function actHTML(a, i, n, tk) {
     b =
       '<label class="wff"><span>보낼 채널</span>' +
       sel(p + 'cid', chOpts(a.cid, hasPerson(tk) ? '시작된 채널' : tk === 'hook' ? '기본 채널' : '')) +
-      '</label><label class="wff"><span>보낼 글</span><textarea class="inp" rows="3" data-wfp="' +
+      '</label><label class="wff"><span>메시지 내용</span><textarea class="inp" rows="3" data-wfp="' +
       p +
       'text" placeholder="예: {사람}님 환영해요! 👋">' +
       esc(a.text || '') +
@@ -274,7 +274,7 @@ function actHTML(a, i, n, tk) {
                 q +
                 'os" value="' +
                 esc(f.os != null ? f.os : (f.o || []).join(', ')) +
-                '" placeholder="고를 것 (쉼표로: 종이백, 테이프, 영수증 용지)">'
+                '" placeholder="선택할 것 (쉼표로: 종이백, 테이프, 영수증 용지)">'
               : '') +
             '</div>'
           );
@@ -360,7 +360,7 @@ function wfEditHTML() {
       '</label>' +
       (hk
         ? howHTML(hk)
-        : '<p class="small muted" style="margin:0">저장하면 이 워크플로 전용 주소가 생겨요. 주소는 여기와 관리 화면 ‘🔗 들어오는 웹훅’에서 볼 수 있어요.</p>');
+        : '<p class="small muted" style="margin:0">저장하면 이 워크플로 전용 주소가 생겨요. 주소는 여기와 관리 화면 ‘🔗 수신 웹훅’에서 볼 수 있어요.</p>');
   } else
     tb =
       '<label class="wff"><span>⚡ 를 보여 줄 채널</span>' + sel('trig.cid', chOpts(t.cid, '모든 채널')) + '</label>';
@@ -403,7 +403,7 @@ function wfEditHTML() {
         return '<button class="chip" data-act="wfadd" data-v="' + x[0] + '">+ ' + x[1] + '</button>';
       })
       .join('') +
-    '</div><p class="small muted" style="margin:0">글 속에 쓸 수 있는 것: <code>{사람}</code> 시작한 사람(@부르기) · <code>{채널}</code> · <code>{날짜}</code>' +
+    '</div><p class="small muted" style="margin:0">글 속에 쓸 수 있는 것: <code>{사람}</code> 시작한 사람(@멘션) · <code>{채널}</code> · <code>{날짜}</code>' +
     (t.k === 'manual' ? ' · <code>{답변}</code> 양식 답 전체 · <code>{질문 이름}</code> 그 질문의 답' : '') +
     (t.k === 'hook' ? ' · <code>{답변}</code> 받은 칸 전체 · <code>{칸 이름}</code> 그 칸의 값' : '') +
     '</p></div><div class="obtns"><button class="btn" data-act="wfsave">저장</button>' +
@@ -411,7 +411,7 @@ function wfEditHTML() {
       ? '<button class="btn ' +
         (S.wfdel ? 'danger' : 'ghost') +
         '" data-act="wfdel">' +
-        (S.wfdel ? '정말 삭제' : '삭제') +
+        (S.wfdel ? '삭제 확인' : '삭제') +
         '</button>'
       : '') +
     '</div></div>'
@@ -436,33 +436,34 @@ function onInput(ev) {
 function check(w) {
   var t = w.trig,
     acts = w.acts || [];
-  if (!String(w.name).trim()) return '이름을 적어 주세요';
+  if (!String(w.name).trim()) return '이름을 입력해 주세요';
   if (t.k === 'sched' && (!(t.days || []).length || !/^\d\d:\d\d$/.test(t.time || '')))
-    return '요일과 시각을 골라 주세요';
-  if (t.k === 'react' && !t.emo) return '이모지를 골라 주세요';
-  if (t.k === 'join' && !t.cid) return '채널을 골라 주세요';
-  if (!acts.some((a) => a.k !== 'form')) return '동작을 하나 이상 넣어 주세요';
+    return '요일과 시각을 선택해 주세요';
+  if (t.k === 'react' && !t.emo) return '이모지를 선택해 주세요';
+  if (t.k === 'join' && !t.cid) return '채널을 선택해 주세요';
+  if (!acts.some((a) => a.k !== 'form')) return '동작을 하나 이상 추가해 주세요';
   for (var i = 0; i < acts.length; i++) {
     var a = acts[i],
       n = i + 1 + '번 동작: ';
-    if (a.k === 'msg' && !String(a.text || '').trim()) return n + '보낼 글을 적어 주세요';
-    if (a.k === 'msg' && !a.cid && !hasPerson(t.k) && !(t.k === 'hook' && t.cid)) return n + '보낼 채널을 골라 주세요';
-    if ((a.k === 'todo' || a.k === 'note') && !a.who) return n + '누구에게 보낼지 골라 주세요';
+    if (a.k === 'msg' && !String(a.text || '').trim()) return n + '메시지 내용을 입력해 주세요';
+    if (a.k === 'msg' && !a.cid && !hasPerson(t.k) && !(t.k === 'hook' && t.cid))
+      return n + '보낼 채널을 선택해 주세요';
+    if ((a.k === 'todo' || a.k === 'note') && !a.who) return n + '받는 사람을 선택해 주세요';
     if ((a.k === 'todo' || a.k === 'note') && a.who === 'p' && !hasPerson(t.k))
-      return n + '정해진 시각에는 시작한 사람이 없어요. 사람을 골라 주세요';
-    if (a.k === 'todo' && !String(a.title || '').trim()) return n + '할 일을 적어 주세요';
-    if (a.k === 'note' && !String(a.text || '').trim()) return n + '알림 글을 적어 주세요';
+      return n + '정해진 시각에는 시작한 사람이 없어요. 사람을 선택해 주세요';
+    if (a.k === 'todo' && !String(a.title || '').trim()) return n + '할 일을 입력해 주세요';
+    if (a.k === 'note' && !String(a.text || '').trim()) return n + '알림 글을 입력해 주세요';
     if (a.k === 'form') {
       if (t.k !== 'manual') return '양식은 ⚡ 바로가기에서만 쓸 수 있어요';
-      if (!(a.fields || []).length) return n + '질문을 하나 이상 넣어 주세요';
+      if (!(a.fields || []).length) return n + '질문을 하나 이상 추가해 주세요';
       var seen = {};
       for (var j = 0; j < a.fields.length; j++) {
         var f = a.fields[j],
           fl = String(f.l || '').trim();
-        if (!fl) return n + (j + 1) + '번 질문 이름을 적어 주세요';
+        if (!fl) return n + (j + 1) + '번 질문 이름을 입력해 주세요';
         if (seen[fl]) return n + '질문 이름 "' + fl + '"이 겹쳐요';
         seen[fl] = 1;
-        if (f.t === 'pick' && !(f.o || []).length) return n + f.l + ': 고를 것을 적어 주세요';
+        if (f.t === 'pick' && !(f.o || []).length) return n + f.l + ': 선택 항목을 입력해 주세요';
       }
     }
   }
@@ -522,7 +523,7 @@ function saveWf(btn) {
     return o.trig.k === 'hook' ? ensureWfHook(w.id || ref.id, o.name) : null;
   }).then(
     function () {
-      toast('워크플로를 저장했어요' + (o.trig.k === 'hook' ? ' · 주소는 🔗 들어오는 웹훅에서' : ''));
+      toast('워크플로를 저장했어요' + (o.trig.k === 'hook' ? ' · 주소는 🔗 수신 웹훅에서' : ''));
       S.wfe = null;
       S.view = { k: 'admin' };
       render();
@@ -602,7 +603,7 @@ function wfSheetHTML() {
             lab +
             '<select class="inp" id="' +
             id +
-            '"><option value="">고르기</option>' +
+            '"><option value="">선택</option>' +
             (q.o || [])
               .map(function (o) {
                 return '<option>' + esc(o) + '</option>';

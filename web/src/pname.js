@@ -93,7 +93,7 @@ function call(d, ok) {
         toast(x.err || ok);
       },
       function (e) {
-        toast('하지 못했어요 · ' + ((e && e.message) || ''));
+        toast('처리하지 못했어요 · ' + ((e && e.message) || ''));
       },
     )
     .then(function () {
@@ -103,8 +103,8 @@ function call(d, ok) {
 }
 export function pnameHTML() {
   var h =
-    '<div class="card conncard" id="pnadm"><h3>🔗 상품 이름 연결 <span class="small muted">옛 이름 매출을 지금 상품에</span></h3>' +
-    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 수정하면 예전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 알아서 이어요. 그 전에 바뀐 이름은 아래에서 이어 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
+    '<div class="card conncard" id="pnadm"><h3>🔗 상품 이름 연결 <span class="small muted">이전 이름 매출을 지금 상품에</span></h3>' +
+    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 수정하면 이전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 알아서 이어요. 그 전에 바뀐 이름은 아래에서 이어 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
   /* 펼쳤을 때만 매출을 불러와요 (접기·펼치기 = conn.js fold, 기억 sodam_cfold) */
   if (!opened()) return h + '</div>';
   startStock();
@@ -117,7 +117,7 @@ export function pnameHTML() {
   var al = namesAl() || {},
     ks = Object.keys(al).sort();
   if (ks.length) {
-    h += '<p class="small" style="margin:4px 0 0"><b>이어진 이름 ' + ks.length + '개</b></p><div class="pnlist">';
+    h += '<p class="small" style="margin:4px 0 0"><b>연결된 이름 ' + ks.length + '개</b></p><div class="pnlist">';
     ks.forEach(function (o) {
       var s = (P.sales || {})[o];
       h +=
@@ -138,10 +138,10 @@ export function pnameHTML() {
   var C = cands(),
     L = P.more ? C.out : C.out.slice(0, 15);
   h +=
-    '<p class="small" style="margin:6px 0 0"><b>이을 후보 ' +
+    '<p class="small" style="margin:6px 0 0"><b>연결 후보 ' +
     C.out.length +
-    '개</b> <span class="muted">· 최근 150일 매출 이름 중 지금 상품에 없는 것 · 비슷한 순</span></p>';
-  if (!C.out.length) h += '<p class="small muted" style="margin:0">이을 후보가 없어요.</p>';
+    '개</b> <span class="muted">· 최근 150일 매출 이름 중 지금 상품에 없는 것 · 유사도 순</span></p>';
+  if (!C.out.length) h += '<p class="small muted" style="margin:0">연결 후보가 없어요.</p>';
   else h += '<div class="pnlist">';
   L.forEach(function (r, i) {
     var x = r.x;
@@ -180,7 +180,7 @@ export function pnameHTML() {
     h +=
       '<p class="small muted" style="margin:0">비슷한 지금 상품이 없는 이름 ' +
       C.none +
-      '개는 뺐어요 (판매가 끝난 상품 등).</p>';
+      '개는 제외했어요 (판매가 끝난 상품 등).</p>';
   return h + '</div>';
 }
 export function pnameActs(a, b) {

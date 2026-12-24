@@ -88,8 +88,8 @@ function start() {
       S.seeded = true;
       var b = db.batch();
       [
-        ['전체', '매장 전체 공지와 이야기', 0],
-        ['업무', '업무 이야기', 1],
+        ['전체', '매장 전체 공지와 대화', 0],
+        ['업무', '업무 관련 대화', 1],
       ].forEach(function (c) {
         b.set(db.collection('channels').doc(), {
           name: c[0],

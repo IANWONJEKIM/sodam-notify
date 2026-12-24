@@ -98,7 +98,7 @@ function myOkrHTML() {
       h +
       '<div class="card ppempty"><h3>이번 ' +
       (cfg().unit === 'm' ? '달' : cfg().unit === 'h' ? '반기' : '분기') +
-      ' 나의 OKR이 없어요</h3><p class="small muted" style="margin:0">목표(O) 하나에 결과로 잴 수 있는 핵심 결과(KR) 2~4개를 적어요. 예) O 단골이 늘어나는 매장 · KR 재방문 고객 30% → 40%</p>' +
+      ' 내 OKR이 없어요</h3><p class="small muted" style="margin:0">목표(O) 하나에 결과로 잴 수 있는 핵심 결과(KR) 2~4개를 적어요. 예) O 단골이 늘어나는 매장 · KR 재방문 고객 30% → 40%</p>' +
       '<div class="row"><button class="btn" data-act="ppokrnew" data-v="me">' +
       ic('plus') +
       ' OKR 만들기</button></div></div>'
@@ -621,7 +621,7 @@ function reportHTML(o) {
       '><summary>' +
       md(wk) +
       ' 주' +
-      (ck.block ? ' <span class="warnt small">· 막힌 점 있음</span>' : '') +
+      (ck.block ? ' <span class="warnt small">· 장애 요인 있음</span>' : '') +
       '</summary><div class="okrepb">' +
       (krs
         ? '<div class="oktw"><table class="oktbl"><thead><tr><th>핵심 결과</th><th class="r">지난 체크인</th><th class="r">이번</th><th class="r">변화</th></tr></thead><tbody>' +
@@ -652,7 +652,7 @@ function reportHTML(o) {
             .join('') +
           '</div>'
         : '') +
-      (ck.block ? '<p class="small warnt">막힌 점: ' + esc(ck.block) + '</p>' : '') +
+      (ck.block ? '<p class="small warnt">장애 요인: ' + esc(ck.block) + '</p>' : '') +
       (ck.note ? '<p class="small">메모: ' + esc(ck.note) + '</p>' : '') +
       '</div></details>';
   });
@@ -783,7 +783,7 @@ function okrDetailHTML(o) {
         .join(' · ') +
       '</div>' +
       (c.note ? '<p>' + esc(c.note) + '</p>' : '') +
-      (c.block ? '<p class="warnt small">막힌 점: ' + esc(c.block) + '</p>' : '') +
+      (c.block ? '<p class="warnt small">장애 요인: ' + esc(c.block) + '</p>' : '') +
       '</div>';
   });
   h += '</section>';
@@ -824,7 +824,7 @@ function okrDetailHTML(o) {
     cheers = C.filter((x) => x.emo),
     mine = cheers.filter((x) => x.uid === S.u.uid)[0];
   h +=
-    '<section><p class="lbl">응원 · 댓글</p><div class="row"><button class="btn sm' +
+    '<section><p class="lbl">댓글</p><div class="row"><button class="btn sm' +
     (mine ? '' : ' ghost') +
     '" data-act="ppcheer" data-v="' +
     esc(o.id) +
@@ -859,7 +859,7 @@ function okrDetailHTML(o) {
       '<div class="row"><span class="sp"></span><button class="btn sm ghost danger" data-act="ppokrdel" data-v="' +
       esc(o.id) +
       '">' +
-      (P.del === o.id ? '정말 삭제' : 'OKR 삭제') +
+      (P.del === o.id ? '삭제 확인' : 'OKR 삭제') +
       '</button></div>';
   return h;
 }
@@ -997,7 +997,7 @@ function okrFormHTML() {
   var pp = f.pp || [],
     own = adm ? f.owner || S.email : S.email;
   h +=
-    '<p class="lbl">참여자 <span class="muted">· 같이 보고 응원해요 (수정·체크인은 담당만)</span></p><div class="chips okpp">' +
+    '<p class="lbl">참여자 <span class="muted">· 함께 확인하고 댓글을 남겨요 (수정·체크인은 담당만)</span></p><div class="chips okpp">' +
     staffList()
       .filter((e) => e !== own)
       .map(
@@ -1095,7 +1095,7 @@ function okrSave() {
   var f = P.f,
     adm = isAdmin();
   var title = String(f.title || '').trim();
-  if (!title) return toast('목표를 적어 주세요.');
+  if (!title) return toast('목표를 입력해 주세요.');
   var krs = (f.krs || [])
     .filter((k) => String(k.t || '').trim())
     .map(function (k) {
@@ -1113,9 +1113,9 @@ function okrSave() {
       if (o.k === 'done') o.c = !!k.c && k.c !== 0;
       return o;
     });
-  if (!krs.length) return toast('핵심 결과(KR)를 하나 이상 적어 주세요.');
+  if (!krs.length) return toast('핵심 결과(KR)를 하나 이상 입력해 주세요.');
   if (!adm) f.lv = 'me';
-  if (f.lv === 'team' && !f.team) return toast('팀 이름을 적어 주세요.');
+  if (f.lv === 'team' && !f.team) return toast('팀 이름을 입력해 주세요.');
   var d = {
     lv: f.lv,
     team: f.lv === 'team' ? f.team : '',
@@ -1178,8 +1178,8 @@ function ckFormHTML() {
       '</div></div>';
   });
   h +=
-    '<label>이번 주 한 줄 <textarea class="inp" id="ck-note" maxlength="500" placeholder="무엇을 했고, 다음 주엔 무엇을 할지"></textarea></label>' +
-    '<label>막힌 점 (선택) <input class="inp" id="ck-block" maxlength="200" placeholder="도움이 필요한 것"></label>' +
+    '<label>이번 주 요약 <textarea class="inp" id="ck-note" maxlength="500" placeholder="무엇을 했고, 다음 주엔 무엇을 할지"></textarea></label>' +
+    '<label>장애 요인 (선택) <input class="inp" id="ck-block" maxlength="200" placeholder="도움이 필요한 것"></label>' +
     '<div class="row"><button class="btn ghost" data-act="ppfcancel">취소</button><span class="sp"></span><button class="btn" data-act="ppcksave" data-v="' +
     esc(o.id) +
     '">체크인 저장</button></div></div>';
@@ -1218,7 +1218,7 @@ function ckSave(id) {
     at: FV.serverTimestamp(),
   });
   bt.commit().then(function () {
-    toast('체크인했어요 👍');
+    toast('체크인을 저장했어요');
     P.ckf = null;
     render();
   }, fail);
@@ -1280,7 +1280,7 @@ function ckBoardHTML() {
             '</button>',
         )
         .join('') +
-      (blocks.length ? '<p class="small warnt" style="margin:0">막힌 점: ' + esc(blocks.join(' / ')) + '</p>' : '') +
+      (blocks.length ? '<p class="small warnt" style="margin:0">장애 요인: ' + esc(blocks.join(' / ')) + '</p>' : '') +
       '</div>';
   });
   return h;

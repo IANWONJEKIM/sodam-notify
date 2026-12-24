@@ -77,7 +77,7 @@ function ntCardHTML(seg) {
     span = spanMin(n.from, n.to);
   var h = '<div class="card ntcard"><h3>알림</h3>' + deviceRow();
   h +=
-    '<p class="lbl">무엇을 받을까요</p>' +
+    '<p class="lbl">알림 범위</p>' +
     seg('nt.mode', n.mode, [
       ['all', '모든 새 메시지'],
       ['men', '멘션·DM·내 스레드만'],

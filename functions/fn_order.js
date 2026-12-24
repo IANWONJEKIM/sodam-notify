@@ -136,7 +136,7 @@ export const onPoUpd = onDocumentUpdated(dataPath('po') + '/{id}', async (ev) =>
     k = poChange(a, b);
   if (!k) return;
   const t = b.title || b.vendor || '발주서';
-  const head = { wait: '⏳ 입고 완료 대기', work: '🧰 검수 끝 · 작업해 주세요', rcv: '✅ 입고 완료' }[k];
+  const head = { wait: '⏳ 입고 완료 대기', work: '🧰 검수 완료 · 작업해 주세요', rcv: '✅ 입고 완료' }[k];
   await bizPost(
     k,
     head + ' · ' + t,

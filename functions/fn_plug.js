@@ -26,7 +26,7 @@ export const stockPush = onRequest(
   { maxInstances: 3, timeoutSeconds: 60, memory: '512MiB', cors: true },
   async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ ok: false });
-    if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '너무 커요' });
+    if (req.rawBody && req.rawBody.length > 4e6) return res.status(413).json({ ok: false, err: '용량이 너무 커요' });
     let body = req.body;
     if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) {
       try {

@@ -76,7 +76,7 @@ function leaveHTML(email, adm) {
         b.mon.q +
         '</b><span class="small muted">이번 달 월차</span></div><div><b>' +
         b.mon.u +
-        '</b><span class="small muted">쓴 월차</span></div></div><p class="small muted" style="margin:0">달이 바뀌면 새로 생겨요(안 쓴 날은 넘어가지 않아요) · 휴무 신청 때 월차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
+        '</b><span class="small muted">사용한 월차</span></div></div><p class="small muted" style="margin:0">달이 바뀌면 새로 생겨요(미사용분은 이월되지 않아요) · 휴무 신청 때 월차로 선택한 날(승인 대기 포함, 반차 0.5일)을 빼요' +
         (adm ? ' · 개수는 관리자 탭 → 연차·월차에서' : '') +
         '</p>'
       );
@@ -89,8 +89,8 @@ function leaveHTML(email, adm) {
       b.ann.q +
       '</b><span class="small muted">올해 연차</span></div><div><b>' +
       b.ann.u +
-      '</b><span class="small muted">쓴 연차</span></div>' +
-      '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차로 고른 날(승인 대기 포함, 반차 0.5일)을 빼요' +
+      '</b><span class="small muted">사용한 연차</span></div>' +
+      '</div><p class="small muted" style="margin:0">1월 1일부터 · 휴무 신청 때 연차로 선택한 날(승인 대기 포함, 반차 0.5일)을 빼요' +
       (adm ? ' · 개수는 관리자 탭 → 연차·월차에서' : '') +
       '</p>'
     );
@@ -103,10 +103,10 @@ function leaveHTML(email, adm) {
     '일</b><span class="small muted">남음</span></div><div><b>' +
     L.give +
     '</b><span class="small muted">' +
-    (L.yrs < 1 ? '생긴 날 (' + L.months + '개월)' : '올해 생긴 날') +
+    (L.yrs < 1 ? '발생일 (' + L.months + '개월)' : '올해 발생일수') +
     '</span></div><div><b>' +
     L.used +
-    '</b><span class="small muted">쓴 날</span></div>' +
+    '</b><span class="small muted">사용일</span></div>' +
     (L.adj ? '<div><b>' + (L.adj > 0 ? '+' : '') + L.adj + '</b><span class="small muted">조정</span></div>' : '') +
     '</div><p class="small muted" style="margin:0">' +
     md(L.from) +
@@ -130,7 +130,7 @@ function leaveAdmHTML() {
     '">' +
     (c.on ? '켜짐' : P.lvAsk ? '한 번 더 눌러 켜기' : '꺼짐') +
     '</button></div>' +
-    '<p class="small muted" style="margin:0">직원마다 <b>연차</b> 또는 <b>월차</b> 하나로 관리해요. 켜면 휴무 신청 때 [연차(또는 월차) · 무급]을 골라요. 남은 게 모자라면 무급만 돼요. 연차 = 1월 1일 기준(입사한 해는 남은 달만큼) · 월차 = 달이 바뀌면 새로 생기고 안 쓴 날은 사라져요. 반차 0.5일, Early Off 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
+    '<p class="small muted" style="margin:0">직원마다 <b>연차</b> 또는 <b>월차</b> 하나로 관리해요. 켜면 휴무 신청 때 [연차(또는 월차) · 무급]을 선택해요. 잔여 일수가 부족하면 무급만 돼요. 연차 = 1월 1일 기준(입사한 해는 남은 달만큼) · 월차 = 달이 바뀌면 새로 생기고 안 사용일은 사라져요. 반차 0.5일, Early Off 는 안 빼요. 켜기 전에 쉰 날은 빼지 않아요 → 아래 \'조정\'으로 맞춰요.</p>' +
     '<div class="lvdef"><label>기본 방식 <select class="inp" data-lvc="t">' +
     ['ann', 'mon']
       .map(
@@ -172,7 +172,7 @@ function leaveAdmHTML() {
       (off ? '' : ' checked') +
       '> 관리</label>' +
       (off
-        ? '<span class="small muted">관리 안 함 (휴무 신청에서 고르지 않아요)</span>'
+        ? '<span class="small muted">관리 안 함 (휴무 신청에서 선택하지 않아요)</span>'
         : '<select class="inp lvt-sel" data-lv="t" data-email="' +
           esc(e) +
           '" aria-label="방식">' +
@@ -222,7 +222,7 @@ function cardListHTML() {
     var c = (P.hr || {})[e] || {},
       warn = [];
     if (c.cto && c.cto >= t && ddiff(c.cto) <= 30) warn.push('계약 D-' + ddiff(c.cto));
-    if (c.cto && c.cto < t) warn.push('계약 끝남');
+    if (c.cto && c.cto < t) warn.push('계약 종료됨');
     if (c.hcExp && ddiff(c.hcExp) <= 30) warn.push(c.hcExp < t ? '보건증 만료' : '보건증 D-' + ddiff(c.hcExp));
     var L = leaveOf(e),
       cl = (P.cl || {})[e],
@@ -307,7 +307,7 @@ function personHTML(email) {
       esc(c.cfrom || '') +
       '"' +
       dis +
-      '></label><label>계약 끝 <input class="inp" type="date" id="hr-cto" value="' +
+      '></label><label>계약 종료 <input class="inp" type="date" id="hr-cto" value="' +
       esc(c.cto || '') +
       '"' +
       dis +

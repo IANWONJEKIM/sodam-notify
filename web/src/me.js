@@ -207,7 +207,7 @@ function dueRows() {
       ic: '💬',
       now: true,
       at: ms(a.at),
-      t: nameOf(a.from) + '님이 부름 · ' + String(a.text || '사진').replace(/\s+/g, ' '),
+      t: nameOf(a.from) + '님이 멘션 · ' + String(a.text || '사진').replace(/\s+/g, ' '),
       s: a.k === 'c' ? '# ' + o.name : dmName(o),
       act: 'gomsg',
       v: [a.k, a.cid, a.mid, a.rid || ''].join('/'),
@@ -259,8 +259,7 @@ function dueRows() {
         L.push({ id: 'ev:' + e.id, ic: '📝', due: e.to || '', t: '자기 평가 쓰기', s: e.name, act: 'mego', v: 'eval' });
     });
   var rq = featOn('order') && orderer() ? badgeN().req : 0;
-  if (rq)
-    L.push({ id: 'req', ic: '🛒', now: true, t: '발주 요청 ' + rq + '건', s: '아직 발주 전', act: 'mego', v: 'order' });
+  if (rq) L.push({ id: 'req', ic: '🛒', now: true, t: '발주 요청 ' + rq + '건', s: '미발주', act: 'mego', v: 'order' });
   return sortDue(L, t);
 }
 /* 오늘 할 일 = 지났거나 오늘까지이거나 바로 답할 것 */
@@ -272,7 +271,7 @@ function dueHTML() {
     N = M.all ? 200 : 7;
   LASTN = sig(L);
   if (!M.todo) return '<p class="small muted mee">불러오는 중…</p>';
-  if (!L.length) return '<p class="small muted mee">할 일을 모두 끝냈어요 👏</p>';
+  if (!L.length) return '<p class="small muted mee">모든 할 일을 완료했어요</p>';
   return (
     L.slice(0, N)
       .map(function (x) {
@@ -402,7 +401,7 @@ function statHTML() {
         'okr',
       );
   }
-  return h ? '<section class="mes"><h3>나의 현황</h3><div class="btiles met">' + h + '</div></section>' : '';
+  return h ? '<section class="mes"><h3>내 현황</h3><div class="btiles met">' + h + '</div></section>' : '';
 }
 /* ── 내가 한 일 ── */
 function doneRows() {
@@ -413,11 +412,11 @@ function doneRows() {
   myTasks().forEach(function (x) {
     var d = ms(x.t.doneAt);
     if (x.t.st === 'done' && d >= f0)
-      L.push({ g: '끝낸 업무', at: d, t: x.t.title, s: x.c.name, act: 'gotask', v: x.c.id + '/' + x.t.id });
+      L.push({ g: '업무 완료', at: d, t: x.t.title, s: x.c.name, act: 'gotask', v: x.c.id + '/' + x.t.id });
   });
   (M.todo || []).forEach(function (x) {
     if (x.done && msOf(x.doneAt) >= f0)
-      L.push({ g: '끝낸 할 일', at: msOf(x.doneAt), t: x.title, act: 'mego', v: 'todo' });
+      L.push({ g: '할 일 완료', at: msOf(x.doneAt), t: x.title, act: 'mego', v: 'todo' });
   });
   if (featOn('rcv'))
     ((M.dn || {}).po || []).forEach(function (x) {
@@ -444,7 +443,7 @@ function doneHTML() {
     N = M.allD ? 100 : 5;
   L.forEach((x) => (n[x.g] = (n[x.g] || 0) + 1));
   return (
-    '<section class="mes"><div class="meh"><h3>내가 한 일</h3><span class="seg">' +
+    '<section class="mes"><div class="meh"><h3>완료한 업무</h3><span class="seg">' +
     [
       ['w', '이번 주'],
       ['m', '이번 달'],
@@ -493,9 +492,9 @@ function doneHTML() {
             '</button>'
           : '')
       : '<p class="small muted mee">' +
-        ((M.dn || {}).busy ? '불러오는 중…' : '아직 기록이 없어요. 일을 끝내면 저절로 모여요.') +
+        ((M.dn || {}).busy ? '불러오는 중…' : '아직 기록이 없어요. 업무를 완료하면 자동으로 집계돼요.') +
         '</p>') +
-    '<p class="small muted menote">이 페이지는 나만 봐요.</p></section>'
+    '<p class="small muted menote">본인만 볼 수 있어요.</p></section>'
   );
 }
 /* ── 화면 ── */
@@ -548,7 +547,7 @@ function mePage() {
     chips('day') +
     '<div class="page mepage"><div class="mecol">' +
     todayHTML() +
-    '<section class="mes"><h3>해야 하는 일</h3>' +
+    '<section class="mes"><h3>처리할 업무</h3>' +
     dueHTML() +
     '</section></div><div class="mecol">' +
     statHTML() +
@@ -566,9 +565,9 @@ function meSideHTML() {
   if (narrow())
     return (
       '<button class="mecard" data-act="meopen"><b>' +
-      (n ? '오늘 할 일 <em>' + n + '</em>' : '오늘 할 일을 다 했어요') +
+      (n ? '오늘 할 일 <em>' + n + '</em>' : '오늘 할 일을 모두 완료했어요') +
       '</b><span>' +
-      esc(n ? L[0].t : L.length ? '다음 · ' + L[0].t : '나의 하루 보기') +
+      esc(n ? L[0].t : L.length ? '다음 · ' + L[0].t : '오늘 일정 보기') +
       '</span>' +
       ic('chev') +
       '</button>'
@@ -661,7 +660,7 @@ onActs('me', 40, function (a, b, id, v) {
     me.collection('todo')
       .doc(v)
       .update({ done: true, doneAt: Date.now() })
-      .then(() => toast('끝냈어요 · 할 일에서 되돌릴 수 있어요'))
+      .then(() => toast('완료했어요 · 할 일에서 되돌릴 수 있어요'))
       .catch((e) => toast(errMsg(e)));
     me.collection('rem')
       .doc('td_' + v)

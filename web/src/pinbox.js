@@ -31,7 +31,7 @@ function pinRead(id) {
     err = document.getElementById(id + '-err'),
     v = e ? e.value.trim() : '';
   if (!/^\d{4}$/.test(v)) {
-    if (err) err.textContent = '숫자 4자리를 넣어 주세요';
+    if (err) err.textContent = '숫자 4자리를 입력해 주세요';
     return null;
   }
   return { v: v, e: e, err: err };

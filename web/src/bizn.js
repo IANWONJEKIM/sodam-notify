@@ -83,7 +83,7 @@ function bizAdminHTML() {
     n +
     '/' +
     BIZ.length +
-    '개 켜짐</span></h3><p class="small muted" style="margin:0">일이 생기면 고른 채널에 ‘SODAM STORE’ 이름으로 표가 올라가요. 그 채널 멤버에게 휴대폰 알림이 가요(각자 알림 설정대로). 매일·매주 알림은 오전 11시에 한 번.</p>' +
+    '개 켜짐</span></h3><p class="small muted" style="margin:0">이벤트가 발생하면 선택한 채널에 ‘SODAM STORE’ 이름으로 표가 올라가요. 그 채널 멤버에게 휴대폰 알림이 가요(각자 알림 설정대로). 매일·매주 알림은 오전 11시에 한 번.</p>' +
     h +
     '</div>'
   );

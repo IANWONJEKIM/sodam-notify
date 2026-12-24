@@ -88,7 +88,7 @@ function meEditHTML() {
     '</button><h2>내 프로필</h2></div><div class="page"><div class="card">' +
     '<div class="row">' +
     av(S.u.uid) +
-    '<button class="btn sm" data-act="picup">사진 바꾸기</button>' +
+    '<button class="btn sm" data-act="picup">사진 변경</button>' +
     (u.pic && u.pic.u ? '<button class="btn sm ghost" data-act="picdel">구글 사진으로</button>' : '') +
     '</div><p class="small muted" style="margin:-4px 0 0">' +
     (u.pic && u.pic.u ? '내가 올린 사진이에요.' : '지금은 구글 계정 사진이에요.') +
@@ -177,7 +177,7 @@ function stSheetHTML() {
   var d = S.stp;
   return (
     '<div class="ovbg" data-act="ovclose"></div><div class="dlg stdlg" role="dialog" aria-label="상태 설정"><div class="dlg-hd"><h3>상태 설정</h3><button class="btn sm ghost" data-act="ovclose">닫기</button></div>' +
-    '<div class="strow"><button class="stemo" data-act="stemo" aria-label="이모지 고르기">' +
+    '<div class="strow"><button class="stemo" data-act="stemo" aria-label="이모지 선택">' +
     esc(d.e || '😀') +
     '</button><input class="inp" id="st-t" maxlength="40" placeholder="지금 어떤 상태인가요? (예: 휴무)" value="' +
     esc(d.t || '') +
@@ -186,7 +186,7 @@ function stSheetHTML() {
     ST_PRESET.map(function (p, i) {
       return '<button data-act="stpre" data-v="' + i + '"><span>' + p[0] + '</span>' + p[1] + '</button>';
     }).join('') +
-    '</div><p class="lbl">언제 지울까요?</p><div class="chips">' +
+    '</div><p class="lbl">상태 해제 시각</p><div class="chips">' +
     ST_UNTIL.map(function (u) {
       return (
         '<button class="chip" data-act="stuntil" data-v="' +
@@ -218,7 +218,7 @@ function meMenuHTML() {
     (st ? esc(st.t || '') + (st.until ? ' · ' + esc(stUntilLabel(st)) : '') : esc(S.email)) +
     '</span></span></div><div class="sheet-list">' +
     '<button data-act="stopen"><span>😀</span>' +
-    (st ? '상태 바꾸기' : '상태 설정') +
+    (st ? '상태 변경' : '상태 설정') +
     '</button><button data-act="prof" data-v="' +
     esc(S.u.uid) +
     '"><span>👤</span>내 프로필 보기</button><button data-act="meedit"><span>✏️</span>프로필 수정</button><button data-act="setopen"><span>⚙️</span>설정</button>' +
@@ -238,7 +238,7 @@ function meMenuHTML() {
         );
       })
       .join('') +
-    (others().length ? '<button data-act="pinchange"><span>🔒</span>계정 PIN 바꾸기</button>' : '') +
+    (others().length ? '<button data-act="pinchange"><span>🔒</span>계정 PIN 변경</button>' : '') +
     '<button data-act="acctadd"><span>＋</span>다른 계정 추가</button><button data-act="logout" class="bad"><span>↩</span>로그아웃</button></div></div>'
   );
 }

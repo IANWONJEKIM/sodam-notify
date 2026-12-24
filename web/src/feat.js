@@ -64,7 +64,7 @@ function setFeat(k, turnOn) {
       },
       function (e) {
         clearTimeout(slow);
-        toast('바꾸지 못했어요 · 원래대로 두었어요 · ' + errMsg(e));
+        toast('변경하지 못했어요 · 원래대로 두었어요 · ' + errMsg(e));
         render();
         return false;
       },

@@ -105,7 +105,7 @@ export function tossHTML() {
     st = t.stores || {};
   var h =
     '<div class="card conncard" id="tossadm"><h3>토스플레이스 API <span class="small muted">매출 · 웹훅 + 5분마다 대조</span>' +
-    '<button class="btn sm ghost" data-act="tossre" style="margin-left:auto">새로 보기</button></h3>';
+    '<button class="btn sm ghost" data-act="tossre" style="margin-left:auto">새로고침</button></h3>';
   if (t.err) h += '<p class="small bad">⚠ ' + esc(t.err) + '</p>';
   if (!S.toss) return h + '<p class="small muted">불러오는 중…</p></div>';
   STORES.forEach(function (s) {
@@ -151,7 +151,7 @@ export function tossActs(a, b, id, v) {
     var inp = document.getElementById('tf-' + v),
       from = inp ? inp.value : '';
     if (!/^\d{4}-\d\d-\d\d$/.test(from)) {
-      toast('날짜를 골라 주세요');
+      toast('날짜를 선택해 주세요');
       return true;
     }
     S.tossFrom = S.tossFrom || {};

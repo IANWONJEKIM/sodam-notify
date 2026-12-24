@@ -15,10 +15,10 @@ export const BIZ = [
   ['iss', '이슈 등록', '입고'],
   ['wait', '입고 완료 대기', '입고'],
   ['loss', '로스 등록', '입고'],
-  ['work', '작업 (검수 끝)', '입고'],
+  ['work', '작업 (검수 완료)', '입고'],
   ['rcv', '입고 완료', '입고'],
   ['dp', 'DP 요청', 'VMD'],
-  ['vmdw', '이번 주 생각거리 (매주 첫 영업일 11시)', 'VMD'],
+  ['vmdw', '이번 주 인사이트 (매주 첫 영업일 11시)', 'VMD'],
   ['exp', '유통기한 (매일 11시)', '재고'],
   ['out', '품절 (매일 11시)', '재고'],
   ['low', '재고 부족 (매일 11시)', '재고'],
@@ -106,7 +106,7 @@ export function dailyText(k, d) {
   if (k === 'vmdw') {
     const L = vmdRows(d.vmd);
     return L.length
-      ? '🧭 이번 주 VMD 생각거리 · ' +
+      ? '🧭 이번 주 VMD 인사이트 · ' +
           names(
             L.map((r) => r.c[0]),
             3,
@@ -146,14 +146,14 @@ export function vmdRows(R) {
         .map((f) => ({
           c: [
             ttl + ' · ' + f.fl + ' ' + f.name,
-            '같은 카테고리 다른 자리보다 ' + pc(f.rel) + ' (' + f.days + '일 기록)',
+            '같은 카테고리 다른 위치보다 ' + pc(f.rel) + ' (' + f.days + '일 기록)',
           ],
         })),
-    rows = spot('hi', '잘 팔리는 자리', 1).concat(spot('lo', '덜 팔리는 자리', -1));
+    rows = spot('hi', '판매 우수 위치', 1).concat(spot('lo', '판매 저조 위치', -1));
   R.hints.slice(0, 3).forEach((h) => rows.push({ c: [h.hd, h.t + ' ' + h.q] }));
   if (R.keep.length)
     rows.push({
-      c: ['자리 지키는 중 ' + R.keep.length + '개', names(R.keep, 4) + ' · 데이터가 쌓이도록 그대로 두면 좋아요'],
+      c: ['배치 유지 중 ' + R.keep.length + '개', names(R.keep, 4) + ' · 데이터가 쌓일 때까지 배치 유지를 권장해요'],
     });
   return rows;
 }
@@ -190,11 +190,11 @@ export function dailyCard(k, d) {
     const L = vmdRows(d.vmd);
     return L.length
       ? tblCard(
-          '🧭 이번 주 VMD 생각거리',
-          ['자리·브랜드', '지금까지의 데이터로 보면'],
+          '🧭 이번 주 VMD 인사이트',
+          ['위치·브랜드', '지금까지의 데이터로 보면'],
           'll',
           L,
-          (d.vmd.nrec ? '자리 기록 ' + d.vmd.nrec + '일째' : '자리 기록은 매장 지도에 배치를 넣으면 쌓여요') +
+          (d.vmd.nrec ? '배치 기록 ' + d.vmd.nrec + '일째' : '배치 기록은 매장 지도에 배치를 넣으면 쌓여요') +
             ' · VMD → 진열 제안에서 보기',
         )
       : null;

@@ -350,7 +350,7 @@ function settleHTML() {
   return '<div class="stslot" id="st-slot"></div>';
 }
 function lockBtn() {
-  return isOpen() ? '<button class="btn sm ghost" data-act="stlock">잠그기</button>' : '';
+  return isOpen() ? '<button class="btn sm ghost" data-act="stlock">잠금</button>' : '';
 }
 /* 화면을 다시 그릴 때마다: 정산 칸이 있으면 그 자리에 정산 창을 덮어요 (창은 한 번만 만들어 상태를 지켜요) */
 function placeSettle() {

@@ -34,7 +34,7 @@ function featGuard() {
 function actBlocked(a) {
   var k = ACT_FEAT[a];
   if (!k || on(k)) return false;
-  toast('지금은 꺼 둔 기능이에요 · ' + feat(k).n);
+  toast('현재 사용하지 않는 기능이에요 · ' + feat(k).n);
   return true;
 }
 export { featGuard, actBlocked };
