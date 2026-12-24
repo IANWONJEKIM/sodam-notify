@@ -6,6 +6,7 @@ import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { bizPost } from './biz.js';
 import { oreqTitle, oreqChange, poChange, kvCard, oreqBrands, mdS } from './bizrules.js';
+import { lossTitle, lossQty, lossKv } from './opsrules.js';
 import { ordererUids, sendTo, APP, byName, nameOf } from './fn_base.js';
 export const onOreq = onDocumentCreated(dataPath('oreq') + '/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
@@ -175,11 +176,10 @@ export const onLossNew = onDocumentCreated(dataPath('loss') + '/{id}', async (ev
   if (!x) return;
   await bizPost(
     'loss',
-    '📉 로스 등록 · ' + (x.n || '') + (x.q ? ' ' + x.q + '개' : '') + (x.type ? ' · ' + x.type : ''),
+    '📉 로스 등록 · ' + lossTitle(x) + (lossQty(x) ? ' ' + lossQty(x) + '개' : '') + (x.type ? ' · ' + x.type : ''),
     null,
     kvCard('📉 로스 등록', [
-      ['상품', x.n],
-      ['수량', x.q ? x.q + '개' : ''],
+      ...lossKv(x),
       ['사유', x.type],
       ['상세 사유', x.why],
       ['기록한 사람', x.by ? await nameOf(x.by) : ''],

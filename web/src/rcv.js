@@ -5,7 +5,8 @@
          chkBy/At, doneBy/At, decision more|final, decMemo, decBy, decAt, moreId, parent, root, round,
          tasks{reg|pos|bc|pop|dp: {by, at, mode req|stock|eats, reqId}} · 소담이츠는 tasks{pay|dlv|dp}}
    - iss/{id} {poId, poTitle, li, n, b, o, m, date, ordQ, gotQ, types[], note, ph[{u,p}], st open|done, res, by, at, doneBy, doneAt}
-   - loss/{id} {type, id, n, b, q, date, why, ph[{u,p}], by, at} + 처리 단계(원제님 2026-12-17, 목록 카드 버튼 · 직원 누구나):
+   - loss/{id} {type, lines[{id,n,b,br,q}], n, q(합계), date, why, ph[{u,p}], by, at} · 한 건에 상품 여러 개(원제님 2026-12-24, 최대 50) — 상품은 늘 opsrules.js lossLines 로 읽어요(예전 한 개 기록 pid·n·b·q 도 같은 모양으로)
+       + 처리 단계(원제님 2026-12-17, 목록 카드 버튼 · 직원 누구나):
        vc{by,at} 업체 소통 완료 · how '폐기'|'반송' + howBy·howAt · ded·dedBy·dedAt POS 출고 처리 완료 · fin{by,at} 처리 완료 · cm[{id,u,t,at}] 댓글(원제님 2026-12-21, 한 건마다 쌓임 · 300자 · 100개까지 · 지우기는 쓴 사람) · memo(예전 메모, 댓글 맨 위에 보여요)
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
@@ -20,6 +21,7 @@ import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { poAll, who, chPill, isOrderer, poDel } from './order.js';
 import { invItems, pickHTML } from './stock.js';
+import { lossLines, lossTitle, lossQty } from '../../functions/opsrules.js';
 import { upStockPhotos, upProg } from './files.js';
 
 var R = { v: 'chk', isf: 'open' };
@@ -59,6 +61,10 @@ function lsSteps(r) {
   return (r.vc ? 1 : 0) + (howOf(r) ? 1 : 0) + (r.ded ? 1 : 0) + (lsFin(r) ? 1 : 0);
 }
 var MAXPH = 3;
+/* 로스에 상품이 여러 개면 사진 10장까지 */
+function maxPh(f) {
+  return f.k === 'ls' && (f.lines || []).length > 1 ? 10 : MAXPH;
+}
 
 function day(t) {
   return !t ? '' : typeof t === 'number' ? dk(new Date(t)) : String(t).slice(0, 10);
@@ -797,7 +803,7 @@ function lossHTML() {
     ' 로스 기록</button></div><div class="stkpi rsum"><div><span>이번 달</span><b>' +
     M.length +
     '건</b></div><div><span>이번 달 수량</span><b>' +
-    M.reduce((a, r) => a + n0(r.q), 0) +
+    M.reduce((a, r) => a + lossQty(r), 0) +
     '개</b></div><div><span>처리 대기</span><b class="' +
     (pend.length ? 'bad' : '') +
     '">' +
@@ -844,12 +850,19 @@ function lsCard(r) {
     '">' +
     (fin ? '처리 완료' : '처리 ' + lsSteps(r) + '/4') +
     '</b><span class="otl">' +
-    esc(r.n || '') +
+    esc(lossTitle(r)) +
     ' · ' +
-    n0(r.q) +
+    lossQty(r) +
     '개</span><span class="small muted">' +
     [md(r.date), r.why, who(r.by, r.byN)].filter(Boolean).map(esc).join(' · ') +
     '</span></span>' +
+    (lossLines(r).length > 1
+      ? '<span class="lsls">' +
+        lossLines(r)
+          .map((l) => '<span>' + esc(l.n) + ' <b>' + n0(l.q) + '개</b></span>')
+          .join('') +
+        '</span>'
+      : '') +
     ((r.ph || []).length
       ? '<span class="rths">' +
         r.ph.map((f) => '<img src="' + safeUrl(f.u) + '" alt="" loading="lazy">').join('') +
@@ -1005,7 +1018,7 @@ function phHTML(f) {
       )
       .join('') +
     (f.up ? '<span class="rphi up">올리는 중…</span>' : '') +
-    ((f.ph || []).length < MAXPH
+    ((f.ph || []).length < maxPh(f)
       ? '<button class="rphi add" data-act="rphadd">' + ic('image') + '<small>사진</small></button>'
       : '') +
     '</div>'
@@ -1024,6 +1037,66 @@ function prodPick(f) {
       : '<input class="inp" id="r-pq" type="search" placeholder="바코드 끝자리 · 상품명" autocomplete="off"><div id="r-pres"></div>') +
     '</div>'
   );
+}
+/* 로스 상품: 발주 요청처럼 여러 개 담기 (원제님 2026-12-24) */
+function lsProds(f) {
+  var L = f.lines || [];
+  return (
+    '<div class="fld">상품' +
+    (L.length ? ' · ' + L.length + '품목' : '') +
+    (L.length
+      ? '<ul class="olines lsadd">' +
+        L.map(
+          (l, i) =>
+            '<li' +
+            (l.id && l.id === LS_NEW ? ' class="new"' : '') +
+            '><span>' +
+            esc(l.n) +
+            (l.br ? ' <small class="muted">' + esc(l.br) + '</small>' : '') +
+            '</span><span class="oqx"><input class="inp oq" type="number" inputmode="numeric" min="1" data-lsq="' +
+            i +
+            '" value="' +
+            esc(l.q == null ? '' : l.q) +
+            '" aria-label="' +
+            esc(l.n) +
+            ' 수량"><button class="ib" data-act="rlsrm" data-v="' +
+            i +
+            '" aria-label="' +
+            esc(l.n) +
+            ' 삭제">' +
+            ic('x') +
+            '</button></span></li>',
+        ).join('') +
+        '</ul>'
+      : '') +
+    '<div class="opick"><input class="inp" id="r-pq" type="search" placeholder="' +
+    (L.length ? '상품 추가' : '상품 찾아 담기') +
+    ' · 바코드 끝자리·상품명·브랜드" autocomplete="off" value="' +
+    esc(f.pq || '') +
+    '"><div id="r-pres">' +
+    pickRes(f.pq) +
+    '</div></div></div>'
+  );
+}
+var LS_NEW = '';
+/* 담기: 같은 상품이면 수량 +1 · 목록이 길어져도 누른 자리는 그대로 */
+function lsAdd(it) {
+  var f = R.f,
+    L = f.lines || (f.lines = []),
+    old = L.filter((l) => (it.id ? l.id === it.id : !l.id && l.n === it.n))[0],
+    top = function () {
+      var e = document.getElementById('r-pres');
+      return e ? e.getBoundingClientRect().top : 0;
+    },
+    y = top();
+  if (old) old.q = n0(old.q) + 1;
+  else if (L.length >= 50) return toast('한 번에 50품목까지 등록할 수 있어요');
+  else L.push({ id: it.id || '', n: it.n, b: String(it.b || '').split(/[,\s]+/)[0] || '', br: it.br || '', q: 1 });
+  LS_NEW = it.id || '';
+  render();
+  LS_NEW = '';
+  var pg = document.querySelector('.stmain');
+  if (pg) pg.scrollTop += top() - y;
 }
 function formHTML() {
   var f = R.f,
@@ -1088,10 +1161,8 @@ function formHTML() {
       '<h3>' +
       (f.id ? '로스 기록' : '로스 기록하기') +
       '</h3>' +
-      prodPick(f) +
-      '<label class="fld">수량<input class="inp" type="number" min="1" inputmode="numeric" id="rf-q" value="' +
-      esc(f.q || '') +
-      '"></label><div class="fld">사유<div class="ochs">' +
+      lsProds(f) +
+      '<div class="fld">사유<div class="ochs">' +
       LTYPES.map(
         (t) =>
           '<button class="chip" data-act="rftype1" data-v="' +
@@ -1107,7 +1178,7 @@ function formHTML() {
       '" placeholder="예: 진열 중 낙하 파손, 유통기한 경과"></label><div class="fld">사진 · ' +
       (f.ph || []).length +
       '/' +
-      MAXPH +
+      maxPh(f) +
       phHTML(f) +
       '</div>';
   }
@@ -1130,11 +1201,17 @@ function keepF() {
     ['rf-date', 'date'],
     ['rf-note', 'note'],
     ['rf-res', 'res'],
-    ['rf-q', 'q'],
     ['rf-why', 'why'],
   ].forEach(function (x) {
     var e = document.getElementById(x[0]);
     if (e) f[x[1]] = e.value;
+  });
+  if (f.k !== 'ls') return;
+  var pq = document.getElementById('r-pq');
+  if (pq) f.pq = pq.value;
+  document.querySelectorAll('[data-lsq]').forEach(function (e) {
+    var l = (f.lines || [])[+e.getAttribute('data-lsq')];
+    if (l) l.q = e.value;
   });
 }
 function pickRes(q) {
@@ -1163,7 +1240,7 @@ function upPhotos(files) {
   var f = R.f;
   if (!f) return;
   keepF();
-  var room = MAXPH - (f.ph || []).length;
+  var room = maxPh(f) - (f.ph || []).length;
   files = files.slice(0, room);
   if (!files.length) return;
   f.up = true;
@@ -1553,7 +1630,7 @@ function rcvActs(a, b, id, v) {
     return true;
   }
   if (a === 'rlsnew') {
-    R.f = { k: 'ls', type: '', ph: [], date: today() };
+    R.f = { k: 'ls', type: '', lines: [], ph: [], date: today() };
     render();
     return true;
   }
@@ -1562,6 +1639,7 @@ function rcvActs(a, b, id, v) {
     if (y0) {
       R.f = JSON.parse(JSON.stringify(y0));
       R.f.k = 'ls';
+      R.f.lines = lossLines(R.f).map((l) => Object.assign({}, l));
       if (R.f.type === '업체 반송' || R.f.type === '폐기') R.f.type = '';
       render();
     }
@@ -1633,12 +1711,19 @@ function rcvActs(a, b, id, v) {
   if (a === 'rppick') {
     keepF();
     var it2 = (invItems() || []).filter((x) => x.key === v)[0];
+    if (it2 && R.f.k === 'ls') return (lsAdd(it2), true);
     if (it2) {
       R.f.n = it2.n;
       R.f.b = String(it2.b || '').split(/[,\s]+/)[0] || '';
       R.f.id0 = it2.id || '';
       R.f.m = R.f.m || it2.br || '';
     }
+    render();
+    return true;
+  }
+  if (a === 'rlsrm') {
+    keepF();
+    R.f.lines.splice(+v, 1);
     render();
     return true;
   }
@@ -1688,8 +1773,8 @@ function saveForm(btn) {
   keepF();
   var f = R.f,
     t = Date.now();
-  if (!f.n) return toast('상품을 선택해 주세요');
   if (f.k === 'is') {
+    if (!f.n) return toast('상품을 선택해 주세요');
     if (!(f.types || []).length) return toast('이슈 유형을 선택해 주세요');
     if (f.poId && f.li != null && (f.gotQ === '' || f.gotQ == null)) return toast('실제로 들어온 수량을 입력해 주세요');
     if (f.id && f.st === 'done' && !String(f.res || '').trim()) return toast('완료하려면 조치 내용을 입력해 주세요');
@@ -1744,14 +1829,25 @@ function saveForm(btn) {
     );
     return;
   }
+  var L = (f.lines || []).map((l) => ({
+    id: l.id || '',
+    n: l.n || '',
+    b: l.b || '',
+    br: l.br || '',
+    q: Math.round(n0(l.q)),
+  }));
+  if (!L.length) return toast('상품을 선택해 주세요');
+  var bad = L.filter((l) => !(l.q > 0))[0];
+  if (bad) return toast(bad.n + ' 수량을 1개 이상 입력해 주세요');
   if (!f.type) return toast('사유를 선택해 주세요');
-  if (!(n0(f.q) > 0)) return toast('수량을 1개 이상 입력해 주세요');
   var o2 = {
     type: f.type,
-    pid: f.id0 || f.pid || '',
-    n: f.n,
-    b: f.b || '',
-    q: n0(f.q),
+    lines: L,
+    /* 예전 버전 앱도 읽게: 첫 상품 · 합계 수량 */
+    pid: L[0].id,
+    n: L[0].n + (L.length > 1 ? ' 외 ' + (L.length - 1) + '품목' : ''),
+    b: L[0].b,
+    q: L.reduce((a, l) => a + l.q, 0),
     date: f.id ? f.date || today() : today() /* 날짜는 고르지 않고 등록한 날 (원제님 2026-12-17) */,
     why: String(f.why || '').slice(0, 120),
     ph: f.ph || [],
@@ -1766,8 +1862,10 @@ function saveForm(btn) {
   (f.id ? ref2.update(o2) : ref2.set(o2)).then(
     function () {
       R.f = null;
-      toast('로스를 저장했어요');
-      render();
+      toast('로스를 저장했어요' + (L.length > 1 ? ' · ' + L.length + '품목' : ''));
+      render();      /* 새로 등록한 카드가 맨 위에 보이게 */
+      var pg = document.querySelector('.stmain');
+      if (pg && !f.id) pg.scrollTop = 0;
     },
     function (e) {
       btn.disabled = false;
@@ -1801,6 +1899,7 @@ document.addEventListener('input', function (ev) {
   }
   if (t.id === 'r-pq') {
     var r = document.getElementById('r-pres');
+    if (R.f && R.f.k === 'ls') R.f.pq = t.value;
     if (r) r.innerHTML = pickRes(t.value);
   }
   if (t.id === 'r-xq') {

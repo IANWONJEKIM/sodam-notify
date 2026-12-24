@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { stockSt, invCalc, passF, hit, invList, xid } from '../functions/opsrules.js';
+import {
+  stockSt,
+  invCalc,
+  passF,
+  hit,
+  invList,
+  xid,
+  lossLines,
+  lossQty,
+  lossTitle,
+  lossKv,
+} from '../functions/opsrules.js';
 import { stockAlerts } from '../functions/bizrules.js';
 
 /* OPS 상품 목록 (web/src/stock.js 화면) · 상태는 매일 11시 업무 알림과 같은 함수 */
@@ -95,5 +106,37 @@ describe('찾기·거르기·정렬', () => {
     expect(invList(rows, { f: 'all', sort: 'qd' }).out.map((x) => x.it.q)).toEqual([7, 3, 0]);
     expect(invList(rows, { f: 'all', sort: 'sd' }).out.map((x) => x.it.n)).toEqual(['사과 칩', '유리 컵', '사과 잼']);
     expect(invList(rows, { f: 'exp' }).out.map((x) => x.it.n)).toEqual(['사과 칩']);
+  });
+});
+describe('로스 한 건에 상품 여러 개', () => {
+  const l = (n, br, q) => ({ id: n, n, b: '', br, q });
+  it('예전 한 개 기록도 같은 모양으로', () => {
+    const o = { pid: '7', n: '크림', b: '880', q: 2 };
+    expect(lossLines(o)).toEqual([{ id: '7', n: '크림', b: '880', br: '', q: 2 }]);
+    expect(lossTitle(o)).toBe('크림');
+    expect(lossKv(o)).toEqual([
+      ['상품', '크림'],
+      ['수량', '2개'],
+    ]);
+    expect(lossLines(null)).toEqual([]);
+    expect(lossTitle({})).toBe('');
+  });
+  it('여러 개: 브랜드가 같으면 브랜드로, 섞이면 첫 상품으로', () => {
+    const a = { n: '크림 외 1품목', q: 5, lines: [l('크림', '가', 2), l('토너', '가', 3)] };
+    expect(lossQty(a)).toBe(5);
+    expect(lossTitle(a)).toBe('가 2품목');
+    expect(lossTitle({ lines: [l('크림', '가', 1), l('토너', '나', 1)] })).toBe('크림 외 1품목');
+    expect(lossTitle({ lines: [l('크림', '', 1), l('토너', '', 1)] })).toBe('크림 외 1품목');
+    expect(lossKv(a)).toEqual([
+      ['크림', '2개'],
+      ['토너', '3개'],
+      ['합계', '2품목 5개'],
+    ]);
+  });
+  it('알림 표는 20품목까지', () => {
+    const L = Array.from({ length: 23 }, (_, i) => l('p' + i, '가', 1));
+    const kv = lossKv({ lines: L });
+    expect(kv.length).toBe(22);
+    expect(kv[20]).toEqual(['그 밖에', '3품목']);
   });
 });

@@ -5638,7 +5638,22 @@ details.rhelp[open] {
 }
 .rths {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+/* 로스 한 건에 상품 여러 개 (원제님 2026-12-24) */
+.lsls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13.5px;
+}
+.lsadd .ib {
+  min-width: 44px;
+  min-height: 44px;
+}
+.lsadd li.new {
+  animation: lscmIn 0.22s ease-out;
 }
 .rths img {
   width: 56px;
@@ -8814,6 +8829,7 @@ button.pptrow:hover,
   font-size: 13px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .lsadd li.new,
   .lscmi.new {
     animation: none;
   }

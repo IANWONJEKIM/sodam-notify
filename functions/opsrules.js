@@ -106,3 +106,32 @@ export function invList(rows, o) {
   });
   return { out: out, cnt: cnt };
 }
+
+/* 📉 로스 한 건의 상품들 (원제님 2026-12-24 여러 개): 새 기록 = lines[{id,n,b,br,q}] · 예전 기록(pid·n·b·q)은 한 줄로 */
+export function lossLines(r) {
+  if (r && Array.isArray(r.lines) && r.lines.length) return r.lines;
+  return r && r.n ? [{ id: r.pid || '', n: r.n, b: r.b || '', br: '', q: r.q }] : [];
+}
+export function lossQty(r) {
+  return lossLines(r).reduce((a, l) => a + (Math.round(+l.q) || 0), 0);
+}
+/* 제목: 한 개 = 상품명 · 여러 개 = '브랜드 3품목' (브랜드가 섞이면 '첫 상품 외 2품목') */
+export function lossTitle(r) {
+  const L = lossLines(r);
+  if (L.length < 2) return L.length ? L[0].n : '';
+  const br = L[0].br;
+  return br && L.every((l) => l.br === br) ? br + ' ' + L.length + '품목' : L[0].n + ' 외 ' + (L.length - 1) + '품목';
+}
+/* 업무 알림 카드의 상품·수량 줄 */
+export function lossKv(r) {
+  const L = lossLines(r),
+    q = lossQty(r);
+  if (L.length < 2)
+    return [
+      ['상품', L.length ? L[0].n : ''],
+      ['수량', q ? q + '개' : ''],
+    ];
+  const V = L.slice(0, 20).map((l) => [l.n, (Math.round(+l.q) || 0) + '개']);
+  if (L.length > 20) V.push(['그 밖에', L.length - 20 + '품목']);
+  return V.concat([['합계', L.length + '품목 ' + q + '개']]);
+}
