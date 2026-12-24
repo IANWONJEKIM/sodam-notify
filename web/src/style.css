@@ -10985,9 +10985,17 @@ button.pgrow:hover {
   opacity: 0.6;
 }
 /* 휴무 신청: 동료 휴무 이름표 (원제님 2026-12-24) */
-.ofo b,
-.ofm b {
+.ofo b {
   font-weight: 700;
+}
+/* 나 = 연두색 (캘린더 이름표와 같게) · 대기는 점선 */
+.ce.off.ofm {
+  background: var(--me-tag);
+  color: var(--me-tag-ink);
+}
+.ce.off.ofm.wait {
+  background: color-mix(in srgb, var(--me-tag) 40%, transparent);
+  border-color: var(--me-tag-ink);
 }
 .ofk {
   display: inline-block;

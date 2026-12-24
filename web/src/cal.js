@@ -160,17 +160,19 @@ function monthHTML(V) {
 }
 
 /* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
-/* 그날 다른 사람의 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 이름과 종류만, 메모·연차 구분은 안 보여요 */
-function offOthers(k, me) {
+/* 그날 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 나도 동료도 똑같이 이름과 종류(나 = 연두색, 맨 위), 메모·연차 구분은 안 보여요 */
+function offNames(k, me) {
   return offsOn(k)
     .filter(function (o) {
       var c = crewById(o.crew);
-      return o.crew !== me.id && !(c && c.gone && c.gone <= k);
+      return !(c && c.gone && c.gone <= k);
     })
+    .sort((a, b) => (b.crew === me.id) - (a.crew === me.id))
     .map(function (o) {
       return (
         '<span class="ce off ofo' +
         (o.st === 'wait' ? ' wait' : '') +
+        (o.crew === me.id ? ' ofm' : '') +
         '"><b>' +
         esc(given(crewById(o.crew) || o)) +
         '</b> ' +
@@ -198,7 +200,7 @@ function offPickHTML() {
     );
   h += '<div class="calbar">' + navHTML() + '</div>';
   h +=
-    '<p class="small muted calme">쉬고 싶은 날을 모두 눌러 고른 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 쉬는 동료 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
+    '<p class="small muted calme">쉬고 싶은 날을 모두 눌러 고른 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 쉬는 사람 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
   h +=
     '<div class="page calpage"><div class="calmain">' +
     gridHTML(function (k) {
@@ -207,11 +209,7 @@ function offPickHTML() {
         return {
           dis: true,
           cls: ' pk-had',
-          body:
-            '<span class="ce off ofm' +
-            (mine.st === 'ok' ? '"><b>나</b> 승인' : ' wait"><b>나</b> 대기') +
-            '</span>' +
-            offOthers(k, me),
+          body: offNames(k, me),
         };
       if (k < t) return { dis: true, cls: ' pk-past' };
       var on = !!pick[k];
@@ -223,7 +221,7 @@ function offPickHTML() {
         body:
           (on ? '<span class="pkck">' + ic('check') + '</span>' : '') +
           (onDay(me.id, k) ? '<span class="ce sh pkwk">근무</span>' : '') +
-          offOthers(k, me),
+          offNames(k, me),
       };
     }) +
     '</div></div>';
