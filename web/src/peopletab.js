@@ -91,8 +91,8 @@ function menu() {
   } else {
     if (on('eval')) L.push(['eval', 'doc', '내 평가']);
     if (on('oo')) L.push(['oo', 'reply', '1:1 면담']);
-    if (on('kudo')) L.push(['kudo', 'smile', '칭찬']);
-    if (on('att')) L.push(['att', 'clock', '내 근태']);
+    if (on('kudo')) L.push(['kudo', 'smile', '칭찬 카드']);
+    if (on('att')) L.push(['att', 'clock', '근태 관리']);
     if (on('card') || on('cl')) L.push(['me', 'users', '내 정보·서류']);
   }
   return L;

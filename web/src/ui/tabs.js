@@ -264,7 +264,7 @@ function actTabHTML() {
       '</span><time>' +
       when(a.at) +
       '</time></span><span class="t3">' +
-      esc(a.t === 'kudo' ? '👏 칭찬' : whereName(a.k, a.cid)) +
+      esc(a.t === 'kudo' ? '👏 칭찬 카드' : whereName(a.k, a.cid)) +
       (a.rid ? ' · 스레드' : '') +
       '</span><span class="t2">' +
       esc(a.text || '') +

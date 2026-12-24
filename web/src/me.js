@@ -1,5 +1,5 @@
 /* 🙂 나 — 나만의 대시보드 (원제님 2026-12-24)
-   위 칩 [오늘 | 할 일 | 내 평가 | 1:1 면담 | 칭찬 | 내 근태 | 내 정보·서류] — 예전 사이드바 To Do List·PEOPLE 을 여기로 합쳤어요
+   위 칩 [오늘 | To Do List | 내 평가 | 1:1 면담 | 칭찬 카드 | 근태 관리 | 내 정보·서류] — 예전 사이드바 To Do List·PEOPLE 을 여기로 합쳤어요
    - 오늘 = 내 근무·출근 버튼·오늘 일정 → 해야 하는 일(급한 순) → 나의 현황 → 내가 한 일(이번 주·이번 달, 자동)
    - 해야 하는 일 = 답 안 한 멘션 · 내 할 일 · 담당 업무 · OKR 체크인 · 자기 평가 · (발주 담당) 발주 요청
    - 급한 순·답한 멘션 계산 = functions/merules.js (테스트 tests/me.test.js)
@@ -505,7 +505,7 @@ function chips(cur) {
     '<div class="ppchips mechips" role="tablist">' +
     [
       ['day', '오늘'],
-      ['todo', '할 일'],
+      ['todo', 'To Do List'],
     ]
       .concat(homeMenu())
       .map(function (m) {
@@ -528,7 +528,7 @@ function top(btn) {
   return (
     '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
     ic('back') +
-    '</button><h2>나</h2><span class="sp"></span>' +
+    '</button><h2>나의 페이지</h2><span class="sp"></span>' +
     (btn || '') +
     '</div>'
   );
@@ -577,7 +577,7 @@ function meSideHTML() {
     '<button class="si' +
     (on ? ' on' : '') +
     (n ? ' un' : '') +
-    '" data-act="meopen"><span class="hash">🙂</span><span class="nm">나</span>' +
+    '" data-act="meopen"><span class="hash">🙂</span><span class="nm">나의 페이지</span>' +
     cntHTML(n) +
     '</button>'
   );
