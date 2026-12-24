@@ -11,6 +11,7 @@
        예전 기록: how '업체 반송' = 반송 · type 이 '업체 반송'·'폐기' 면 처리 방법으로 · ok(승인자)·done(처리 완료)는 화면에서 안 씀(done 이면 끝난 것으로)
    - dpreq/{id} {poId, title, vendor, ch, rcvAt, lines[{n,o,b,m,q}], memo, st open|done, by, at} (VMD 단계에서 이어 받아요)
    - 사진: Storage stock/{iss|loss}/{uid}/{파일}.jpg (직원 읽기) */
+import { held, hold } from './once.js';
 import { on as featOn } from './feat.js';
 import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
@@ -1465,6 +1466,7 @@ function rcvActs(a, b, id, v) {
     return true;
   }
   if (a === 'rdp') {
+    if (held('rdp')) return true;
     var dp2 = v.split('|'),
       p2 = find(pos(), dp2[0]),
       t = Date.now(),
@@ -1495,7 +1497,7 @@ function rcvActs(a, b, id, v) {
       });
     }
     bt.update(dcol('po').doc(p2.id), { 'tasks.dp': o });
-    bt.commit().then(function () {
+    hold('rdp', bt.commit()).then(function () {
       toast(dp2[1] === 'req' ? 'VMD에 DP 요청했어요 · 입고 완료로 옮겼어요' : '적재 완료 · 입고 완료로 옮겼어요');
     }, fail);
     return true;
@@ -1806,8 +1808,9 @@ function saveForm(btn) {
       o.by = S.u.uid;
       o.at = t;
     }
+    if (held('iss')) return;
     btn.disabled = true;
-    (f.id ? ref.update(o) : ref.set(o)).then(
+    hold('iss', f.id ? ref.update(o) : ref.set(o)).then(
       function () {
         /* 검수 중인 줄에 이슈 표시 */
         if (f.poId && f.li != null && R.pol && R.polId === f.poId && R.pol[f.li]) {
@@ -1858,8 +1861,9 @@ function saveForm(btn) {
     o2.by = S.u.uid;
     o2.at = t;
   }
+  if (held('loss')) return;
   btn.disabled = true;
-  (f.id ? ref2.update(o2) : ref2.set(o2)).then(
+  hold('loss', f.id ? ref2.update(o2) : ref2.set(o2)).then(
     function () {
       R.f = null;
       toast('로스를 저장했어요' + (L.length > 1 ? ' · ' + L.length + '품목' : ''));

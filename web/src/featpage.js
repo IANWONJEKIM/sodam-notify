@@ -41,7 +41,7 @@ function row(f) {
 function featHTML() {
   var g = '',
     h =
-      '<div class="page ftpage"><p class="small muted" style="margin:0">끈 기능은 전 직원의 메뉴·알림·숫자에서 바로 제외돼요. 기록은 그대로 남고, 다시 켜면 보여요. 대화·알림·직원·나·할 일은 늘 켜져 있어요.</p>';
+      '<div class="page ftpage"><p class="small muted" style="margin:0">끈 기능은 전 직원의 메뉴·알림·숫자에서 바로 제외돼요. 기록은 그대로 남고, 다시 켜면 보여요. 대화·알림·직원·마이페이지·To Do List는 늘 켜져 있어요.</p>';
   FEATS.forEach(function (f) {
     if (f.g !== g) {
       h += (g ? '</div>' : '') + '<div class="card ftcard"><h3>' + esc(f.g) + '</h3>';

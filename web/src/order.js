@@ -6,6 +6,7 @@
      (엑셀에서 읽은 줄. 검수(got·st)는 다음 단계)
    - 발주 담당 = 관리자 + MD 팀 (규칙이 같은 기준) · 담기(장바구니)는 이 기기에만(localStorage)
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
+import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
 import { S, isAdmin, nameOf } from './state.js';
 import { esc, toast, errMsg, pad, dk, today, md, nn, n0, won } from './util.js';
@@ -1110,7 +1111,7 @@ function upSave(btn) {
   upKeep();
   var U = O.form.U,
     L = poLines(U);
-  if (!L.length) return;
+  if (!L.length || held('po')) return;
   btn.disabled = true;
   var ref = dcol('po').doc(),
     t = Date.now(),
@@ -1160,7 +1161,7 @@ function upSave(btn) {
     }
     b.update(dcol('oreq').doc(id), o);
   });
-  b.commit().then(
+  hold('po', b.commit()).then(
     function () {
       toast(
         '발주서를 올렸어요 · ' +
@@ -1272,9 +1273,11 @@ function orderActs(a, b, id, v) {
     keepNew();
     var C = cart();
     if (!C.length) return true;
+    if (held('oreq')) return true;
     b.disabled = true;
-    dcol('oreq')
-      .add({
+    hold(
+      'oreq',
+      dcol('oreq').add({
         ch: O.form.ch || CH[0],
         lines: C.map(function (l) {
           var o = { id: l.id || '', n: l.n, b: l.b || '', br: l.br || '', q: Math.max(1, Math.round(n0(l.q))) };
@@ -1287,21 +1290,21 @@ function orderActs(a, b, id, v) {
         st: 'open',
         by: S.u.uid,
         at: Date.now(),
-      })
-      .then(
-        function () {
-          setCart([]);
-          O.form = null;
-          O.f = 'open';
-          O.v = 'req';
-          toast('발주 요청을 보냈어요');
-          render();
-        },
-        function (e) {
-          b.disabled = false;
-          fail(e);
-        },
-      );
+      }),
+    ).then(
+      function () {
+        setCart([]);
+        O.form = null;
+        O.f = 'open';
+        O.v = 'req';
+        toast('발주 요청을 보냈어요');
+        render();
+      },
+      function (e) {
+        b.disabled = false;
+        fail(e);
+      },
+    );
     return true;
   }
   var r = (O.req || []).filter((x) => x.id === v)[0];

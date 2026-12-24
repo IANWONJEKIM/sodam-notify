@@ -1,4 +1,5 @@
 /* 📝 평가 (검수 3단계 2026-12-20, peopletab.js 에서 나눔) */
+import { held, hold } from './once.js';
 import { listen } from './listen.js';
 import { S, sname, roleOfEmail } from './state.js';
 import { esc, toast, today, md } from './util.js';
@@ -86,12 +87,13 @@ function evSave() {
   if (!name) return toast('이름을 입력해 주세요.');
   if (!items.length) return toast('항목을 하나 이상 입력해 주세요.');
   var d = { name: name.slice(0, 40), from: g('ev-from'), to: g('ev-to'), items: items };
+  if (held('evc')) return;
   var p = P.evf.id
     ? dref('evc/' + P.evf.id).update(d)
     : dcol('evc')
         .doc()
         .set(Object.assign(d, { st: 'self', by: S.u.uid, at: FV.serverTimestamp() }));
-  p.then(function () {
+  hold('evc', p).then(function () {
     P.evf = null;
     toast('저장했어요');
     render();

@@ -1,5 +1,6 @@
 /* ⚡ 워크플로 (3단계) — 관리 화면에서 만들고(관리자), 채널 머리 ⚡ 에서 바로가기로 시작(직원)
    데이터·실행 규칙은 functions/wf.js 맨 위 설명 그대로. 앱은 wf/{id} 를 쓰고(관리자) 바로가기는 서버 wfRun 을 불러요. */
+import { held, hold } from './once.js';
 import { on as featOn } from './feat.js';
 import { listen, unlisten } from './listen.js';
 import { onActs } from './acts.js';
@@ -514,29 +515,32 @@ function saveWf(btn) {
   if (err) return toast(err);
   var o = clean(w);
   o.at = Date.now();
+  if (held('wf')) return;
   btn.disabled = true;
   var p = w.id
     ? dcol('wf').doc(w.id).update(o)
     : dcol('wf').add(Object.assign(o, { by: S.u.uid, runs: 0, lastRun: 0, lastErr: '', lastKey: '' }));
-  p.then(function (ref) {
-    /* 웹훅으로 시작하면 전용 주소를 만들어 둬요 */
-    return o.trig.k === 'hook' ? ensureWfHook(w.id || ref.id, o.name) : null;
-  }).then(
-    function () {
-      toast('워크플로를 저장했어요' + (o.trig.k === 'hook' ? ' · 주소는 🔗 수신 웹훅에서' : ''));
-      S.wfe = null;
-      S.view = { k: 'admin' };
-      render();
-      setTimeout(function () {
-        var e = document.getElementById('wfadm');
-        if (e) e.scrollIntoView({ block: 'start' });
-      }, 50);
-    },
-    function (e) {
-      btn.disabled = false;
-      toast('저장하지 못했어요 · ' + errMsg(e));
-    },
-  );
+  hold('wf', p)
+    .then(function (ref) {
+      /* 웹훅으로 시작하면 전용 주소를 만들어 둬요 */
+      return o.trig.k === 'hook' ? ensureWfHook(w.id || ref.id, o.name) : null;
+    })
+    .then(
+      function () {
+        toast('워크플로를 저장했어요' + (o.trig.k === 'hook' ? ' · 주소는 🔗 수신 웹훅에서' : ''));
+        S.wfe = null;
+        S.view = { k: 'admin' };
+        render();
+        setTimeout(function () {
+          var e = document.getElementById('wfadm');
+          if (e) e.scrollIntoView({ block: 'start' });
+        }, 50);
+      },
+      function (e) {
+        btn.disabled = false;
+        toast('저장하지 못했어요 · ' + errMsg(e));
+      },
+    );
 }
 
 /* ── 채널 ⚡ 바로가기 ── */

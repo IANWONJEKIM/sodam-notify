@@ -3,6 +3,7 @@
      from 출고지, to 목적지, why 이동 사유, by, at, ub, upAt} · 직원 누구나 기록·고치기, 지우기는 기록한 사람·발주 담당
      한 양식에 상품 여러 줄 → 상품마다 한 건씩 저장. 재고 숫자는 바꾸지 않아요(기록만).
    - 로스: 예전 입고/검수 안 로스 그대로 (rcv.js lossView · 기록 loss/{id}) */
+import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
 import { S } from './state.js';
 import { esc, toast, errMsg, today, md, dk } from './util.js';
@@ -429,6 +430,7 @@ function save(btn) {
       smp: !!l.smp,
     });
   };
+  if (held('mv')) return;
   if (btn) btn.disabled = true;
   var done = function () {
       M.f = null;
@@ -443,7 +445,7 @@ function save(btn) {
     var o = one(L[0]);
     o.ub = S.u.uid;
     o.upAt = t;
-    dcol('mv').doc(f.id).update(o).then(done, bad);
+    hold('mv', dcol('mv').doc(f.id).update(o)).then(done, bad);
     return;
   }
   var b = db.batch();
@@ -453,7 +455,7 @@ function save(btn) {
     o.at = t;
     b.set(dcol('mv').doc(), o);
   });
-  b.commit().then(done, bad);
+  hold('mv', b.commit()).then(done, bad);
 }
 
 /* ── 클릭 ── */

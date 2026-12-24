@@ -1,4 +1,5 @@
 /* 🎯 OKR (검수 3단계 2026-12-20, peopletab.js 에서 나눔): 대시보드 · 회사·팀 트리 · 상세(연결 업무·주간 보고·기록) · 만들기·고치기 · 체크인 */
+import { held, hold } from './once.js';
 import { listen } from './listen.js';
 import { S, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
 import { esc, toast, dk, today, addD, md, mdS, WD, msOf } from './util.js';
@@ -1127,10 +1128,11 @@ function okrSave() {
     krs: krs,
   };
   d.pp = (f.pp || []).filter((e) => e !== d.owner).slice(0, 20);
+  if (held('okr')) return;
   var old = f.id && okr(f.id),
     nref = f.id ? dref('okr/' + f.id) : dcol('okr').doc();
   var p = f.id ? nref.update(d) : nref.set(Object.assign(d, { st: 'on', by: S.u.uid, at: FV.serverTimestamp() }));
-  p.then(function () {
+  hold('okr', p).then(function () {
     var why = old ? okrDiff(old, d) : 'OKR 을 만들었어요';
     if (why) okrLog(nref.id, old ? 'edit' : 'new', why);
     toast('저장했어요');
@@ -1187,7 +1189,7 @@ function ckFormHTML() {
 }
 function ckSave(id) {
   var o = okr(id);
-  if (!o) return;
+  if (!o || held('okrck')) return;
   var vals = [],
     krs = (o.krs || []).map(function (kr) {
       var el = document.querySelector('.ppckf[data-kr="' + kr.id + '"]');
@@ -1217,7 +1219,7 @@ function ckSave(id) {
     by: S.u.uid,
     at: FV.serverTimestamp(),
   });
-  bt.commit().then(function () {
+  hold('okrck', bt.commit()).then(function () {
     toast('체크인을 저장했어요');
     P.ckf = null;
     render();

@@ -66,13 +66,14 @@ function cellBits(k, V) {
       var mine = me && w.some((x) => x.id === me.id);
       var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
       /* 사람이 많은 날은 이름 대신 '근무 14명' (누르면 이름 · 원제님 2026-12-24) · 골라 보는 사람은 이름도 */
-      if (w.length > FOLD) {
+      var many = w.length > FOLD;
+      if (many) {
         b.push('<span class="ce sh shc' + (mine ? ' cme' : '') + '">근무 ' + w.length + '명</span>');
         w = C.pick ? w.filter((x) => x.id === C.pick) : [];
       }
       if (w.length)
         b.push(
-          (w.length > 1 ? cnt : '') +
+          (w.length > 1 || !many ? cnt : '') +
             '<span class="ce sh shl">' +
             w
               .map(function (x) {

@@ -1,6 +1,7 @@
 /* 🔗 들어오는 웹훅 (3단계) — 관리 화면에서 주소를 만들면, 다른 서비스(Apps Script 등)가 그 주소로 채널에 글을 올려요
    hooks/{열쇠} {name, kind 'ch'(채널에 글)|'wf'(워크플로 시작), cid, wf, on, by, at, cnt, lastAt} · 관리자만 (열쇠가 곧 비밀)
    서버: functions/index.js 의 hook · 규칙 functions/hookrules.js */
+import { held, hold } from './once.js';
 import { listen, unlisten } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, chan } from './state.js';
@@ -208,23 +209,26 @@ function hookActs(a, b, id, v) {
     if (!name) return (toast('이름을 입력해 주세요'), true);
     if (!cid) return (toast('글을 올릴 채널을 선택해 주세요'), true);
     var k = newKey();
+    if (held('hook')) return true;
     b.disabled = true;
-    dcol('hooks')
-      .doc(k)
-      .set({ name: name.slice(0, 40), kind: 'ch', cid: cid, wf: '', on: true, by: S.u.uid, at: Date.now(), cnt: 0 })
-      .then(
-        function () {
-          S.hf = { name: '', cid: '' };
-          var hn = document.getElementById('hf-name');
-          if (hn) hn.value = '';
-          S.hko = k;
-          toast('주소를 만들었어요');
-        },
-        function (e) {
-          b.disabled = false;
-          toast('만들지 못했어요 · ' + errMsg(e));
-        },
-      );
+    hold(
+      'hook',
+      dcol('hooks')
+        .doc(k)
+        .set({ name: name.slice(0, 40), kind: 'ch', cid: cid, wf: '', on: true, by: S.u.uid, at: Date.now(), cnt: 0 }),
+    ).then(
+      function () {
+        S.hf = { name: '', cid: '' };
+        var hn = document.getElementById('hf-name');
+        if (hn) hn.value = '';
+        S.hko = k;
+        toast('주소를 만들었어요');
+      },
+      function (e) {
+        b.disabled = false;
+        toast('만들지 못했어요 · ' + errMsg(e));
+      },
+    );
     return true;
   }
   if (a === 'hkopen') return ((S.hko = S.hko === id ? null : id), render(), true);

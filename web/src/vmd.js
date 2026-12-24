@@ -5,6 +5,7 @@
    - dplog/{id} v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      v2(지도가 없을 때)는 from·to = {fl, z 구역, s} · v1(예전)은 zone·spot 글 — 새 v3 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
    - vmd/cfg {zones{'1F':[], '2F':[]}(지도 전 구역), ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} · dpreq (입고에서 넘어옴) */
+import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
 import { DMIN, wonK, pct, qty1, per10, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
@@ -1493,12 +1494,13 @@ function saveF(btn) {
     o.by = S.u.uid;
     o.at = t;
   }
+  if (held('dplog')) return;
   btn.disabled = true;
   var b = db.batch();
   if (f.id) b.update(ref, o);
   else b.set(ref, o);
   if (f.reqId && !f.id) b.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
-  b.commit().then(
+  hold('dplog', b.commit()).then(
     function () {
       V.f = null;
       V.v = f.reqId ? 'req' : 'log';
@@ -1541,27 +1543,31 @@ function saveF3(btn) {
     o.by = S.u.uid;
     o.at = t;
   }
+  if (held('dplog')) return;
   btn.disabled = true;
-  db.runTransaction(function (tr) {
-    return Promise.all([tr.get(mr), tr.get(pr)]).then(function (ds) {
-      var m = P.normMap(ds[0].data()),
-        pl = ds[1].data() || { m: {} },
-        to = f.out ? null : P.snapOf(m, f.to.bl);
-      if (!f.out && !to) {
-        var e = new Error('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
-        e.vg = 1;
-        throw e;
-      }
-      o.to = to;
-      if (f.id) tr.update(ref, o);
-      else {
-        tr.set(ref, o);
-        tr.set(pr, { m: P.moveBrand(m, pl, f.brand, to ? to.bl : [], o.keep), by: S.u.uid, at: t });
-      }
-      if (f.reqId && !f.id)
-        tr.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
-    });
-  }).then(
+  hold(
+    'dplog',
+    db.runTransaction(function (tr) {
+      return Promise.all([tr.get(mr), tr.get(pr)]).then(function (ds) {
+        var m = P.normMap(ds[0].data()),
+          pl = ds[1].data() || { m: {} },
+          to = f.out ? null : P.snapOf(m, f.to.bl);
+        if (!f.out && !to) {
+          var e = new Error('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
+          e.vg = 1;
+          throw e;
+        }
+        o.to = to;
+        if (f.id) tr.update(ref, o);
+        else {
+          tr.set(ref, o);
+          tr.set(pr, { m: P.moveBrand(m, pl, f.brand, to ? to.bl : [], o.keep), by: S.u.uid, at: t });
+        }
+        if (f.reqId && !f.id)
+          tr.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
+      });
+    }),
+  ).then(
     function () {
       V.f = null;
       V.v = f.reqId ? 'req' : V.v === 'map' ? 'map' : 'log';

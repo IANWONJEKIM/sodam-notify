@@ -6,6 +6,7 @@
    - 고치기 요청 attfix/{id} {email, date, in, out('HH:MM'|''), why, st wait|ok|no, by, at, dec, decAt, decMemo}
      → 관리자가 승인하면 그 날 기록(att)을 고쳐요(fix 표시) · 알림은 서버 onAttFix·onAttFixDecided
    데이터: att/{email}_{날짜} {email, date, in, out, dIn, dOut(거리 m), fix, by} · people/cfg {grace, amT, pmT, geo} */
+import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
 import { S, UN, sname, isAdmin } from './state.js';
 import { esc, toast, errMsg, pad, today, addD, md, msOf, mEnd } from './util.js';
@@ -795,13 +796,24 @@ function attActs(a, v, pc) {
         why = val('af-why').trim().slice(0, 200);
       if (!fi && !fo) return (toast('출근이나 퇴근 시각을 입력해 주세요'), true);
       if (!why) return (toast('사유를 입력해 주세요'), true);
-      dcol('attfix')
-        .add({ email: S.email, date: v, in: fi, out: fo, why: why, st: 'wait', by: S.u.uid, at: Date.now() })
-        .then(function () {
-          A.fixOpen = null;
-          toast('수정 요청을 보냈어요');
-          render();
-        }, fail);
+      if (held('attfix')) return true;
+      hold(
+        'attfix',
+        dcol('attfix').add({
+          email: S.email,
+          date: v,
+          in: fi,
+          out: fo,
+          why: why,
+          st: 'wait',
+          by: S.u.uid,
+          at: Date.now(),
+        }),
+      ).then(function () {
+        A.fixOpen = null;
+        toast('수정 요청을 보냈어요');
+        render();
+      }, fail);
       return true;
     }
     case 'ppatfixdel':

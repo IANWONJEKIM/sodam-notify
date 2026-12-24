@@ -11,6 +11,7 @@
    - evc/{id} {name, from, to, items[{l,d}], st self|mgr|share|done} · evc/{id}/self/{email} {a{항목:점수}, note, at} · evc/{id}/mgr/{email} {a, note, shared, meet, at}
    - oo/{id} {email, date, agenda[{t,by}], note, todo[{t,done}], by, at} · oo/{id}/px/m {memo} 관리자만
    - kudo/{id} {from(uid), to(Gmail), text, at} · kudocm/{id} {k 칭찬 id, uid, text, ph[{u,p}], at} 댓글 · cl/{email} {on[{t,done}], off[{t,done}]} */
+import { held, hold } from './once.js';
 import { onActs } from './acts.js';
 import { S, isAdmin } from './state.js';
 import { esc, toast, today, addD, WD } from './util.js';
@@ -530,16 +531,16 @@ function peopleActs(a, b, id, v) {
     case 'ppoosave': {
       var who = g('oo-who').value,
         dt = g('oo-date').value;
-      if (!who || !dt) return true;
+      if (!who || !dt || held('oo')) return true;
       var r = dcol('oo').doc();
-      r.set({ email: who, date: dt, agenda: [], note: '', todo: [], by: S.u.uid, at: FV.serverTimestamp() }).then(
-        function () {
-          P.ooNew = null;
-          P.ooOpen = r.id;
-          render();
-        },
-        fail,
-      );
+      hold(
+        'oo',
+        r.set({ email: who, date: dt, agenda: [], note: '', todo: [], by: S.u.uid, at: FV.serverTimestamp() }),
+      ).then(function () {
+        P.ooNew = null;
+        P.ooOpen = r.id;
+        render();
+      }, fail);
       return true;
     }
     case 'ppooopen':

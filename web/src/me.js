@@ -101,6 +101,9 @@ function startMe() {
         .catch(function () {});
     }
   });
+  /* 최근 활동 60개가 반응 등으로 가득 차면 며칠 전 멘션이 밀려나요 → 그때만 7일 치를 따로 */
+  if (S.acts.length >= 60 && ms(S.acts[S.acts.length - 1].at) > Date.now() - 7 * 864e5)
+    sub('acts', me.collection('act').where('at', '>=', new Date(Date.now() - 7 * 864e5)), (s) => (M.acts = rows(s)));
   if (featOn('proj'))
     pjList().forEach(function (c) {
       sub(
@@ -122,11 +125,14 @@ function startMe() {
     }
   }
   if (featOn('eval')) {
-    sub('evc', dcol('evc').where('st', '==', 'self'), (s) => (M.evc = rows(s)));
-    (M.evc || []).forEach(function (e) {
-      sub('self:' + e.id, dref('evc/' + e.id + '/self/' + S.email), function (d) {
-        M.self = M.self || {};
-        M.self[e.id] = d.exists;
+    /* 평가가 오면 바로 이어서 들어요 (다시 그려질 때까지 기다리면 숫자가 늦게 떴어요) */
+    sub('evc', dcol('evc').where('st', '==', 'self'), function (s) {
+      M.evc = rows(s);
+      M.evc.forEach(function (e) {
+        sub('self:' + e.id, dref('evc/' + e.id + '/self/' + S.email), function (d) {
+          M.self = M.self || {};
+          M.self[e.id] = d.exists;
+        });
       });
     });
   }
@@ -180,7 +186,7 @@ function loadDone() {
 function mensOpen() {
   if (!M.mens) return [];
   return openMens(
-    S.acts
+    (M.acts || S.acts)
       .map((a) => ({ id: a.id, t: a.t, k: a.k, cid: a.cid, mid: a.mid, rid: a.rid, at: ms(a.at), a: a }))
       .filter((a) => (a.k === 'c' ? joined(chan(a.cid)) : dm(a.cid))),
     M.mens,
@@ -672,7 +678,7 @@ onActs('me', 40, function (a, b, id, v) {
     me.collection('todo')
       .doc(v)
       .update({ done: true, doneAt: Date.now() })
-      .then(() => toast('완료했어요 · 할 일에서 되돌릴 수 있어요'))
+      .then(() => toast('완료했어요 · To Do List에서 되돌릴 수 있어요'))
       .catch((e) => toast(errMsg(e)));
     me.collection('rem')
       .doc('td_' + v)
