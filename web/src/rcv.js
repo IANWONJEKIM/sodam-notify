@@ -1863,7 +1863,7 @@ function saveForm(btn) {
     function () {
       R.f = null;
       toast('로스를 저장했어요' + (L.length > 1 ? ' · ' + L.length + '품목' : ''));
-      render();      /* 새로 등록한 카드가 맨 위에 보이게 */
+      render(); /* 새로 등록한 카드가 맨 위에 보이게 */
       var pg = document.querySelector('.stmain');
       if (pg && !f.id) pg.scrollTop = 0;
     },
