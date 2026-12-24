@@ -10984,6 +10984,15 @@ button.pgrow:hover {
 .pkwk {
   opacity: 0.6;
 }
+/* 휴무 신청: 동료 휴무 이름표 (원제님 2026-12-24) */
+.ofo b,
+.ofm b {
+  font-weight: 700;
+}
+.ofk {
+  display: inline-block;
+  vertical-align: middle;
+}
 .offr .btn {
   flex: none;
   white-space: nowrap;
