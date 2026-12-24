@@ -159,8 +159,8 @@ function fxTile(fx, edit, bb) {
   );
   return (
     '<button class="pgfx' +
-    (fx.h === 1 ? ' one' : '') +
     tall(fx) +
+    (fx.w === 1 && fx.h === 1 ? ' mini' : '') +
     (g.lv ? ' lv-' + g.lv : '') +
     (M.fx === fx.id ? ' on' : '') +
     '" style="' +

@@ -10482,13 +10482,20 @@ button.pptrow:hover,
 .pgbl:active {
   transform: scale(0.97);
 }
-.pgfx b,
 .pgbl b {
   font-size: 13px;
 }
+/* 지도의 진열대·구조물 글씨: 같은 글씨체·크기, 상하좌우 가운데 (원제님 2026-12-24) */
+.pgfx {
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  font-weight: 600;
+  text-align: center;
+  word-break: break-all;
+}
 .pgfx b {
-  font-size: 17px;
-  line-height: 1.1;
+  font: inherit;
 }
 .pgfx span,
 .pgfx small,
@@ -10505,25 +10512,15 @@ button.pptrow:hover,
 }
 /* 구조물(진열대 아님): 회색 바탕, 눌림 없음 */
 .pgfx.ob {
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--muted) 26%, var(--surface));
   color: var(--muted);
-  font-weight: 600;
-  text-align: center;
-  word-break: break-all;
 }
 div.pgfx.ob:active {
   transform: none;
 }
 .pgkey.ob {
   background: color-mix(in srgb, var(--muted) 26%, var(--surface));
-}
-.pgfx.tall {
-  align-items: center;
-  justify-content: center;
 }
 .pgfx.tall b,
 .pgfx.tall.ob {
@@ -10549,13 +10546,8 @@ div.pgfx.ob:active {
   padding: 1px;
   border-width: 1px;
   border-radius: 4px;
-  align-items: center;
-  justify-content: center;
   font-size: 10px;
   line-height: 1.1;
-}
-.pgwrap.fit .pgfx b {
-  font-size: 12px;
 }
 .pgwrap.fit .pgfx.mini {
   padding: 0;
@@ -10570,11 +10562,6 @@ div.pgfx.ob:active {
   right: 1px;
   width: 5px;
   height: 5px;
-}
-.pgfx.one {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
 }
 .pgfx.on,
 .pgbl.on {
@@ -10768,10 +10755,6 @@ button.pgrow:hover {
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
-}
-.pgfx.one em {
-  position: static;
-  margin-left: auto;
 }
 .vgside .rchk {
   display: flex;
