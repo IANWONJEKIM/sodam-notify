@@ -130,7 +130,7 @@ async function attMissDue(now) {
     n += await sendTo(
       [uid],
       '🕘 ' + (m === 'in' ? '출근' : '퇴근') + ' 기록이 없어요',
-      attDayTxt(y) + ' 근무 · 나의 페이지 → 근태 관리에서 수정 요청을 보내 주세요',
+      attDayTxt(y) + ' 근무 · 마이페이지 → 근태 관리에서 수정 요청을 보내 주세요',
       APP + '#att',
       'attmiss_' + y,
     );

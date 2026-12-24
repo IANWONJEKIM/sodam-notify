@@ -528,7 +528,7 @@ function top(btn) {
   return (
     '<div class="top"><button class="back" data-act="back" aria-label="뒤로">' +
     ic('back') +
-    '</button><h2>나의 페이지</h2><span class="sp"></span>' +
+    '</button><h2>마이페이지</h2><span class="sp"></span>' +
     (btn || '') +
     '</div>'
   );
@@ -577,7 +577,7 @@ function meSideHTML() {
     '<button class="si' +
     (on ? ' on' : '') +
     (n ? ' un' : '') +
-    '" data-act="meopen"><span class="hash">🙂</span><span class="nm">나의 페이지</span>' +
+    '" data-act="meopen"><span class="hash">🙂</span><span class="nm">마이페이지</span>' +
     cntHTML(n) +
     '</button>'
   );
