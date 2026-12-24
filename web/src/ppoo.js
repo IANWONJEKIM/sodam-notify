@@ -1,4 +1,5 @@
 /* 🤝 1:1 면담 · 칭찬 (검수 3단계 2026-12-20, peopletab.js 에서 나눔) */
+import { kudoTo, kudoDoc } from '../../functions/peoplerules.js';
 import { listen } from './listen.js';
 import { S, isAdmin, sname, nameOf } from './state.js';
 import { esc, toast, dk, today, md, mdS, msOf, safeUrl, pad } from './util.js';
@@ -340,6 +341,7 @@ function kcUp(k, files) {
 document.addEventListener('input', function (ev) {
   var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-kc');
   if (k) kcf(k).t = ev.target.value;
+  if (ev.target && ev.target.id === 'kd-text') P.kdt = ev.target.value;
 });
 /* Enter 로 등록 (한글 조합 중 Enter 는 빼고) */
 document.addEventListener('keydown', function (ev) {
@@ -348,18 +350,100 @@ document.addEventListener('keydown', function (ev) {
   ev.preventDefault();
   kcAdd(k);
 });
+/* 받는 사람 (원제님 2026-12-24): 여러 명 고르기 · '모두' = 전부 고르기/풀기
+   고른 사람 = P.kt[Gmail 목록], 적던 글 = P.kdt · 누르면 다시 그리지 않고 칩만 바꿔요(밀어 둔 자리·적던 글 그대로) */
+function kdAll() {
+  return staffList().filter((e) => e !== S.email);
+}
+function kdSel() {
+  var A = kdAll();
+  return (P.kt || []).filter((e) => A.indexOf(e) >= 0);
+}
+function kdCnt(n, all) {
+  return n ? (n === all && n > 1 ? '모두 ' : '') + n + '명 선택' : '여러 명 선택 가능';
+}
+function kudoPick(v) {
+  var A = kdAll(),
+    L = kdSel(),
+    i = L.indexOf(v);
+  if (v === '*') L = L.length === A.length ? [] : A;
+  else if (i >= 0) L.splice(i, 1);
+  else L.push(v);
+  P.kt = L;
+  document.querySelectorAll('[data-act="ppkto"]').forEach(function (b) {
+    var x = b.getAttribute('data-v');
+    b.setAttribute('aria-pressed', String(x === '*' ? L.length === A.length : L.indexOf(x) >= 0));
+  });
+  var c = document.getElementById('kd-n');
+  if (c) c.textContent = kdCnt(L.length, A.length);
+}
+function kudoSend() {
+  var el = document.getElementById('kd-text'),
+    sel = kdSel(),
+    raw = (el ? el.value : P.kdt) || '',
+    tx = raw.trim().slice(0, 300);
+  if (!sel.length) return toast('받는 사람을 선택해 주세요');
+  if (!tx) return toast('칭찬 내용을 입력해 주세요');
+  /* 두 번 눌러도 한 번만 (검수 C5): 먼저 비우고, 실패하면 되돌려요 */
+  P.kt = [];
+  P.kdt = '';
+  if (P.kf === 'in') P.kf = 'all'; /* 방금 보낸 칭찬이 보이게 */
+  if (el) el.value = '';
+  dcol('kudo')
+    .doc()
+    .set(Object.assign({ from: S.u.uid, text: tx, at: FV.serverTimestamp() }, kudoDoc(sel, kdAll().length)))
+    .then(
+      () => toast('👏 ' + (sel.length > 1 ? sel.length + '명에게 ' : '') + '칭찬을 보냈어요'),
+      function (e) {
+        if (!P.kdt && !(P.kt || []).length) {
+          P.kt = sel;
+          P.kdt = raw;
+        }
+        render();
+        fail(e);
+      },
+    );
+  render();
+}
+/* 카드의 받는 사람: 3명까지 이름 · 넘으면 '외 n명', 모두면 '모두' (누르면 이름 전부) */
+function kudoWho(id) {
+  P.kwho = P.kwho || {};
+  P.kwho[id] = !P.kwho[id];
+  render();
+}
+function kdToHTML(k) {
+  var L = kudoTo(k),
+    nm = L.map(sname),
+    open = (P.kwho || {})[k.id];
+  if (L.length <= 3 && !k.all) return '<b>' + esc(nm.join(', ')) + '</b>';
+  return (
+    '<button class="lk kdwho" data-act="ppkwho" data-v="' +
+    esc(k.id) +
+    '" aria-expanded="' +
+    !!open +
+    '"><b>' +
+    esc(k.all ? '모두 ' + L.length + '명' : nm.slice(0, 2).join(', ') + ' 외 ' + (L.length - 2) + '명') +
+    '</b></button>'
+  );
+}
 function kudoHTML() {
   var f = P.kf || 'all',
+    A = kdAll(),
+    sel = kdSel(),
     L = (P.kudo || []).filter(function (k) {
-      return f === 'all' || (f === 'in' ? k.to === S.email : k.from === S.u.uid);
-    });
+      return f === 'all' || (f === 'in' ? kudoTo(k).indexOf(S.email) >= 0 : k.from === S.u.uid);
+    }),
+    chip = (v, t, on) =>
+      '<button class="chip" data-act="ppkto" data-v="' + esc(v) + '" aria-pressed="' + on + '">' + esc(t) + '</button>';
   var h =
-    '<div class="card ppkudo"><div class="row"><select class="inp" id="kd-to" aria-label="받는 사람">' +
-    staffList()
-      .filter((e) => e !== S.email)
-      .map((e) => '<option value="' + esc(e) + '">' + esc(sname(e)) + '</option>')
-      .join('') +
-    '</select></div><textarea class="inp" id="kd-text" maxlength="300" rows="2" placeholder="고마운 점, 멋졌던 순간을 적어요"></textarea><div class="row"><span class="sp"></span><button class="btn" data-act="ppkudo">👏 칭찬 보내기</button></div></div>' +
+    '<div class="card ppkudo"><p class="lbl">받는 사람 <span class="muted" id="kd-n" role="status">' +
+    kdCnt(sel.length, A.length) +
+    '</span></p><div class="chips okpp kdto" data-sk="kdto">' +
+    (A.length > 1 ? chip('*', '모두', sel.length === A.length) : '') +
+    A.map((e) => chip(e, sname(e), sel.indexOf(e) >= 0)).join('') +
+    '</div><textarea class="inp" id="kd-text" data-own maxlength="300" rows="2" placeholder="고마운 점, 인상 깊었던 순간을 입력해 주세요">' +
+    esc(P.kdt || '') +
+    '</textarea><div class="row"><span class="sp"></span><button class="btn" data-act="ppkudo">👏 칭찬 보내기</button></div></div>' +
     '<div class="chips">' +
     [
       ['all', '전체'],
@@ -386,9 +470,9 @@ function kudoHTML() {
       return (
         '<div class="ocard ppkd"><div class="ohd"><b>' +
         esc(nameOf(k.from)) +
-        '</b><span class="small muted">→</span><b>' +
-        esc(sname(k.to)) +
-        '</b><span class="sp"></span><span class="small muted">' +
+        '</b><span class="small muted">→</span>' +
+        kdToHTML(k) +
+        '<span class="sp"></span><span class="small muted">' +
         (at ? md(dk(new Date(at))) : '') +
         '</span>' +
         (k.from === S.u.uid || isAdmin()
@@ -398,7 +482,9 @@ function kudoHTML() {
             ic('x') +
             '</button>'
           : '') +
-        '</div><p>' +
+        '</div>' +
+        ((P.kwho || {})[k.id] ? '<p class="small muted">' + esc(kudoTo(k).map(sname).join(', ')) + '</p>' : '') +
+        '<p>' +
         esc(k.text) +
         '</p>' +
         kcHTML(k) +
@@ -408,4 +494,4 @@ function kudoHTML() {
   );
 }
 
-export { ooHTML, kudoHTML, ooUp, kudoDel, kcAdd, kcDel, kcPick, kcPhDel, kcAll };
+export { ooHTML, kudoHTML, kudoPick, kudoSend, kudoWho, ooUp, kudoDel, kcAdd, kcDel, kcPick, kcPhDel, kcAll };

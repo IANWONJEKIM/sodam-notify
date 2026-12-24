@@ -46,5 +46,8 @@ export { stockPush, stockPlug } from './fn_plug.js';
 /* 🕘 출퇴근 */
 export { attPunch, onAttFix, onAttFixDecided } from './fn_att.js';
 
+/* 👏 칭찬 알림 */
+export { onKudo } from './fn_kudo.js';
+
 /* 🧾 정산 */
 export { settlePinSet, settleUnlock, settleSheet, settleMailKey, settleMail } from './settle.js';

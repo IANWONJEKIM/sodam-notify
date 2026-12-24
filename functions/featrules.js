@@ -89,6 +89,8 @@ export const ACT_FEAT = {
   pjhome: 'proj',
   alltkopen: 'proj',
   goproj: 'proj',
+  ppkudo: 'kudo',
+  gokudo: 'kudo',
   gotask: 'proj',
   cvopen: 'canvas',
   pollnew: 'poll',

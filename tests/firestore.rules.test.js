@@ -1271,6 +1271,16 @@ describe('👥 PEOPLE: OKR · 직원 카드 · 근태 · 평가 · 면담 · 칭
     await assertFails(getDoc(doc(as(P.a), 'oo', 'o1', 'px', 'm')));
     await assertSucceeds(setDoc(doc(as(P.a), 'kudo', 'k1'), { from: P.a.uid, to: P.b.email, text: '고마워요', at: 1 }));
     await assertFails(setDoc(doc(as(P.a), 'kudo', 'k2'), { from: P.b.uid, to: P.a.email, text: '셀프', at: 1 }));
+    /* 여러 명·모두에게 (2026-12-24) */
+    const kd = (o) => Object.assign({ from: P.a.uid, to: '', text: '고마워요', at: 1 }, o);
+    await assertSucceeds(setDoc(doc(as(P.a), 'kudo', 'k3'), kd({ tos: [P.b.email, P.c.email] })));
+    await assertSucceeds(setDoc(doc(as(P.a), 'kudo', 'k4'), kd({ tos: [P.b.email, P.c.email], all: true })));
+    await assertFails(setDoc(doc(as(P.a), 'kudo', 'k5'), kd({ tos: [P.b.email] })));
+    await assertFails(setDoc(doc(as(P.a), 'kudo', 'k5'), kd({ tos: 'x' })));
+    await assertFails(setDoc(doc(as(P.a), 'kudo', 'k5'), kd({ to: P.b.email, tos: [P.b.email, P.c.email] })));
+    await assertFails(setDoc(doc(as(P.a), 'kudo', 'k5'), kd({ to: P.b.email, all: true })));
+    await assertFails(setDoc(doc(as(P.b), 'kudo', 'k5'), kd({ tos: [P.b.email, P.c.email] })));
+    await assertSucceeds(getDocs(query(collection(as(P.b), 'kudo'), where('tos', 'array-contains', P.b.email))));
     await assertSucceeds(getDoc(doc(as(P.b), 'kudo', 'k1')));
     await assertFails(deleteDoc(doc(as(P.b), 'kudo', 'k1')));
     /* 칭찬 댓글: 직원 누구나 · 내 이름으로만 · 있는 칭찬에만 · 글이나 사진 하나는 있어야 · 고치기 없음 */

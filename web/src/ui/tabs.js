@@ -80,6 +80,7 @@ function actNew() {
 }
 /* 프로젝트를 꺼 두면 프로젝트에서 온 활동은 숨겨요 (기록은 그대로) */
 function actOk(a) {
+  if (a.t === 'kudo') return featOn('kudo');
   if (featOn('proj')) return true;
   return a.t !== 'proj' && a.t !== 'tk' && !(a.k === 'c' && (chan(a.cid) || {}).kind === 'proj');
 }
@@ -222,30 +223,34 @@ function actTabHTML() {
       what =
         a.t === 'wf'
           ? ' 알림'
-          : a.t === 'proj'
-            ? a.from
-              ? '님이 ▦ 프로젝트에 초대했어요'
-              : '▦ 프로젝트에 초대됐어요'
-            : a.t === 'tk'
+          : a.t === 'kudo'
+            ? '님이 칭찬을 보냈어요'
+            : a.t === 'proj'
               ? a.from
-                ? '님이 업무 담당으로 지정했어요'
-                : '업무 담당이 됐어요'
-              : a.t === 'men'
-                ? '님이 나를 멘션했어요'
-                : a.t === 'rp'
-                  ? '님이 내 글에 답글을 달았어요'
-                  : a.t === 'rem'
-                    ? '님 메시지 · ⏰ 리마인더'
-                    : '님이 ' + emoOf(a.emo) + ' 반응했어요';
+                ? '님이 ▦ 프로젝트에 초대했어요'
+                : '▦ 프로젝트에 초대됐어요'
+              : a.t === 'tk'
+                ? a.from
+                  ? '님이 업무 담당으로 지정했어요'
+                  : '업무 담당이 됐어요'
+                : a.t === 'men'
+                  ? '님이 나를 멘션했어요'
+                  : a.t === 'rp'
+                    ? '님이 내 글에 답글을 달았어요'
+                    : a.t === 'rem'
+                      ? '님 메시지 · ⏰ 리마인더'
+                      : '님이 ' + emoOf(a.emo) + ' 반응했어요';
     h +=
       '<button class="trow ac' +
       (nw ? ' un' : '') +
       '"' +
       (a.t === 'proj' || a.t === 'tk'
         ? ' data-act="goproj" data-v="' + esc(['c', a.cid, a.tid || ''].join('/')) + '"'
-        : a.cid
-          ? ' data-act="gomsg" data-v="' + esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) + '"'
-          : '') +
+        : a.t === 'kudo'
+          ? ' data-act="gokudo"'
+          : a.cid
+            ? ' data-act="gomsg" data-v="' + esc([a.k, a.cid, a.mid, a.rid || ''].join('/')) + '"'
+            : '') +
       '>' +
       (bot
         ? '<span class="av bot" aria-hidden="true">⚡</span>'
@@ -259,7 +264,7 @@ function actTabHTML() {
       '</span><time>' +
       when(a.at) +
       '</time></span><span class="t3">' +
-      esc(whereName(a.k, a.cid)) +
+      esc(a.t === 'kudo' ? '👏 칭찬' : whereName(a.k, a.cid)) +
       (a.rid ? ' · 스레드' : '') +
       '</span><span class="t2">' +
       esc(a.text || '') +

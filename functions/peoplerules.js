@@ -38,3 +38,14 @@ export function ckDueKey(cfg, ms) {
   if (cfg.lastCk === s.k) return '';
   return s.k;
 }
+
+/* 👏 칭찬 받는 사람 (원제님 2026-12-24 여러 명·모두): 한 명 = to · 여러 명 = tos[] (모두에게면 all: true, 보낸 때의 직원) → Gmail 목록 */
+export function kudoTo(k) {
+  var L = k && Array.isArray(k.tos) && k.tos.length ? k.tos : k && k.to ? [k.to] : [];
+  return L.filter((e, i) => typeof e === 'string' && e && L.indexOf(e) === i);
+}
+/* 보낼 문서의 받는 사람 칸 · n = 보낼 수 있는 사람 수 */
+export function kudoDoc(sel, n) {
+  if (sel.length === 1) return { to: sel[0] };
+  return Object.assign({ to: '', tos: sel.slice() }, sel.length === n ? { all: true } : {});
+}

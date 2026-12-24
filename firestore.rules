@@ -275,7 +275,11 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create: if isStaff() && request.resource.data.from == request.auth.uid
         && request.resource.data.to is string && request.resource.data.text is string && request.resource.data.text.size() <= 300
-        && request.resource.data.keys().hasOnly(['from', 'to', 'text', 'at']);
+        && request.resource.data.keys().hasOnly(['from', 'to', 'tos', 'all', 'text', 'at'])
+        // 여러 명(2026-12-24): to 는 비우고 tos 에 2~300명 · all = 모두에게
+        && (!('tos' in request.resource.data) || (request.resource.data.to == '' && request.resource.data.tos is list
+          && request.resource.data.tos.size() >= 2 && request.resource.data.tos.size() <= 300))
+        && (!('all' in request.resource.data) || (request.resource.data.all == true && 'tos' in request.resource.data));
       allow delete: if isAdmin() || (isStaff() && resource.data.from == request.auth.uid);
     }
     // 칭찬 댓글 (2026-12-23): 직원 모두 보기 · 내 이름으로만 · 고치기 없음 · 지우기 = 쓴 사람·관리자·그 칭찬을 보낸 사람(칭찬을 지울 때 같이)

@@ -8154,6 +8154,18 @@ button.pptrow:hover,
 .ppsw {
   min-height: 44px;
 }
+.kdto {
+  max-height: 184px;
+  overflow-y: auto;
+}
+.kdto .chip {
+  min-height: 44px;
+  padding: 4px 14px;
+}
+.kdwho {
+  min-height: 44px;
+  margin: -10px 0;
+}
 .ppkd p {
   margin: 0;
 }

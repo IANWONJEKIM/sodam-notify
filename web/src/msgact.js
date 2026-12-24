@@ -4,6 +4,7 @@ import { openTask } from './tasks.js';
 import { stockGo } from './stock.js';
 import { boardGo } from './board.js';
 import { attGo } from './peopletab.js';
+import { kudoGo } from './me.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convKey, convRef, chan, dm, dmName, joined, rootMsg, S } from './state.js';
@@ -175,6 +176,7 @@ function readHash() {
   if (st) return { k: 'tool', tab: 'stock', sub: st[1] || '' };
   if (h === '#people') return { k: 'tool', tab: 'people' }; /* OKR 체크인 알림 → BOARD → OKR */
   if (h === '#att' || h === '#att/adm') return { k: 'tool', tab: 'att', adm: h === '#att/adm' }; /* 출퇴근 알림 */
+  if (h === '#kudo') return { k: 'tool', tab: 'kudo' }; /* 칭찬 알림 → 나 → 칭찬 */
   if (t) return { k: 'c', id: t[1], task: t[2] };
   var p = /^#p\/([^/]+)$/.exec(h); /* 프로젝트 초대 알림: #p/프로젝트 → 업무 */
   if (p) return { k: 'c', id: p[1], proj: true };
@@ -187,13 +189,14 @@ function jump(t) {
     S.pendJump = null;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     /* 알림을 눌렀는데 그 기능이 꺼져 있으면 알려만 줘요 */
-    var fk = t.tab === 'people' ? 'okr' : t.tab === 'att' ? 'att' : t.sub || 'inv';
+    var fk = t.tab === 'people' ? 'okr' : t.tab === 'att' || t.tab === 'kudo' ? t.tab : t.sub || 'inv';
     if (!featOn(fk)) {
       toast('현재 사용하지 않는 기능이에요');
       return render();
     }
     if (t.tab === 'people') boardGo('okr');
     else if (t.tab === 'att') attGo(t.adm);
+    else if (t.tab === 'kudo') kudoGo();
     else stockGo(t.sub);
     render();
     return;

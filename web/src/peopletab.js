@@ -54,7 +54,20 @@ import {
   okrLog,
 } from './ppokr.js';
 import { evalHTML, EVDEF, evSave, scoresOf } from './ppeval.js';
-import { ooHTML, kudoHTML, ooUp, kudoDel, kcAdd, kcDel, kcPick, kcPhDel, kcAll } from './ppoo.js';
+import {
+  ooHTML,
+  kudoHTML,
+  kudoPick,
+  kudoSend,
+  kudoWho,
+  ooUp,
+  kudoDel,
+  kcAdd,
+  kcDel,
+  kcPick,
+  kcPhDel,
+  kcAll,
+} from './ppoo.js';
 import { personHTML, cardListHTML, leaveAdmHTML } from './pphr.js';
 /* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
    P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
@@ -161,8 +174,9 @@ function homeMenu() {
   P.mode = 'home';
   return menu().map((m) => [m[0], m[2]]);
 }
-function homeGo(v) {
+function homeGo(v, f) {
   P.mode = 'home';
+  if (v === 'kudo' && f) P.kf = f;
   goView(v);
 }
 function topBtn(v) {
@@ -583,28 +597,15 @@ function peopleActs(a, b, id, v) {
       P.kf = v;
       render();
       return true;
-    case 'ppkudo': {
-      var to = g('kd-to').value,
-        tx = (g('kd-text').value || '').trim();
-      if (!to || !tx) return (toast('받는 사람과 내용을 입력해 주세요'), true);
-      /* 두 번 눌러도 한 번만 (검수 C5): 글을 먼저 비우고, 실패하면 되돌려요 */
-      g('kd-text').value = '';
-      g('kd-to').selectedIndex = 0;
-      dcol('kudo')
-        .doc()
-        .set({ from: S.u.uid, to: to, text: tx.slice(0, 300), at: FV.serverTimestamp() })
-        .then(
-          function () {
-            toast('👏 칭찬을 보냈어요');
-          },
-          function (e) {
-            if (g('kd-text')) g('kd-text').value = tx;
-            if (g('kd-to')) g('kd-to').value = to;
-            fail(e);
-          },
-        );
+    case 'ppkto':
+      kudoPick(v);
       return true;
-    }
+    case 'ppkwho':
+      kudoWho(v);
+      return true;
+    case 'ppkudo':
+      kudoSend();
+      return true;
     case 'ppkddel':
       kudoDel(v);
       return true;

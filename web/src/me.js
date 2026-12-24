@@ -145,6 +145,7 @@ function startFull() {
     sub('off', dcol('offreq').where('email', '==', S.email), (s) => (M.off = rows(s)));
   }
   if (featOn('kudo')) sub('kudo', dcol('kudo').where('to', '==', S.email), (s) => (M.kudo = rows(s)));
+  if (featOn('kudo')) sub('kudos', dcol('kudo').where('tos', 'array-contains', S.email), (s) => (M.kudos = rows(s)));
   loadDone();
 }
 /* 내가 한 일: 검수·진열 기록은 이번 주·이번 달 시작일부터만 한 번 읽어요 */
@@ -427,7 +428,7 @@ function doneRows() {
       if (x.date >= f) L.push({ g: '진열 기록', at: pk(x.date).getTime(), t: x.brand || 'DP 기록' });
     });
   if (featOn('kudo'))
-    (M.kudo || []).forEach(function (x) {
+    (M.kudo || []).concat(M.kudos || []).forEach(function (x) {
       if (ms(x.at) >= f0)
         L.push({ g: '받은 칭찬', at: ms(x.at), t: x.text, s: nameOf(x.from), act: 'mego', v: 'kudo' });
     });
@@ -616,7 +617,18 @@ function show(k) {
   S.view = { k: k };
   S.pane = 'conv';
 }
+/* 칭찬 알림·활동을 누르면: 나 → 칭찬 → 받은 칭찬 */
+function kudoGo() {
+  show('people');
+  startPeople();
+  homeGo('kudo', 'in');
+}
 onActs('me', 40, function (a, b, id, v) {
+  if (a === 'gokudo') {
+    kudoGo();
+    render();
+    return true;
+  }
   if (a === 'meopen') {
     show('mine');
     render();
@@ -669,4 +681,4 @@ onActs('me', 40, function (a, b, id, v) {
     return true;
   }
 });
-export { mePage, meSideHTML, menDone };
+export { kudoGo, mePage, meSideHTML, menDone };
