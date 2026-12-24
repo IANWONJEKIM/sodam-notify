@@ -70,7 +70,7 @@ export function stockAlerts(items, xs, today) {
     const key = it.id || 'n_' + it.n,
       x = (xs || {})[xid(key)] || {},
       q = +it.q || 0;
-    /* 판매 중단한 상품은 품절·재고 부족으로 알리지 않아요 (상품 목록과 같은 함수 opsrules.stockSt) */
+    /* 판매 중단한 상품은 품절·재고 부족·유통기한으로 알리지 않아요 (상품 목록과 같은 함수 opsrules.stockSt) */
     const st = stockSt(it.m, q, x);
     if (st === 'out') {
       out.push(it.n);
@@ -79,7 +79,8 @@ export function stockAlerts(items, xs, today) {
       low.push(it.n + ' ' + q + '/' + x.min);
       lowL.push({ n: it.n, br: it.br || '', q, min: +x.min });
     }
-    for (const e of x.exp || []) {
+    /* 유통기한도 판매 중단이면 안 알려요 (원제님 2026-12-24) */
+    for (const e of (st !== 'stop' && x.exp) || []) {
       if (!e || !/^\d{4}-\d\d-\d\d$/.test(e.d || '')) continue;
       const dd = dayDiff(today, e.d);
       if (exp[dd] && exp[dd].indexOf(it.n) < 0) {

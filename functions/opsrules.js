@@ -27,7 +27,7 @@ export function stockSt(m, q, x) {
   return '';
 }
 /* 상품 하나: by{날짜: 판매 수량} (옛 이름 매출까지 합친 것) · today
-   → s7·s30 최근 판매 · days 30일 그래프 · exp 가장 가까운 유통기한 · expD 남은 날(지난 건 음수) · st 상태 */
+   → s7·s30 최근 판매 · days 30일 그래프 · exps 유통기한 모두 [{d 날짜, dd 남은 날(지난 건 음수), q 수량}] 가까운 순 · exp·expD 그중 가장 가까운 것 · st 상태 */
 export function invCalc(it, x, by, today) {
   by = by || {};
   var s7 = 0,
@@ -41,30 +41,30 @@ export function invCalc(it, x, by, today) {
     if (i < 7) s7 += q;
   }
   x = x || {};
-  var exp = (x.exp || [])
-      .map((e) => e.d)
-      .filter(Boolean)
-      .sort()[0],
-    expD = exp ? Math.round((ut(exp) - ut(today)) / 864e5) : null;
+  var exps = (x.exp || [])
+    .filter((e) => e && e.d)
+    .map((e) => ({ d: e.d, dd: Math.round((ut(e.d) - ut(today)) / 864e5), q: +e.q || 0 }))
+    .sort((a, b) => a.dd - b.dd);
   return {
     s7: s7,
     s30: s30,
     min: x.min || 0,
-    exp: exp,
-    expD: expD,
+    exps: exps,
+    exp: exps.length ? exps[0].d : undefined,
+    expD: exps.length ? exps[0].dd : null,
     st: stockSt(it.m, it.q, x),
     days: days,
     stop: !!x.stop,
   };
 }
-/* 거르기: live 판매 중(판매 중단 뺀 전부) · all · out 품절 · min 최소 재고 미만 · exp 유통기한 적힌 것 · stop 판매 중단 */
+/* 거르기: live 판매 중(판매 중단 뺀 전부) · all · out 품절 · min 최소 재고 미만 · exp 유통기한 적힌 것(판매 중단 뺌, 원제님 2026-12-24) · stop 판매 중단 */
 export const FILTER_IDS = ['live', 'all', 'out', 'min', 'exp', 'stop'];
 export function passF(c, f) {
   if (f === 'all') return true;
   if (f === 'live') return !c.stop;
   if (f === 'out') return c.st === 'out';
   if (f === 'min') return c.st === 'min';
-  if (f === 'exp') return c.expD !== null;
+  if (f === 'exp') return c.expD !== null && !c.stop;
   if (f === 'stop') return c.stop;
   return true;
 }

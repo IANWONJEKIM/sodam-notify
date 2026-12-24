@@ -51,6 +51,11 @@ describe('상품 한 줄 계산', () => {
     expect(c.exp).toBe('2026-12-18');
     expect(c.expD).toBe(-2);
     expect(invCalc({ m: true, q: 5 }, {}, {}, T).expD).toBe(null);
+    /* 나눠 입고된 유통기한 모두, 가까운 순 (원제님 2026-12-24) */
+    expect(invCalc({ m: true, q: 5 }, { exp: [{ d: '2027-01-10', q: 4 }, { d: '2026-12-18' }] }, {}, T).exps).toEqual([
+      { d: '2026-12-18', dd: -2, q: 0 },
+      { d: '2027-01-10', dd: 21, q: 4 },
+    ]);
   });
 });
 
@@ -75,6 +80,7 @@ describe('찾기·거르기·정렬', () => {
     expect(passF(c('out', false, null), 'out')).toBe(true);
     expect(passF(c('out', false, null), 'min')).toBe(false);
     expect(passF(c('', false, 3), 'exp')).toBe(true);
+    expect(passF(c('stop', true, 3), 'exp')).toBe(false);
     expect(passF(c('stop', true, null), 'stop')).toBe(true);
     expect(passF(c('stop', true, null), 'all')).toBe(true);
   });

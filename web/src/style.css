@@ -8120,7 +8120,26 @@ button.pptrow:hover,
 .ppkd p {
   margin: 0;
 }
-/* STOCK 유통기한 필터: 상태 칸에 가장 가까운 유통기한 (원제님 2026-12-08) */
+/* STOCK 유통기한 필터: 상태 칸에 적힌 유통기한 모두 · PC 는 옆으로, 좁으면 아래로 (원제님 2026-12-08·24) */
+.stexl {
+  display: contents;
+}
+.stexl .sth,
+.stexl .str {
+  grid-template-columns: minmax(0, 1fr) 72px 52px minmax(122px, 38%);
+}
+.stexl .stst {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 14px;
+}
+@media (max-width: 899px) {
+  .stexl .sth,
+  .stexl .str {
+    grid-template-columns: minmax(0, 1fr) 58px 32px 118px;
+  }
+}
 .stl.stexp {
   font-weight: 600;
   white-space: nowrap;

@@ -28,7 +28,7 @@ var FILTERS = [
   ['all', '전체'],
   ['out', '품절'],
   ['min', '최소 재고 미만'],
-  ['exp', '유통기한'] /* 유통기한 적힌 상품 전부 · 임박한 순 (원제님 2026-12-08) */,
+  ['exp', '유통기한'] /* 유통기한 적힌 상품(판매 중단 뺌) · 임박한 순 (원제님 2026-12-08·24) */,
   ['stop', '판매 중단'],
 ];
 /* 정렬(원제님 2026-12-01): 재고 적은·많은 순, 판매량(최근 7일, 같으면 30일) 적은·많은 순 */
@@ -240,19 +240,22 @@ function updLabel() {
   return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
 }
 /* 상태: 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
-/* 유통기한 필터에서 상태 칸 = 가장 가까운 유통기한 */
+/* 유통기한 필터에서 상태 칸 = 적힌 유통기한 모두 (나눠 입고되면 날짜가 달라요 · 원제님 2026-12-24) */
 function expTag(c) {
-  var d = c.expD,
-    m = c.exp.slice(5).replace('-', '/');
-  return (
-    '<span class="stl ' +
-    (d < 0 ? 'stexp bad' : d <= EXP_SOON ? 'stexp warn' : 'muted') +
-    '">' +
-    m +
-    ' · ' +
-    (d < 0 ? '지남' : d === 0 ? '오늘' : 'D-' + d) +
-    '</span>'
-  );
+  return c.exps
+    .map(function (e) {
+      return (
+        '<span class="stl ' +
+        (e.dd < 0 ? 'stexp bad' : e.dd <= EXP_SOON ? 'stexp warn' : 'muted') +
+        '">' +
+        e.d.slice(5).replace('-', '/') +
+        ' · ' +
+        (e.dd < 0 ? '지남' : e.dd === 0 ? '오늘' : 'D-' + e.dd) +
+        (e.q ? ' · ' + e.q + '개' : '') +
+        '</span>'
+      );
+    })
+    .join('');
 }
 function badge(it, c) {
   if (c.stop) return '<span class="stl stop">판매 중단</span>';
@@ -408,7 +411,9 @@ function resHTML() {
     L = r.out.slice(0, n);
   K.cnt = r.cnt;
   var h =
-    '<div class="sth"><span>상품</span><span>판매가</span><span>재고</span><span>상태</span></div>' +
+    '<div class="sth"><span>상품</span><span>판매가</span><span>재고</span><span>' +
+    (K.f === 'exp' ? '유통기한' : '상태') +
+    '</span></div>' +
     (L.length
       ? L.map(function (x) {
           var it = x.it,
@@ -436,7 +441,8 @@ function resHTML() {
       : '<p class="muted stempty">맞는 상품이 없어요.</p>');
   if (r.out.length > n)
     h += '<button class="btn ghost stmore" data-act="stmore">' + (r.out.length - n) + '개 더 보기</button>';
-  return '<p class="small muted stcnt">' + r.out.length + '개</p>' + h;
+  h = '<p class="small muted stcnt">' + r.out.length + '개</p>' + h;
+  return K.f === 'exp' ? '<div class="stexl">' + h + '</div>' : h;
 }
 function detailPage() {
   return (
