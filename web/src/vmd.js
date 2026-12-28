@@ -2,13 +2,27 @@
    - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 자리 분석(perf: 구역 | 브랜드 | DP 기록) · 매장 지도(vmdmap.js) · DP 요청 · DP 기록 · 설정
    - 계산은 functions/vmdrules.js (주간 알림 functions/vmdweek.js 도 같은 계산)
    - 자리 기록 = vmdday/{YYYY-MM} {d{날짜: JSON 배치}} (서버가 매일 밤, functions/vmdday.js · 앱은 읽기만)
-   - dplog/{id} v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
+   - dplog/{id} v4(위치 기준, 원제님 2026-12-28) = 양식·저장 vmddp.js, 모양 functions/vmdrules.js dpEvents · 아래 v1~v3 은 예전 브랜드 기준 기록(보기·고치기만)
+     v3(지도) {date, brand, items[{n,b,id}], from·to = 그때 모습 사본 {fx, fl, name, bl[블록 id], lb[이름표], t 'led'|'n', h}, fromNew, out, keep(원래 자리도 둠), rs[], why, result, bf[{u,p}], af[{u,p}], reqId, by, at}
      v2(지도가 없을 때)는 from·to = {fl, z 구역, s} · v1(예전)은 zone·spot 글 — 새 v3 기록을 저장하면 vmd/place 배치도 같이(트랜잭션)
    - vmd/cfg {zones{'1F':[], '2F':[]}(지도 전 구역), ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} · dpreq (입고에서 넘어옴) */
 import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
-import { DMIN, wonK, pct, qty1, per10, guessZone, locOf, vmdCalc } from '../../functions/vmdrules.js';
+import {
+  DMIN,
+  wonK,
+  pct,
+  qty1,
+  per10,
+  guessZone,
+  locOf,
+  vmdCalc,
+  dpTxt,
+  dpSum,
+  dpFind,
+  locLb,
+} from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S, UN, narrow } from './state.js';
 import { topCls, esc, safeUrl, toast, errMsg, dk, addD, today, md, mdS, nn } from './util.js';
@@ -25,6 +39,7 @@ function vItems() {
 }
 import { upStockPhotos, upProg } from './files.js';
 import { startMap, resetMap, mapPage, mapLeave, mapData } from './vmdmap.js';
+import { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, blockLogs } from './vmddp.js';
 
 var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
 var ON = false;
@@ -333,12 +348,32 @@ function mapView() {
           return { lv: f.lv, rel: f.enough ? pct(f.rel) : '', txt: fxTxt(f) + ' · ' + fxSt(f)[1] };
         },
         dpTo: function (id) {
-          var x = P.findBl(mapData().map, id);
-          if (!x) return;
-          var f = newForm();
-          f.to = { fl: x.fl, fx: x.fx.id, bl: [id] };
-          V.f = f;
+          V.f = atBlock(id);
           render();
+        },
+        /* 이 위치의 지난 DP 기록 (최근 5개) */
+        dpLog: function (id) {
+          var L = byDate(blockLogs(V.logs || [], id));
+          return L.length
+            ? '<p class="lbl">DP 기록 ' +
+                L.length +
+                '</p><div class="vdlogs">' +
+                L.slice(0, 5)
+                  .map(
+                    (l) =>
+                      '<button class="vdlog" data-act="vopen" data-v="' +
+                      l.id +
+                      '"><b>' +
+                      md(l.date) +
+                      '</b><span>' +
+                      esc(l.v === 4 ? dpSum(l) : l.brand + ' ' + moveTxt(l)) +
+                      '</span>' +
+                      ((l.af || [])[0] ? '<img src="' + safeUrl(l.af[0].u) + '" alt="" loading="lazy">' : '') +
+                      '</button>',
+                  )
+                  .join('') +
+                '</div>'
+            : '';
         },
       },
       edit,
@@ -481,7 +516,11 @@ function topHTML(R) {
     '<div class="oact"><button class="btn sm ghost" data-act="vbrgo" data-v="">브랜드별로 보기</button></div></div>'
   );
 }
+function byDate(L) {
+  return L.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
+}
 function moveTxt(l) {
+  if (l.v === 4) return dpTxt(l);
   if (l.v === 3) {
     var f3 = l.fromNew ? '신규 진열' : l.from && l.from.fx ? l.from.fl + ' ' + l.from.name : '',
       t3 = l.out
@@ -647,11 +686,18 @@ function fixHTML(R) {
   return (
     one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
-      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요.</p><div class="stf">' +
+      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요. 여러 구역에 나뉘어 진열한 브랜드는 어디서 팔렸는지 알 수 없어서, 판매를 구역 수로 나눠 계산해요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
       (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')
   );
+}
+/* 여러 구역에 나뉘어 있던 브랜드 = 판매를 구역 수로 나눈 추정 */
+function splitTxt(x) {
+  return x.k > 1 ? ' <span class="small muted">' + x.k + '곳 · 나눠 계산</span>' : '';
+}
+function num1(n) {
+  return Math.round(n * 10) / 10;
 }
 function fixDetail(f) {
   return (
@@ -668,9 +714,9 @@ function fixDetail(f) {
       ? table(
           ['브랜드', '배치 일수', '판매 건수', '10일에'],
           f.brs.map((x) => [
-            esc(x.b) + (f.now.indexOf(x.b) >= 0 ? ' <span class="small muted">지금</span>' : ''),
+            esc(x.b) + splitTxt(x) + (f.now.indexOf(x.b) >= 0 ? ' <span class="small muted">지금</span>' : ''),
             x.days + '일',
-            x.n + '건',
+            num1(x.n) + '건',
             qty1(x.nd * 10) + '건',
           ]),
         )
@@ -747,7 +793,7 @@ function brandHTML(R) {
   );
 }
 function brandDetail(R, b) {
-  var logs = (V.logs || []).filter((l) => l.brand === b.name && l.date).sort((x, y) => y.date.localeCompare(x.date)),
+  var logs = byDate(R.evs.filter((l) => l.brand === b.name)),
     ps = b.prods.slice(0, 15);
   return (
     (b.keep
@@ -761,7 +807,12 @@ function brandDetail(R, b) {
     (b.path && b.path.length
       ? table(
           ['위치', '기간', '배치 일수', '10일에'],
-          b.path.map((x) => [esc(x.name), mdS(x.a) + '~' + mdS(x.z), x.days + '일', qty1(x.nd * 10) + '건']),
+          b.path.map((x) => [
+            esc(x.name) + splitTxt(x),
+            mdS(x.a) + '~' + mdS(x.z),
+            x.days + '일',
+            qty1(x.nd * 10) + '건',
+          ]),
         )
       : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 지도에 배치를 넣은 날부터 쌓여요.</p>') +
     (b.st && b.st.length ? '<p class="small muted" style="margin:0">적재 ' + esc(b.st.join(', ')) + '</p>' : '') +
@@ -785,9 +836,7 @@ function brandDetail(R, b) {
 /* DP 전후: 판정하지 않고 숫자와 데이터 양만 */
 function dpHTML(R) {
   var since = V.pspan === 'all' ? '' : addD(today(), -V.pspan),
-    L = (V.logs || [])
-      .filter((l) => l.date && l.date >= since && l.brand && R.brands[l.brand])
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+    L = byDate(R.evs.filter((l) => l.date >= since && R.brands[l.brand]));
   return (
     '<p class="small muted rhelp">진열 변경 전 14일과 변경 후 14일의 판매예요. 행사·계절·재고 때문에도, 우연히도 크게 달라질 수 있어서 효과라고 단정하지 않아요. 같은 카테고리의 변화와 함께 봐 주세요.</p><div class="stf">' +
     chips('vpspan', PSPAN, V.pspan) +
@@ -811,10 +860,11 @@ function dpNum(o) {
 function dpCard(R, l) {
   var o = R.perf[l.id],
     c = dpNum(o),
-    b = R.brands[l.brand];
+    b = R.brands[l.brand],
+    lp = l.v === 4 && l.loc ? R.lperf[l.lid] : null;
   return (
     '<button class="ocard vperf" data-act="vopen" data-v="' +
-    l.id +
+    (l.lid || l.id) +
     '"><span class="vbig"><b>' +
     c[0] +
     '</b><small>' +
@@ -836,7 +886,23 @@ function dpCard(R, l) {
     (o.cf != null ? '같은 카테고리 ' + pct(o.cf) + ' · ' : '') +
     '요즘 평소 ' +
     per10(b.nd) +
-    '</small></span></button>'
+    '</small>' +
+    /* 브랜드 숫자는 매장 전체 판매라, 다른 곳에도 있으면 알려 줌 + 그 구역 전체의 변화(나눈 추정) */
+    (l.pl && l.pl.length > 1
+      ? '<small class="muted">' + l.pl.length + '곳에 진열 중 · 위 숫자는 브랜드 전체 판매예요</small>'
+      : '') +
+    (lp && lp.rel != null
+      ? '<small class="muted">' +
+        esc(l.loc.fl + ' ' + l.loc.name) +
+        ' 전체 ' +
+        pct(lp.rel) +
+        ' (추정 · 기록 ' +
+        lp.nb +
+        '일/' +
+        lp.na +
+        '일)</small>'
+      : '') +
+    '</span></button>'
   );
 }
 function thumbs(l) {
@@ -852,22 +918,13 @@ function thumbs(l) {
   );
 }
 function logHTML(R) {
-  var q = String(V.q || '')
-      .trim()
-      .toLowerCase(),
-    L = (V.logs || [])
-      .filter(function (l) {
-        if (!q) return true;
-        return (
-          [l.brand, moveTxt(l), (l.rs || []).join(' '), l.why, l.result, (l.items || []).map((x) => x.n).join(' ')]
-            .join(' ')
-            .toLowerCase()
-            .indexOf(q) >= 0
-        );
-      })
-      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
+  var q = String(V.q || '').trim(),
+    cur = {},
+    hit = {};
+  if (q) (invItems() || []).forEach((it) => it.id && (cur[it.id] = it.n));
+  var L = byDate((V.logs || []).filter((l) => (hit[l.id] = dpFind(l, q, nn, cur, l.v === 4 ? '' : moveTxt(l)))));
   var h =
-    '<input class="inp stq" id="v-q" type="search" placeholder="브랜드·상품·위치·메모 검색" autocomplete="off" value="' +
+    '<input class="inp stq" id="v-q" type="search" placeholder="위치·브랜드·상품·메모 검색" autocomplete="off" value="' +
     esc(V.q || '') +
     '"><p class="small muted stcnt">' +
     L.length +
@@ -876,8 +933,12 @@ function logHTML(R) {
     h +
     L.slice(0, V.more || 40)
       .map(function (l) {
-        var o = R.ok ? R.perf[l.id] : null,
-          c = o ? dpNum(o) : null;
+        var v4 = l.v === 4,
+          /* 여러 브랜드가 바뀐 기록은 숫자를 하나로 못 줄여요 → 14일이 지나기 전 D+n 만 */
+          one1 = v4 && (l.ch || []).length === 1,
+          o = R.ok ? R.perf[v4 ? l.id + '|' + ((l.ch || [])[0] || {}).b : l.id] : null,
+          c = o && (!v4 || one1 || !o.fin) ? dpNum(o) : null,
+          ps = q ? hit[l.id] : [];
         return (
           '<button class="ocard vlog" data-act="vopen" data-v="' +
           l.id +
@@ -887,13 +948,19 @@ function logHTML(R) {
           (c && (o.rel != null || !o.fin) ? '<b class="pill">' + c[1] + ' ' + c[0] + '</b>' : '') +
           (l.rs || []).map((r) => '<b class="pill">' + esc(r) + '</b>').join('') +
           '<span class="otl">' +
-          esc(l.brand || '(브랜드 없음)') +
+          esc(v4 ? locLb(l.loc) : l.brand || '(브랜드 없음)') +
           '</span><span class="small muted">' +
-          esc(moveTxt(l)) +
+          esc(v4 ? dpSum(l) : moveTxt(l)) +
           ' · ' +
           esc(who(l.by, l.byN)) +
           '</span></span>' +
           thumbs(l) +
+          (ps.length
+            ? '<span class="small vdhit">상품 · ' +
+              esc(ps.slice(0, 3).join(', ')) +
+              (ps.length > 3 ? ' 외 ' + (ps.length - 3) + '개' : '') +
+              '</span>'
+            : '') +
           (l.why ? '<span class="onote">' + esc(l.why) + '</span>' : '') +
           '</button>'
         );
@@ -1060,24 +1127,16 @@ function exOpts(k) {
 }
 
 /* ── DP 기록 양식 ── */
-/* 지도가 있으면 새 기록은 v3 (자리 = 블록 고르기) */
+/* 지도가 있으면 새 기록은 위치 기준 v4 (vmddp.js) · 없으면 예전 구역 목록으로 v2 */
 function hasMap() {
   var d = mapData();
   return !!(d.map && P.allFx(d.map).length);
 }
 function newForm() {
-  var v3 = hasMap();
-  return {
-    date: today(),
-    rs: [],
-    bf: [],
-    af: [],
-    v3: v3,
-    from: v3 ? null : { fl: '1F' },
-    to: v3 ? { fl: '1F', fx: '', bl: [] } : { fl: '1F' },
-  };
+  return hasMap() ? newLoc() : { date: today(), rs: [], bf: [], af: [], from: { fl: '1F' }, to: { fl: '1F' } };
 }
 function snapTxt(s) {
+  if (!s) return '';
   return (
     s.fl +
     ' ' +
@@ -1225,7 +1284,33 @@ function phSlots(g, label) {
     '</div></div>'
   );
 }
+/* 위치 기준 양식(vmddp.js)이 같이 쓰는 것 */
+var DPCTX = {
+  maxph: MAXPH,
+  items: (b) =>
+    vItems()
+      .filter((x) => x.br === b)
+      .map(slim),
+  logsAt: (ids) => byDate((V.logs || []).filter((l) => ids.some((id) => blockLogs([l], id).length))),
+  keep: (b) => keepNote({ brand: b }),
+  keepF: keepF,
+  snapTxt: snapTxt,
+  brandRes: brandRes,
+  rs: rsHTML,
+  ph: phHTML,
+  foot: footHTML,
+  done: function () {
+    var f = V.f || {};
+    V.f = null;
+    V.v = f.reqId && !f.id ? 'req' : V.v === 'map' ? 'map' : V.v === 'perf' ? 'perf' : 'log';
+  },
+};
+/* 기록에 남기는 상품 한 줄 */
+function slim(x) {
+  return { n: x.n, b: String(x.b || '').split(/[,\s]+/)[0] || '', id: x.id || '' };
+}
 function formHTML() {
+  if (V.f.loc) return dpForm(V.f, DPCTX);
   var f = V.f,
     h =
       '<div class="row"><button class="btn sm ghost" data-act="vfclose">' +
@@ -1285,11 +1370,7 @@ function formHTML() {
         ? locPick('from', f.from || {})
         : f.from && f.from.fx
           ? '<p class="small vfrom">' + esc(snapTxt(f.from)) + '</p>'
-          : '<p class="small muted" style="margin:0">' +
-            (f.brand
-              ? '매장 지도에 이 브랜드 배치가 없어요. 처음이면 신규 진열에 체크해요.'
-              : '브랜드를 선택하면 지금 위치가 나와요.') +
-            '</p>') +
+          : '<p class="small muted" style="margin:0">기록이 없어요.</p>') +
     '</div></div>';
   /* 3 옮긴 자리 */
   h +=
@@ -1299,17 +1380,16 @@ function formHTML() {
     (f.out
       ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>'
       : f.v3
-        ? blockPick(f) +
-          (f.from && f.from.fx && !f.fromNew && !f.id
-            ? '<label class="rchk small"><input type="checkbox" id="vf-keep"' +
-              (f.keep ? ' checked' : '') +
-              '> 기존 위치 유지 (진열 확대)</label>'
-            : '')
+        ? blockPick(f) + (f.keep ? '<p class="small muted" style="margin:0">기존 위치도 유지했어요.</p>' : '')
         : locPick('to', f.to || {})) +
     '</div></div>';
-  /* 4 이유 */
-  h +=
-    '<div class="vstep"><b>4</b><div><p class="lbl">변경 이유</p><div class="ochs">' +
+  return h + rsHTML(f, 4) + phHTML(f, 5) + footHTML(f) + '</div>';
+}
+function rsHTML(f, n) {
+  return (
+    '<div class="vstep"><b>' +
+    n +
+    '</b><div><p class="lbl">변경 이유</p><div class="ochs">' +
     DPRS.map(
       (r) =>
         '<button class="chip" data-act="vrs" data-v="' +
@@ -1322,10 +1402,14 @@ function formHTML() {
     ).join('') +
     '</div><textarea class="inp" id="vf-why" rows="2" maxlength="500" placeholder="메모 (선택) · 예: 눈높이 단으로 올리고 컬러 순서로">' +
     esc(f.why || '') +
-    '</textarea></div></div>';
-  /* 5 사진 */
-  h +=
-    '<div class="vstep"><b>5</b><div>' +
+    '</textarea></div></div>'
+  );
+}
+function phHTML(f, n) {
+  return (
+    '<div class="vstep"><b>' +
+    n +
+    '</b><div>' +
     phSlots('bf', '원래 진열 모습') +
     phSlots('af', '변경 후 진열 모습') +
     (f.bfAuto
@@ -1333,7 +1417,11 @@ function formHTML() {
         md(f.bfAuto) +
         ' 기록의 변경 후 사진을 가져왔어요. 지금 모습과 다르면 빼고 새로 찍어요.</p>'
       : '') +
-    '</div></div>';
+    '</div></div>'
+  );
+}
+function footHTML(f) {
+  var h = '';
   if (f.id)
     h +=
       '<label class="fld">결과 메모 (선택)<textarea class="inp" id="vf-result" rows="2" maxlength="600">' +
@@ -1345,7 +1433,7 @@ function formHTML() {
     '<span class="sp"></span><button class="btn" data-act="vfsave"' +
     (f.up ? ' disabled' : '') +
     '>저장</button></div>';
-  return h + '</div>';
+  return h;
 }
 /* 막 팔리기 시작했거나 옮긴 지 얼마 안 된 브랜드를 또 옮길 때 (막지는 않고 알려만 줌) */
 function keepNote(f) {
@@ -1387,19 +1475,11 @@ function brandRes(q) {
 }
 function setBrand(f, b) {
   f.brand = b;
-  f.items = vItems()
-    .filter((x) => x.br === b)
-    .map((x) => ({ n: x.n, b: String(x.b || '').split(/[,\s]+/)[0] || '', id: x.id || '' }));
+  f.items = DPCTX.items(b);
   /* 원래 자리·사진: 그 브랜드 마지막 기록에서 */
   var last = (V.logs || [])
     .filter((l) => l.brand === b && l.id !== f.id)
     .sort((a, c) => (c.date || '').localeCompare(a.date || '') || (c.at || 0) - (a.at || 0))[0];
-  if (f.v3 && !f.id) {
-    var md = mapData(),
-      ids = P.brandIds(md.map, md.place, b).show;
-    f.from = ids.length ? P.snapOf(md.map, ids) : null;
-    f.fromNew = !f.from;
-  }
   if (last && !last.out) {
     var loc = locOf(last);
     if (!f.v3 && loc && !(f.from && f.from.z)) f.from = { fl: loc.fl, z: loc.z, s: (last.to && last.to.s) || '' };
@@ -1421,7 +1501,7 @@ function keepF() {
   if (g('vf-tos')) (f.to = f.to || {}).s = g('vf-tos').value;
   if (g('vf-new')) f.fromNew = g('vf-new').checked;
   if (g('vf-out')) f.out = g('vf-out').checked;
-  if (g('vf-keep')) f.keep = g('vf-keep').checked;
+  if (g('vf-rqd')) f.reqKeep = !g('vf-rqd').checked;
 }
 function pickPh(gk) {
   var inp = document.getElementById('v-ph');
@@ -1469,6 +1549,7 @@ function saveF(btn) {
   keepF();
   var f = V.f,
     t = Date.now();
+  if (f.loc) return saveLoc(btn);
   if (!f.brand) return toast('브랜드를 선택해 주세요');
   if (f.v3) return saveF3(btn);
   if (!f.out && !(f.to && f.to.z)) return toast('이동 위치의 구역을 선택해 주세요 (진열 제외면 체크)');
@@ -1514,7 +1595,7 @@ function saveF(btn) {
   );
 }
 
-/* v3: 기록 + 배치(vmd/place)를 한 번에 (새 기록만 배치를 바꿔요 · 고치거나 지워도 배치는 그대로 = 물건은 이미 옮겨졌으니) */
+/* 예전 v3 기록 고치기 (배치는 그대로 = 물건은 이미 옮겨졌으니 · 새 기록은 vmddp.js 가 v4 로) */
 function saveF3(btn) {
   var f = V.f,
     t = Date.now();
@@ -1527,7 +1608,7 @@ function saveF3(btn) {
       from: f.fromNew ? null : f.from || null,
       fromNew: !!f.fromNew,
       out: !!f.out,
-      keep: !!(f.keep && !f.fromNew && !f.out),
+      keep: !!f.keep,
       rs: f.rs || [],
       why: String(f.why || '').slice(0, 500),
       result: String(f.result || '').slice(0, 600),
@@ -1536,48 +1617,20 @@ function saveF3(btn) {
       reqId: f.reqId || '',
       updatedAt: t,
     },
-    ref = f.id ? dcol('dplog').doc(f.id) : dcol('dplog').doc(),
-    mr = dref('vmd/map'),
-    pr = dref('vmd/place');
-  if (!f.id) {
-    o.by = S.u.uid;
-    o.at = t;
-  }
+    to = f.out ? null : P.snapOf(mapData().map, f.to.bl);
+  if (!f.out && !to) return toast('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
+  o.to = to;
   if (held('dplog')) return;
   btn.disabled = true;
-  hold(
-    'dplog',
-    db.runTransaction(function (tr) {
-      return Promise.all([tr.get(mr), tr.get(pr)]).then(function (ds) {
-        var m = P.normMap(ds[0].data()),
-          pl = ds[1].data() || { m: {} },
-          to = f.out ? null : P.snapOf(m, f.to.bl);
-        if (!f.out && !to) {
-          var e = new Error('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
-          e.vg = 1;
-          throw e;
-        }
-        o.to = to;
-        if (f.id) tr.update(ref, o);
-        else {
-          tr.set(ref, o);
-          tr.set(pr, { m: P.moveBrand(m, pl, f.brand, to ? to.bl : [], o.keep), by: S.u.uid, at: t });
-        }
-        if (f.reqId && !f.id)
-          tr.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
-      });
-    }),
-  ).then(
+  hold('dplog', dcol('dplog').doc(f.id).update(o)).then(
     function () {
-      V.f = null;
-      V.v = f.reqId ? 'req' : V.v === 'map' ? 'map' : 'log';
-      toast('DP 기록을 저장했어요 · 매장 지도 배치도 변경했어요');
+      DPCTX.done();
+      toast('DP 기록을 저장했어요');
       render();
     },
     function (e) {
       btn.disabled = false;
-      if (e && e.vg) toast(e.message);
-      else fail(e);
+      fail(e);
     },
   );
 }
@@ -1664,11 +1717,7 @@ function vmdActs(a, b, id, v) {
   if (a === 'vdo') {
     var x = hintList(calc())[+v];
     if (!x || !x.mv) return true;
-    var f = newForm(),
-      q0 = x.mv.to && P.findFx(mapData().map, x.mv.to);
-    setBrand(f, x.mv.b);
-    if (q0) f.to = { fl: q0.fl, fx: q0.fx.id, bl: [] };
-    V.f = f;
+    V.f = moveLoc(x.mv.b, x.mv.to, x.fx);
     render();
     return true;
   }
@@ -1676,10 +1725,10 @@ function vmdActs(a, b, id, v) {
     var r = (V.req || []).filter((q) => q.id === v)[0];
     if (!r) return true;
     var f2 = Object.assign(newForm(), { rs: ['신상 입고'], fromNew: true, reqId: r.id }),
-      it = null,
-      inv = invItems() || [];
-    (r.lines || []).some(function (l) {
-      it = inv.filter(
+      inv = invItems() || [],
+      BR = {}; /* 브랜드 → 요청한 상품 */
+    (r.lines || []).forEach(function (l) {
+      var it = inv.filter(
         (x) =>
           (l.b &&
             String(x.b || '')
@@ -1687,10 +1736,13 @@ function vmdActs(a, b, id, v) {
               .indexOf(l.b) >= 0) ||
           nn(x.n) === nn(l.n),
       )[0];
-      return !!it;
+      if (it && it.br) (BR[it.br] = BR[it.br] || []).push(slim(it));
     });
-    if (it && it.br) setBrand(f2, it.br);
-    f2.fromNew = !(f2.v3 && f2.from);
+    if (f2.loc) Object.keys(BR).forEach((k) => addIn(f2, k, BR[k]));
+    else if (Object.keys(BR)[0]) {
+      setBrand(f2, Object.keys(BR)[0]);
+      f2.fromNew = true;
+    }
     V.f = f2;
     render();
     return true;
@@ -1698,6 +1750,11 @@ function vmdActs(a, b, id, v) {
   if (a === 'vopen') {
     var l = (V.logs || []).filter((q) => q.id === v)[0];
     if (!l) return true;
+    if (l.v === 4) {
+      V.f = editLoc(l);
+      render();
+      return true;
+    }
     V.f = JSON.parse(JSON.stringify(l));
     if (l.v === 3) {
       V.f.v3 = true;
@@ -1716,7 +1773,8 @@ function vmdActs(a, b, id, v) {
   }
   if (a === 'vbpick') {
     keepF();
-    setBrand(V.f, v);
+    if (V.f.loc) addIn(V.f, v);
+    else setBrand(V.f, v);
     render();
     return true;
   }
@@ -1731,17 +1789,13 @@ function vmdActs(a, b, id, v) {
     keepF();
     var its = vItems().filter((q) => q.br === V.f.brand),
       cur = V.f.items || [];
-    if (a === 'vitall')
-      V.f.items =
-        cur.length === its.length
-          ? []
-          : its.map((q) => ({ n: q.n, b: String(q.b || '').split(/[,\s]+/)[0] || '', id: q.id || '' }));
+    if (a === 'vitall') V.f.items = cur.length === its.length ? [] : its.map(slim);
     else {
       var k = cur.findIndex((q) => q.n === v);
       if (k >= 0) cur.splice(k, 1);
       else {
         var q2 = its.filter((q) => q.n === v)[0];
-        if (q2) cur.push({ n: q2.n, b: String(q2.b || '').split(/[,\s]+/)[0] || '', id: q2.id || '' });
+        if (q2) cur.push(slim(q2));
       }
       V.f.items = cur;
     }
@@ -1869,7 +1923,7 @@ document.addEventListener('input', function (ev) {
 document.addEventListener('change', function (ev) {
   var t = ev.target;
   if (!t) return;
-  if ((t.id === 'vf-new' || t.id === 'vf-out' || t.id === 'vf-keep') && V.f) {
+  if ((t.id === 'vf-new' || t.id === 'vf-out' || t.id === 'vf-rqd') && V.f) {
     keepF();
     render();
   }

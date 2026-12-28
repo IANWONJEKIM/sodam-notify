@@ -412,15 +412,13 @@ function blockHTML() {
     fxGradeHTML(x.fx.id) +
     '<div class="row">' +
     (x.bl.t !== 'st' && CTX.dpTo
-      ? '<button class="btn" data-act="vgdp" data-v="' +
-        x.bl.id +
-        '">' +
-        ic('plus') +
-        ' 여기로 옮기기 · DP 기록</button>'
+      ? '<button class="btn" data-act="vgdp" data-v="' + x.bl.id + '">' + ic('plus') + ' DP 기록</button>'
       : '') +
     '<button class="btn ghost" data-act="vgpick">' +
     ic('edit') +
-    ' 배치 수정</button></div><p class="small muted">옮기기는 DP 기록으로 남아 전후를 비교해요. 배치 수정은 정리·바로잡기용이에요. 둘 다 그날 밤 배치 기록에 남아요.</p></div>'
+    ' 배치 수정</button></div><p class="small muted">진열을 바꿨으면 DP 기록으로 남겨요. 전후를 비교할 수 있어요. 배치 수정은 잘못 넣은 것을 바로잡을 때 써요. 둘 다 그날 밤 배치 기록에 남아요.</p>' +
+    (CTX.dpLog ? CTX.dpLog(x.bl.id) : '') +
+    '</div>'
   );
 }
 function pickHTML() {

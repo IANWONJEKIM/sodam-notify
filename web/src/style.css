@@ -11301,6 +11301,107 @@ button.pgrow:hover {
   }
 }
 
+/* DP 기록 위치 기준 양식 (vmddp.js): 브랜드 한 줄 + 누른 자리에서 펼침 */
+.vdr {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.vdr:has(.vpsub),
+.vdr.on {
+  padding-bottom: 10px;
+}
+.vdr.off > .vdh b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.vdh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.vdh b {
+  flex: none;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+.vdh small {
+  flex: 1;
+  min-width: 0;
+}
+.vdh .chip,
+.vdh .ib {
+  flex: none;
+}
+.vdh .ib {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.vdit {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.vdit[aria-expanded='true'] .vpch {
+  transform: rotate(-90deg);
+}
+.vdhit {
+  color: var(--accent-text);
+}
+.vdlogs {
+  display: flex;
+  flex-direction: column;
+}
+.vdlog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.vdlog b {
+  flex: none;
+}
+.vdlog span {
+  flex: 1;
+  min-width: 0;
+}
+.vdlog img {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+@media (max-width: 767px) {
+  .vdh,
+  .vdh .chip,
+  .vdh .ib,
+  .vdit {
+    min-height: 44px;
+  }
+  .vdh .ib {
+    min-width: 44px;
+  }
+}
+
 /* 🪟 BOARD 비교하기 (원제님 2026-12-23): 넓으면 A | B 나란히(스크롤은 따로따로), 좁으면 [A | B] 로 바꿔 보기 */
 .bcout {
   flex: 1;

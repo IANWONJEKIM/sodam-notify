@@ -28,6 +28,7 @@ import { boardGo } from './board.js';
 import { stockGo } from './stock.js';
 import { lvOn, lvType, lvBal } from '../../functions/leaverules.js';
 import { sortDue, dueLbl, openMens, periodFrom } from '../../functions/merules.js';
+import { locLb } from '../../functions/vmdrules.js';
 
 var M = {},
   SUB = {},
@@ -431,7 +432,8 @@ function doneRows() {
     });
   if (featOn('vmd'))
     ((M.dn || {}).dp || []).forEach(function (x) {
-      if (x.date >= f) L.push({ g: '진열 기록', at: pk(x.date).getTime(), t: x.brand || 'DP 기록' });
+      if (x.date >= f)
+        L.push({ g: '진열 기록', at: pk(x.date).getTime(), t: (x.v === 4 ? locLb(x.loc) : x.brand) || 'DP 기록' });
     });
   if (featOn('kudo'))
     (M.kudo || []).concat(M.kudos || []).forEach(function (x) {

@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { vmdCalc, dayProds, guessZone, locOf, wonK, pct, qty1, per10 } from '../functions/vmdrules.js';
+import {
+  vmdCalc,
+  dayProds,
+  guessZone,
+  locOf,
+  wonK,
+  pct,
+  qty1,
+  per10,
+  dpEvents,
+  dpTxt,
+  dpSum,
+  dpFind,
+} from '../functions/vmdrules.js';
 import { addDay } from '../functions/calrules.js';
 import * as P from '../functions/vmdmaprules.js';
 
@@ -328,14 +341,180 @@ describe('작은 도우미', () => {
     expect(per10(0.08)).toBe('10일에 0.8건');
     expect([qty1(0.234), qty1(2.34), qty1(0)]).toEqual(['0.23', '2.3', '0']);
   });
-  it('사본 = 구역·LED·가장 좋은 높이 (적재는 뺌) · 옮기면 적재는 남음', () => {
+  it('사본 = 구역·LED·가장 좋은 높이 (적재는 뺌)', () => {
     const m = map();
     const s = P.snapOf(m, ['a2', 'a1', 'a3']);
     expect([s.fx, s.t, s.h, s.bl]).toEqual(['a', 'led', 'eye', ['a2', 'a1']]);
     expect(P.snapOf(m, ['a3'])).toBe(null);
-    const pl = { m: { X: ['a2', 'a3'] } };
-    expect(P.moveBrand(m, pl, 'X', ['b1'])).toEqual({ X: ['a3', 'b1'] });
-    expect(P.moveBrand(m, pl, 'X', ['b1'], true)).toEqual({ X: ['a3', 'a2', 'b1'] });
-    expect(P.moveBrand(m, { m: { Y: ['b1'] } }, 'Y', [])).toEqual({});
+  });
+});
+
+/* 원제님 2026-12-28: DP 기록은 위치 기준 · 한 브랜드가 여러 군데에 나뉘어 있을 수 있음 */
+describe('위치 기준 DP 기록 (v4)', () => {
+  const m = map();
+  const loc = P.snapOf(m, ['a1']);
+  const pl = (...ids) => ids.map((fx) => ({ fx, fl: '1F', name: fx }));
+  const log = (d, ch, o) => ({ id: 'L', v: 4, date: day(d), at: 1, loc, ch, ...o });
+  it('배치: 고른 블록에서만 바뀌고 같은 브랜드의 다른 위치·적재는 그대로', () => {
+    const p = { m: { 가: ['a1', 'b1', 'a3'], 나: ['c1', 'd1'], 다: ['a1'], 라: ['a1'] } };
+    const M = P.dpPlace(
+      p,
+      ['a1'],
+      [
+        { b: '가', k: 'out', to: null },
+        { b: '나', k: 'in', fr: ['c1'] },
+        { b: '다', k: 'out', to: ['b1'] },
+        { b: '라', k: 'stay' },
+        { b: '마', k: 'in', fr: [] },
+      ],
+    );
+    expect(M).toEqual({ 가: ['b1', 'a3'], 나: ['d1', 'a1'], 다: ['b1'], 라: ['a1'], 마: ['a1'] });
+    expect(p.m.가).toEqual(['a1', 'b1', 'a3']);
+    expect(P.dpPlace({ m: { 가: ['a1'] } }, ['a1'], [{ b: '가', k: 'out' }])).toEqual({});
+    /* 이미 있는 곳으로 옮겨도 두 번 안 들어감 */
+    expect(P.dpPlace({ m: { 가: ['a1', 'b1'] } }, ['a1'], [{ b: '가', k: 'out', to: ['b1'] }])).toEqual({ 가: ['b1'] });
+  });
+  it('브랜드마다 한 건으로 풀림 · 다른 곳에 남아 있으면 진열 제외가 아님 · 예전 기록은 그대로', () => {
+    const E = dpEvents(
+      log(-20, [
+        { b: '가', k: 'out', pl: pl('b') },
+        { b: '나', k: 'out', pl: [] },
+        { b: '다', k: 'stay', pl: [] },
+      ]),
+    );
+    expect(E.map((e) => [e.id, e.lid, e.brand, e.out])).toEqual([
+      ['L|가', 'L', '가', false],
+      ['L|나', 'L', '나', true],
+      ['L|다', 'L', '다', false],
+    ]);
+    const old = { id: 'o', v: 3, brand: '가' };
+    expect(dpEvents(old)).toEqual([old]);
+  });
+  it('글: 옮김 · 추가 · 뺌 · 정리', () => {
+    const c1 = P.snapOf(m, ['c1']);
+    const ch = [
+      { b: '가', k: 'out', to: null },
+      { b: '나', k: 'in', fr: c1 },
+      { b: '다', k: 'in' },
+      { b: '라', k: 'out', to: c1 },
+    ];
+    expect(dpEvents(log(-1, ch)).map(dpTxt)).toEqual([
+      '1F A-1에서 뺌',
+      '1F C-1 → 1F A-1',
+      '1F A-1에 추가',
+      '1F A-1 → 1F C-1',
+    ]);
+    expect(dpSum(log(-1, ch))).toBe('나 (1F C-1에서 옮김) · 다 추가 · 가 뺌 · 라 → 1F C-1');
+    expect(dpSum(log(-1, [{ b: '가', k: 'stay' }]))).toBe('가 진열 정리');
+  });
+  it('검색: 브랜드 · 상품(옛 이름·지금 이름) · 위치 · 섞어서 — 띄어쓰기 상관없이', () => {
+    const l = log(
+      -1,
+      [
+        {
+          b: '모공 연구소',
+          k: 'in',
+          items: [
+            { n: '포어 패트', id: '7' },
+            { n: '토너', id: '8' },
+          ],
+        },
+      ],
+      {
+        why: '눈높이로',
+      },
+    );
+    const cur = { 7: '포어 패드' };
+    const f = (q, x = l) => dpFind(x, q, nn, cur, '');
+    expect(f('모공연구소')).toEqual([]);
+    expect(f('포어패트')).toEqual(['포어 패트']);
+    expect(f('패드')).toEqual(['포어 패트']);
+    expect(f('a-1 모공')).toEqual([]);
+    expect(f('눈높이')).toEqual([]);
+    expect(f('')).toEqual([]);
+    expect([f('향수'), f('모공 향수')]).toEqual([null, null]);
+    /* 예전 기록(v3·v2)도 같은 검색 */
+    const old = { id: 'o', v: 3, brand: '가', items: [{ n: '비누' }] };
+    expect(dpFind(old, '비누', nn, {}, '1F A 구역')).toEqual(['비누']);
+    expect(dpFind(old, '가 a구역', nn, {}, '1F A 구역')).toEqual([]);
+  });
+  it('전/후는 브랜드마다 · 옮긴 브랜드만 자리 지키기 (진열 정리는 아님)', () => {
+    const R = mk({
+      brands: ['가', '나'],
+      qty: (b, o) => (b === '가' ? (o < -5 ? 2 : 4) : 1),
+      np: 10,
+      logs: [
+        log(-5, [
+          { b: '가', k: 'in', pl: pl('a', 'b') },
+          { b: '나', k: 'stay', pl: pl('a') },
+        ]),
+      ],
+    });
+    expect(R.perf['L|가'].bn).toBe(28);
+    expect(R.perf['L|나'].bn).toBe(14);
+    expect(R.brands.가.keep.why).toBe('moved');
+    expect(R.brands.나.keep).toBeUndefined();
+  });
+  it('하루 배치 전 날은 v4 의 바꾼 뒤 위치 모두로', () => {
+    const l = log(-10, [{ b: '가', k: 'in', pl: pl('a', 'b') }]);
+    const R = mk({ brands: ['가'], qty: () => 2, np: 2, map: m, place: { m: {} }, logs: [l] });
+    expect(R.brands.가.path.map((x) => [x.fx, x.days, x.n, x.k])).toEqual([
+      ['a', 9, 9, 2],
+      ['b', 9, 9, 2],
+    ]);
+  });
+  it('그 구역 전체의 전/후 (나눈 판매)', () => {
+    const R = mk({
+      brands: ['가', '나'],
+      qty: (b) => (b === '가' ? 4 : 1),
+      np: 10,
+      map: m,
+      place: { m: {} },
+      snaps: snaps(-30, -1, (d) => (d < -15 ? { 나: ['a'] } : { 나: ['a'], 가: ['a', 'b'] })),
+      logs: [log(-15, [{ b: '가', k: 'in', pl: pl('a', 'b') }])],
+    });
+    /* 전 = 나 1건 · 뒤 = 나 1건 + 가 4건의 절반 */
+    expect([R.lperf.L.bn, R.lperf.L.an]).toEqual([14, 42]);
+    expect(R.lperf.L.rel).toBeCloseTo(2, 6);
+  });
+});
+
+describe('여러 구역에 나뉘어 진열한 브랜드', () => {
+  const run = (at, qty, from = -20) =>
+    mk({ brands: ['가', '나', '다', '라'], qty, np: 20, map: map(), place: { m: {} }, snaps: snaps(from, -1, at) });
+  it('판매를 구역 수로 나눔 → 합계는 실제 판매 그대로', () => {
+    const R = run(
+      () => ({ 가: ['a', 'c'], 나: ['a'], 다: ['c'], 라: ['c'] }),
+      () => 10,
+    );
+    expect(R.brands.가.path.map((x) => [x.fx, x.n])).toEqual([
+      ['a', 100],
+      ['c', 100],
+    ]);
+    expect(R.fx.a.n + R.fx.c.n).toBe(800);
+  });
+  it('모두 똑같이 팔리면 여러 곳에 있는 브랜드가 놓인 구역도 똑같음 (부풀지도 꺼지지도 않음)', () => {
+    const R = run(
+      () => ({ 가: ['a', 'c'], 나: ['a'], 다: ['c'], 라: ['c'] }),
+      () => 10,
+    );
+    expect(R.fx.a.rel).toBeCloseTo(0, 6);
+    expect(R.fx.c.rel).toBeCloseTo(0, 6);
+    expect(R.fx.a.nd).toBeCloseTo(10, 6);
+  });
+  it('같은 브랜드끼리 비교는 한 곳에만 있던 날로만', () => {
+    /* 처음 10일은 a 만, 다음 10일은 a·c 같이 → c 에만 있던 날이 없어 비교 못 함 */
+    expect(
+      run(
+        (d) => ({ 가: d < -10 ? ['a'] : ['a', 'c'] }),
+        () => 10,
+      ).fx.a.same,
+    ).toBe(null);
+    const R = run(
+      (d) => ({ 가: d < -20 ? ['a'] : d < -10 ? ['a', 'c'] : ['c'] }),
+      (b, o) => (o < -20 ? 10 : 5),
+      -30,
+    );
+    expect(R.fx.a.same.rel).toBeCloseTo(1, 6);
   });
 });

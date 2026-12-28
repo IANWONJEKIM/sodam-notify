@@ -74,6 +74,82 @@ export function locOf(l) {
   if (l.v !== 2) return guessZone(l.zone, l.spot);
   return null;
 }
+/* ── DP 기록 v4 = 위치 기준 (원제님 2026-12-28) ──
+   dplog {v:4, loc 그 위치 사본(vmdmaprules.snapOf), ch[{b 브랜드, k 'in' 넣음|'out' 뺌|'stay' 그대로(진열 정리), items[{n,b,id}], fr 옮겨 온 곳|null, to 옮겨 간 곳|null, pl[{fx,fl,name}] 바꾼 뒤 그 브랜드가 있는 구역 모두}]}
+   계산은 브랜드마다 한 건으로 풀어서 (예전 기록은 그대로 한 건) */
+export function dpEvents(l) {
+  if (l.v !== 4) return [l];
+  return (l.ch || []).map((c) => ({
+    id: l.id + '|' + c.b,
+    lid: l.id,
+    v: 4,
+    brand: c.b,
+    date: l.date,
+    at: l.at,
+    k: c.k,
+    loc: l.loc,
+    fr: c.fr || null,
+    to: c.to || null,
+    pl: c.pl || [],
+    out: c.k !== 'stay' && !(c.pl || []).length,
+  }));
+}
+/* 위치 글: '1F A-1, A-2' */
+export function locLb(s) {
+  return s ? s.fl + ' ' + (s.lb || []).join(', ') : '';
+}
+/* 브랜드 하나가 어떻게 바뀌었나 (한 건) */
+export function dpTxt(e) {
+  var at = locLb(e.loc);
+  return e.k === 'in'
+    ? e.fr
+      ? locLb(e.fr) + ' → ' + at
+      : at + '에 추가'
+    : e.k === 'out'
+      ? e.to
+        ? at + ' → ' + locLb(e.to)
+        : at + '에서 뺌'
+      : at + ' 진열 정리';
+}
+/* 위치에서 바뀐 것 한 줄: '나 추가 · 가 뺌' */
+export function dpSum(l) {
+  return ['in', 'out', 'stay']
+    .map((k) => (l.ch || []).filter((c) => c.k === k))
+    .reduce((a, x) => a.concat(x), [])
+    .map(
+      (c) =>
+        c.b +
+        (c.k === 'in'
+          ? c.fr
+            ? ' (' + locLb(c.fr) + '에서 옮김)'
+            : ' 추가'
+          : c.k === 'out'
+            ? c.to
+              ? ' → ' + locLb(c.to)
+              : ' 뺌'
+            : ' 진열 정리'),
+    )
+    .join(' · ');
+}
+/* DP 기록 찾기: 브랜드·상품(지금 이름도)·위치·이유·메모 — 띄어 쓴 낱말이 모두 들어 있으면 · 돌려주는 값 = null 또는 찾은 상품 이름 목록
+   txt 예전 기록의 위치 글 · cur {상품 id: 지금 이름} */
+export function dpFind(l, q, nn, cur, txt) {
+  var W = String(q || '')
+    .split(/\s+/)
+    .map(nn)
+    .filter(Boolean);
+  if (!W.length) return [];
+  var ch = l.v === 4 ? l.ch || [] : [{ b: l.brand, items: l.items }],
+    IT = ch.reduce((a, c) => a.concat(c.items || []), []),
+    names = (x) => nn(x.n) + '\n' + nn((cur && x.id && cur[x.id]) || ''),
+    T = [txt, locLb(l.loc), (l.rs || []).join(' '), l.why, l.result]
+      .concat(ch.reduce((a, c) => a.concat([c.b, locLb(c.fr), locLb(c.to)]), []))
+      .map((x) => nn(x || ''))
+      .concat(IT.map(names))
+      .join('\n');
+  if (!W.every((w) => T.indexOf(w) >= 0)) return null;
+  return IT.filter((x) => W.every((w) => names(x).indexOf(w) >= 0)).map((x) => x.n);
+}
 /* 하루 매출 문서 → {t 매출, p{상품 이름(nn): [금액, 수량]}} · al {옛 이름(nn): 지금 이름(nn)} */
 export function dayProds(x, al, nn) {
   var p = {};
@@ -88,14 +164,24 @@ export function dayProds(x, al, nn) {
 }
 export function vmdCalc(I) {
   var items = I.items,
-    LOGS = (I.logs || []).filter((l) => l.brand && l.date),
+    LOGS = (I.logs || []).reduce((a, l) => a.concat(dpEvents(l)), []).filter((l) => l.brand && l.date),
     T = I.today,
     nn = I.nn,
     rule = I.cfg.rule || {},
     ex = I.cfg.ex,
     cool = +rule.cool || 14,
     newd = +rule.newd || 14;
-  var R = { ok: !!(I.sd && I.logs && items.length), brands: {}, fx: {}, perf: {}, hints: [], keep: [], nrec: 0 };
+  var R = {
+    ok: !!(I.sd && I.logs && items.length),
+    brands: {},
+    fx: {},
+    evs: LOGS,
+    perf: {},
+    lperf: {},
+    hints: [],
+    keep: [],
+    nrec: 0,
+  };
   if (!R.ok) return R;
   /* 상품 → 브랜드·카테고리 (VMD 제외는 뺌) */
   var has = (L) => L.reduce((o, x) => ((o[x] = 1), o), {}),
@@ -176,7 +262,8 @@ export function vmdCalc(I) {
   LOGS.forEach(function (l) {
     R.perf[l.id] = perfOf({ brand: l.brand, cat: (B[l.brand] || {}).cat, d0: l.date, days, BD, BC, CN, T });
     var o = last[l.brand];
-    if (l.date <= T && (!o || o.date < l.date || (o.date === l.date && (o.at || 0) < (l.at || 0)))) last[l.brand] = l;
+    if (l.k !== 'stay' && l.date <= T && (!o || o.date < l.date || (o.date === l.date && (o.at || 0) < (l.at || 0))))
+      last[l.brand] = l;
   });
   /* 자리 지키기: 처음 팔린 지(그 전 4주 기록이 있을 때) · 옮긴 지 얼마 안 된 브랜드 = 데이터가 쌓이게 그대로 */
   Object.keys(B).forEach(function (bn) {
@@ -247,7 +334,9 @@ function places(R, I, LOGS, days, BD) {
   var B = R.brands,
     F = R.fx,
     NM = {},
-    cell = {} /* 브랜드|구역 → {days, n, q, a 첫날, z 끝날} */,
+    cell =
+      {} /* 브랜드|구역 → {days, n 나눈 건수, w 나눈 날, k 가장 많이 나뉜 곳 수, sd·sn 여기 한 곳에만 있던 날·건수, a 첫날, z 끝날} */,
+    FD = {} /* 구역|날짜 → 그날 건수 (나눈 값) */,
     catAll = {} /* 카테고리 → [브랜드·날, 건수] (여러 자리에 있어도 하루 한 번) */,
     rec = {},
     snaps = I.snaps || {};
@@ -269,7 +358,7 @@ function places(R, I, LOGS, days, BD) {
     .forEach((d) => Object.keys(snaps[d].fx || {}).forEach((id) => (NM[id] = snaps[d].fx[id])));
   /* 하루 배치가 없는 날 = DP 기록 v3 로 (옮긴 다음 날부터 다음 기록 전날까지) */
   var L3 = {};
-  LOGS.filter((l) => l.v === 3)
+  LOGS.filter((l) => l.v >= 3 && l.k !== 'stay')
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)))
     .forEach((l) => (L3[l.brand] = L3[l.brand] || []).push(l));
   var fromLog = function (bn, d) {
@@ -277,6 +366,7 @@ function places(R, I, LOGS, days, BD) {
       l = L[L.length - 1],
       o = [];
     if (!l || l.date === d) return [];
+    if (l.v === 4) return l.pl.map((x) => ((NM[x.fx] = NM[x.fx] || x), x.fx));
     if (l.to && l.to.fx) ((o = [l.to.fx]), (NM[l.to.fx] = NM[l.to.fx] || l.to));
     if (l.keep && l.from && l.from.fx && o.indexOf(l.from.fx) < 0)
       (o.push(l.from.fx), (NM[l.from.fx] = NM[l.from.fx] || l.from));
@@ -301,15 +391,21 @@ function places(R, I, LOGS, days, BD) {
       rec[d] = 1;
       var ca = (catAll[c] = catAll[c] || [0, 0]);
       (ca[0]++, (ca[1] += v[2]));
+      /* 여러 구역에 나뉘어 있으면 어디서 팔렸는지 몰라요 → 건수도 날도 구역 수로 똑같이 나눔 (원제님 2026-12-28)
+         날까지 나눠야 '여러 곳에 있는 브랜드가 놓인 구역'이 괜히 좋아 보이거나 나빠 보이지 않아요 */
+      var w = 1 / W.length,
+        n = v[2] * w;
       W.forEach(function (id) {
         var k = bn + SEP + id,
-          x = cell[k] || (cell[k] = { b: bn, fx: id, days: 0, n: 0, q: 0, a: d }),
+          x = cell[k] || (cell[k] = { b: bn, fx: id, days: 0, n: 0, w: 0, k: 1, sd: 0, sn: 0, a: d }),
           f = F[id];
-        (x.days++, (x.n += v[2]), (x.q += v[1]), (x.z = d));
+        (x.days++, (x.n += n), (x.w += w), (x.k = Math.max(x.k, W.length)), (x.z = d));
+        if (W.length === 1) (x.sd++, (x.sn += n));
+        FD[id + SEP + d] = (FD[id + SEP + d] || 0) + n;
         if (!f) return;
-        (f.bd++, (f.n += v[2]), (f.dset[d] = 1), (f.bset[bn] = 1));
+        ((f.bd += w), (f.n += n), (f.dset[d] = 1), (f.bset[bn] = 1));
         var fc = (f.cat[c] = f.cat[c] || [0, 0]);
-        (fc[0]++, (fc[1] += v[2]));
+        ((fc[0] += w), (fc[1] += n));
       });
     });
   });
@@ -317,6 +413,16 @@ function places(R, I, LOGS, days, BD) {
   R.nrec = RD.length;
   R.rec0 = RD[0] || '';
   R.lastRec = RD[RD.length - 1] || '';
+  /* 위치 기준 DP 의 그 구역 전체 전/후 14일 (배치 기록이 있는 영업일만) */
+  (I.logs || []).forEach(function (l) {
+    if (l.v !== 4 || !l.loc || !l.date) return;
+    var S = (ok) => days.filter((d) => ok(d) && FD[l.loc.fx + SEP + d] != null),
+      sum = (L) => L.reduce((a, d) => a + FD[l.loc.fx + SEP + d], 0),
+      Bd = S((d) => d >= addDay(l.date, -14) && d < l.date),
+      Ad = S((d) => d > l.date && d <= addDay(l.date, 14)),
+      o = (R.lperf[l.id] = { nb: Bd.length, na: Ad.length, bn: sum(Bd), an: sum(Ad), rel: null });
+    if (o.nb >= 3 && o.na >= 3 && o.bn > 0) o.rel = o.an / o.na / (o.bn / o.nb) - 1;
+  });
   /* 지나온 자리 */
   Object.keys(cell).forEach(function (k) {
     var x = cell[k],
@@ -341,9 +447,12 @@ function places(R, I, LOGS, days, BD) {
       o.stay = x && x.z >= addDay(R.lastRec, -7) ? dayDiff(x.a, x.z) + 1 : 0;
     });
   });
-  /* 그 브랜드가 이 구역 말고 다른 자리에서 */
-  var elseOf = (bn, id) =>
-    (B[bn].path || []).reduce((o, x) => (x.fx === id ? o : { days: o.days + x.days, n: o.n + x.n }), { days: 0, n: 0 });
+  /* 그 브랜드가 이 구역 말고 다른 자리에서 (나눈 날·건수 · solo = 한 곳에만 있던 날만) */
+  var elseOf = (bn, id, solo) =>
+    (B[bn].path || []).reduce(
+      (o, x) => (x.fx === id ? o : { days: o.days + (solo ? x.sd : x.w), n: o.n + (solo ? x.sn : x.n) }),
+      { days: 0, n: 0 },
+    );
   Object.keys(F).forEach(function (id) {
     var f = F[id];
     f.days = Object.keys(f.dset).length;
@@ -368,7 +477,7 @@ function places(R, I, LOGS, days, BD) {
         if (B[bn].cat !== c) return;
         var me = cell[bn + SEP + id],
           e = elseOf(bn, id);
-        if (me) here.push([me.n, me.days * r]);
+        if (me) here.push([me.n, me.w * r]);
         v += sq(e.n - e.days * r);
       });
       ve += sq(w) * Math.max(v, on);
@@ -381,19 +490,20 @@ function places(R, I, LOGS, days, BD) {
       vh = here.reduce((a, x) => a + sq(x[0] - (x[1] * act) / exp), 0) * (k > 1 ? k / (k - 1) : 1);
     f.sure = f.enough && Math.abs(act - exp) >= 2 * Math.sqrt(Math.max(vh, act, 1) + ve);
     f.lv = !f.enough ? '' : f.sure && f.rel >= GAP ? 'hi' : f.sure && f.rel <= -GAP ? 'lo' : 'mid';
-    /* 같은 브랜드끼리: 여기서도 다른 자리에서도 7일 이상 있던 브랜드만 (브랜드 힘을 뺀 비교) */
+    /* 같은 브랜드끼리: 여기서도 다른 자리에서도 7일 이상 있던 브랜드만 (브랜드 힘을 뺀 비교)
+       동시에 여러 곳에 있던 날은 어디서 팔렸는지 몰라서 비교에 못 써요 → 한 곳에만 있던 날끼리 */
     var sa = 0,
       se = 0,
       sv = 0,
       sn = 0;
     Object.keys(f.bset).forEach(function (bn) {
       var me = cell[bn + SEP + id],
-        e = elseOf(bn, id);
-      if (me.days < 7 || e.days < 7 || me.n + e.n < 5) return;
+        e = elseOf(bn, id, true);
+      if (me.sd < 7 || e.days < 7 || me.sn + e.n < 5) return;
       sn++;
-      sa += me.n;
-      se += (me.days * e.n) / e.days;
-      sv += sq(me.days / e.days) * e.n;
+      sa += me.sn;
+      se += (me.sd * e.n) / e.days;
+      sv += sq(me.sd / e.days) * e.n;
     });
     f.same = sn && se > 0 ? { n: sn, rel: sa / se - 1, sure: Math.abs(sa - se) >= 2.5 * Math.sqrt(sa + sv) } : null;
     f.brs = Object.keys(f.bset)
@@ -483,7 +593,7 @@ function hints(R, T) {
         k: 'after',
         key: l.id,
         b: bn,
-        log: l.id,
+        log: l.lid || l.id,
         hd: bn,
         w: Math.abs(Math.log(Math.max(0.05, 1 + o.rel))) * Math.sqrt(o.bn + o.an),
         t:
