@@ -34,7 +34,7 @@ import {
   watchMonth,
   myCrew,
   pickHTML,
-  myDaysIn,
+  crewDaysIn,
   crewAll,
   pjOn,
   pjCol,
@@ -130,14 +130,17 @@ function calHTML() {
     '</div>';
   h += '<div class="calbar">' + navHTML() + '</div>';
   if (V.shift && !narrow()) h += pickHTML('dk');
-  if (me)
+  /* 고른 사람이 있으면 그 사람, 없으면 나의 그달 근무 일수 (원제님 2026-12-28) */
+  var pc = V.shift && C.pick ? crewById(C.pick) : null,
+    who = pc && !pc.gone ? pc : me;
+  if (who)
     h +=
       '<p class="small muted calme">' +
-      esc(me.name) +
+      esc(who.name) +
       '님 · ' +
       +C.ym.slice(5) +
       '월 근무 <b>' +
-      myDaysIn(C.ym) +
+      crewDaysIn(who.id, C.ym) +
       '일</b></p>';
   else if (crewAll().length)
     h +=

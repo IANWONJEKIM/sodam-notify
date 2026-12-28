@@ -1,6 +1,6 @@
 /* 🗓 근무 관리 (관리자, 검수 3단계 2026-12-20, cal.js 에서 나눔): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 · 근무 종류 — 관리자 탭 '근무'·'매장 일정' (calAdmPage) */
 import { on as featOn } from './feat.js';
-import { esc, today, md, WD, addD } from './util.js';
+import { esc, today, md, WD } from './util.js';
 import { S, narrow } from './state.js';
 import { ic } from './ui/icons.js';
 import { typeOf, halfOfType } from '../../functions/attrules.js';
@@ -16,7 +16,7 @@ import {
   halfOf,
   lvMine,
   lvLeft,
-  halfMap,
+  crewDaysIn,
   crewOn,
   crewById,
   halfLbl,
@@ -105,18 +105,6 @@ function calWaitN() {
   if (!featOn('leave')) return 0;
   startCal();
   return (C.off || []).filter((o) => o.st === 'wait').length;
-}
-/* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고) — 근무 배치에서 사람을 고르면 보여요 (원제님 2026-12-04) */
-function crewDaysIn(id, ym) {
-  var n = 0;
-  for (var k = ym + '-01'; k.slice(0, 7) === ym; k = addD(k, 1))
-    if (
-      workers(k).some(function (x) {
-        return x.id === id;
-      })
-    )
-      n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1; /* 반차는 0.5일 · Early Off 는 1일 */
-  return n;
 }
 function shiftAdmHTML() {
   var crew = crewOn(C.ym + '-01'),

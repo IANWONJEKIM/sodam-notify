@@ -466,17 +466,16 @@ function weekStart(k) {
   d.setDate(d.getDate() - d.getDay());
   return dk(d);
 }
-function myDaysIn(ym) {
-  var me = myCrew();
-  if (!me) return 0;
+/* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고, 반차는 0.5일 · Early Off 는 1일) — 캘린더 위 줄·근무 배치가 같이 써요 */
+function crewDaysIn(id, ym) {
   var n = 0;
   for (var k = ym + '-01'; k.slice(0, 7) === ym; k = addD(k, 1))
     if (
       workers(k).some(function (x) {
-        return x.id === me.id;
+        return x.id === id;
       })
     )
-      n++;
+      n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1;
   return n;
 }
 
@@ -593,7 +592,7 @@ export {
   watchMonth,
   myCrew,
   pickHTML,
-  myDaysIn,
+  crewDaysIn,
   crewAll,
   pjOn,
   pjCol,
