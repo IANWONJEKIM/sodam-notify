@@ -157,7 +157,9 @@ function calHTML() {
 /* 휴대폰 달력 칸: (지원) 같은 꼬리는 빼고 */
 function monthHTML(V) {
   return gridHTML(function (k) {
-    return { act: 'calday', cls: k === C.sel ? ' sel' : '', body: cellBits(k, V) };
+    /* 골라 보는 사람이 근무하는 날은 칸도 밝게 (원제님 2026-12-28) */
+    var pk = V.shift && C.pick && workers(k).some((x) => x.id === C.pick);
+    return { act: 'calday', cls: (k === C.sel ? ' sel' : '') + (pk ? ' pkd' : ''), body: cellBits(k, V) };
   });
 }
 
@@ -947,6 +949,8 @@ function calActs(a, b, id, v) {
   if (a === 'calpick') {
     C.pick = C.pick === v ? '' : v;
     render();
+    var mg = document.querySelector('.calmain .mgrid');
+    if (mg) mg.classList.add('pkin'); /* 고른 때만 칸이 부드럽게 밝아져요 */
     /* 휴대폰 서랍은 다시 그리지 않고 눌림 표시만 (서랍이 다시 미끄러져 들어오지 않게) */
     document.querySelectorAll('.cdrawer [data-act="calpick"]').forEach(function (x) {
       x.setAttribute('aria-pressed', String((x.getAttribute('data-v') || '') === C.pick));

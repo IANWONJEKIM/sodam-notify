@@ -35,6 +35,27 @@ function navHTML() {
   );
 }
 var FOLD = 12; /* 하루 근무자가 이보다 많으면 이름을 접어요 */
+/* 근무자 이름표 (캘린더·근무 배치 공용) · pick = 이 사람만 진하게 */
+function tagsHTML(w, pick) {
+  var me = myCrew();
+  return (
+    '<span class="ce sh shl">' +
+    w
+      .map(function (x) {
+        return (
+          '<i class="' +
+          RKC[rkOf(x.c)] +
+          (me && x.id === me.id ? ' cme' : '') +
+          (pick && pick !== x.id ? ' dim' : '') +
+          '">' +
+          esc(given(x.c)) +
+          '</i>'
+        );
+      })
+      .join('') +
+    '</span>'
+  );
+}
 function cellBits(k, V) {
   var b = [],
     me = myCrew();
@@ -71,25 +92,7 @@ function cellBits(k, V) {
         b.push('<span class="ce sh shc' + (mine ? ' cme' : '') + '">근무 ' + w.length + '명</span>');
         w = C.pick ? w.filter((x) => x.id === C.pick) : [];
       }
-      if (w.length)
-        b.push(
-          (w.length > 1 || !many ? cnt : '') +
-            '<span class="ce sh shl">' +
-            w
-              .map(function (x) {
-                return (
-                  '<i class="' +
-                  RKC[rkOf(x.c)] +
-                  (me && x.id === me.id ? ' cme' : '') +
-                  (C.pick && C.pick !== x.id ? ' dim' : '') +
-                  '">' +
-                  esc(given(x.c)) +
-                  '</i>'
-                );
-              })
-              .join('') +
-            '</span>',
-        );
+      if (w.length) b.push((w.length > 1 || !many ? cnt : '') + tagsHTML(w, C.pick));
     }
   }
   /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */
@@ -204,4 +207,4 @@ function evFormHTML() {
     '</textarea><div class="row"><button class="btn" data-act="evsave">저장</button><button class="btn ghost" data-act="evcancel">취소</button></div></div>'
   );
 }
-export { navHTML, gridHTML, cellBits, toMonthBtn, tyTag, GL, evFormHTML };
+export { navHTML, gridHTML, cellBits, tagsHTML, toMonthBtn, tyTag, GL, evFormHTML };

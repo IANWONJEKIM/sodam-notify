@@ -28,7 +28,7 @@ import {
   types,
 } from './calcore.js';
 import { rosterLinkHTML } from './calgcal.js';
-import { toMonthBtn, navHTML, gridHTML, tyTag, GL, evFormHTML } from './calgrid.js';
+import { toMonthBtn, navHTML, gridHTML, tagsHTML, tyTag, GL, evFormHTML } from './calgrid.js';
 /* ── 관리(관리자): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 ── */
 var ATABS = [
   ['shift', '근무 배치'],
@@ -155,10 +155,10 @@ function shiftAdmHTML() {
   h +=
     '<div class="page calpage">' +
     (up ? offSideHTML() : '') +
-    '<div class="calmain">' +
+    '<div class="calmain wkadm">' +
     gridHTML(function (k) {
       var w = workers(k),
-        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' : '',
+        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' + tagsHTML(w) : '',
         offs = offsOn(k)
           .map(function (o) {
             return (

@@ -4507,6 +4507,22 @@ body.dropping .thread {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 2px var(--accent-hi);
 }
+/* 캘린더에서 고른 사람이 근무하는 날 */
+.mc.pkd {
+  background: color-mix(in srgb, var(--accent-hi) 16%, var(--surface));
+}
+.pkin .mc.pkd {
+  animation: pkd 0.25s ease-out;
+}
+@keyframes pkd {
+  from {
+    background: var(--surface);
+  }
+}
+/* 근무 배치는 칸이 좁아도 이름표를 늘 보여요 */
+.calmain.wkadm .ce.shl {
+  display: flex;
+}
 .pkck {
   align-self: flex-start;
   width: 22px;
