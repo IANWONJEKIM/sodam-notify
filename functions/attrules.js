@@ -106,6 +106,21 @@ export function missOf(plan, a, k, today) {
   if (!toMs(a.out)) return 'out';
   return '';
 }
+/* 직원별 근태 한 칸 (원제님 2026-12-28) · d {p 근무 계획, a 기록, j judge 결과, m missOf 결과, off 종일 휴무}
+   → m 누락 · le 지각+조퇴 · l 지각 · e 조퇴 · n 근무 중 · o 정상 · v 휴무 · f 근무 예정 · u 기록 없음(누락 세기 전) · '' */
+export function dayMark(d, k, today) {
+  if (d.m) return 'm';
+  const a = d.a && (toMs(d.a.in) || toMs(d.a.out)) ? d.a : null;
+  if (a) {
+    if (d.j.late && d.j.early) return 'le';
+    if (d.j.late) return 'l';
+    if (d.j.early) return 'e';
+    return k === today && !toMs(a.out) ? 'n' : 'o';
+  }
+  if (d.off) return 'v';
+  if (!d.p) return '';
+  return k >= today ? 'f' : 'u';
+}
 /* 두 좌표 사이 거리 (m) */
 export function distM(a, b) {
   const R = 6371000,

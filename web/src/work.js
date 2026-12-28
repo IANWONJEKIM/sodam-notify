@@ -4,6 +4,7 @@ import { esc, today, md, WD } from './util.js';
 import { S, narrow } from './state.js';
 import { ic } from './ui/icons.js';
 import { typeOf, halfOfType } from '../../functions/attrules.js';
+import { brkRule } from '../../functions/brkrules.js';
 import { P } from './ppcore.js';
 import {
   C,
@@ -25,6 +26,7 @@ import {
   onDay,
   dayData,
   brkOf,
+  weOf,
   longDay,
   lvTag,
   types,
@@ -198,6 +200,118 @@ function shiftAdmHTML() {
     '</div>';
   return h;
 }
+/* 휴게조 설정: 적정 인원(평일 / 주말·공휴일) · 겹치지 않을 사람 (원제님 2026-12-28) */
+function brkSetHTML() {
+  var R = [
+    ['wd', '평일', brkRule(C.cfg.brk, today(), false)],
+    ['we', '주말·공휴일', brkRule(C.cfg.brk, today(), true)],
+  ];
+  var h =
+    '<div class="card"><h3>적정 인원</h3><p class="small muted" style="margin:0">자동으로 나눌 때 맞출 인원이에요. 근무자가 더 많거나 적으면 비율로 나눠요. 모두 비우면 고르게 나눠요.</p><div class="bqs">' +
+    R.map(function (x) {
+      var q = x[2].q || [0, 0, 0],
+        sum = q[0] + q[1] + q[2];
+      return (
+        '<div class="bqr" data-bq="' +
+        x[0] +
+        '"><b>' +
+        x[1] +
+        '</b>' +
+        q
+          .map(function (n, i) {
+            return (
+              '<label>' +
+              GL[i + 1] +
+              '<input class="inp" type="number" inputmode="numeric" min="0" max="30" data-bqi="' +
+              i +
+              '" placeholder="0" value="' +
+              (n || '') +
+              '" aria-label="' +
+              x[1] +
+              ' ' +
+              GL[i + 1] +
+              '조 인원"></label>'
+            );
+          })
+          .join('') +
+        '<span class="small muted">' +
+        (sum ? '합계 ' + sum + '명' : '고르게') +
+        '</span></div>'
+      );
+    }).join('') +
+    '</div></div>';
+  var L = R[0][2].apart.filter((p) => pairOk(p)),
+    pk1 = C.apPick;
+  h +=
+    '<div class="card"><h3>겹치지 않을 사람</h3><p class="small muted" style="margin:0">함께 정한 두 사람은 자동으로 서로 다른 조에 들어가요.</p><div class="apl">' +
+    L.map(function (p) {
+      return (
+        '<span class="apc">' +
+        esc(crewById(p.a).name) +
+        ' ↔ ' +
+        esc(crewById(p.b).name) +
+        '<button data-act="apdel" data-v="' +
+        esc(p.a + '|' + p.b) +
+        '" aria-label="' +
+        esc(crewById(p.a).name + ', ' + crewById(p.b).name) +
+        ' 삭제">' +
+        ic('x') +
+        '</button></span>'
+      );
+    }).join('') +
+    (pk1 == null
+      ? '<button class="btn ghost" data-act="apnew">' + ic('plus') + ' 추가</button></div>'
+      : '</div><div class="appick"><div class="row"><b class="small">' +
+        (pk1 ? esc(crewById(pk1).name) + '님과 겹치지 않을 사람을 선택해 주세요' : '첫 번째 사람을 선택해 주세요') +
+        '</b><span class="sp"></span><button class="btn sm ghost" data-act="apcancel">취소</button></div><div class="pickrow">' +
+        crewOn(today())
+          .filter((c) => !L.some((p) => pk1 && ((p.a === pk1 && p.b === c.id) || (p.b === pk1 && p.a === c.id))))
+          .map(function (c) {
+            return (
+              '<button class="chip" data-act="appick" data-v="' +
+              esc(c.id) +
+              '" aria-pressed="' +
+              (pk1 === c.id) +
+              '">' +
+              esc(c.name) +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div></div>');
+  return h + '</div>';
+}
+/* 퇴사한 사람이 낀 짝은 안 보여요 */
+function pairOk(p) {
+  var a = crewById(p.a),
+    b = crewById(p.b);
+  return a && b && !a.gone && !b.gone;
+}
+/* 설정을 다 지키지 못한 이유 */
+function brkWhy(r) {
+  var nm = (id) => esc((crewById(id) || {}).name || '?'),
+    L = r.hit.map(function (p) {
+      var fa = (crewById(p[0]) || {}).fix,
+        why = r.manual
+          ? '이날 직접 수정한 조예요'
+          : fa && +fa === +(crewById(p[1]) || {}).fix
+            ? '두 사람의 고정 휴게조가 같아요'
+            : '서로 떨어뜨릴 조가 모자라요';
+      return nm(p[0]) + ' ↔ ' + nm(p[1]) + '님이 같은 조예요 · ' + why;
+    });
+  if (r.rule.q)
+    r.over.forEach(function (n, i) {
+      if (n)
+        L.push(
+          GL[i + 1] +
+            '조가 맞출 인원보다 ' +
+            n +
+            '명 많아요 · ' +
+            (r.manual ? '이날 직접 수정한 조예요' : '고정 휴게조와 겹치지 않을 사람을 먼저 맞췄어요'),
+        );
+    });
+  return L.length ? '<ul class="bwhy">' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul>' : '';
+}
 function brkAdmHTML() {
   var k = C.bDay || (C.bDay = today()),
     r = brkOf(k);
@@ -230,6 +344,7 @@ function brkAdmHTML() {
       })
       .join('') +
     '</div></div>';
+  h += brkSetHTML();
   /* 하루씩 확인·예외 */
   h +=
     '<div class="card"><h3>날짜별로 보기</h3><div class="calnav"><button class="ib" data-act="bday" data-v="-1" aria-label="전날">' +
@@ -247,13 +362,19 @@ function brkAdmHTML() {
     (r.manual ? 'warnt' : 'muted') +
     '" style="margin:0">' +
     (r.manual ? '이날만 직접 수정했어요.' : '자동으로 나눴어요.') +
-    ' 이날만 바꾸려면 이름을 눌러요 (A → B → C).</p><div class="brkgrid">';
+    (r.rule.q ? ' ' + (weOf(k) ? '주말·공휴일' : '평일') + ' 적정 인원 기준이에요.' : '') +
+    ' 이날만 바꾸려면 이름을 눌러요 (A → B → C).</p>' +
+    brkWhy(r) +
+    '<div class="brkgrid">';
   [1, 2, 3].forEach(function (g) {
     var L = r.w.filter((x) => r.m[x.id] === g);
     h +=
       '<div class="brkbox"><b>' +
       GL[g] +
-      '</b><div class="brkl col">' +
+      ' <small class="muted">' +
+      L.length +
+      (r.rule.q ? '/' + r.t[g - 1] : '') +
+      '명</small></b><div class="brkl col">' +
       (L.length
         ? L.map(function (x) {
             return (

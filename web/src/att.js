@@ -8,14 +8,15 @@
    데이터: att/{email}_{날짜} {email, date, in, out, dIn, dOut(거리 m), fix, by} · people/cfg {grace, amT, pmT, geo} */
 import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
-import { S, UN, sname, isAdmin } from './state.js';
-import { esc, toast, errMsg, pad, today, addD, md, msOf, mEnd } from './util.js';
+import { S, UN, sname, isAdmin, narrow } from './state.js';
+import { esc, toast, errMsg, pad, today, addD, md, mdS, msOf, mEnd, WD } from './util.js';
 import { dref, dcol } from './store.js';
 import { firebase, fns } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { onDayOf } from '../../functions/calrules.js';
-import { planOf, judge, missOf, DEF, TYPES_DEF, kstMin, hmToMs } from '../../functions/attrules.js';
+import { HOLI } from '../../functions/holidays.js';
+import { planOf, judge, missOf, dayMark, DEF, TYPES_DEF, kstMin, hmToMs } from '../../functions/attrules.js';
 
 var FV = firebase.firestore.FieldValue;
 var A = {};
@@ -67,7 +68,7 @@ function startAtt(adm) {
       A = {};
     });
   ON = lv;
-  var from = addD(today(), -100);
+  A.from = addD(today(), -100);
   listen(
     'att:cal/crew',
     dref('cal/crew'),
@@ -87,6 +88,11 @@ function startAtt(adm) {
     },
     noop,
   );
+  hear(adm);
+}
+/* 휴무·출퇴근·수정 요청: 관리자는 A.from 부터 (더 예전 달을 보면 넓혀요) */
+function hear(adm) {
+  var from = A.from;
   listen(
     'att:offreq',
     adm ? dcol('offreq').where('date', '>=', from) : dcol('offreq').where('email', '==', S.email),
@@ -134,10 +140,18 @@ function ymNow() {
 }
 function ready() {
   var ym = ymNow(),
-    t = today().slice(0, 7);
+    t = today().slice(0, 7),
+    w = weekDays()[0],
+    old = w < ym + '-01' ? w : ym + '-01';
+  if (ON === 2 && old < A.from) {
+    A.from = old;
+    A.off = A.att = A.fix = null;
+    hear(true);
+  }
   watchSh(ym);
   watchSh(t);
-  return A.crew && A.types && A.off && A.att && A.fix && A.sh && A.sh[ym] && A.sh[t];
+  watchSh(w.slice(0, 7));
+  return A.crew && A.types && A.off && A.att && A.fix && A.sh && A.sh[ym] && A.sh[t] && A.sh[w.slice(0, 7)];
 }
 /* people/cfg 의 근태 값 (기본값 채움) */
 function ac(pc) {
@@ -172,6 +186,18 @@ function fixOf(e, k) {
   var L = (A.fix || []).filter((f) => f.email === e && f.date === k).sort((a, b) => (b.at || 0) - (a.at || 0));
   return L.filter((f) => f.st === 'wait')[0] || L[0] || null;
 }
+/* 한 사람의 하루: 근무 계획·기록·지각/조퇴·누락 */
+function dayOf(e, k, c0) {
+  var p = planFor(e, k, c0),
+    a = attOn(e, k);
+  return {
+    k: k,
+    p: p,
+    a: a,
+    j: judge(a, p, c0.grace),
+    m: c0.from && k >= c0.from ? missOf(p, a, k, today()) : '',
+  };
+}
 /* 한 사람의 그 달 날들 (근무였거나 기록이 있는 날, 오늘까지 · 최근 먼저) */
 function rowsOf(e, ym, c0) {
   var out = [],
@@ -179,18 +205,11 @@ function rowsOf(e, ym, c0) {
     end = mEnd(ym);
   if (end > t) end = t;
   for (var k = ym + '-01'; k <= end; k = addD(k, 1)) {
-    var p = planFor(e, k, c0),
-      a = attOn(e, k);
+    var r = dayOf(e, k, c0);
     /* 누락을 세기 전(시작일 전·안 정함)엔 기록이 있는 날만 */
-    if (!a && (!p || !c0.from || k < c0.from)) continue;
-    out.push({
-      k: k,
-      p: p,
-      a: a,
-      j: judge(a, p, c0.grace),
-      m: c0.from && k >= c0.from ? missOf(p, a, k, t) : '',
-      f: fixOf(e, k),
-    });
+    if (!r.a && (!r.p || !c0.from || k < c0.from)) continue;
+    r.f = fixOf(e, k);
+    out.push(r);
   }
   return out.reverse();
 }
@@ -521,21 +540,210 @@ function reqHTML() {
     '</div>'
   );
 }
-function admHTML(c0) {
-  var ym = ymNow();
-  var top =
-    ymBar() +
+/* 🗓 직원별 근태 (원제님 2026-12-28, 출석부처럼): 직원 한 줄 · 날짜 한 칸 + 그달 합계 · PC 는 한 달, 휴대폰은 7일씩 */
+var GM = {
+  o: ['', '정상'],
+  l: ['지', '지각'],
+  e: ['조', '조퇴'],
+  le: ['지조', '지각·조퇴'],
+  m: ['!', '누락'],
+  v: ['휴', '휴무'],
+  n: ['', '근무 중'],
+  f: ['', '근무 예정'],
+  u: ['–', '기록 없음'],
+};
+/* 휴대폰에서 보는 7일: 이번 달은 오늘까지, 지난 달은 말일까지 */
+function weekDays() {
+  var ym = ymNow(),
+    t = today(),
+    end = A.w7 || (ym === t.slice(0, 7) ? t : mEnd(ym)),
+    L = [];
+  for (var i = 6; i >= 0; i--) L.push(addD(end, -i));
+  return L;
+}
+function markOf(e, k, c0) {
+  var c = crewOf(e),
+    d = dayOf(e, k, c0),
+    o = c ? offOf(c, k) : null;
+  d.off = !!(o && !o.kind && onDayOf(c, (dayA(k).a || {})[c.id], k));
+  var s = dayMark(d, k, today()),
+    a = d.a;
+  return {
+    s: s,
+    /* PC: 칸에 마우스를 올리면 시각까지 */
+    tip:
+      md(k) +
+      (s ? ' ' + GM[s][1] : ' 근무 없음') +
+      (a ? ' · ' + (hmOf(msOf(a.in)) || '--:--') + ' ~ ' + (hmOf(msOf(a.out)) || '--:--') : ''),
+  };
+}
+function gridCard(c0) {
+  var ym = ymNow(),
+    t = today(),
+    ph = narrow(),
+    D = [],
+    used = {},
+    GF = [
+      ['', '전체'],
+      ['late', '지각'],
+      ['early', '조퇴'],
+      ['ms', '누락'],
+    ];
+  if (ph) D = weekDays();
+  else for (var k = ym + '-01'; k <= mEnd(ym); k = addD(k, 1)) D.push(k);
+  var P = staffEmails().map(function (e) {
+    var R = rowsOf(e, ym, c0);
+    return {
+      e: e,
+      days: R.filter((r) => r.a && r.a.in).length,
+      min: R.reduce((x, r) => x + minsOf(r.a), 0),
+      late: R.filter((r) => r.j.late).length,
+      early: R.filter((r) => r.j.early).length,
+      ms: R.filter((r) => r.m).length,
+    };
+  });
+  var f = A.gf || '',
+    show = P.filter((p) => !f || p[f]);
+  var hd = function (k) {
+    var w = new Date(k + 'T00:00:00').getDay();
+    return {
+      c: (k === t ? ' td' : '') + (w === 0 || HOLI[k] ? ' sun' : w === 6 ? ' sat' : ''),
+      d: +k.slice(8),
+      w: WD[w],
+    };
+  };
+  var cell = function (p, k) {
+    var m = markOf(p.e, k, c0);
+    if (m.s) used[m.s] = 1;
+    return (
+      '<i class="ag' +
+      (m.s ? ' g-' + m.s : '') +
+      '" title="' +
+      esc(m.tip) +
+      '" aria-label="' +
+      esc(m.tip) +
+      '">' +
+      (m.s ? GM[m.s][0] : '') +
+      '</i>'
+    );
+  };
+  var sum = function (p) {
+    return '<span class="small muted">' + p.days + '일 · ' + Math.round(p.min / 60) + '시간' + '</span>';
+  };
+  var pl = function (p) {
+    return (
+      (p.late ? '<b class="pill warn">지각 ' + p.late + '</b>' : '') +
+      (p.early ? '<b class="pill warn">조퇴 ' + p.early + '</b>' : '') +
+      (p.ms ? '<b class="pill bad">누락 ' + p.ms + '</b>' : '')
+    );
+  };
+  var h =
+    '<div class="card att-g"><div class="row"><h3>직원별 근태</h3><span class="sp"></span>' +
+    (ph
+      ? '<div class="ppcyc"><button class="btn sm ghost" data-act="ppatwk" data-v="-7" aria-label="이전 7일">‹</button><b>' +
+        mdS(D[0]) +
+        ' ~ ' +
+        mdS(D[6]) +
+        '</b><button class="btn sm ghost" data-act="ppatwk" data-v="7" aria-label="다음 7일"' +
+        (D[6] >= t ? ' disabled' : '') +
+        '>›</button></div>'
+      : ymBar()) +
+    '</div><div class="row agf">' +
+    GF.map(function (x) {
+      return (
+        '<button class="chip" data-act="ppatgf" data-v="' +
+        x[0] +
+        '" aria-pressed="' +
+        (f === x[0]) +
+        '">' +
+        x[1] +
+        ' ' +
+        (x[0] ? P.filter((p) => p[x[0]]).length : P.length) +
+        '명</button>'
+      );
+    }).join('') +
+    (ph ? '<span class="small muted">합계는 ' + +ym.slice(5) + '월 기준</span>' : '') +
+    '</div>';
+  if (!show.length) h += '<p class="small muted">' + (P.length ? '해당하는 직원이 없어요.' : '직원이 없어요.') + '</p>';
+  else if (ph)
+    h += show
+      .map(function (p) {
+        return (
+          '<button class="agp" data-act="ppatwho" data-v="' +
+          esc(p.e) +
+          '"><span class="agn"><b>' +
+          esc(sname(p.e)) +
+          '</b>' +
+          sum(p) +
+          '<span class="sp"></span>' +
+          pl(p) +
+          '</span><span class="agw">' +
+          D.map(function (k) {
+            var x = hd(k);
+            return '<span class="' + x.c + '"><small>' + x.d + ' ' + x.w + '</small>' + cell(p, k) + '</span>';
+          }).join('') +
+          '</span></button>'
+        );
+      })
+      .join('');
+  else
+    h +=
+      '<div class="agx"><table class="agt"><thead><tr><th class="nm">직원</th>' +
+      D.map(function (k) {
+        var x = hd(k);
+        return '<th class="' + x.c + '">' + x.d + '<small>' + x.w + '</small></th>';
+      }).join('') +
+      '<th class="s">' +
+      +ym.slice(5) +
+      '월 합계</th></tr></thead><tbody>' +
+      show
+        .map(function (p) {
+          return (
+            '<tr data-act="ppatwho" data-v="' +
+            esc(p.e) +
+            '"><td class="nm"><button data-act="ppatwho" data-v="' +
+            esc(p.e) +
+            '">' +
+            esc(sname(p.e)) +
+            '</button></td>' +
+            D.map((k) => '<td' + (k === t ? ' class="td"' : '') + '>' + cell(p, k) + '</td>').join('') +
+            '<td class="s">' +
+            sum(p) +
+            pl(p) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</tbody></table></div>';
+  h +=
+    '<div class="agl small muted">' +
+    ['o', 'l', 'e', 'le', 'm', 'v', 'n', 'f', 'u']
+      .filter((s) => used[s])
+      .map((s) => '<span><i class="ag g-' + s + '">' + GM[s][0] + '</i>' + GM[s][1] + '</span>')
+      .join('') +
+    '</div>';
+  return h + cfgLine(c0) + '</div>';
+}
+/* 기준 안내 + 엑셀 */
+function cfgLine(c0) {
+  return (
     '<div class="row"><span class="small muted">근무 종류 시간 기준 · 지각 유예 ' +
     c0.grace +
     '분' +
+    (c0.from ? ' · 누락은 ' + md(c0.from) + '부터' : ' · 누락은 시작일을 정하면 세요') +
     (c0.geo.on ? ' · 📍 GPS 확인 켜짐' : '') +
     '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppatcsv">' +
     ic('download') +
-    ' 엑셀(CSV)</button></div>';
+    ' 엑셀(CSV)</button></div>'
+  );
+}
+function admHTML(c0) {
+  var ym = ymNow();
   if (A.who) {
     var R = rowsOf(A.who, ym, c0);
     return (
-      top +
+      ymBar() +
+      cfgLine(c0) +
       '<div class="row"><button class="btn sm ghost" data-act="ppatwho" data-v="">' +
       ic('back') +
       ' 모두</button><b>' +
@@ -546,31 +754,12 @@ function admHTML(c0) {
         : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
     );
   }
-  var miss = [],
-    h = '<div class="pplist">';
+  var miss = [];
   staffEmails().forEach(function (e) {
-    var R = rowsOf(e, ym, c0),
-      m = R.reduce((t, r) => t + minsOf(r.a), 0),
-      late = R.filter((r) => r.j.late).length,
-      early = R.filter((r) => r.j.early).length,
-      ms = R.filter((r) => r.m);
-    ms.forEach((r) => miss.push({ e: e, r: r }));
-    h +=
-      '<button class="pprow2" data-act="ppatwho" data-v="' +
-      esc(e) +
-      '"><b>' +
-      esc(sname(e)) +
-      '</b><span class="sp"></span><span class="small">' +
-      R.filter((r) => r.a && r.a.in).length +
-      '일 · ' +
-      hrsTxt(m) +
-      '</span>' +
-      (late ? '<b class="pill warn">지각 ' + late + '</b>' : '') +
-      (early ? '<b class="pill warn">조퇴 ' + early + '</b>' : '') +
-      (ms.length ? '<b class="pill bad">누락 ' + ms.length + '</b>' : '') +
-      '</button>';
+    rowsOf(e, ym, c0).forEach(function (r) {
+      if (r.m) miss.push({ e: e, r: r });
+    });
   });
-  h += '</div>';
   var mh = miss.length
     ? '<div class="card"><h3>출퇴근 누락 <b class="pill bad">' +
       miss.length +
@@ -593,7 +782,7 @@ function admHTML(c0) {
         .join('') +
       '</div>'
     : '';
-  return (ym === today().slice(0, 7) ? todayHTML(c0) : '') + reqHTML() + top + mh + h;
+  return todayHTML(c0) + gridCard(c0) + reqHTML() + mh;
 }
 function attHTML(adm, pc) {
   startAtt(isAdmin()); /* 관리자는 처음부터 모두 들어요 (직원 화면을 먼저 열어도) */
@@ -753,9 +942,22 @@ function attActs(a, v, pc) {
       var p = ymNow().split('-'),
         d = new Date(+p[0], +p[1] - 1 + +v, 1);
       A.ym = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+      A.w7 = null;
       render();
       return true;
     }
+    case 'ppatwk': {
+      var e7 = addD(weekDays()[6], +v);
+      if (e7 > today()) e7 = today();
+      A.w7 = e7;
+      A.ym = e7.slice(0, 7);
+      render();
+      return true;
+    }
+    case 'ppatgf':
+      A.gf = A.gf === v ? '' : v || '';
+      render();
+      return true;
     case 'ppatwho':
       A.who = v || null;
       render();

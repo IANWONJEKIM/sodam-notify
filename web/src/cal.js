@@ -1,7 +1,7 @@
 /* 📅 캘린더 + ✅ 할 일 (5단계-1 · 2026-11-30)
    데이터 (위치는 store.js 한 곳에서)
    - cal/crew   {list:[{id, name, email, ce 계약 종료일, gone 퇴사일, fix 고정 휴게조 1~3}]}  관리자만 고침
-   - cal/cfg    {types:[{id 이름, from, to}]} (같은 날 최대 휴무 인원은 없앰, 원제님 2026-12-08)
+   - cal/cfg    {types:[{id 이름, from, to}]} (같은 날 최대 휴무 인원은 없앰, 원제님 2026-12-08) · brk 휴게조 설정 [{f 시작일, wd, we, apart}] (functions/brkrules.js)
    - cal/events {list:[{id, title, memo, s, e, t1, t2}]}  매장 일정
    - shifts/{YYYY-MM} {d:{날짜:{a:{crewId:근무종류}, b:{crewId:휴게조}}}}
    - offreq/{id} {email, crew, name, date, kind(am 오전 반차|pm 오후 반차|없음 종일), memo, st wait|ok|no, at, by, dec, decAt}  휴무 신청(승인제)
@@ -56,6 +56,7 @@ import {
   onDay,
   dayData,
   brkOf,
+  brkSave,
   longDay,
   lvTag,
   types,
@@ -71,6 +72,7 @@ import {
   remRef,
   noop,
 } from './calcore.js';
+import { brkRule } from '../../functions/brkrules.js';
 import { gcalCall, ginCall, rlCall, calVisSheet, gcalHTML } from './calgcal.js';
 import { todoHTML, pjHomeHTML } from './pjhome.js';
 import { adminHTML, aType, tyBad, curDays, calAdmPage, calWaitN } from './work.js';
@@ -715,6 +717,25 @@ function calActs(a, b, id, v) {
     saveCrew(crewAll().map((c) => (c.id === fp[0] ? Object.assign({}, c, { fix: +fp[1] || 0 }) : c)));
     return true;
   }
+  /* 겹치지 않을 사람: 두 사람을 차례로 눌러요 */
+  if (a === 'apnew' || a === 'apcancel') {
+    C.apPick = a === 'apnew' ? '' : null;
+    render();
+    return true;
+  }
+  if (a === 'appick') {
+    if (!C.apPick || C.apPick === v) C.apPick = C.apPick === v ? '' : v;
+    else {
+      brkSave({ apart: apartNow().concat([{ a: C.apPick, b: v }]) });
+      C.apPick = null;
+    }
+    render();
+    return true;
+  }
+  if (a === 'apdel') {
+    brkSave({ apart: apartNow().filter((p) => p.a + '|' + p.b !== v) });
+    return true;
+  }
   if (a === 'offokall') {
     var bt = db.batch();
     (C.off || [])
@@ -1142,6 +1163,9 @@ function todoFromMsg(x, k, cid, mid, rid) {
       toast('할 일로 만들었어요 ✅');
     }, fail);
 }
+function apartNow() {
+  return brkRule(C.cfg.brk, today(), false).apart;
+}
 /* 근무 종류 칸 저장: 이름은 넣어 둔 근무까지 같이 바꾸고(typeRename), 시각은 그 칸만 */
 function tySave(t) {
   var i = +t.getAttribute('data-ty'),
@@ -1227,6 +1251,15 @@ document.addEventListener('change', function (ev) {
   }
   if (t.hasAttribute && t.hasAttribute('data-ty') && isAdmin()) {
     if (t.type !== 'time') tySave(t);
+  }
+  /* 휴게조 적정 인원: 칸을 바꾸면 그 줄을 저장 */
+  if (t.getAttribute && t.getAttribute('data-bqi') !== null) {
+    var br = t.closest('[data-bq]'),
+      bp = {};
+    bp[br.getAttribute('data-bq')] = Array.prototype.map.call(br.querySelectorAll('input'), (x) =>
+      Math.min(30, Math.max(0, Math.floor(+x.value) || 0)),
+    );
+    brkSave(bp, '저장했어요 · 오늘부터 적용돼요');
   }
   if (t.id === 'b-date' && t.value) {
     C.bDay = t.value;

@@ -10,6 +10,7 @@ import { render, renderOverlay } from './redraw.js';
 import { onDayOf, dayIds, byRank } from '../../functions/calrules.js';
 import { TYPES_DEF, renameShifts } from '../../functions/attrules.js';
 import { LT, lvOn, lvBal } from '../../functions/leaverules.js';
+import { brkRule, brkAssign, brkNext } from '../../functions/brkrules.js';
 import { HOLI } from '../../functions/holidays.js';
 var HOL = HOLI; /* 공휴일 = functions/holidays.js 한 곳 */
 var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true, pj: true, pjAll: false };
@@ -411,23 +412,29 @@ function brkOf(k) {
     b = dayData(k).b || {},
     manual = w.some((x) => +b[x.id] >= 1 && +b[x.id] <= 3),
     ord = crewAll().map((c) => c.id),
-    m = {},
-    g = { 1: 0, 2: 0, 3: 0 };
+    fix = {};
   w = w.slice().sort((p, q) => ord.indexOf(p.id) - ord.indexOf(q.id));
   w.forEach(function (x) {
-    var v = manual ? +b[x.id] : x.c && +x.c.fix;
-    if (v >= 1 && v <= 3) {
-      m[x.id] = v;
-      g[v]++;
-    }
+    fix[x.id] = manual ? +b[x.id] : (x.c && +x.c.fix) || 0;
   });
-  w.forEach(function (x) {
-    if (m[x.id]) return;
-    var best = [1, 2, 3].sort((p, q) => g[p] - g[q] || p - q)[0];
-    m[x.id] = best;
-    g[best]++;
-  });
-  return { m: m, manual: manual, w: sortW(w) };
+  /* 겹치지 않을 사람·적정 인원 계산 = functions/brkrules.js (원제님 2026-12-28) */
+  var rule = brkRule(C.cfg.brk, k, weOf(k)),
+    r = brkAssign(
+      w.map((x) => x.id),
+      fix,
+      rule,
+    );
+  return { m: r.m, manual: manual, w: sortW(w), rule: rule, t: r.t, hit: r.hit, over: r.over };
+}
+/* 주말·공휴일 */
+function weOf(k) {
+  var d = pk(k).getDay();
+  return d === 0 || d === 6 || !!HOL[k];
+}
+function brkSave(patch, msg) {
+  return dref('cal/cfg')
+    .set({ brk: brkNext(C.cfg.brk, today(), patch) }, { merge: true })
+    .then(() => msg && toast(msg), fail);
 }
 /* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Early Off(근무 종류에 적힌 시각에 퇴근) · '' 종일 */
 var PART = { am: '오전 반차', pm: '오후 반차', early: 'Early Off' };
@@ -636,6 +643,8 @@ export {
   onDay,
   dayData,
   brkOf,
+  brkSave,
+  weOf,
   longDay,
   lvTag,
   types,

@@ -6,6 +6,7 @@ import {
   renameShifts,
   judge,
   missOf,
+  dayMark,
   distM,
   geoCheck,
   okHM,
@@ -112,5 +113,30 @@ describe('출퇴근 규칙', () => {
     expect(okHM('24:00')).toBe(false);
     expect(okHM('9:05')).toBe(false);
     expect(kstMin(hmToMs('2026-12-20', '19:30'))).toBe(1170);
+  });
+});
+describe('직원별 근태 한 칸', () => {
+  const p = { t: '종일', from: '10:30', to: '19:30', kind: '' },
+    j0 = { late: 0, early: 0 },
+    T0 = '2026-12-28',
+    a = { in: 1, out: 2 };
+  const m = (d, k) => dayMark({ p, a: null, j: j0, m: '', off: false, ...d }, k, T0);
+  it('기록이 있는 날', () => {
+    expect(m({ a }, '2026-12-20')).toBe('o');
+    expect(m({ a, j: { late: 9, early: 0 } }, '2026-12-20')).toBe('l');
+    expect(m({ a, j: { late: 0, early: 9 } }, '2026-12-20')).toBe('e');
+    expect(m({ a, j: { late: 9, early: 9 } }, '2026-12-20')).toBe('le');
+    expect(m({ a: { in: 1 } }, T0)).toBe('n');
+    expect(m({ a: { in: 1 }, j: { late: 9, early: 0 } }, T0)).toBe('l');
+    expect(m({ a, p: null }, '2026-12-20')).toBe('o');
+    expect(m({ a, p: null, off: true }, '2026-12-20')).toBe('o');
+  });
+  it('기록이 없는 날', () => {
+    expect(m({ m: 'in' }, '2026-12-20')).toBe('m');
+    expect(m({}, '2026-12-20')).toBe('u');
+    expect(m({}, T0)).toBe('f');
+    expect(m({}, '2026-12-30')).toBe('f');
+    expect(m({ p: null, off: true }, '2026-12-20')).toBe('v');
+    expect(m({ p: null }, '2026-12-20')).toBe('');
   });
 });
