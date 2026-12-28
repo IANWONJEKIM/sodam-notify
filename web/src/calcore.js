@@ -145,6 +145,18 @@ function startCal() {
     },
     noop,
   );
+  /* 매장 휴무일(정기 휴무 요일·임시 공휴일 = BOARD → KPI 설정) — 근무 배치에 표시 (원제님 2026-12-28) */
+  C.bcfg = null;
+  if (isAdmin())
+    listen(
+      'cal:board/cfg',
+      dref('board/cfg'),
+      function (d) {
+        C.bcfg = (d.exists && d.data()) || {};
+        soon();
+      },
+      noop,
+    );
   /* 연차·월차 (원제님 2026-12-14): 설정 + 사람별 개수(hr.lv · 관리자는 모두, 직원은 내 것) */
   listen(
     'cal:leave/cfg',
@@ -447,6 +459,12 @@ function evsOn(k) {
       return (a.s + (a.t1 || '')).localeCompare(b.s + (b.t1 || ''));
     });
 }
+/* 매장이 쉬는 날이면 이름, 아니면 '' (안 정했으면 월요일 = BOARD·보고용 명단과 같게) */
+function closedOn(k) {
+  if (!C.bcfg) return '';
+  if ((C.bcfg.hol || []).indexOf(k) >= 0) return '임시 휴무';
+  return (C.bcfg.closed || [1]).indexOf(pk(k).getDay()) >= 0 ? '정기 휴무' : '';
+}
 function mineOn(k) {
   return (C.mine || [])
     .filter(function (e) {
@@ -593,6 +611,7 @@ export {
   myCrew,
   pickHTML,
   crewDaysIn,
+  closedOn,
   crewAll,
   pjOn,
   pjCol,

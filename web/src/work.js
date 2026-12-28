@@ -17,6 +17,8 @@ import {
   lvMine,
   lvLeft,
   crewDaysIn,
+  closedOn,
+  evsOn,
   crewOn,
   crewById,
   halfLbl,
@@ -145,21 +147,36 @@ function shiftAdmHTML() {
     (up ? offSideHTML() : '') +
     '<div class="calmain wkadm">' +
     gridHTML(function (k) {
+      /* 매장 휴무일·매장 일정을 근무 인원 위에 (원제님 2026-12-28) */
       var w = workers(k),
-        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' + tagsHTML(w) : '',
-        offs = offsOn(k)
-          .map(function (o) {
-            return (
-              '<span class="ce off' +
-              (o.st === 'wait' ? ' wait' : '') +
-              '">' +
-              esc(o.name) +
-              (halfOf(o) ? ' ' + halfLbl(o) : ' 휴무') +
-              (o.st === 'wait' ? '?' : '') +
-              '</span>'
-            );
-          })
-          .join('');
+        cl = closedOn(k),
+        top =
+          (cl ? '<span class="ce cls">' + cl + '</span>' : '') +
+          evsOn(k)
+            .map(function (e) {
+              return (
+                '<span class="ce ev">' +
+                (e.t1 && e.s === k && !narrow() ? hm24(e.t1) + ' ' : '') +
+                esc(e.title) +
+                '</span>'
+              );
+            })
+            .join(''),
+        cnt = w.length ? '<span class="ce sh">근무 ' + w.length + '</span>' + tagsHTML(w) : '';
+      cnt = top + cnt;
+      var offs = offsOn(k)
+        .map(function (o) {
+          return (
+            '<span class="ce off' +
+            (o.st === 'wait' ? ' wait' : '') +
+            '">' +
+            esc(o.name) +
+            (halfOf(o) ? ' ' + halfLbl(o) : ' 휴무') +
+            (o.st === 'wait' ? '?' : '') +
+            '</span>'
+          );
+        })
+        .join('');
       if (!p) return { dis: true, body: cnt + offs };
       var c = crewById(p),
         offOk = offsOn(k).filter((o) => o.crew === p && o.st === 'ok' && !halfOf(o))[0];

@@ -4519,6 +4519,16 @@ body.dropping .thread {
     background: var(--surface);
   }
 }
+/* 근무 배치: 매장 일정은 줄을 넘겨 끝까지, 매장 휴무일은 회색 */
+.calmain.wkadm .ce.ev {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ce.cls {
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  font-weight: 600;
+}
 /* 근무 배치는 칸이 좁아도 이름표를 늘 보여요 */
 .calmain.wkadm .ce.shl {
   display: flex;
