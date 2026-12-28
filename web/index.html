@@ -15,10 +15,20 @@
 (function(){var ua=navigator.userAgent||'';window.__INAPP=/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|DaumApps|everytimeApp|wv\)/i.test(ua);
 if(/KAKAOTALK/i.test(ua)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}})();
 </script>
+<style>
+/* 앱 여는 화면: 로고만 (src/splash.js) · 휴대폰이 앱을 켤 때 보여 주는 바탕색과 같아요 */
+#splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#07090d;transition:opacity .24s ease}
+#splash[hidden]{display:none}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:104px;height:104px;border-radius:24px;animation:sp-breathe 1.8s ease-in-out .5s infinite}
+@keyframes sp-breathe{50%{opacity:.55;transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){#splash,#splash img{animation:none;transition:none}}
+</style>
 <script src="../config.js" vite-ignore></script>
 </head>
 <body>
-<div id="app"><div class="gate"><div class="box"><img src="sodam-192.png" alt="" vite-ignore><p class="muted">불러오는 중…</p></div></div></div>
+<div id="app"></div>
+<div id="splash" role="status" aria-label="소담 여는 중"><img src="sodam-512.png" alt="" vite-ignore></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

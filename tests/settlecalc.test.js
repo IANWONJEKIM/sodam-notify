@@ -85,3 +85,58 @@ describe('두 번 정산·빠짐 막기', () => {
     expect(mixRT(RT_ORD, [], [{ row, lines: [] }], '')[0][11]).toBe(11);
   });
 });
+
+describe('이전 정산 앱 기록 맞추기', () => {
+  const diff = new Function('monthLabel', 'dtShort', cut('function canon(', 'function oldLoad(') + 'return oldDiff')(
+    (a) => a.slice(5, 7) + '월',
+    (x) => x.slice(5, 10),
+  );
+  const P = '2026-11-01_2026-11-30',
+    inv = { at: '2026-12-07T00:00:00Z' },
+    paid = { at: '2026-12-15T00:00:00Z', amt: 10 };
+  const F = {
+    since: '2026-12-04',
+    settlements: { [P]: { from: '2026-11-01', to: '2026-11-30', at: '2026-12-02' } },
+    tax: {
+      [P]: {
+        from: '2026-11-01',
+        to: '2026-11-30',
+        v: { a: { name: '가', inv, paid }, b: { name: '나', inv: null }, c: { name: '다', inv, paid } },
+      },
+    },
+    dlog: { [P]: { from: '2026-11-01', to: '2026-11-30', e: { x: { k: 'mail' }, y: { k: 'mail' } } } },
+    vendors: [
+      { id: 'v1', u: '2026-12-08', d: { name: '가', account: '새 계좌' } },
+      { id: 'v2', u: '2026-11-08', d: { name: '나', account: '옛 계좌', phone: '1' } },
+      { id: 'v3', u: '2026-12-14', d: { name: '다' } },
+    ],
+  };
+  const now = () => ({
+    hist: [{ id: P, from: '2026-11-01', to: '2026-11-30', at: '2026-12-02' }],
+    tax: { [P]: { v: { a: { name: '가', inv: null }, b: { name: '나', inv }, c: { name: '다', inv, paid } } } },
+    dlog: { [P]: { e: { x: { k: 'mail' } } } },
+    vendors: [
+      { id: 'v1', name: '가', account: '옛 계좌' },
+      { id: 'v2', name: '나', account: '새 앱에서 바꾼 계좌', phone: '' },
+    ],
+  });
+  it('이전 앱에서 더 진행된 것만 가져오고, 새 앱에서 한 것은 그대로 둬요', () => {
+    const q = diff(F, now());
+    expect(q.hist.length).toBe(0);
+    expect(q.tax.map((x) => x.name)).toEqual(['가']);
+    expect(q.keep.length).toBe(1);
+    expect(Object.keys(q.dlog[0].e)).toEqual(['y']);
+    expect(q.vend.map((x) => [x.id, x.d])).toEqual([
+      ['v1', { account: '새 계좌' }],
+      ['v2', { phone: '1' }],
+      ['v3', { name: '다' }],
+    ]);
+  });
+  it('새 앱에서 마감한 정산 기록은 덮어쓰지 않아요', () => {
+    const n = now();
+    n.hist[0].closed = { at: '2026-12-20' };
+    const q = diff(F, n);
+    expect(q.hist.length).toBe(0);
+    expect(q.keep.length).toBe(2);
+  });
+});

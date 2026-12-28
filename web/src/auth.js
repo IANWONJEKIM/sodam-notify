@@ -4,6 +4,7 @@ import { firebase, auth, db, FV } from './firebase.js';
 import { esc, toast, errMsg, OWNER } from './util.js';
 import { off, S } from './state.js';
 import { start } from './data.js';
+import { splash } from './splash.js';
 import { remember, others, sameEmail, go, checkUrlUser, forget } from './accounts.js';
 import { pinGate, needPinSet } from './pin.js';
 import { disablePush } from './push.js';
@@ -81,7 +82,7 @@ auth.onAuthStateChanged(function (u) {
         )
       : gate('', true);
   S.email = String(u.email || '').toLowerCase();
-  gate('확인하는 중…');
+  splash(); /* 확인하는 동안 로고만 */
   var ref = db.collection('staff').doc(S.email);
   ref
     .get()
