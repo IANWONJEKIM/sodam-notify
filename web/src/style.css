@@ -10329,7 +10329,7 @@ button.pptrow:hover,
   height: 28px;
 }
 /* 노트북처럼 좁은 화면: 칸을 줄여서 한 달이 다 보이게 */
-@container (max-width: 1000px) {
+@container (max-width: 1040px) {
   .agt .ag {
     width: 18px;
     height: 20px;
