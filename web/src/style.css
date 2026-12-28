@@ -4507,11 +4507,11 @@ body.dropping .thread {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 2px var(--accent-hi);
 }
-/* 캘린더에서 고른 사람이 근무하는 날 */
-.mc.pkd {
+/* 캘린더에서 고른 사람이 근무하는 날 (앞뒤 달 칸은 색을 안 넣어 이번 달과 구분, 원제님 2026-12-28) */
+.mc.pkd:not(.out) {
   background: color-mix(in srgb, var(--accent-hi) 16%, var(--surface));
 }
-.pkin .mc.pkd {
+.pkin .mc.pkd:not(.out) {
   animation: pkd 0.25s ease-out;
 }
 @keyframes pkd {
