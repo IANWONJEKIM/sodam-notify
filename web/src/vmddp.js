@@ -2,13 +2,13 @@
    위치(블록)를 고르면 지금 놓인 브랜드가 나오고 → 뺄 브랜드 · 새로 넣을 브랜드를 고름. 같은 브랜드의 다른 위치는 그대로(브랜드는 여러 군데에 나뉘어 있을 수 있어요).
    데이터 dplog v4 (모양·계산 = functions/vmdrules.js dpEvents) + 배치 vmd/place 를 한 번에(vmdmaprules.dpPlace)
    사진·이유·저장 버튼과 예전 기록(v1~v3)은 vmd.js — 그쪽 도우미는 dpForm(f, ctx) 로 받아요
-   양식 f {loc: true, id, date, fl, fx, bl[블록 id], out{브랜드: {t: null(여기서만 뺌)|{fl, fx, bl}}}, ins[{b, fr[블록 id]}], it{브랜드: [상품]}(없으면 전체), ch·at0(저장한 기록을 열었을 때)} */
+   양식 f {loc: true, id, date, fl, fx, bl[블록 id], out{브랜드: {t: null(여기서만 뺌)|{fl, fx, bl}, gone 일부만 골랐지만 나머지도 여기 없음}}, ins[{b, fr[블록 id]}], it{브랜드: [상품]}(없으면 전체), ch·at0(저장한 기록을 열었을 때)} */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
-import { locLb, dpTxt } from '../../functions/vmdrules.js';
+import { locLb, dpTxt, dpSum } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S } from './state.js';
-import { esc, toast, errMsg, today } from './util.js';
+import { esc, toast, errMsg, today, dk } from './util.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './redraw.js';
@@ -92,6 +92,15 @@ function lbOf(x) {
 }
 function itemsOf(f, b) {
   return f.it[b] || CTX.items(b);
+}
+/* 일부 상품만 뺐으면 나머지는 여기 남아 있어요 → 지도에서도 브랜드를 빼지 않음 ('여기 없음'을 고르면 뺌) */
+function restOf(f, b) {
+  var cur = itemsOf(f, b);
+  return CTX.items(b).filter((x) => !cur.some((y) => y.n === x.n)).length;
+}
+function remOf(f, b) {
+  var o = f.out[b];
+  return !!(o && !o.gone && restOf(f, b));
 }
 /* 처음 모습 사진 = 그 위치 마지막 기록의 변경 후 사진 */
 function autoPh(f) {
@@ -196,10 +205,20 @@ function itemsHTML(f, b) {
 }
 function outRow(f, b) {
   var o = f.out[b],
-    el = elseOf(f, b);
+    el = elseOf(f, b),
+    rest = o ? restOf(f, b) : 0,
+    rem = remOf(f, b),
+    gone = (v, on, s) =>
+      '<button class="chip" data-act="vdgone" data-v="' +
+      esc(v + '|' + b) +
+      '" aria-pressed="' +
+      on +
+      '">' +
+      s +
+      '</button>';
   return (
     '<div class="vdr' +
-    (o ? ' off' : '') +
+    (o && !rem ? ' off' : '') +
     '"><div class="vdh"><b>' +
     esc(b) +
     '</b><small class="muted">' +
@@ -209,7 +228,7 @@ function outRow(f, b) {
     '" aria-pressed="' +
     !!o +
     '">' +
-    (o ? '뺌' : '빼기') +
+    (o ? (rem ? '일부 뺌' : '뺌') : '빼기') +
     '</button></div>' +
     (o
       ? '<div class="vpsub' +
@@ -226,11 +245,21 @@ function outRow(f, b) {
         (o.t
           ? picker(o.t, b, f.bl)
           : '<p class="small muted" style="margin:0">' +
-            (el.length
-              ? esc(el.map(lbOf).join(', ')) + '의 진열은 그대로예요.'
-              : '다른 위치가 없어서 매장 진열에서 모두 빠져요.') +
+            (rem
+              ? '선택한 상품만 빠져요.'
+              : el.length
+                ? esc(el.map(lbOf).join(', ')) + '의 진열은 그대로예요.'
+                : '다른 위치가 없어서 매장 진열에서 모두 빠져요.') +
             '</p>') +
         itemsHTML(f, b) +
+        (rest
+          ? '<p class="lbl" style="margin:0">나머지 상품 ' +
+            rest +
+            '개</p><div class="ochs">' +
+            gone('0', rem, '여기 남아 있음') +
+            gone('1', !rem, '여기 없음') +
+            '</div>'
+          : '') +
         CTX.keep(b) +
         '</div>'
       : '') +
@@ -253,7 +282,7 @@ function inRow(f, x, here) {
     ic('x') +
     '</button></div>' +
     (!dup && el.length
-      ? '<p class="small muted" style="margin:0">다른 위치에도 있어요. 옮겨 왔으면 빠진 위치를 선택해 주세요. 그대로 있으면 선택하지 않아도 돼요.</p><div class="vtbl">' +
+      ? '<p class="small muted" style="margin:0">다른 위치에도 있어요. 완전히 빠진 위치가 있으면 선택해 주세요. 그대로 있으면 선택하지 않아도 돼요.</p><div class="vtbl">' +
         el
           .map(
             (y) =>
@@ -282,7 +311,9 @@ function dpForm(f, ctx) {
   var h =
     '<div class="row"><button class="btn sm ghost" data-act="vfclose">' +
     ic('back') +
-    ' 돌아가기</button></div><div class="ocard rform"><label class="fld">변경 날짜<input class="inp" type="date" id="vf-date" value="' +
+    ' 돌아가기</button></div><div class="ocard rform"><label class="fld">변경 날짜<input class="inp" type="date" id="vf-date" max="' +
+    today() +
+    '" value="' +
     esc(f.date || today()) +
     '"></label>';
   if (f.id) {
@@ -303,7 +334,11 @@ function dpForm(f, ctx) {
               '</div>',
           )
           .join('') +
-          '<p class="small muted" style="margin:0">위치와 브랜드는 저장한 뒤 바꿀 수 없어요. 잘못 적었으면 삭제하고 다시 기록해 주세요. 삭제해도 지도의 배치는 그대로예요.</p>',
+          '<p class="small muted" style="margin:0">위치와 브랜드는 저장한 뒤 바꿀 수 없어요. 잘못 적었으면 삭제하고 다시 기록해 주세요. ' +
+          (canUndo(f)
+            ? '오늘 남긴 기록이라 삭제하면 지도의 배치도 기록 전으로 돌아가요.'
+            : '삭제해도 지도의 배치는 그대로예요.') +
+          '</p>',
       );
   } else {
     if (f.fx && !P.findFx(mapData().map, f.fx)) ((f.fx = ''), (f.bl = []));
@@ -341,6 +376,29 @@ function dpForm(f, ctx) {
   return h + ctx.foot(f) + '</div>';
 }
 
+/* ── 삭제 ── 오늘 남긴 기록은 잘못 적은 것으로 보고 배치도 되돌림 (지난 기록은 실제로 있었던 일이라 배치는 그대로) */
+function canUndo(f) {
+  return !!f.at && dk(new Date(f.at)) === today() && !!P.dpUndo(mapData().place, f.ch);
+}
+function delLoc(f) {
+  var ref = dcol('dplog').doc(f.id),
+    pr = dref('vmd/place'),
+    rq = f.reqId && dcol('dpreq').doc(f.reqId),
+    now = canUndo(f);
+  return db.runTransaction(function (tr) {
+    return Promise.all([tr.get(pr), rq ? tr.get(rq) : null]).then(function (ds) {
+      var M = now ? P.dpUndo(ds[0].data(), f.ch) : null,
+        r = ds[1] && ds[1].data();
+      if (now && !M) stop('방금 다른 사람이 배치를 바꿨어요. 다시 확인해 주세요');
+      tr.delete(ref);
+      if (M) tr.set(pr, { m: M, by: S.u.uid, at: Date.now() });
+      /* 이 기록으로 끝낸 DP 요청은 다시 진열 대기로 */
+      if (M && r && r.st === 'done' && r.dpId === f.id) tr.update(rq, { st: 'open', dpId: '', doneBy: '', doneAt: 0 });
+      return M ? '삭제했어요 · 지도 배치도 되돌렸어요' : '삭제했어요';
+    });
+  });
+}
+
 /* ── 저장 ── */
 function stop(msg) {
   var e = new Error(msg);
@@ -360,6 +418,7 @@ function saveLoc(btn) {
       af: f.af || [],
       updatedAt: t,
     };
+  if (o.date > today()) return toast('변경 날짜는 오늘까지만 선택할 수 있어요');
   if (f.id) {
     o.ch = f.ch.map((c) => Object.assign({}, c, { items: itemsOf(f, c.b) }));
     if (held('dplog')) return;
@@ -370,7 +429,12 @@ function saveLoc(btn) {
   var here = hereOf(f),
     ch = here
       .filter((b) => f.out[b])
-      .map((b) => ({ b: b, k: 'out', to: f.out[b].t ? f.out[b].t.bl.filter((id) => f.bl.indexOf(id) < 0) : null }));
+      .map((b) => ({
+        b: b,
+        k: 'out',
+        to: f.out[b].t ? f.out[b].t.bl.filter((id) => f.bl.indexOf(id) < 0) : null,
+        rem: remOf(f, b),
+      }));
   var no = ch.filter((c) => c.to && !c.to.length)[0];
   if (no) return toast(no.b + '의 이동한 위치를 선택해 주세요');
   f.ins.forEach(function (x) {
@@ -383,12 +447,15 @@ function saveLoc(btn) {
   });
   var both = f.ins.filter((x) => f.out[x.b] && here.indexOf(x.b) >= 0)[0];
   if (both) return toast(both.b + '이(가) 뺀 브랜드와 넣은 브랜드에 모두 있어요');
+  var none = ch.filter((c) => !itemsOf(f, c.b).length && CTX.items(c.b).length)[0];
+  if (none) return toast(none.b + '의 상품을 하나 이상 선택해 주세요');
   if (!ch.length) {
     /* 브랜드는 그대로 두고 진열만 손본 기록 */
     if (!here.length) return toast('새로 넣은 브랜드를 선택해 주세요');
     if (!o.rs.length && !o.why && !o.af.length) return toast('바뀐 브랜드가 없으면 변경 이유나 사진을 남겨 주세요');
     ch = here.map((b) => ({ b: b, k: 'stay' }));
   }
+  var chg = ch.some((c) => c.k === 'in' || (c.k === 'out' && !(c.rem && !c.to)));
   var ref = dcol('dplog').doc(),
     pr = dref('vmd/place'),
     rq = f.reqId && !f.reqKeep;
@@ -417,6 +484,9 @@ function saveLoc(btn) {
           o.ch = ch.map((c) => ({
             b: c.b,
             k: c.k,
+            rem: !!c.rem,
+            p0: (pl.m || {})[c.b] || [],
+            p1: M[c.b] || [],
             items: itemsOf(f, c.b),
             fr: snap(c.fr),
             to: snap(c.to),
@@ -427,13 +497,13 @@ function saveLoc(btn) {
             })),
           }));
           tr.set(ref, o);
-          if (ch.some((c) => c.k !== 'stay')) tr.set(pr, { m: M, by: S.u.uid, at: t });
+          if (chg) tr.set(pr, { m: M, by: S.u.uid, at: t });
           if (rq) tr.update(dcol('dpreq').doc(f.reqId), { st: 'done', doneBy: S.u.uid, doneAt: t, dpId: ref.id });
         });
       }),
     ),
     btn,
-    ch.some((c) => c.k !== 'stay') ? 'DP 기록을 저장했어요 · 매장 지도 배치도 변경했어요' : 'DP 기록을 저장했어요',
+    chg ? 'DP 기록을 저장했어요 · 매장 지도 배치도 변경했어요' : 'DP 기록을 저장했어요',
   );
 }
 function done(p, btn, msg) {
@@ -451,10 +521,26 @@ function done(p, btn, msg) {
   );
 }
 
-/* 매장 지도 블록 상세: 이 위치의 지난 기록 */
+/* 매장 지도 블록 상세: 이 위치의 지난 기록 — 다른 위치를 바꾸면서 여기로 오거나 여기서 나간 브랜드도 */
 function blockLogs(L, id) {
-  var X = L.filter((l) => ((l.v === 4 ? l.loc && l.loc.bl : l.v === 3 && l.to && l.to.bl) || []).indexOf(id) >= 0);
-  return X;
+  return L.filter((l) => atLoc(l, id) || movedVia(l, id).length);
+}
+function hasBl(s, id) {
+  return !!s && (s.bl || []).indexOf(id) >= 0;
+}
+function atLoc(l, id) {
+  return hasBl(l.v === 4 ? l.loc : l.v === 3 ? l.to : null, id);
+}
+function movedVia(l, id) {
+  return l.v === 4 ? (l.ch || []).filter((c) => hasBl(c.fr, id) || hasBl(c.to, id)) : [];
+}
+/* 그 블록에서 본 한 줄 */
+function blockTxt(l, id) {
+  return atLoc(l, id)
+    ? dpSum(l)
+    : movedVia(l, id)
+        .map((c) => c.b + ' ' + dpTxt(Object.assign({}, c, { loc: l.loc })))
+        .join(' · ');
 }
 
 /* ── 클릭 ── */
@@ -464,7 +550,7 @@ function toggle(L, v) {
   else L.push(v);
 }
 function dpActs(a, b, id, v) {
-  if (!/^vd(fl|fx|bl|out|mv|inx|fr|it|ita|itop)$/.test(a) || !F || !CTX) return false;
+  if (!/^vd(fl|fx|bl|out|mv|gone|inx|fr|it|ita|itop)$/.test(a) || !F || !CTX) return false;
   CTX.keepF();
   var i = String(v).indexOf('|'),
     x = v.slice(0, i),
@@ -488,7 +574,9 @@ function dpActs(a, b, id, v) {
     if (F.out[v]) delete F.out[v];
     else ((F.out[v] = { t: null }), just('o|' + v));
   } else if (a === 'vdmv') F.out[k] = { t: x === '1' ? { fl: F.fl, fx: '', bl: [] } : null };
-  else if (a === 'vdinx') {
+  else if (a === 'vdgone') {
+    if (F.out[k]) F.out[k].gone = x === '1';
+  } else if (a === 'vdinx') {
     F.ins = F.ins.filter((q) => q.b !== v);
     delete F.it[v];
   } else if (a === 'vdfr') {
@@ -515,4 +603,4 @@ function dpActs(a, b, id, v) {
   return true;
 }
 onActs('vmddp', 81, dpActs);
-export { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, blockLogs, locLb };
+export { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, delLoc, atLoc, blockLogs, blockTxt, locLb };

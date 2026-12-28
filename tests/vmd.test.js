@@ -475,7 +475,75 @@ describe('위치 기준 DP 기록 (v4)', () => {
     });
     /* 전 = 나 1건 · 뒤 = 나 1건 + 가 4건의 절반 */
     expect([R.lperf.L.bn, R.lperf.L.an]).toEqual([14, 42]);
-    expect(R.lperf.L.rel).toBeCloseTo(2, 6);
+    /* 비교는 브랜드 하나당: 1건 → 2건 */
+    expect(R.lperf.L.rel).toBeCloseTo(1, 6);
+  });
+  it('그 구역 전/후: 브랜드를 더 놓거나 다른 곳에 나눠 놓기만 해서는 안 변함', () => {
+    const run = (at) =>
+      mk({
+        brands: ['가', '나'],
+        qty: () => 2,
+        np: 10,
+        map: m,
+        place: { m: {} },
+        snaps: snaps(-30, -1, at),
+        logs: [log(-15, [{ b: '가', k: 'in', pl: pl('a', 'b') }])],
+      }).lperf.L.rel;
+    expect(run((d) => (d < -15 ? { 나: ['a'] } : { 나: ['a'], 가: ['a'] }))).toBeCloseTo(0, 6);
+    expect(run((d) => (d < -15 ? { 가: ['a'] } : { 가: ['a', 'b'] }))).toBeCloseTo(0, 6);
+  });
+  it('일부 상품만 빼면 브랜드는 그 위치에 남음', () => {
+    const p = { m: { 가: ['a1'], 나: ['a1'] } };
+    const M = P.dpPlace(
+      p,
+      ['a1'],
+      [
+        { b: '가', k: 'out', to: ['c1'], rem: true },
+        { b: '나', k: 'out', to: null, rem: true },
+      ],
+    );
+    expect(M).toEqual({ 가: ['a1', 'c1'], 나: ['a1'] });
+    /* 위치가 그대로인 '일부 뺌'은 이동으로 안 셈 · 다른 곳에도 놓았으면 셈 */
+    const R = mk({
+      brands: ['가', '나'],
+      qty: () => 2,
+      np: 2,
+      logs: [
+        log(-5, [
+          { b: '가', k: 'out', rem: true, to: loc, pl: pl('a', 'c') },
+          { b: '나', k: 'out', rem: true, to: null, pl: pl('a') },
+        ]),
+      ],
+    });
+    expect(R.brands.가.keep.why).toBe('moved');
+    expect(R.brands.나.keep).toBeUndefined();
+  });
+  it('잘못 남긴 기록 되돌리기: 그사이 바뀌었으면 안 되돌림', () => {
+    const ch = [
+      { b: '가', k: 'out', p0: ['a1', 'b1'], p1: ['b1'] },
+      { b: '나', k: 'in', p0: [], p1: ['a1'] },
+      { b: '다', k: 'stay', p0: ['a1'], p1: ['a1'] },
+    ];
+    expect(P.dpUndo({ m: { 가: ['b1'], 나: ['a1'], 라: ['c1'] } }, ch)).toEqual({ 가: ['a1', 'b1'], 라: ['c1'] });
+    expect(P.dpUndo({ m: { 가: ['b1', 'c1'], 나: ['a1'] } }, ch)).toBeNull();
+    expect(P.dpUndo({ m: {} }, [{ b: '가', k: 'out' }])).toBeNull();
+  });
+  it('며칠 뒤에 적은 기록: 그 사이 날은 새 위치로 셈', () => {
+    const l = log(-10, [{ b: '가', k: 'in', pl: pl('b') }], { at: Date.parse(day(-5) + 'T03:00:00Z') });
+    const R = mk({
+      brands: ['가'],
+      qty: () => 2,
+      np: 2,
+      map: m,
+      place: { m: {} },
+      snaps: snaps(-20, -1, (d) => ({ 가: [d < -5 ? 'a' : 'b'] })),
+      logs: [l],
+    });
+    /* a = -20~-11 · b = -9~-6 (적기 전) + -4~-1 (배치가 바뀐 -5 는 뺌) */
+    expect(R.brands.가.path.map((x) => [x.fx, x.days])).toEqual([
+      ['a', 10],
+      ['b', 8],
+    ]);
   });
 });
 

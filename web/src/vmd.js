@@ -39,7 +39,19 @@ function vItems() {
 }
 import { upStockPhotos, upProg } from './files.js';
 import { startMap, resetMap, mapPage, mapLeave, mapData } from './vmdmap.js';
-import { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, blockLogs } from './vmddp.js';
+import {
+  newLoc,
+  editLoc,
+  atBlock,
+  moveLoc,
+  addIn,
+  dpForm,
+  saveLoc,
+  delLoc,
+  atLoc,
+  blockLogs,
+  blockTxt,
+} from './vmddp.js';
 
 var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
 var ON = false;
@@ -366,7 +378,7 @@ function mapView() {
                       '"><b>' +
                       md(l.date) +
                       '</b><span>' +
-                      esc(l.v === 4 ? dpSum(l) : l.brand + ' ' + moveTxt(l)) +
+                      esc(l.v === 4 ? blockTxt(l, id) : l.brand + ' ' + moveTxt(l)) +
                       '</span>' +
                       ((l.af || [])[0] ? '<img src="' + safeUrl(l.af[0].u) + '" alt="" loading="lazy">' : '') +
                       '</button>',
@@ -894,7 +906,7 @@ function dpCard(R, l) {
     (lp && lp.rel != null
       ? '<small class="muted">' +
         esc(l.loc.fl + ' ' + l.loc.name) +
-        ' 전체 ' +
+        ' 브랜드 하나당 ' +
         pct(lp.rel) +
         ' (추정 · 기록 ' +
         lp.nb +
@@ -1291,7 +1303,7 @@ var DPCTX = {
     vItems()
       .filter((x) => x.br === b)
       .map(slim),
-  logsAt: (ids) => byDate((V.logs || []).filter((l) => ids.some((id) => blockLogs([l], id).length))),
+  logsAt: (ids) => byDate((V.logs || []).filter((l) => ids.some((id) => atLoc(l, id)))),
   keep: (b) => keepNote({ brand: b }),
   keepF: keepF,
   snapTxt: snapTxt,
@@ -1856,14 +1868,14 @@ function vmdActs(a, b, id, v) {
       render();
       return true;
     }
-    dcol('dplog')
-      .doc(V.f.id)
-      .delete()
-      .then(function () {
+    (V.f.loc ? delLoc(V.f) : dcol('dplog').doc(V.f.id).delete()).then(
+      function (m) {
         V.f = null;
-        toast('삭제했어요');
+        toast(m || '삭제했어요');
         render();
-      }, fail);
+      },
+      (e) => (e && e.vg ? toast(e.message) : fail(e)),
+    );
     return true;
   }
   if (a === 'vzadd' || a === 'vzrm') {
