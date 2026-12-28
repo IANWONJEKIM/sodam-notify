@@ -11046,6 +11046,12 @@ div.pgfx.ob:active {
   font-size: 8px;
   white-space: nowrap;
 }
+/* 긴 기호(5자부터)는 두 줄로 */
+.pgwrap.fit .pgfx.mini.lg {
+  white-space: normal;
+  font-size: 7.5px;
+  line-height: 1;
+}
 .pgwrap.fit .pgfx em {
   display: none;
 }

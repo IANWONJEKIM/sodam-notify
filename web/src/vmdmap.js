@@ -140,7 +140,7 @@ function fxTile(fx, edit, bb) {
       (edit ? '<button data-act="vgfx" data-v="' + fx.id + '" aria-label="' + esc(P.fxName(fx)) + '"' : '<div') +
       ' class="pgfx ob' +
       tall(fx) +
-      (fx.w === 1 && fx.h === 1 ? ' mini' : '') +
+      (fx.w === 1 && fx.h === 1 ? ' mini' + (fx.no.length > 4 ? ' lg' : '') : '') +
       (M.fx === fx.id ? ' on' : '') +
       '" style="' +
       area(fx) +
@@ -160,7 +160,7 @@ function fxTile(fx, edit, bb) {
   return (
     '<button class="pgfx' +
     tall(fx) +
-    (fx.w === 1 && fx.h === 1 ? ' mini' : '') +
+    (fx.w === 1 && fx.h === 1 ? ' mini' + (fx.no.length > 4 ? ' lg' : '') : '') +
     (g.lv ? ' lv-' + g.lv : '') +
     (M.fx === fx.id ? ' on' : '') +
     '" style="' +
@@ -572,7 +572,9 @@ function blNoInput(fx, except) {
   return (
     '<p class="lbl">블록 번호</p><div class="row vgno"><b>' +
     esc(fx.no) +
-    '-</b><input class="inp" id="vgbn" data-own maxlength="4" autocomplete="off" placeholder="예: 1" value="' +
+    '-</b><input class="inp" id="vgbn" data-own maxlength="' +
+    P.NO_MAX +
+    '" autocomplete="off" placeholder="예: 1" value="' +
     esc(M.bno) +
     '">' +
     (except ? '<button class="btn" data-act="vgbno">저장</button>' : '') +
@@ -598,13 +600,13 @@ function fxForm() {
     '</p><p class="lbl">' +
     (F.ob ? '이름 (선택)' : '구역 기호') +
     '</p><input class="inp" id="vgnm" data-own maxlength="' +
-    (F.ob ? 10 : 4) +
+    (F.ob ? P.OB_MAX : P.NO_MAX) +
     '" autocomplete="off" placeholder="' +
     (F.ob ? '예: 계산대' : '예: A') +
     '" value="' +
     esc(F.no) +
     '">' +
-    (F.ob ? '' : '<p class="small muted">A, B, 1처럼 직접 정해요. ' + usedTxt(usedNos(fx && fx.fx.id)) + '</p>') +
+    (F.ob ? '' : '<p class="small muted">A, B-1, C_2처럼 직접 정해요. ' + usedTxt(usedNos(fx && fx.fx.id)) + '</p>') +
     '<div class="row"><button class="btn ghost" data-act="vgcancel">취소</button><span class="sp"></span><button class="btn" data-act="' +
     (isNew ? 'vgmk' : 'vgsave') +
     '">' +

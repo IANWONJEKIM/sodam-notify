@@ -19,9 +19,23 @@ describe('구역 (탑뷰)', () => {
     expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: ' ' }, 'q')).toContain('입력해');
     expect(P.setFx(m, 'b', { no: 'a' })).toContain('이미 사용 중인');
     expect(P.addFx(m, '2F', { x: 0, y: 0, w: 1, h: 1 }, { no: 'A' }, 'q')).toContain('이미 사용 중인');
-    expect(P.setFx(m, 'b', { no: 'A-1' })).toContain('1~4자');
+    /* - _ 도 됨 · 6자까지 (원제님 2026-12-28) */
+    ['A-1', 'a_12', 'ABC-12', '가_나'].forEach((no) => expect(P.setFx(m, 'b', { no })).toBe(''));
+    expect(b.no).toBe('가_나');
+    ['ABC-123', '-', '_-', 'A 1', 'A/1', 'A.1'].forEach((no) => expect(P.setFx(m, 'b', { no })).toContain('6자까지'));
     expect(P.setFx(m, 'b', { no: 'b' })).toBe('');
     expect(b.no).toBe('B');
+  });
+  it("'A-1' 구역의 2번과 'A' 구역의 1-2번처럼 이름이 같아지면 막음", () => {
+    const m = mk();
+    const r = { x: 0, y: 0, w: 1, h: 1 };
+    expect(P.addBlock(m, 'a', 'f', { ...r, x: 5, y: 4 }, 'n', 'k1', '1-2')).toBe('');
+    expect(P.addBlock(m, 'b', 'f', { ...r, x: 5, y: 4 }, 'n', 'k2', '2')).toBe('');
+    expect(P.setFx(m, 'b', { no: 'A-1' })).toContain('같은 이름의 블록');
+    expect(P.setBlockNo(m, 'k2', '3')).toBe('');
+    expect(P.setFx(m, 'b', { no: 'A-1' })).toBe('');
+    expect(P.setBlockNo(m, 'k2', '2')).toContain('같은 이름의 블록');
+    expect(P.addBlock(m, 'b', 'f', { ...r, x: 5, y: 3 }, 'n', 'k3', '2')).toContain('같은 이름의 블록');
   });
   it('구조물(진열대 아님): 이름은 비워도·겹쳐도 됨 · 진열대 목록에서 빠짐 · 블록 못 만듦', () => {
     const m = mk();
