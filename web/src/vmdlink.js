@@ -1,6 +1,7 @@
 /* 🔗 블록 연결 (원제님 2026-12-29 "등록된 모든 DP 기록을 하나씩 보며 블록을 설정") — VMD → DP 기록 → 블록 연결
    플라노그램 전 기록(위치가 글)을 한 건씩 넘겨 보며 구역·블록 + 브랜드 + 상품을 맞춰요. 계산·저장 모양 = functions/vmdlinkrules.js
-   '지금도 여기에 진열 중'이면 매장 지도 배치(vmd/place)에도 같이 들어가요. 기록 하나 + 배치를 한 트랜잭션으로 */
+   현재 진열(= 그 상품의 마지막 기록)만 연결하고, 저장하면 매장 지도 배치(vmd/place)에도 같이 들어가요. 기록 하나 + 배치를 한 트랜잭션으로
+   지난 기록은 연결하지 않아요 · '지금도 여기에 진열 중' 체크도 없앰 (원제님 2026-12-29) */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
 import * as L from '../../functions/vmdlinkrules.js';
@@ -19,7 +20,6 @@ var CTX = null /* {logs, items(브랜드), live(상품), brands{브랜드: 상�
   K = { tab: 'now', id: '', f: null, more: 0, all: false, q: '' };
 var TABS = [
   ['now', '현재 진열'],
-  ['old', '지난 기록'],
   ['done', '연결 완료'],
 ];
 /* 계산은 데이터가 바뀐 때만 */
@@ -29,7 +29,7 @@ function queue() {
   return QC.q;
 }
 function left(Q) {
-  return Q.now.length + Q.old.length;
+  return Q.now.length;
 }
 /* DP 기록 맨 위 줄 */
 function linkBar(ctx) {
@@ -41,7 +41,7 @@ function linkBar(ctx) {
   if (!all) return '';
   return (
     '<button class="vkbar" data-act="vlinkgo"><b>블록 연결</b><span class="small muted">' +
-    (n ? '이전 기록 ' + n + '건 남음' + (Q.now.length ? ' · 현재 진열 ' + Q.now.length : '') : '모두 연결했어요') +
+    (n ? '현재 진열 ' + n + '건 남음' : '모두 연결했어요') +
     '</span><span class="sp"></span><i class="vkpg"><u style="width:' +
     Math.round((Q.done.length / all) * 100) +
     '%"></u></i>' +
@@ -53,7 +53,6 @@ function linkBar(ctx) {
 function fill(l) {
   var m = mapData().map,
     on = L.linkState(l) === 'done',
-    H = queue().here[l.id] || [],
     g = on
       ? { fl: l.to.fl, fx: l.to.fx, bl: l.to.bl.filter((id) => P.findBl(m, id)), why: '' }
       : L.suggest(CTX.logs, l, m);
@@ -63,7 +62,8 @@ function fill(l) {
     at: (l.lk && l.lk.at) || 0,
     brand: l.brand || '',
     items: (l.items || []).slice(),
-    here: on ? !!l.lk.here : H.length > 0,
+    here: on ? !!l.lk.here : true,
+    auto: on ? !!l.lk.auto : true,
   });
   K.all = false;
   K.q = '';
@@ -111,10 +111,7 @@ function linkHTML(ctx) {
       ).join('') +
       '</div>';
   if (l) return h + cardHTML(Q, l, map);
-  if (K.tab !== 'done')
-    return (
-      h + '<p class="muted stempty">' + (left(Q) ? '이 목록은 모두 연결했어요.' : '모든 기록을 연결했어요.') + '</p>'
-    );
+  if (K.tab !== 'done') return h + '<p class="muted stempty">' + '현재 진열을 모두 연결했어요.' + '</p>';
   return (
     h +
     (Q.done.length
@@ -340,9 +337,8 @@ function cardHTML(Q, l, map) {
     (f.brand ? ' · ' + f.items.length + '개' : '') +
     '</p>' +
     itemsHTML(f) +
-    '<label class="rchk"><input type="checkbox" id="vk-here"' +
-    (f.here ? ' checked' : '') +
-    '> 지금도 여기에 진열 중 <small class="muted">매장 지도에 표시</small></label><div class="row vkft">' +
+    (f.here ? '<p class="small muted" style="margin:0">저장하면 매장 지도에도 표시돼요.</p>' : '') +
+    '<div class="row vkft">' +
     (l.lk
       ? '<button class="btn ghost" data-act="vkundo">연결 해제</button>'
       : '<button class="btn ghost" data-act="vkno">지도에 없는 위치</button>') +
@@ -419,35 +415,41 @@ function put(fn, msg) {
   );
 }
 function save() {
-  var f = K.f,
-    e = document.getElementById('vk-here');
-  if (e) f.here = e.checked;
+  var f = K.f;
   if (!f.brand) return toast('브랜드를 선택해 주세요');
   if (!f.bl.length) return toast('블록을 선택해 주세요');
   if (!f.items.length && CTX.items(f.brand).length) return toast('상품을 선택해 주세요');
   put(
     (m, pl, l, others, at) =>
-      L.linkSave(m, pl, l, { bl: f.bl, items: f.items, here: f.here, brand: f.brand }, others, S.u.uid, at),
+      L.linkSave(
+        m,
+        pl,
+        l,
+        { bl: f.bl, items: f.items, here: f.here, auto: f.auto, brand: f.brand },
+        others,
+        S.u.uid,
+        at,
+      ),
     '저장했어요',
   );
 }
 
 /* ── 버튼 ── */
+/* 이 기록을 연결할 수 있나 (지난 기록은 연결하지 않음) */
+function linkCan(id, ctx) {
+  CTX = ctx;
+  return !queue().old.some((x) => x.id === id);
+}
 function linkOpen(id, ctx) {
   CTX = ctx;
   var l = CTX.logs.filter((x) => x.id === id)[0],
     Q = l && queue();
   if (!l) return false;
-  K.tab = Q.now.indexOf(l) >= 0 ? 'now' : Q.old.indexOf(l) >= 0 ? 'old' : 'done';
+  if (Q.old.indexOf(l) >= 0) return false;
+  K.tab = Q.now.indexOf(l) >= 0 ? 'now' : 'done';
   K.id = id;
   K.f = null;
   return true;
-}
-/* 카드 안에서 고른 것만 바뀔 때: 체크해 둔 값은 챙기고 다시 그림 */
-function again() {
-  var e = document.getElementById('vk-here');
-  if (e) K.f.here = e.checked;
-  render();
 }
 function flip(A, v) {
   var i = A.indexOf(v);
@@ -470,22 +472,22 @@ function linkActs(a, b, id, v) {
     if (f.fl !== v) ((f.fx = ''), (f.bl = []), (f.why = ''));
     f.fl = v;
     homeX();
-    again();
+    render();
   } else if (a === 'vkfx') {
     if (f.fx !== v) ((f.bl = []), (f.why = ''));
     f.fx = v;
     homeX();
-    again();
-  } else if (a === 'vkbl') (flip(f.bl, v), (f.why = ''), again());
+    render();
+  } else if (a === 'vkbl') (flip(f.bl, v), (f.why = ''), render());
   else if (a === 'vkit') {
     var k = f.items.findIndex((x) => (x.id || x.n) === v),
       base = (CTX.logs.filter((x) => x.id === f.id)[0] || {}).items || [],
       x = k < 0 && base.concat(CTX.items(f.brand)).filter((y) => (y.id || y.n) === v)[0];
     if (k >= 0) f.items.splice(k, 1);
     else if (x) f.items.push(x);
-    again();
-  } else if (a === 'vkall') ((K.all = true), again());
-  else if (a === 'vkbr') ((f.brand = v), (f.items = []), (K.all = true), again());
+    render();
+  } else if (a === 'vkall') ((K.all = true), render());
+  else if (a === 'vkbr') ((f.brand = v), (f.items = []), (K.all = true), render());
   else if (a === 'vksave') save();
   else if (a === 'vkno')
     put(
@@ -503,4 +505,4 @@ document.addEventListener('input', function (ev) {
   if (r) r.innerHTML = brandRes();
 });
 onActs('vmdlink', 78, linkActs);
-export { linkBar, linkHTML, linkOpen };
+export { linkBar, linkHTML, linkOpen, linkCan };

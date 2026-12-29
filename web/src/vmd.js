@@ -56,7 +56,7 @@ import {
 import { walkSum, walkBase } from './walk.js';
 import { WMIN, walkHints, dur } from '../../functions/walkrules.js';
 import { on } from './feat.js';
-import { linkBar, linkHTML, linkOpen } from './vmdlink.js';
+import { linkBar, linkHTML, linkOpen, linkCan } from './vmdlink.js';
 import { linkState, oldTxt, itemsAt } from '../../functions/vmdlinkrules.js';
 
 var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
@@ -1460,7 +1460,7 @@ function formHTML() {
       '<div class="row"><button class="btn sm ghost" data-act="vfclose">' +
       ic('back') +
       ' 돌아가기</button></div><div class="ocard rform">';
-  if (f.id && linkState(f) && hasMap())
+  if (f.id && linkState(f) && hasMap() && linkCan(f.id, linkCtx()))
     h +=
       '<div class="row vkrow"><span class="small">' +
       (linkState(f) === 'todo'

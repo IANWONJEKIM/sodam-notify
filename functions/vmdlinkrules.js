@@ -63,15 +63,22 @@ export function stillHere(logs) {
     });
   return o;
 }
-/* 할 일 목록 {now 지금 진열, old 지난 기록, done 연결함·없는 위치} — 같은 자리끼리 이어서 나오게 */
+/* 할 일 목록 {now 지금 진열, old 지난 기록(블록을 연결하지 않기로 · 원제님 2026-12-29), done 연결함·없는 위치} — 같은 자리끼리 이어서 나오게 */
 export function linkQueue(logs, live) {
   var H = stillHere(logs),
     Q = { now: [], old: [], done: [], here: H };
   /* 판매 중단 상품은 지금 진열로 안 봐요 (live(상품) = 매장이 챙기는 상품) */
   if (live) Object.keys(H).forEach((id) => (H[id] = H[id].filter(live)));
+  /* 상품을 안 적은 기록은 그 브랜드의 마지막 기록일 때만 지금 진열 */
+  var last = {};
+  logs
+    .slice()
+    .sort(newer)
+    .forEach((l) => (l.v === 4 ? (l.ch || []).map((c) => c.b) : [l.brand]).forEach((b) => (last[b] = last[b] || l.id)));
   logs.forEach(function (l) {
-    var s = linkState(l);
-    if (s === 'todo') Q[H[l.id].length ? 'now' : 'old'].push(l);
+    var s = linkState(l),
+      now = (l.items || []).length ? H[l.id].length : l.brand && last[l.brand] === l.id;
+    if (s === 'todo') Q[now ? 'now' : 'old'].push(l);
     else if (s) Q.done.push(l);
   });
   var by = (a, b) => {
@@ -134,7 +141,7 @@ function dropMine(place, l, others) {
   else delete M[l.brand];
   return M;
 }
-/* 블록 연결 → {rec 기록에 덮을 값, m 새 배치}. l = 저장된 기록, p {bl[], items, here, brand 브랜드 없는 기록이면 고른 것}, others = 다른 기록들 */
+/* 블록 연결 → {rec 기록에 덮을 값, m 새 배치}. l = 저장된 기록, p {bl[], items, here 지도에도 표시, auto 앱이 정함, brand 브랜드 없는 기록이면 고른 것}, others = 다른 기록들 */
 export function linkSave(map, place, l, p, others, by, at) {
   var to = snapOf(map, p.bl);
   if (!to) return null;
@@ -169,6 +176,7 @@ export function linkSave(map, place, l, p, others, by, at) {
         it0: lk0 ? lk0.it0 : l.items || [],
         b0: lk0 ? lk0.b0 : l.brand || '',
         here: !!p.here,
+        ...(p.auto ? { auto: true } : {}),
         pl: pl,
       },
       updatedAt: at,
@@ -186,9 +194,11 @@ export function linkUndo(place, l, others, at) {
 }
 
 /* ── 블록 → 브랜드 → 상품 ── DP 기록으로 아는 만큼 (배치에 있는 브랜드만)
-   연결 기록은 '지금도 여기'라고 확인한 것만, 확인한 때의 소식으로 봐요 → {블록 id: {브랜드: [상품]}} */
+   연결 기록은 지도에 표시한 것만, 연결한 때의 소식으로 봐요. 자동 표시(lk.auto)면 그 뒤에 다른 기록으로 옮긴 상품은 빼요 → {블록 id: {브랜드: [상품]}} */
 export function itemsAt(logs, place) {
   var PM = (place && place.m) || {},
+    H = stillHere(logs.filter((l) => l.v !== 4)),
+    key = (x) => x.id || nn(x.n),
     at = {} /* 브랜드 → 상품 열쇠 → {x 상품, bl{블록 id}} */,
     ev = logs
       .filter((l) => l.v === 4 || (l.v === 3 && !l.out && (!l.lk || l.lk.here)))
@@ -208,7 +218,15 @@ export function itemsAt(logs, place) {
   ev.forEach(function (e) {
     var l = e.l,
       bl = (s) => (s && s.bl) || [];
-    if (l.lk) return put(l.brand, l.items, bl(l.to));
+    if (l.lk) {
+      var was = (l.lk.it0 || []).map(key),
+        on = (H[l.id] || []).map(key);
+      return put(
+        l.brand,
+        (l.items || []).filter((x) => !l.lk.auto || was.indexOf(key(x)) < 0 || on.indexOf(key(x)) >= 0),
+        bl(l.to),
+      );
+    }
     if (l.v === 3) return put(l.brand, l.items, bl(l.to).concat(l.keep ? bl(l.from) : []), null, true);
     (l.ch || []).forEach(function (c) {
       if (c.k === 'out') put(c.b, c.items, bl(c.to), bl(l.loc));
@@ -234,7 +252,7 @@ export function itemsAt(logs, place) {
    한 브랜드의 상품이 여러 위치에 나뉘어 있을 수 있어서 상품마다 따라가요. 위치를 모르는(아직 연결 안 한) 상품이 하나라도 있으면 그날은 모름(null)
    evs = 한 브랜드의 기록(dpEvents) 날짜 순 → [{date, fx[구역 id]|null}] */
 export function trackBrand(evs) {
-  var at = {} /* 상품 → {fx{구역: 1|2(지금도 있다고 확인)}, un 모름} */,
+  var at = {} /* 상품 → {fx{구역: 1|2(사람이 지금도 있다고 체크 · 예전 방식)}, un 모름} */,
     full = null /* v4 = 그때 그 브랜드의 위치 모두 */,
     out = [];
   evs.forEach(function (l) {
@@ -250,7 +268,7 @@ export function trackBrand(evs) {
           fx = {};
         if (l.out) return void delete at[k];
         if (o) Object.keys(o.fx).forEach((id) => o.fx[id] === 2 && (fx[id] = 2));
-        if (l.v === 3 && l.to && l.to.fx) fx[l.to.fx] = l.lk && l.lk.here ? 2 : 1;
+        if (l.v === 3 && l.to && l.to.fx) fx[l.to.fx] = l.lk && l.lk.here && !l.lk.auto ? 2 : 1;
         if (l.v === 3 && l.keep && l.from && l.from.fx) fx[l.from.fx] = fx[l.from.fx] || 1;
         at[k] = { fx: fx, un: !(l.v === 3 && l.to && l.to.fx) };
       });

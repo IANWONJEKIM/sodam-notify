@@ -130,6 +130,7 @@ export const FLOWS = [
         await act(a, 'vkstep', '1').click();
       await card.locator('h3', { hasText: brand }).waitFor();
       const bad = await look(a, '한 건 보기');
+      if (await card.locator('input[type=checkbox]').count()) bad.push('체크박스가 남아 있어요');
       /* 같은 이름의 구역이 미리 골라져 있어요 → 블록만 */
       await act(a, 'vkbl', bl).click();
       await act(a, 'vksave').click();

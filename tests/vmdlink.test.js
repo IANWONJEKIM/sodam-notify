@@ -59,6 +59,12 @@ describe('목록', () => {
   it('판매 중단 상품뿐이면 지난 기록', () => {
     expect(L.linkQueue([D], () => false).old.length).toBe(1);
   });
+  it('상품을 안 적은 기록은 그 브랜드의 마지막 기록일 때만 현재 진열', () => {
+    const E = rec('5', '2026-11-01', '다', '1단', []),
+      F = rec('6', '2026-11-09', '다', '2단', []);
+    const Q = L.linkQueue([E, F]);
+    expect([Q.now.map((l) => l.id), Q.old.map((l) => l.id)]).toEqual([['6'], ['5']]);
+  });
   it('위치 기준 새 기록에 나온 상품은 지난 기록', () => {
     const v4 = { id: '9', v: 4, date: '2026-12-28', at: 1, ch: [{ b: '나', k: 'in', items: D.items, pl: [] }] };
     expect(L.linkQueue([D, v4]).old.map((l) => l.id)).toEqual(['4']);
@@ -136,6 +142,16 @@ describe('블록 → 브랜드 → 상품', () => {
     expect(L.itemsAt([A1], { m: r.m }).a0.가.map((x) => x.n)).toEqual(['컵', '접시']);
     expect(L.itemsAt([A1], { m: { 가: ['a1'] } }).a0).toBeUndefined();
   });
+  it('자동 표시: 그 뒤 기록으로 옮긴 상품은 앞 기록의 블록에 안 보임 (연결한 순서와 상관없이)', () => {
+    const B = rec('2', '2026-11-05', '가', '2단', ['컵']),
+      rb = link({ m: r.m }, B, ['b0'], [A1], { auto: true }),
+      B1 = after(B, rb),
+      ra = link({ m: rb.m }, A, ['a0'], [B1], { auto: true }),
+      o = L.itemsAt([after(A, ra), B1], { m: ra.m });
+    expect(ra.rec.lk.auto).toBe(true);
+    expect(o.a0.가.map((x) => x.n)).toEqual(['접시']);
+    expect(o.b0.가.map((x) => x.n)).toEqual(['컵']);
+  });
   it('그 뒤 위치 기준 기록으로 일부 상품을 옮기면 따라감', () => {
     const v4 = {
       id: '9',
@@ -165,6 +181,11 @@ describe('날마다 있던 구역 (상품마다 따라감)', () => {
       ev('4', ['컵'], { v: 3, out: true }),
     ]);
     expect(t.map((x) => x.fx)).toEqual([null, null, ['a', 'b'].sort().reverse().sort(), ['b']]);
+  });
+  it('자동 표시한 기록의 상품을 옮기면 새 구역만', () => {
+    const lk = { lk: { here: true, auto: true } };
+    const t = L.trackBrand([ev('1', ['컵'], { ...to('a'), ...lk }), ev('2', ['컵'], { ...to('b'), ...lk })]);
+    expect(t[1].fx).toEqual(['b']);
   });
   it('위치 기준 기록부터는 그때 적힌 위치 모두', () => {
     const t = L.trackBrand([ev('1', ['컵'], { v: 2 }), { v: 4, date: '2', k: 'in', pl: [{ fx: 'a' }, { fx: 'c' }] }]);
