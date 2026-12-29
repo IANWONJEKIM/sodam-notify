@@ -1,316 +1,114 @@
 # 소담상회 올인원 앱 — 작업 안내 (Claude Code용)
 
-이 저장소는 오프라인 편집샵 **소담상회**의 앱을 담고 있어요. 주인은 김원제(wonjea47@gmail.com)예요.
-답변은 **한국어로, 짧고 쉽게** 해 주세요. 큰 작업은 **먼저 의견·계획을 말하고 확인받은 뒤** 만들어요. 요청하지 않은 기능은 붙이지 않아요.
+오프라인 편집샵 **소담상회**의 앱이에요. 주인은 김원제(wonjea47@gmail.com, 아래에서 '원제님').
+답변은 **한국어로, 짧고 쉽게**. 큰 작업은 **먼저 의견·계획을 말하고 확인받은 뒤** 만들어요. 요청하지 않은 기능은 붙이지 않아요.
 
-## 목표
-슬랙 같은 대화 앱을 뼈대로 만들고, 지금 claude.ai 아티팩트로 흩어져 있는 매장 운영 도구(워크툴, 근무표, 대시보드, 정산 등)를 하나씩 이 앱 안으로 옮겨요. **BASE CAMP는 옮기지 않아요**(앱 첫 화면이 그 역할). 앱 밖 링크용 '바로가기' 정도만 둬요.
+슬랙 같은 대화 앱에 매장 운영 도구(캘린더·발주·입고·VMD·매출·정산·OKR)를 합친 앱이고, 직원이 매일 써요.
+허들·통화는 만들지 않고, BASE CAMP 는 옮기지 않아요. 나중에 다른 기업도 쓰는 앱(상품화)을 염두에 두지만 회사 단위 구조는 그때 해요.
+
+## 📚 이 문서와 자세한 문서
+이 파일 = **지금 맞는 것만** 짧게. 왜 그렇게 정했는지·데이터 칸·화면 동작은 `docs/guide/` 에 있어요. **그 기능을 고치기 전에 해당 문서를 먼저 읽어요.**
+
+| 고칠 것 | 먼저 읽을 문서 |
+|---|---|
+| 대화·DM·알림·검색·투표·파일·계정·휴대폰 키보드 | `docs/guide/chat.md` |
+| 프로젝트·업무 | `docs/guide/project.md` |
+| 캘린더·휴무·연차·근무 배치·휴게조·출퇴근 | `docs/guide/calendar.md` |
+| 마이페이지·평가·면담·칭찬·직원 카드·OKR | `docs/guide/people.md` |
+| OPS 상품·발주·입고·로스/이동 | `docs/guide/ops.md` |
+| VMD·매장 지도·DP 기록·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
+| BOARD 매출·고객 분석·KPI | `docs/guide/board.md` |
+| 정산 | `docs/guide/settle.md` |
+| 토스 API·포스 플러그인·시트 연동 | `docs/guide/data.md` |
+| 관리자 탭·기능 관리·자동화·업무 알림 | `docs/guide/admin.md` |
+| 공통 장치·움직임·화면 말 | `docs/guide/code.md` |
+| 처음 결정·만든 순서 | `docs/guide/history.md` |
+
+- 검수 기록: `docs/review-log.md`, `docs/audit-*.md` · 백업 되돌리기: `docs/backup.md`
+- **문서 고치는 법**: 새로 정한 것은 해당 guide 문서 맨 아래에 날짜와 함께 한 줄 + 바뀐 결정이면 그 문서의 '지금 기준'도 고쳐요. 이 파일은 모든 작업에 필요한 규칙이 바뀔 때만 고치고, 기능 설명은 넣지 않아요(다시 길어지지 않게).
 
 ## 저장소 구조
-- `/`: 예전 '소담상회' 알림 앱은 정리했어요(원제님 2026-12-02). 남은 것 = `index.html`(새 앱 /app/ 으로 넘김) · `firebase-messaging-sw.js`(예전 앱을 깐 휴대폰에서 스스로 꺼지는 파일) · `config.js`(새 앱이 같이 쓰는 Firebase 설정). 예전 Apps Script 의 팀별 알림 트리거는 원제님이 직접 꺼야 해요.
-- `web/`: **새 올인원 앱 소스 (개발 중)**. Vite + 바닐라 JS 모듈, Firebase compat SDK 10.12.2(npm). 실행 중에 `../config.js`(SODAM_CFG)를 같이 써요.
-  - `web/src/`: `main.js`(시작) · `firebase.js`(연결, 에뮬레이터 전환) · `state.js`(상태 S, 구독 해제 LS) · `util.js` · `auth.js` · `data.js`(구독) · `conv.js`(대화·스레드 열기) · `messages.js`(보내기·반응·수정/삭제) · `tasks.js` · `unread.js` · `mention.js` · `admin.js`(관리·새 DM·채널 설정) · `events.js`(클릭·키 입력) · `ui/`(그리기) · `style.css`
-  - 빌드 결과는 `dist/app/` → 사이트의 `/app/`. 저장소에는 빌드 결과를 넣지 않아요.
-- `firestore.rules`: Firestore 보안 규칙(저장소 맨 위). 콘솔에 게시된 것과 같아야 해요. 테스트: `tests/firestore.rules.test.js`
-- `storage.rules`: 사진·파일 규칙(대화를 볼 수 있는 사람만, 본인 칸에만 올리기, 10MB). 테스트: `tests/storage.rules.test.js`. `npm run test:rules`는 firestore+storage 에뮬레이터로 돌아요.
-- 배포: GitHub Pages (https://ianwonjekim.github.io/sodam-notify/), **GitHub Actions**(`.github/workflows/deploy.yml`)가 main 푸시 때 규칙 테스트 → 빌드 → 루트 파일 + `/app/` 를 함께 배포. 테스트가 실패하면 배포 안 됨.
+- `web/`: 앱 소스. Vite + 바닐라 JS 모듈, Firebase compat SDK 10.12.2. 빌드 결과 `dist/app/` → 사이트의 `/app/`(저장소엔 안 넣음). 설정은 맨 위 `config.js`(SODAM_CFG).
+- `functions/`: 서버(Cloud Functions v2, 서울 asia-northeast3, Node 22). `*rules.js` = 앱·서버·테스트가 같이 쓰는 **계산 파일**.
+- `firestore.rules` · `storage.rules`: 보안 규칙. 게시된 것과 같아야 해요. `firestore.indexes.json` = 색인.
+- `plugin/`: 토스 포스 플러그인(재고 보내기, 따로 올림) · `tests/`: 테스트, `tests/ui/`: 화면 자동 검사.
+- 맨 위 `index.html`·`firebase-messaging-sw.js`: 예전 알림 앱에서 새 앱으로 넘기는 파일. 지우지 않아요.
+- 사이트: https://ianwonjekim.github.io/sodam-notify/app/ (GitHub Pages). **저장소는 공개** 상태예요.
 
-## 명령어 (Java 21 이상 필요: 에뮬레이터)
-- `npm run emu` — 에뮬레이터 켜기(Auth·Firestore·Storage, 화면 http://127.0.0.1:4000). 프로젝트 id `demo-sodam`이라 진짜 데이터와 안 섞여요. 데이터는 `.emu/`에 저장.
-- `npm run dev` — 에뮬레이터에 붙는 앱(http://localhost:5173/app/). 가짜 구글 계정으로 wonjea47@gmail.com 을 넣으면 관리자로 시작.
-- `npm run dev:live` — 진짜 Firebase에 붙는 앱(조심).
-- ☁️ 서버·규칙 배포는 GitHub 에서(원제님 2026-12-23, 어느 기기·클라우드 세션이든): main 에 올린 뒤 `gh api -X POST repos/ianwonjekim/sodam-notify/actions/workflows/server.yml/dispatches -f ref=main -f 'inputs[what]=서버|규칙|둘 다' -f 'inputs[mode]=연습|진짜 배포'` (또는 GitHub → Actions → '서버·규칙 배포' → Run workflow). 연습 = 확인만. 규칙 테스트 → 게시된 규칙과 비교(기록에 남음) → 배포, 함수를 지워야 하면 멈춤. 열쇠 파일 없음 = 구글이 main 의 server.yml 에만 배포 계정 github-deploy 를 빌려줌(설정 `tools/setup-deploy.sh`, 권한이 모자라면 여기에 더해 원제님이 클라우드 셸에서 다시 실행 · 파일 이름을 바꾸면 연결이 끊겨요).
-- 노트북에서 할 때: 서버 배포 = `npm run deploy:fn` · 규칙 게시 = `npm run deploy:rules` (sodam 폴더에서, 원제님이 "올리고 배포"라고 하면 Claude 가 · 아래 '일하는 방식'). Firebase CLI는 이 프로젝트 안에만 깔려 있어 그냥 `firebase …`는 안 돼요 → 원제님께 명령을 줄 땐 늘 `npm run …` 또는 `npx firebase …`(예: `npx firebase functions:secrets:set 이름`).
-- `npm run test:rules` · `npm run lint` · `npm run build` · `npm run format`
-- `npm run test:ui` — 🖥 화면 자동 검사(원제님 2026-12-29, 1단계 · `tests/ui/`, 약 3분): 에뮬레이터 + 가짜 데이터로 앱을 PC·휴대폰 크기, 관리자·직원으로 열어 메뉴·칩·양식·상세를 돌아보고(오류·옆 넘침·잘림·undefined·끝나지 않는 '불러오는 중'), 메시지·휴무 신청·발주·로스·할 일·업무는 실제로 눌러 상대방 화면까지 확인. 배포 때 통과해야 배포(ui.yml), claude/… 가지에 올려도 미리 돌아요. 일부만 = `UI_ONLY='board PC' npm run test:ui` · 실패한 화면 사진 = dist/ui-shots(GitHub 는 실행 기록의 screens-…) · 가짜 데이터만 넣기 = `npm run seed:ui`.
-  - **새 화면·양식을 만들면** 여는 버튼 이름을 `tests/ui/screens.mjs` OPEN 에 한 줄, 새 데이터는 seed-*.mjs 에(지어낸 이름만), 중요한 저장이면 `flows.mjs` 에 한 가지. 검사를 통과시키려고 줄이거나 끄지 않기. 못 보는 것 = 서버 함수(출근·투표·알림 발송)·토스·메일·포스·정산 화면.
-- `npm run seed` — (에뮬레이터 켠 상태) 에뮬레이터 데이터를 비우고 시험 직원(김민아·이수아·박준)을 넣어요. 앱 개발자 도구에서 `__as('mina@sodam.test')`로 계정을 바로 바꿔요(에뮬레이터 전용).
-  - 주의: 에뮬레이터가 켜진 채로 `npx vitest`를 돌리면 테스트가 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.
-- Functions 에뮬레이터는 2단계에서 `functions/` 폴더를 만들 때 켜져요(포트 5001 예약).
+### 파일 지도 (`web/src/`)
+- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키 · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
+- 대화: `conv.js` `messages.js` `msgact.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/rich.js` `ui/files.js`
+- 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
+- 프로젝트: `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
+- 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calgcal.js` `work.js`(관리자) `att.js`(출퇴근)
+- 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppeval.js` `ppoo.js` `pphr.js`
+- OPS: `stock.js` `order.js` `rcv.js` `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
+- VMD: `vmd.js` `vmdmap.js` `vmddp.js` `vmdlink.js` · BOARD: `board.js` `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
+- 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
+- 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
 
-## Firebase (프로젝트 sodam-notify)
-- Authentication: Google 로그인 켜짐, 승인 도메인에 ianwonjekim.github.io 추가됨.
-- Firestore: Standard, (default), asia-northeast3. 규칙은 `firestore.rules`.
-- FCM: 웹 푸시 VAPID 키는 config.js에. 서비스 계정 키는 Apps Script 속성(SA_JSON)에만 있어요(저장소에 넣지 말 것).
-- Blaze 요금제 켜짐(2026-11-29 원제님). 아직 안 함: Storage(사진) · Cloud Functions(즉시 알림). 예산 알림(월 1,000원 정도) 걸려 있음(2026-11-29 원제님 확인). Storage 무료 범위는 미국 지역 버킷만.
+서버: `index.js` = 함수 목록만 · `fn_base.js` 공통 · `fn_*.js` 기능별 · `fn_jobs.js` = 1분마다 도는 `tick`.
 
-## 새 앱 1단계 (완료 · 2026-11-27, 비공개 채널·프로젝트 보드 추가)
-- 구글 로그인, `staff/{gmail소문자}` 에 등록된 사람만 입장. 원제님 Gmail은 자동 관리자.
-- 데이터: `staff/{email}` {name, teams[](소속), rank(직급, 관리자가 관리 화면에서 적음 · 2026-11-29), admin, active} · `users/{uid}` {email, name, photo, seen} · `users/{uid}/reads/{c_채널id|d_dmid}` {at}
-- `channels/{cid}` {name, topic, ord, priv(bool), mem[Gmail], kind('proj'|없음), start, end, done, last, lastAt} — priv면 mem만 메시지·할 일 접근(관리자는 설정만). 프로젝트 = kind 'proj' + 비공개, 관리자만 만듦
-  - 완료된 프로젝트 = 읽기 전용(원제님 2026-12-07): 관리자가 설정에서 done → 프로젝트 페이지 '완료된 프로젝트 n' 안으로. 메시지·답글·반응·고정·업무·세부업무·댓글·캔버스 쓰기를 규칙(chW)이 막고, 화면은 입력칸 자리에 안내(state.js roProj · 업무 상세 fieldset disabled · events.js RO 버튼 막기). 읽기·읽음 표시·나중에 보기·전달은 됨. 예약 메시지도 서버가 보내지 않음. '진행 중'으로 바꾸면 풀림.
-  - 프로젝트 업무 보드(2026-11-29, Flow 참고): `channels/{cid}/tasks/{tid}` {title, memo(설명), who[Gmail], start, due(YYYY-MM-DD), st(req 요청|prog 진행|fb 피드백|done 완료|hold 보류 — 예전 todo→요청, doing→진행으로 보임), pri(low|mid|high|urg), subN·subD(세부업무 수·끝난 수, 세부업무 바꿀 때 트랜잭션으로 같이), doneAt, by, at, cc} → `cmts/{id}` {uid, text, at, men[]}
-    - 알림(원제님 2026-12-08): 프로젝트에 초대됨(만들 때·멤버 추가, 서버 onProjCreated·onProjMem) · 업무 담당으로 지정됨(onTaskWho, who 에 새로 들어간 사람) → 바로 휴대폰 알림(알림 시간과 상관없이) + 활동 `act/pj_{cid}`·`tk_{tid}` {t:'proj'|'tk'}. 바꾼 사람 = channels.ub·tasks.ub(앱이 넣음, 그 사람에겐 안 보냄). 완료된 프로젝트는 안 보냄. 알림 주소 `#p/{cid}`(업무 탭) · `#t/{cid}/{tid}`.
-    - 세부업무 `tasks/{tid}/subs/{sid}` {title, who(Gmail|''), due, done, doneBy, doneAt, ord, by, at}: 멤버 누구나 만들고·체크하고·지움. 진척률 = subD/subN.
-    - 화면: 업무 목록 + 업무 카드(board.js cardHTML). 업무 = 플로우 글처럼 **제목 + 내용**(memo 4000자, 원제님 2026-12-19 다시 씀 · 2026-12-07의 '설명 칸 빼기'를 되돌림) → 위 '새 업무 작성하기'(제목·내용, Ctrl+Enter 등록) · 카드 = 쓴 사람·내용(‘수정’으로 제목·내용 고침, 누구나 멤버) → 상태·우선순위·담당·기간·진척 → 세부업무 → 댓글. **PC는 업무 줄을 누르면 그 자리에서 아래로 펼침**(오른쪽 칸 안 씀, 한 번에 하나, 다시 누르면 접힘 · 펼치고 접는 움직임 · 대화 칸은 그대로) · 간트·캘린더·전체 업무·알림에서 열면 목록 보기로 와서 그 업무를 펼쳐 보여 줌(tasks.js openTask(id, here)) · 휴대폰은 누르면 카드 한 화면(댓글칸 맨 아래), 목록 › 는 세부업무 펼치기. 거르기·보기 한 줄(.bdbar: 전체·내 담당·마감 임박 + 상태 고르기 + 목록·간트·캘린더 + 묶기). 가운데 칸 너비 640px 아래면 두 줄 카드(컨테이너 쿼리).
-    - 보기·번호(원제님 2026-12-17, 플로우처럼 · 그리기 = `web/src/ui/pjviews.js`, 홈 캘린더 '프로젝트'도 같이 씀): 업무 탭 필터 아래 [목록 | 간트차트 | 캘린더](기기에 기억 sodam_pjv) · 목록 묶기 [안 묶음 | 상태 | 담당자 | 우선순위](sodam_tkg, 담당자가 여럿이면 사람마다) · 간트차트 = 왼쪽 업무 이름 고정 + 날짜 칸 막대(상태 색)·오늘 빨간 선, 처음엔 오늘 근처로(render.js ganttToday, 그 뒤엔 밀어 둔 자리), 휴대폰은 옆으로 밀기 · 캘린더 = 월 달력 막대(PC 이름, 휴대폰 얇은 막대) + 날짜 누르면 아래에 그날 업무. 업무 번호 #n = tasks.no(만들 때 channels.tn 다음 번호, 트랜잭션 · 규칙: 멤버는 tn 만 올리고 no 는 못 바꿈 + 테스트), 번호 없는 예전 업무는 만든 순서로(tasks.js numMap). 규칙 게시 전엔 번호 없이 만들어짐. 프로젝트 페이지 '전체 업무' 탭(cal.js allTkHTML): 참여 프로젝트(완료 뺌) 업무 한 목록 · [내 담당 | 전체] · 완료 포함 · 묶기 [프로젝트 | 상태 | 담당자] → 누르면 그 프로젝트 업무 상세.
-    - 📁 프로젝트 페이지(원제님 2026-12-18, 플로우 프로젝트 홈처럼 · cal.js pjHomeHTML, S.view {k:'pjs', t:list|tk}): 프로젝트는 DM·채널과 따로 운영 → **사이드바에 프로젝트 칸 없음**(즐겨찾기·내 섹션에도 안 보임) · 홈 목록 캘린더 아래 '📁 프로젝트'(안 읽은 프로젝트 수, layout.js pjSideHTML) → [프로젝트 | 전체 업무] 탭 · 카드(프로젝트 색 띠 · 이름 · 기간·D-n · 진척 = 업무 완료/전체 · 내 업무·지남 · 멤버 사진 · 안 읽음) 최근 대화 순, 완료는 접어서 · 관리자 '+ 프로젝트' · 프로젝트 화면 ‹(PC도 보임) = 프로젝트 페이지로(events.js back). 관리자만 맨 아래 '참여하지 않은 프로젝트 n'(접어서, cal.js pjOtherHTML · 이름·멤버 수 → 설정(멤버·완료·지우기), 설정에서 뒤로·지우면 프로젝트 페이지로) — 관리자 탭 '채널' 칸에선 프로젝트를 뺌(원제님 2026-12-20, 프로젝트는 이 페이지 한 곳에서만).
-    - PC 반반(원제님 2026-12-07): 가운데 칸이 860px 이상이면 탭 없이 왼쪽 업무 | 오른쪽 대화(`.pjsplit`, `resize.js` pjSplit). 좁으면(오른쪽 칸이 열려 모자랄 때 등)·휴대폰·새 창은 예전 [업무 | 대화] 탭.
-- ↔ 칸 경계 끌기(원제님 2026-12-07, PC만, `web/src/resize.js`): 왼쪽 목록(--sw 200~420) · 오른쪽 칸(--tw 300~640, 스레드·업무 상세 등) · STOCK 상세 칸(--stw 300~700) · 프로젝트 업무/대화(--pw 30~70%). 기기에 기억(localStorage sodam_w), 경계 두 번 누르면 처음대로.
-  - `channels/{cid}/msgs/{mid}` {uid, text, at, men[], re{like|heart|lol|ok|eyes|pray:[uid]}, rc, ru[], lastReplyAt, ed, del} → `replies/{rid}`
-  - 사이드바 안 읽은 개수: 읽은 시각 이후 남이 보낸 메시지를 100개까지 세서 표시(99+)
-  - 읽음 숫자(카카오톡처럼, 2026-11-28 원제님 요청): `channels/{cid}/rd/{uid}`·`dms/{did}/rd/{uid}` {at} = 각자 마지막으로 읽은 시각. 그 대화를 볼 수 있는 사람만 읽고 본인 칸만 씀(규칙+테스트). 메시지 글 바로 뒤에 (멤버 − 보낸 사람 − 읽은 사람) 숫자, 모두 읽으면 안 보임. 채널 멤버 = 들어간 사람(mem), 앱에 로그인한 적 있는 사람만 셈. 스레드 답글엔 없음.
-- `dms/{작은uid_큰uid}` {m:[uid,uid], last, lastAt} → `msgs` → `replies`. **DM은 두 사람만 읽기/쓰기**(관리자도 못 봄, 규칙으로 보장).
-  - 그룹 DM(2026-11-28): `dms/g_{임의}` {m:[uid 3~8명], g:true}. 멤버만 읽기/쓰기. 같은 멤버 방이 있으면 그 방을 엶. 새 DM 사람 고르기 위 찾기 칸(원제님 2026-12-15, admin.js #ndq · 이름·표시 이름·팀·직급·Gmail, 고른 사람은 걸러도 보임 · 다시 그리지 않고 줄만 숨겨서 휴대폰 한글 조합 중에도 글자마다 걸러짐, 2026-12-16).
-  - DM 닫기·나가기(2026-11-28, 원제님 결정): 대화방 통째 삭제는 없음(상대 기록 보호). 1:1·그룹 모두 '대화 닫기' = 내 목록에서만 숨김(`users/{uid}.side.hid[키]=닫은 시각`, 새 메시지 오면 다시 보임). 그룹 DM만 '나가기' = 규칙상 m에서 나만 빼기 + `msgs`에 {sys:'left'} 알림 줄("○○님이 나갔어요").
-- 채널 들어가기·나가기(2026-11-28): 공개 채널도 `mem` = 들어간 사람. 직원은 규칙상 **자기 자신만** 넣고 뺌(비공개는 나가기만). 사이드바엔 들어간 채널만. 처음 접속할 때 공개 채널 전부에 자동으로 들어가고, 새로 생긴 공개 채널은 서버(`onChannelCreated`)가 만들 때 재직 직원 모두를 넣음(`users/{uid}.chInit`). '채널 찾아보기' 줄은 뺌(원제님 2026-12-02). 공개 채널은 직원 누구나 만듦(비공개·프로젝트는 관리자만).
-- PC ⋯ 메뉴(원제님 2026-12-08): 사이드바 채널·DM·섹션 ⋯ 와 오른쪽 클릭 메뉴는 PC에선 누른 자리에 펼침(overlay.js popm · 마지막으로 누른 버튼 아래/마우스 자리, 화면 밖이면 안쪽으로), 휴대폰은 아래에서 올라오는 메뉴 그대로.
-- PC 오른쪽 칸(원제님 2026-12-08): 채널·DM 머리의 📌 고정 · 👥 멤버·채널 정보 · 설정 · ⋯ 메뉴가 페이지 이동 대신 대화 옆 오른쪽 칸(S.sp pins|cinfo|cset|menu, layout.js spHTML · sidemenu.js menuPanelHTML), 같은 버튼 다시 누르면 닫힘. 휴대폰·새 창은 예전처럼 한 화면 + 대화로.
-- 메시지 다루기(2026-11-28): 고정 = msg {pinAt, pinBy}(멤버 누구나, pinBy는 나로만) · 고정 목록 카드는 내용 한 칸 + '○○님이 고정'을 카드 오른쪽 아래(원제님 2026-12-15) · 나중에 보기 = `users/{uid}/saved/{c_id_mid[_rid]}`(본인만) · 전달 = 새 msg에 `fwd{uid,text,k,cid,mid,rid,at}` · 링크 = `/app/#m/{c|d}/{id}/{mid}[/{rid}]`
-- 🗳 투표(원제님 2026-12-20, 카카오톡 투표 참고 · 화면 `web/src/poll.js` · 서버 `functions/poll.js` · 계산 `functions/pollrules.js`(테스트 tests/poll.test.js)): 채널·DM 입력창 🗳 버튼 또는 /투표 → 제목·항목 2~10개 · 복수 선택 · 익명 · 참여자 항목 추가(20개까지) · 마감(없음·1시간·오늘/내일 6시·3일·직접, 30일 안). 카드 = 고르기 → [투표하기] → 막대·표 수 · [다시 투표하기](빈 선택 = 취소) · 투표 전 [결과 보기] · 익명이 아니면 항목·'안 한 사람 n명'을 눌러 이름(PC 누른 자리, 휴대폰 아래) · 만든 사람 = 안 한 사람에게 알리기(10분에 한 번, 서버가 골라 보내 익명이어도 안 드러남)·투표 끝내기(두 번). 마감 = tick pollDue → 만든 사람에게 결과 알림. **앱은 투표 메시지·표를 직접 못 씀**: 서버 호출 poll {op make|vote|add|end|nudge} 하나로만 · msg.poll {q, o[{t,n,by}], multi, anon, add, end, done, n, who{번호:[uid]}(익명 아니면), by} · 누가 뭘 골랐는지 polls/{mid}/v/{uid}(앱에서 아무도 못 읽음, 관리자도) · 내 선택 users/{uid}/pollv/{mid}(나만 읽음) · polls/{mid} {k, cid, by, anon, due(마감 ms, 끝나면 지움), nudgeAt}. 규칙+테스트. 투표 메시지는 고치기 없음(지우기는 됨).
-- 내 활동: 보낸 사람이 받는 사람의 `users/{uid}/act/{men_|rp_|re_…}` {t, from, k, cid, mid, rid, emo, text(120자), at} 에 남김. 받는 사람만 읽음, 규칙이 '받는 사람도 그 대화를 볼 수 있는지' 확인. @전체는 활동에 안 남김. 활동 본 시각 = `users/{uid}/reads/act`.
-- 탭 다시 나누기(원제님 2026-12-08): 탭 = 홈 · 활동 · **OPS**(예전 STOCK, 코드 키는 그대로 'stock' · 메뉴 상품·발주·입고/검수·로스/이동·정산) · VMD · BOARD(개요·매출·상품·카테고리·브랜드·방문·전환 = 실제 숫자만, 목표 표시 없음 · KPI = 기간 고르기(오늘·어제·이번 달·지난 달·최근 7일·4주·전체·기간 선택, 다른 메뉴 기간과 따로 B.kpre) → 영역별 목표·실적·달성률(매출 = 기간 하루 목표 합, 하루 지표 = 그 종류 날 평균) + (오늘이 들어 있으면) 오늘·월 페이스 + 일별 달성(최근 92일) + 달성 기록, 관리자 오른쪽 위 'KPI 설정' = 목표 수준·월 목표·영업 설정 · OKR = 대시보드 | 회사·팀 | 체크인 현황(관리자) · 대시보드(원제님 2026-12-18, 플로우처럼 · peopletab.js myOkrHTML) = 주기 + [전체 | 회사 | 팀 | 나의](P.df) + 숫자 4칸(전체 목표·평균 달성률·주의 목표 = KR 신호등 🔴🟡 또는 지금 주기에 이번 주 체크인 없음·이번 주 체크인 %) + 목표 카드(단계·신호등·담당·달성률·마지막 체크인, 내 것은 체크인 버튼 · 주의 먼저, 마감은 뒤) → 상세(원제님 2026-12-18, 한 장 · okrDetailHTML) = 개요(단계·신호등·제목·달성률·기간·담당·마지막 체크인·상위 목표·하위 목표 n개·평균) + 핵심 지표 표(KR·목표·실적·달성률·신호, 시작값) + 주별 추이(KR 하나씩 고르기, 체크인 값 주마다 마지막 것 · 목표 점선) + 연결된 프로젝트·업무(KR.pj 프로젝트 업무를 상세 여는 동안만 구독 P.dtk · 진척 완료/전체 · 이번 주까지 마감(지난 것 포함) → 누르면 업무 상세, 참여 안 한 프로젝트는 업무 안 보임) + 주간 보고(체크인한 주마다 자동, 최근 8주 접어서 · KR 지난 체크인 → 이번 ▲▼ · 연결 업무 전주 완료(doneAt)·금주 진행·차주 예정(시작·마감) · 담당자별 완료·진행·대기 · 막힌 점·메모 — 업무 칸은 지금 상태로 계산) + 참여자(okr.pp Gmail 20명, 만들기·고치기 화면 칩 · 개인 OKR·체크인(okrck.pp 복사)·댓글·기록을 봄, 고치기·체크인은 담당만 · 규칙+테스트, 원제님 게시 전엔 참여자 목록이 안 보임) + 기록(okr/{id}/log 만듦·고침(바뀐 것 한 줄: 제목·담당·참여자·KR 더함·뺌·목표·시작·프로젝트)·마감·다시 열기 + 체크인, 최근 10개 · 더 보기) · 체크인 기록 · 마감 · 응원, 추가 버튼은 'OKR 추가' 하나(나의·팀·회사는 만들기 화면 '단계'에서)) · 🛡관리자(인력 관리 = 직원 카드·근태·평가·1:1 면담 · OKR·HR 설정). 휴대폰 칩 줄은 다시 그려도 밀어 둔 자리 그대로 + 고른 칩이 보이게(render.js keepScroll, 같은 탭 안 다른 메뉴로 가면 세로는 위에서부터). PEOPLE 탭은 없앰 → 직원용은 홈 To Do List 아래 '👥 PEOPLE'(내 평가·1:1 면담·칭찬·내 근태·내 정보·서류, 관리자도 여기선 직원 화면). peopletab.js ppPage(mode board|admin|home), 알림 #people → BOARD → OKR.
-- 화면(원제님 결정 2026-11-28): 탭 = 홈 · 활동 · STOCK · VMD · BOARD · 🛡관리자(관리자에게만, 2026-12-03 · 들어갈 때 관리자 PIN 4자리, 브라우저 탭마다 한 번 · `web/src/admintab.js`, PIN 은 해시로만 둠 · 칸 = 직원·채널·자동화·데이터 연동). 탭마다 ⓘ 설명(`web/src/tabinfo.js`). PC는 맨 왼쪽 세로, 휴대폰은 아래. DM은 홈 목록에서, 나중에 보기는 활동 안(🔖 칸), 캘린더는 홈 맨 위 항목(오늘 근무·휴무 같은 띠는 넣지 않음). STOCK·VMD = 워크툴에서, BOARD = 성과 대시보드에서 옮겨 올 자리(지금은 준비 중 화면). 메시지 메뉴: PC 마우스 올리기(😀 💬 🔖 ⋯), 휴대폰 길게 누르기 → 아래 메뉴. PC 메시지 두 번 누르기 = 스레드 열기(원제님 2026-12-10, events.js dblclick · 링크·사진·파일·버튼·코드 위는 원래대로). 메시지 고치기 칸도 글 따라 늘어남. 휴대폰 손동작(2026-12-07, `web/src/gesture.js`): 메시지 두 번 톡톡 = 👍(like) 넣기/빼기 · 오른쪽→왼쪽 당기기(60px) = 스레드 열기(대화 목록에서만) · 왼쪽→오른쪽 밀기 = 뒤로(화면이 손가락을 따라옴, 35% 넘게 또는 휙 · 보이는 ‹ 버튼을 대신 누름, 옆으로 밀리는 칸·적는 중인 입력칸·글 적은 양식·떠 있는 창에선 안 함 · 원제님 2026-12-14·24). 반응한 사람(원제님 2026-12-14): PC = 반응 칸에 마우스 올리면 이름(data-who) · 휴대폰 = 반응 칸 길게 누르기 → 아래 목록(overlay.js rxwHTML, S.rxw) · 둘 다 메시지 메뉴 '반응한 사람 보기'.
-- 직원 이름(원제님 2026-12-15): 관리자 탭 → 직원 줄의 이름을 눌러 바로 고침(admin.js .sname, staff.name · 비우면 안 바꿈). 각자 바꾸는 '표시 이름'(users.dname)은 대화용 별명으로 따로. 직원 찾기 칸(#sq2)도 새 DM 찾기처럼 줄만 숨겨 휴대폰 한글 조합 중에도 글자마다 걸러짐(2026-12-16). 캘린더 근무 명단 이름(cal/crew)은 따로.
-- 팀: 관리자가 직원 줄에 글로 적음(쉼표로 여러 개, staff.teams 목록). 팀 버튼은 없앰(원제님 2026-12-02, 팀별 채널·DM 을 따로 만들어서). 팀에 MD 가 있으면 발주 담당.
-- 프로필: 직원이 직접 = 표시 이름·연락처·상태·사진. 사진(원제님 2026-12-10, `web/src/pic.js`): 내 프로필 '사진 바꾸기' → 가운데 정사각형 512px JPEG → Storage prof/{uid}/{시각}.jpg(직원 읽기·본인 칸·2MB) + users.pic {u, p}(경로는 내 칸만, 규칙+테스트). 로그인 때마다 구글 사진으로 덮이는 photo 와 따로라 pic 먼저(common.js av). '구글 사진으로' = pic·파일 지움. 이 기기 계정 목록(accounts)은 구글 사진 그대로. 소속·직급 = 관리자만(규칙으로 보장).
-  - 팀·직급 보이는 곳(원제님 2026-12-07, state.js roleOf/roleOfEmail "팀 · 직급"): 1:1 DM 머리 이름 옆 · @멘션 목록 · 새 DM 사람 고르기 · 채널 정보 멤버. 채팅 메시지 이름 오른쪽에도 작고 연하게(원제님 2026-12-10, ui/messages.js .mrole · 좁으면 …).
-- 탭 숫자 배지(2026-12-01 원제님): 홈 = DM 안 읽은 수(채널은 점 · 내가 참여한 스레드(내 글 포함)에 새 답글이 있어도 점, 원제님 2026-12-16 ui/tabs.js threadNew · 스레드를 열면 꺼짐 · 사이드바 그 채널·DM 줄에도 🧵(새 답글 스레드 수) → 누르면 그 스레드, 원제님 2026-12-23 layout.js TN) · 활동 = 새 활동 · STOCK = 발주 안 된 요청(확인 전·확인함, 발주 담당만) + 입고·검수(검수 전·완료 대기·이슈) + 작업(DP 정리 전) · VMD = DP 요청 진열 대기. `web/src/badges.js`가 상태로 거른 문서만 구독(앱을 켤 때 STOCK 전체를 불러오지 않게). 색인 po(st, at desc).
-- 계정 바꾸기(2026-12-01 원제님, `web/src/accounts.js`): 나 메뉴에서 이 기기에 로그인해 둔 다른 계정을 누르면 다시 로그인 없이 바뀜 · '다른 계정 추가'. 계정마다 Firebase 앱 이름(칸)을 따로 씀(localStorage sodam_app · 목록 sodam_accts). 로그아웃하면 목록에서 빠지고 남은 계정으로.
-  - 🔒 계정 PIN(4자리, `web/src/pin.js`): 계정 바꾸기·새 탭·다시 열기(이 기기에 계정이 여럿일 때)마다 PIN. 해시는 users/{uid}/priv/pin(본인만). 다른 계정 추가 전에 지금 계정 PIN 먼저, 새 계정은 구글 로그인 뒤 바로 PIN. 5번 틀리면 그 칸 로그아웃. 나 메뉴 '계정 PIN 바꾸기'.
-- 구글 캘린더 연결(2026-12-01, 선택): 캘린더 보기 칸의 '구글 캘린더에 연결' → 내 구독 주소(.ics) 복사 → 구글 캘린더 'URL로 추가'. 내 근무·승인된 휴무·내 일정·매장 이벤트, 한쪽 방향. 서버 calFeed·ical, 규칙 functions/calrules.js, calfeed/{열쇠} 서버만.
-- 앱 이름·아이콘(2026-12-01 원제님): 새 앱 이름 **소담**(아이콘 글자는 SODAM), 아이콘 = 남색(#1E3A8A) 칸에 흰 'SODAM'(Pretendard Black) `web/public/sodam-180·192·512.png`(/app/ 안). 매장·발주 구분 이름 '소담상회'는 그대로.
-- 디자인(2026-11-29 원제님 확정): 블랙 뼈대(맨 위 검색 줄·탭 막대 `--rail`, 사이드바 `--side`) + 다크 블루 포인트(`--accent` #1E3A8A, 다크 모드 #3B5FD0, 글자용 `--accent-text`). 글꼴 Pretendard(npm `pretendard`, 필요한 글자만 내려받음). 탭·버튼 아이콘은 `web/src/ui/icons.js`의 선 아이콘 `ic('이름')`, 내용 속 이모지(반응·상태)는 그대로. 시안: docs/design-draft.html
-- 👥 PEOPLE(2026-12-08 · 같은 날 탭을 나눔: 위 '탭 다시 나누기', 원제님 '무겁게 시작해서 덜어내기', `web/src/peopletab.js` · 프로필·접속 표시는 예전 그대로 `people.js`): BOARD 다음 탭. OKR + HR. 직원/관리자 메뉴가 달라요.
-  - 직원: 내 OKR(체크인) · 회사·팀 OKR · 내 평가 · 1:1 면담 · 칭찬 · 내 근태(출근·퇴근 버튼) · 내 정보·서류(직원 카드 보기, 생일·비상 연락만 고침, 연차, 서류 올리기, 입사 체크리스트). 관리자: 내 OKR · OKR 관리 · 체크인 현황 · 평가 관리 · 1:1 면담 · 칭찬 · 근태 관리(시각 고치기·CSV) · 직원 카드(관리자 메모·서류·연차 조정·입사/퇴사 체크리스트).
-  - 🕘 출퇴근(원제님 2026-12-20, 시프티 참고 · 화면 `web/src/att.js` · 계산 한 곳 `functions/attrules.js`(테스트 tests/att.test.js)): 홈 카드 없이 PEOPLE → 내 근태(오늘 근무 종류·시간 + 출근/퇴근 버튼 · 달마다 줄 = 시각·근무 종류·지각/조퇴/누락 · 줄마다 '고치기 요청'). 기준 = 그날 근무 종류 시간(cal/cfg types {id,from,to,am,pm,early}, 첫 번째 = 기본 · crew.dt 사람별 기본 · shifts a[id] = 종류 이름(예전 '근무' = 기본)) + 오전 반차는 그 종류의 am 에 출근·오후 반차는 pm 에 퇴근(종류마다 직접 입력, 원제님 2026-12-23 · 안 적은 종류는 예전 공통 값 people/cfg.amT·pmT)·Early Off(예전 이름 Off Early, 값은 early 그대로) 는 그 종류의 early 에 퇴근(직접 입력, 안 적으면 2시간 일찍) + 지각 유예(grace분). 06시 전 퇴근은 어제 기록에. 누락 = people/cfg.attFrom(누락 세기 시작일)부터 근무인데 기록이 없는 지난날 → 서버 attMissDue(tick, 10시 지나 하루 한 번) 본인에게 알림 #att. 고치기 요청 attfix/{id} {email,date,in,out('HH:MM'),why,st wait|ok|no,by,at,dec,decAt} → 관리자 알림(onAttFix, #att/adm) · 승인하면 att 에 시각+fix · 결과 알림(onAttFixDecided). 📍 GPS(people/cfg.geo {on,lat,lng,r}, 켜기 두 번): 켜면 규칙(geoOff)이 직원 att 직접 쓰기를 막고 서버 attPunch 만(반경 밖·위치 부정확 acc>150m·권한 없음이면 안 찍힘, 거리만 dIn/dOut 에 남기고 좌표는 안 남김) · 처음 누를 때 위치 동의(기기 sodam_geook) · 막히면 고치기 요청. 관리자 = 관리자 탭 → 인력 관리 → 근태: 오늘 근무 현황(출근·지각·미출근·출근 전·퇴근·휴무 칩 거르기) · 고치기 요청 승인/반려 · 출퇴근 누락 · 사람별 지각·조퇴·누락 수 → 시각 고치기 · CSV. 설정 = OKR·HR 설정 → 근태 카드(지각 유예·누락 시작일·GPS·반경·'지금 위치를 매장으로'). 캘린더 관리 → 근무 배치: 사람 고르면 '근무 종류' 칩 → 날짜 누르면 그 종류(같은 종류 = 빼기), 기본 아닌 종류는 칸·날짜 상세 이름 옆에 작게 · 근무 명단: 사람별 '기본 근무' + '근무 종류' 카드(이름·시작·끝·오전/오후 반차·Early Off 시각, 추가·삭제 · 이름을 바꾸면 넣어 둔 근무와 사람별 기본 근무도 같이 = calcore.js typeRename · 시각은 칸을 벗어날 때 저장). 급여는 다음(4단계, 계획만).
-  - 관리자 탭 → PEOPLE: 기능 8개 켜고 끄기(꺼도 기록은 남음) · OKR 주기(분기·월·반기) · 체크인 알림 요일·시각(서버 tick → peopleDue, 이번 주 체크인 안 한 OKR 담당자에게 · functions/peoplerules.js, 테스트 tests/people.test.js) · 출근·퇴근 기준(지각·연장 표시) · 입사·퇴사 체크리스트 양식.
-  - 데이터·규칙: people/cfg · okr(+cm) · okrck · hr(+docs) · hrx · att · evc(+self·mgr) · oo(+px) · kudo · cl — 설명은 peopletab.js 맨 위. 개인 OKR·체크인·카드·근태·평가·면담은 본인+관리자만, 회사·팀 OKR·칭찬은 직원 모두(규칙+테스트). 서류 Storage hr/{Gmail}/ 본인+관리자. 평가자 = 관리자, 출근 = 버튼만(GPS 없음). 연차 = 입사일로 법정 계산(1년 미만 달마다 1 · 1년부터 15+2년마다 1, 최대 25) − 이번 기간 승인 휴무(반차 0.5) + 조정. 급여 계산은 안 함.
-- 🗗 새 창으로 열기(2026-12-03, PC만, `web/src/pop.js`): 채널·DM ⋯ 메뉴(사이드바·대화 머리) → `/app/?pop=c_{id}|d_{id}` 작은 창(대화만, 목록·탭 막대 없음, 같은 대화는 같은 창). 로그인·PIN 은 연 창 그대로 — 주소에 &app={계정 칸}을 붙여 연 창의 계정으로 열어요(탭마다 계정이 다를 때 마지막에 바꾼 계정으로 열리던 문제, 2026-12-09). 새 창은 좁아도 PC 동작(`phoneUI()` = 좁고 새 창 아님: 마우스 도구 막대·Enter 보내기), 화면 넘기기만 narrow().
-- 카카오톡 등 앱 안 브라우저는 구글 로그인이 막혀요 → 카카오톡은 `kakaotalk://web/openExternal`로 기본 브라우저로 넘기고, 나머지는 '사파리·크롬에서 열기' 안내.
-- 휴대폰 키보드(원제님 2026-12-16, web/src/vv.js): 답글·메시지 칸을 누르면 페이지째 위로 밀려 스레드 원글이 사라지던 것 → 앱 높이 = 보이는 칸(visualViewport, CSS --vvh), 페이지는 늘 맨 위. 큰 대화는 맨 아래를 보고 있었으면 맨 아래 그대로. 한 번에 움직이기(같은 날): 키보드 높이를 기기에 기억(localStorage sodam_kb)해 입력칸을 톡 누르고 뗄 때 앱이 먼저 입력칸을 열고(focus) 바로 줄임(원제님 2026-12-17: 누르는 순간 줄였더니 입력칸이 손가락 밑에서 비켜나 키보드가 안 떴음 · 밀기는 그대로) → 위로 밀렸다 돌아오는 두 번 움직임 없앰(기기에서 처음 한 번만 예전처럼 · 기억한 높이는 처음 한순간만, 키보드가 다 올라오면 실제 높이로 부드럽게 맞춤 = 기종·키보드 앱마다 달라도 됨, 2026-12-23) · 보낸 뒤 다시 그릴 때 입력칸을 focus({preventScroll}) 로 다시 열어 화면이 위아래로 흔들리지 않게(원제님 2026-12-23) · 키보드가 떠 있으면 아래 홈 막대 자리(--sab = safe-area-inset-bottom)를 0으로(html.kbo) — 아이폰 입력칸·키보드 사이 1cm 틈 없앰 · 부드럽게(원제님 2026-12-17 '툭 튐'): 앱이 줄이고 늘릴 땐 키보드 속도에 맞춰 0.26초 동안(html.kbm transition), 입력칸을 벗어나면 키보드가 다 내려가기 전에 같이 늘림 · 안드로이드는 viewport interactive-widget=resizes-content.
-- 화면: PC 3단(목록·대화·스레드), 휴대폰 한 화면씩. Enter 보내기, @이름 멘션 자동완성, 이모지 반응, 수정·삭제, 안 읽음 점.
+## 명령어 (에뮬레이터는 Java 21 이상)
+- `npm run emu` — 에뮬레이터(Auth·Firestore·Storage·Functions, 화면 http://127.0.0.1:4000). 프로젝트 `demo-sodam` 이라 진짜 데이터와 안 섞여요.
+- `npm run dev` — 에뮬레이터에 붙는 앱(http://localhost:5173/app/) · `npm run dev:live` — 진짜 Firebase 에 붙는 앱(조심).
+- `npm run seed` — 에뮬레이터를 비우고 시험 직원 넣기. 앱 개발자 도구에서 `__as('mina@sodam.test')` 로 계정 바꾸기.
+- `npm run lint` · `npm run build` · `npm run format` · `npm run test:rules`(규칙 테스트까지 전부). 규칙 테스트는 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.
+- `npm run test:ui` — 🖥 화면 자동 검사(PC·휴대폰, 관리자·직원, 약 3분). 일부만 = `UI_ONLY='board PC' npm run test:ui` · 실패 사진 = `dist/ui-shots`.
+  - **새 화면·양식을 만들면** 여는 버튼 이름을 `tests/ui/screens.mjs` OPEN 에 한 줄, 새 데이터는 `seed-*.mjs` 에(지어낸 이름만), 중요한 저장이면 `flows.mjs` 에 한 가지. 검사를 통과시키려고 줄이거나 끄지 않기.
+  - 못 보는 것: 서버 함수(출근·투표·알림 발송)·토스·메일·포스·정산 화면.
 
-## 다음 할 일 — 목표: 슬랙과 거의 같은 앱 (허들·통화만 제외)
-**진행 순서(원제님 2026-11-30 변경): 0 → 1 → 2 → 5(매장 도구 옮기기) → 3 → 4.** 2단계를 마치면 바로 5단계로 가요. 번호는 처음 정한 그대로 두었어요.
-원제님 결정(2026-11-28): 슬랙 기능을 **전부** 넣고 거기서 다듬는다. 허들(음성·영상)은 뺀다(일반 전화가 낫다).
-슬랙의 UX/UI를 참고해서 만든다. 각 단계 시작 전에 화면·동작 계획을 짧게 보여 주고 확인받는다.
+## 배포 (원제님이 배포하라고 할 때만)
+- **앱**: main 에 푸시 → GitHub Actions `deploy.yml` 이 lint·테스트·빌드·화면 검사 통과 뒤 자동 배포(약 5분). 하나라도 실패하면 배포 안 됨.
+- **서버·규칙**: main 에 올린 뒤 아래 명령. **연습 먼저** → 규칙 차이·함수 삭제가 없는지 확인 → 진짜 배포.
+  `gh api -X POST repos/ianwonjekim/sodam-notify/actions/workflows/server.yml/dispatches -f ref=main -f 'inputs[what]=서버|규칙|둘 다' -f 'inputs[mode]=연습|진짜 배포'`
+  - 열쇠 파일 없이 구글이 main 의 server.yml 에만 배포 계정을 빌려줘요(설정 `tools/setup-deploy.sh`). 이 파일 이름을 바꾸면 연결이 끊겨요.
+- 노트북에서: `npm run deploy:fn` · `npm run deploy:rules`. Firebase CLI 는 프로젝트 안에만 있어서 원제님께 드리는 명령은 늘 `npm run …` 또는 `npx firebase …`.
+- 새 규칙·서버가 필요한 앱 변경은 main 에 올린 바로 뒤 규칙·서버도 배포해요(앱이 먼저 나가 있으면 '권한이 없어요'가 나요).
+- 끝나면 실제 사이트에 새 코드가 올라갔는지 읽기만으로 확인해요. "고쳤는데 그대로"라고 하시면 예전 버전이 켜져 있는지부터 봐요.
 
-### 0. 구조 정리 — 완료(2026-11-29)
-결정: Vite + 바닐라 JS(동작 그대로 파일만 나눔), GitHub Actions 배포. 규칙 테스트·에뮬레이터 확인 끝. Blaze·예산 알림 끝(2026-11-29). 0단계 완료.
-- 단일 index.html → 여러 파일로 나누기(예: Vite + 바닐라 JS 모듈 또는 가벼운 프레임워크 — 원제님께 의견 드리고 결정). GitHub Pages 배포는 빌드 결과물로.
-- Firebase CLI + 에뮬레이터(Auth·Firestore·Functions·Storage)로 시험 환경 만들기. 보안 규칙 테스트 코드 작성.
-- 지금 기능(채널·DM·스레드·반응·멘션·수정/삭제·안 읽은 개수·비공개 채널·프로젝트 할 일 보드·카카오톡 안내)이 그대로 동작해야 함.
-- ✅ Blaze 요금제 켜기 + 예산 알림(월 1,000원 정도). Storage 무료 범위는 미국 지역 버킷만.
+## 코드 규칙 (새 코드는 꼭 이렇게)
+- **다시 그리기**: `redraw.js` 의 render·renderOverlay 만 가져와요(`ui/render.js` 직접 X). 앱은 바뀔 때마다 통째로 다시 그려요.
+- **버튼**: 기능 파일 맨 아래 `onActs(이름, 순서, fn)` 로 등록, `events.js` 는 건드리지 않아요. 같은 `data-act` 를 두 파일이 처리하면 테스트 실패.
+- **실시간 구독**: `listen('기능:무엇', 쿼리, 받기, 오류, 옵션)` 만(onSnapshot 직접 X). 받기 함수의 render 는 0.05초 모아 그려서, 바로 뒤에 화면을 읽지 않아요. 큰 기록은 그 화면을 처음 열 때부터 구독.
+- **데이터 위치**: 앱은 `store.js` 의 dref·dcol, 서버는 `sheets.js` 의 dataPath 로만.
+- **계산**: 화면 파일이 아니라 `functions/*rules.js` 에 두고 테스트를 같이. 화면엔 얇은 연결만.
+- **새 문서를 만드는 저장**: `once.js` 의 held·hold 로 두 번 저장을 막고 `tests/once.test.js` 목록에 한 줄.
+- **적던 값**: `formkeep.js` 가 다시 그려도 지켜요 → 저장 뒤에도 남는 추가 칸은 스스로 비우고(`e.value = ''`), 고르기 버튼은 LIVE 에 등록, 입력칸을 innerHTML 로 다시 만들면 snapFields 로 감싸요. 옆으로 미는 칸은 `ui/render.js` 의 HX 에.
+- **기능 관리**: 새 기능은 `functions/featrules.js` 에 한 줄 + 메뉴·버튼은 `on('기능')`, 서버 알림은 `featOn('기능')`. people/cfg.off 를 직접 읽지 않아요. **끈 상태도 화면으로 확인**.
+- **서버 함수**: `fn_*.js` 에 만들고 `index.js` 목록에 한 줄. 이름을 바꾸면 새 함수가 돼요. 1분 작업은 `runJobs` 에 따로 넣고, 그날 끝난 것은 다시 읽지 않아요.
+- 나눈 파일끼리는 공통 파일(`ppcore`·`calcore`)만 가져와요. 상품 찾기 = `stock.js pickHTML`, PIN 칸 = `pinbox.js`, 공휴일 = `holidays.js` 처럼 이미 있는 한 곳을 써요.
+- Firestore 는 배열 안의 배열을 못 담아요. merge 저장은 지운 칸을 남겨요.
+- 코드에 적힌 예전 이름(STOCK = OPS, traffic = 고객 분석, 자리 = 위치)과 저장되는 값은 그대로 두고 화면 말만 바꿔요.
 
-### 1. 서버 없이 되는 것 (A) — 전부 끝(캔버스 2026-11-29)
-- ✅ 그룹 DM(3명 이상), 채널 들어가기·나가기, 채널 찾아보기
-- ✅ 메시지 고정(핀), 나중에 보기(저장), 메시지 전달, 링크 복사
-- ✅ 내 활동: 나를 부른 멘션, 내 글에 달린 반응·답글, 내가 참여한 스레드 모아보기
-- ✅ 글 꾸미기: 굵게·기울임·취소선·목록·인용·코드, 서식 도구 막대
-- ✅ 전체 이모지 고르기(검색 포함), 반응도 아무 이모지나
-- ✅ 탭 정리(원제님 2026-11-28): 홈·활동·STOCK·VMD·BOARD, 홈 안에 📅 캘린더 자리 (내용은 5단계)
-- ✅ 상태 표시(이모지 + 문구 + 끝나는 시각, 예: 🏖 휴무 · 내일까지), 접속 중 표시
-- ✅ 프로필(표시 이름·사진·팀·직책·연락처), 사람 눌러서 프로필 패널
-- ✅ 내 사이드바: 즐겨찾기, 내 섹션 만들기, 순서 바꾸기, 채널 음소거 — `users/{uid}.side` {fav, secs[{id,name,keys}], ord{묶음: 키[]}, mute, shut}. PC는 ⋯·오른쪽 클릭·끌어 놓기, 휴대폰은 길게 누르기·↑↓.
-- ✅ 환경 설정: 라이트/다크/시스템, 글자 크기, Enter로 보내기 vs 줄 바꿈, 알림 설정 화면(동작은 2에서)
-  - 데이터: `users/{uid}` {dname 표시 이름, title 직책, phone, st{e,t,until(ms)}, on(접속 기록 5분마다, 10분 안이면 접속 중), prefs{theme, fs, enter, nt{mode, dnd}}}. 규칙이 칸·글자 수 제한. '나' 메뉴 = 왼쪽 아래(PC 세로 막대 아래) 내 사진.
-- ✅ 캔버스(2026-11-29): 채널·DM마다 같이 쓰는 문서 1개. 채널 머리 📝 → PC 오른쪽 칸, 휴대폰 한 화면.
-  - 데이터: `channels/{cid}/canvas/{bid}`·`dms/{did}/canvas/{bid}` {t(h1|h2|p|li|ck|hr), text(2000자), ord(순서 숫자), done, doneBy, doneAt, by(마지막 고친 사람=나), at}. **한 줄 = 문서 하나**라 동시에 고쳐도 다른 줄을 덮어쓰지 않음(같은 줄은 나중 저장이 남음). 순서 바꾸기 = 앞뒤 ord의 가운데로 그 줄만 고침.
-  - 규칙: 그 대화를 볼 수 있는 사람만 읽기·쓰기·지우기(비공개·DM은 관리자도 못 봄). 줄을 누르면 고치기, Enter 다음 줄, 빈 줄로 저장하면 지워짐, ⋯ = 위로·아래로·종류 바꾸기·지우기(두 번 누름).
-- ✅ 검색(처음엔 간단 검색: 메시지·사람·채널, 필터: 보낸 사람·채널·날짜). 메시지가 많아지면 색인 방식 다시 결정.
-  - 지금 방식: 들어간 대화마다 최근 500개를 한 번 불러와 기기 안에서 찾음(5분 캐시). 스레드 답글은 아직 안 찾음. PC 맨 위 가운데 검색창, 휴대폰은 홈 위 🔍.
-- ✅ 단축키: Ctrl/⌘+K 빠른 이동, ↑ 마지막 글 고치기, Esc 읽음 처리, '새 메시지' 구분선과 '안 읽은 곳으로' 버튼
+## 데이터와 권한의 큰 원칙
+- 입장 = `staff/{gmail소문자}` 에 등록된 사람. 원제님은 자동 관리자. 발주 담당 = 관리자 + MD 팀.
+- **DM 은 멤버만**(관리자도 못 봄) · 비공개 채널·프로젝트는 멤버만 · 익명 투표에서 누가 뭘 골랐는지는 아무도 못 봄 · 개인 OKR·평가·근태·카드는 본인 + 관리자 · 정산은 PIN 을 푼 사람만.
+- 출근·퇴근·투표는 서버만 써요(앱이 직접 X).
+- 데이터 출처: 매출 = 토스 API · 재고·상품·브랜드 = 포스 플러그인 · 구글 시트는 셀러관리 보드·날씨·방문자만 읽고, 일별 매출만 써요.
+- 토스 주문엔 상품 ID 가 없어서 매출은 **이름**으로만 남아요 → 옛 이름은 `stock.js fixProds` 로 합쳐요.
+- **브랜드는 매장 여러 군데에 있을 수 있어요**: VMD·동선 계산에서 '브랜드 = 위치 하나'로 가정하지 않고, 나눠 셌으면 화면에 'n곳 · 나눠 계산'.
 
-### 2. Firebase 서버(Cloud Functions·Storage) 필요 (B)
-- ✅ 사진·파일 올리기(2026-11-29, 코드 완료): Storage 지역 = 미국(무료 범위, 원제님 결정). 나중에 바꾸려면 다른 지역 버킷을 추가하고 새 파일만 그쪽으로(메시지마다 버킷·경로를 저장해 둠).
-  - 경로 `{chat|keep}/{c|d}/{대화id}/{uid}/{파일id}` — chat = 채팅(버킷 보관 규칙으로 90일 뒤 자동 삭제), keep = 업무 댓글(남김).
-  - 메시지 `files: [{k:'img'|'file', n, t, s, w, h, p 경로, b 버킷, u 주소}]`, `hasF: true`(모아보기 조회용). 글 없이 사진만 보내면 목록에 '사진 n장'.
-  - 사진은 긴 변 1600px·약 300KB JPEG로 줄임(GIF 그대로). 저장 버튼·파일 누르기 = 바로 저장(원제님 2026-12-10, ui/files.js saveFile · a[data-dl]): 앱이 받아 와서 휴대폰은 공유 창(이미지 저장), PC는 다운로드 폴더, 못 받으면 예전처럼 새 탭. OPS·VMD 기록 사진(검수 상품 사진·이슈·로스·DP 전후, a[data-lbg])도 새 탭 대신 같은 크게 보기·넘기기·바로 저장(원제님 2026-12-11). 저장소 CORS = 저장소 맨 위 cors.json(원제님이 gcloud 로 한 번 설정). 한 번에 10개, 파일 50MB(원제님 2026-12-10, 예전 10MB). 클립 버튼·붙여 넣기·끌어 놓기. 크게 보기(←→·밀어 넘기기), ⋯ 메뉴 '사진·파일 모아보기'(최근 300개 메시지). 내 메시지를 지우면 파일도 지움. 전달할 때 파일은 아직 안 따라감.
-- ✅ 즉시 푸시 알림(2026-11-30, 코드 완료): `functions/`(Cloud Functions v2, 서울 asia-northeast3, Node 22). 채널 메시지·DM·스레드 답글이 생기면 받을 사람을 골라 FCM으로 보냄(에뮬레이터에선 보내지 않고 로그만).
-  - 받을 사람 규칙 = `functions/decide.js`(앱 설정 화면·💤 표시도 같은 파일을 씀, 테스트 `tests/notify.test.js`). 키워드 알림(설정 `prefs.nt.kw` 단어 20개까지, 음소거 채널 제외)·업무 댓글 알림(`onTaskComment`: 담당자·만든 사람·부른 사람, 누르면 `#t/{프로젝트}/{업무}`로 그 업무 상세) 2026-11-30 추가.
-  - 토큰 `users/{uid}/tokens/{id}` {t, at, dev} 본인만(규칙). 앱 설정 '알림 켜기'로 저장, 다음에 열 때 자동 갱신. 안 쓰는 토큰은 서버가 지움.
-  - 서비스 워커 `web/public/sw.js`(범위 /app/), `web/public/manifest.webmanifest`. 알림 누르면 `#m/...`로 그 메시지. **아이폰은 /app/을 '홈 화면에 추가'한 앱에서만 알림**(4단계에서 기존 아이콘을 /app/으로 돌리면 해결).
-  - 설정값 `users/{uid}.prefs.nt` {mode all|men|off, from, to('HH:MM'), off[요일 0~6], offOK, urgOK, pause(ms)}. DM 메시지 `urg: true` = 그래도 알리기.
-  - `npm run emu`에 functions 포함(포트 5001). 에뮬레이터 전용 `window.__db`, `window.__auth`.
-- ✅ 개인 알림 설정이 실제로 동작: 전체/멘션·DM·내 스레드만/끄기, 채널별 음소거(나를 직접 부를 때만), 알림 일정.
-- 알림 일정(원제님 결정 2026-11-29, 슬랙 방식 그대로):
-  - 기본 **매일 11:00~20:00**. 각자 늘리거나 줄일 수 있지만 **최소 9시간**.
-  - **'휴무일에도 알림 받기'** ON/OFF (OFF면 휴무일엔 안 받음). 휴무일 = 설정의 '내 휴무 요일'(기본값 없음 — 월요일 근무자도 있음) + 슬랙식 '알림 잠깐 끄기(30분·1시간·내일까지·직접)'. 5단계 캘린더가 생기면 휴무 신청이 자동으로 휴무일이 되게 연결.
-  - 일정 밖·휴무일에 온 알림은 보내지 않고 안 읽음으로만 쌓임(묶음 알림·이메일 요약 없음). 꺼 둔 사람은 이름 옆 💤.
-  - DM은 보내는 사람에게 '그래도 알리기' 버튼(받는 사람이 허용 안 함으로 끌 수 있음).
-  - 캘린더(5단계-1)를 알림보다 먼저 할 필요는 없음(원제님 2026-11-29).
-- ✅ 예약 보내기·'나중에 알려줘'(2026-11-30): 서버 `tick`(Cloud Scheduler, 1분마다, 원제님 허락 — 앱 서버의 반복 확인은 아래 '예약 작업 금지'와 별개)이 정한 시각에 보냄.
-  - `users/{uid}/sched/{id}` {k, cid, th, text, men, files, at(ms), st wait|sending|sent|fail} → 내 이름으로 그 대화에 올림(보낼 때 볼 수 있는지 다시 확인, 멘션 활동도 남김).
-  - `users/{uid}/rem/{id}` {k, cid, mid, rid, text, from, at, st} → 정한 시각에 나에게만 알림(알림 시간 밖이어도) + 활동에 `t:'rem'`.
-  - 화면: PC 보내기 옆 ▾, 휴대폰 보내기 길게 누르기 → 시각 고르기(오늘 2시·6시, 내일 11시, 다음 주 월 11시, 직접). 메시지 메뉴 '나중에 알려줘'. 입력창 위 '⏰ 예약 메시지 n개', 활동 탭 ⏰ 칸(지금 보내기·시간 바꾸기·취소).
-  - 색인 `firestore.indexes.json`(sched·rem 컬렉션 그룹: st+at). 에뮬레이터는 1분을 기다리지 않게 `runDueNow` 주소로 바로 처리.
-- ✅ / 명령어(2026-12-01, `web/src/slash.js`): 입력창 맨 앞 / → 목록(멘션 고르기와 같은 자리). /할일 [내용] · /휴무 · /일정 · /캘린더 · /발주 · /DP · /상태 · /워크플로 · /캔버스 · /검색 [말]. 이미 있는 버튼 동작을 그대로 눌러 실행. 없는 명령이면 그냥 글로 보냄, 명령 이름과 같은 글은 // 로.
-- ✅ 링크 미리보기(2026-11-30): 새 메시지·답글 글에 링크가 있으면 서버(`functions/preview.js`)가 페이지의 og 제목·설명·사진을 읽어 메시지에 `lp: [{u, t, d, i, s}]`로 붙임(최대 2개). 내부망·로컬·메타데이터 주소는 막음(주소를 IP로 바꿔 확인, 넘겨주기도 매번 확인), 4초·최대 2MB(<head>까지). 내 메시지는 × 로 숨기기(`lpOff: true`). 고친 글에는 다시 안 붙음. 테스트 `tests/preview.test.js`.
-
-### 3. 워크플로 빌더 · 외부 앱 연동 — 5단계 다음
-- ✅ 워크플로(2026-12-01, `functions/wf.js` · `web/src/wf.js`): 관리 화면 '⚡ 워크플로' 칸에서 관리자가 '시작 조건 → 동작'으로 만듦. 휴대폰도 같은 화면(한 줄씩).
-  - 시작 조건: ⏰ 정해진 시각(요일·시각, 서버 tick 1분마다, 지난 지 10분 안·하루 한 번 lastKey) · 😀 이모지 반응(채널 또는 모든 채널, 기본 6개 이모지, onMsgReact) · 👋 새 멤버(채널 mem 늘면, onChannelJoin) · ⚡ 바로가기(채널 머리 ⚡ → 양식 → 서버 wfRun, 채널을 볼 수 있어야 함).
-  - 동작: 💬 메시지(채널에 '⚡ 워크플로 이름'으로, uid 'wf_{id}' + bot{n}) · 📝 양식(바로가기에서만, 짧은 글·긴 글·고르기·날짜, 필수) · ✅ 할 일(시작한 사람 또는 지정한 사람의 To Do, 기한 오늘·내일·3·7일 뒤) · 🔔 알림(활동 t:'wf' + 휴대폰 알림). 글 속 {사람}(@부르기) {채널} {날짜} {답변} {질문 이름}.
-  - `wf/{id}` {name, on, trig{k sched|react|join|manual, cid, days, time, emo}, acts[], by, at, runs, lastRun, lastErr, lastKey} — 직원 읽기, 관리자 쓰기(규칙+테스트). 실행은 서버만. 규칙만 `functions/wfrules.js`(다른 모듈 안 씀 — CI는 functions 패키지를 안 깔아요). 테스트 `tests/wf.test.js`.
-  - 🔗 웹훅으로 시작(trig.k 'hook', trig.cid = 기본 채널): 저장하면 hooks 에 kind 'wf' 주소가 생김. 받은 칸이 {칸 이름}·{답변}.
-  - 같은 반응·입장은 한 번만(wf/{id}/once/{열쇠}). 반응 '모든 채널' = 공개 채널만. 검수 기록 docs/review-log.md.
-- ✅ 들어오는 웹훅(2026-12-01, 'web/src/hooks.js'·서버 hook·규칙 functions/hookrules.js): 관리 화면 '🔗 들어오는 웹훅'에서 이름·채널 고르고 주소 만들기 → POST https://asia-northeast3-sodam-notify.cloudfunctions.net/hook/{열쇠} {"text"} 또는 그냥 글 → 채널에 '🔗 이름 · 웹훅'.
-  - hooks/{열쇠} {name, kind ch|wf, cid, wf, on, by, at, cnt, lastAt, win, n} 관리자만(열쇠 = 비밀). 1분 30번, 꺼 두면 404. 형식 표시 없이 보내도 원래 바이트로 다시 읽음.
-- ✅ 🔔 업무 알림(2026-12-03, 'functions/biz.js'·규칙 functions/bizrules.js·화면 web/src/bizn.js): 관리자 탭 → 자동화 맨 위. 15종류마다 글을 올릴 채널을 고름(안 고르면 안 보냄). 서버가 '소다미'(원제님 2026-12-10, 예전 '업무 알림' · uid 'biz', bot{k:'biz'}, 예전 글도 화면에선 소다미) 이름으로 짧은 글 → 채널 알림이 각자 설정대로 휴대폰에.
-  - 바로: 발주 요청·요청 취소(발주 전에 지움)·수량 변경·발주 불가(oreq) · 발주서 등록(po 만듦) · 이슈 등록(iss) · 입고 완료 대기(po st wait) · 로스 등록(loss) · 작업(po st done, 검수 끝) · 입고 완료(po tasks.dp 생김) · DP 요청(dpreq).
-  - 매일 오전 11시 한 번(tick, bizn/day {last}): 유통기한 D-30·14·7·3·당일 · 품절(재고 관리 + 0 이하) · 재고 부족(최소 재고 미만) · **매주 첫 영업일 11시** '이번 주 VMD 생각거리'(vmdw, 예전 VMD 알림 두 개 대신 · 채널은 이어 씀). 보낼 게 없으면 안 올림.
-  - bizn/cfg {ch:{종류:채널id}, by, at} 관리자만(규칙+테스트). 테스트 tests/biz.test.js.
-  - 표 카드(원제님 2026-12-17): 보내는 이름 **SODAM STORE**(예전 소다미, 예전 글도 화면에선 새 이름 · 남색 SODAM 칸) · 글 대신 메시지 card {t, kv[{k,v}] 항목|내용 | th·al·rows[{c[],hot}]·more·ft 목록 표, 20줄까지} (functions/bizrules.js kvCard·dailyCard · 화면 ui/messages.js bizCardHTML) · 한 건 알림 = 항목|내용 표(빈 칸은 뺌, 로스는 처리 유형까지), 매일 알림 = 품절(상품·브랜드·재고)·재고 부족(+최소)·유통기한(남은 날·상품·유통기한·수량) 표, 셋은 따로 보냄(원제님). text 한 줄은 휴대폰 알림·검색용으로 그대로.
-- ✅ 구글 캘린더 양쪽(2026-12-03, 원제님 A안): 앱 → 구글 = 예전 구독 주소(calFeed·ical) · 구글 → 앱 = 각자 구글 캘린더 'iCal 형식의 비공개 주소'를 캘린더 '구글 캘린더 연결' 창에 붙여 넣기 → 서버 `gcalPull`(저장하며 바로 가져오기·지금 다시·끊기, 처음부터 실패하면 주소 안 남김) + tick 이 30분마다(`functions/gcalin.js`). 주소 `gcal/{uid}`(앱에서 아무도 못 읽음, 규칙+테스트), 일정 `users/{uid}/priv/gcalev` {list[{s,e,t1,t2,title}], n, at, err}(본인만, 30일 전~180일 뒤, 800개). 반복 일정 풀기·시간대 = `functions/icsparse.js`(테스트 tests/ics.test.js, calendar.google.com 주소만). 캘린더 보기 체크 '구글 캘린더'(파랑), 날짜 칸·날짜 상세 '구글 캘린더(나만)'. 서로 고치기는 안 됨(각자 자기 쪽에서).
-- 외부 앱(남은 것): 없음. 워크툴 알림 받기는 STOCK·VMD 가 앱 안으로 와서 뺌(2026-12-01).
-- 검수: 기능마다 중간에 따로 코드 검토하고 docs/review-log.md 에 찾은 것·고친 것·한계를 남겨요(원제님 2026-12-01).
-
-### 4. 마무리 — 맨 마지막
-- 직원 등록 일괄 가져오기 — 원제님이 직접 넣기로(2026-12-01)
-- ✅ 예전 루트 알림 앱 정리(2026-12-02, 원제님) · 2026-12-03부터 새 앱만 씀
-- ~~루트 아이콘 전환~~ → 하지 않기로(원제님 2026-12-01): 직원 모두 새 앱(https://ianwonjekim.github.io/sodam-notify/app/)을 새로 설치. 원제님이 링크·설치법·사용법을 따로 공지. 루트의 예전 알림 앱은 그대로 둠(나중에 정리).
-
-### 5. 매장 도구 옮기기 — 2단계 다음 (자리는 탭으로 이미 만들어 둠)
-원제님 방향(2026-11-30): 기존 아티팩트를 그대로 옮기지 않고 다시 설계한다. 상품화(다른 기업도 쓰는 앱)까지 염두에 둔다.
-- 기존 아티팩트: 워크툴 R8UVAgDG69jYDSNshtKEDw(오늘·STOCK·발주·입고·이슈·VMD·관리자) · 대시보드 J5v57R5ZDsLMVSRqUr3pmR · 근무표 4GuojiaKgBg1iZv7UyuajP · 휴무 신청 Cqe1jk9L866EzQUbr9WfqZ (claude.ai/artifact/…)
-- 데이터 출처(구글 시트): 상품 DB 1_Gq8Vm8xY_farkQm6HNFOLUAJFLVgxynuzEXRzlSE3Y · 셀러관리 보드 1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU(둘 다 읽기만) · 실시간 재고 1d2Pgcqbzd1VPB_pBpbkBTIWItr2C4dzDnbQ7NdD7hsA · 실시간 매출(토스 포스 플러그인) 1cbS8c9f7zPaRhSnNfiHI2YgbCGnWGT-ZK9W0FnsKULY · 날씨 1_uB-b1sq9GH4ZwRynQjVpE669R4WDTSqtidI1f8jSG8 · 방문자 DB 1fcspHHwyzJNYxdhMu-ZlwG-hebZ9FfipBRR8IlOpjoY. 지금 아티팩트는 원제님 화면이 열려 있을 때만 시트를 읽음 → 새 앱은 서버가 늘 가져오게.
-- 결정: 캘린더에서 캡틴 기능은 뺀다. STOCK의 '재고 찾기-위치 격자'는 뺀다 (2026-11-30). 직급은 다시 넣음(2026-12-03, 아래 근무자 이름표).
-- 회사(워크스페이스) 단위 구조 전환은 상품화 때 하기로(원제님 2026-11-30, 지금은 안 함). 대신 매장 도구 데이터 위치는 `web/src/store.js`의 dataPath()·`functions/sheets.js`의 dataPath() 한 곳에서만 정해요(나중에 여기만 바꿈).
-- ✅ 데이터 연동(2026-11-30, 시트 공유 방식 · 원제님 결정): 관리 화면 '데이터 연동' 칸. 카드마다 제목 줄을 누르면 접고 펼침(처음엔 모두 접힘, 펼친 것은 기기에 기억 sodam_cfold · 2026-12-05). 시트를 서버 계정 이메일에 보기 권한으로 공유 → 링크 붙여 넣기 → 연결. 서버 `syncSheets`(5분마다: 매출 매번, 나머지 30분 · 상회 매출이 API 면 시트 매출은 비교용이라 30분, 2026-12-10) · 호출 `connInfo`·`connSave`·`connSync`(관리자만).
-  - 🔌 시트 끊기(원제님 2026-12-17): 앱이 읽는 시트 = **셀러관리 보드(업체명→브랜드명 · 정산 선정 탭) · 날씨 · 방문자**만 + 쓰는 시트 = 일별 매출(자동 매출 기입). 상품 DB(상품 업로드용으로만 씀)·실시간 재고·실시간 매출 시트는 끊음 → 재고·상품·브랜드 = 포스 플러그인(브랜드 = 포스 제조사 provenance, 1.0.9) · 매출 = 토스 API. 서버 SOURCES = seller·weather·visit, syncSheets 30분마다. buildInv 는 늘 플러그인(시트로 돌아가기 없음). inv/brands = 셀러관리 < 지난 기억 < 지금 포스 제조사, 한 번 본 이름은 계속(지운 상품 브랜드). 정산: settleSheet 가 상품 DB 범위를 달라면 포스 상품 목록 + 포스에 없는 예전 상품(st_catalog/products) = settlerules.posCatalog, 실시간 매출 범위는 토스 API 주문 전부(10/1부터). 없앤 것: BOARD 매출·STOCK 재고·정산 매출 출처 [시트|API] 고르기, 시트 vs API·시트 vs 플러그인 비교, settleSrc. 상품 DB·셀러관리 시트 id 는 dayout 쓰기 금지 목록(settlerules.SHEETS)에 그대로. 아래 줄들의 시트 관련 설명은 그 전 기록.
-  - `conn/{key}`(관리자만 읽기, 쓰기는 서버) {sheetId, title, tab, at, n, err} · key = sales·stock·pdb·seller·weather·visit
-  - `tables/{key}` {cols, n, chunks, hash, at} + `tables/{key}/rows/{i}` {j: JSON 1,000줄} (직원 읽기) · `sales/{YYYY-MM-DD}` 하루 매출 요약(주문 탭 기준, 예전 대시보드와 같은 계산) + `tables/sales` {last, days, h}
-  - 구글 클라우드에서 Google Sheets API를 켜야 해요.
-  - 🟦 토스플레이스 Open API 매출(2026-12-05, `functions/toss.js`·`functions/tossrules.js`·화면 `web/src/toss.js`): 개발자센터에 매장마다 앱이 따로(store → 상회 668938, eats → 이츠 645347). 키는 매장마다 3개씩 6개(TOSS_SANG_·TOSS_EATS_ + ACCESS_KEY·SECRET_KEY·WEBHOOK_SECRET, 웹훅은 merchantId 로 그 매장 비밀값을 골라 확인)이고 **Secret Manager 에만**(원제님이 `firebase functions:secrets:set`, 저장소·채팅엔 없음). 웹훅 `tossHook`(주문 완료·취소 → 서명·5분 시각 확인, x-toss-webhook-id 로 한 번만(tosswh, 3일 뒤 지움), 두 매장만 → 주문 다시 조회해 저장) + tick 5분마다 by-cursor 로 맞춰 보기(10분 겹침, 처음 가져오기를 한 매장만). 주문 → 시트 '주문'·'주문상품' 줄과 같은 모양 → parseSales 그대로(판매·취소·내부출고·0원, 영업일 = 주문 시작 한국 날짜). 저장 `pos/{sang|eats}/orders/{id}`(서버만) · `pos/{store}/days/{날짜}`(직원 읽기) · `pos/{store}` 상태(관리자) · `pos/cfg` {src sheet|api}: api 면 상회 BOARD(sales/{날짜})를 API 로 채우고 시트 값은 `pos/sheet/days` 에 비교용. 관리자 탭 → 데이터 연동 맨 아래 카드: 매장별 처음 가져오기(이어서 자동) · 최근 14일 시트 vs API · 상회 BOARD [구글 시트 | API](두 번 눌러). 재고는 Open API 에 수량이 없어서 시트 그대로. 테스트 tests/toss.test.js.
-  - 🟦 포스 플러그인 재고(2026-12-05, 소담상회만 · 원제님 B안): 저장소 `plugin/`(토스 POS 웹 워커 플러그인, 플러그인 ID `sodam-app-store-stock`, 공식 템플릿과 같은 webpack, `npm run zip` → `sodam-app-store-stock-버전.zip` 을 개발자센터에 올림). 포스 안에서 켜질 때·결제·취소·주문 완료·상품 변경(30초 모아서, 최소 45초 간격)·10분마다 getCatalogs → `stockPush`(머리 x-sodam-key) 로 상품 전체(ID·이름·바코드·카테고리·재고·판매가·재고 관리·마지막 변경 시각). 연결(1.0.6, 원제님 2026-12-05 '열쇠 전부 없애고 처음부터'): 손으로 넣는 열쇠 없음. 기기(테스트 단말기)마다 처음 켜질 때 열쇠를 스스로 만들어 포스 secureStore 에 둠 → 처음 보는 열쇠는 202 '연결 요청'(secrets/stockpair {d:{지문6자:{h,at,first,n,v}}}, 하루 지나면 빠짐, 5대까지, 재고는 버림) → 관리자 카드 '포스 연결'에서 (모두) 승인·거절 → secrets/stockpush {hs:[지문]}(5대까지) · '처음부터 다시'(두 번) = 승인·요청·포스 소식 지우고 STOCK 재고는 시트로. ACL 은 도메인까지만(https://asia-northeast3-sodam-notify.cloudfunctions.net — 주소 끝까지 넣었을 땐 포스 요청이 서버에 안 왔음). 포스 화면 알림(켜짐·승인 대기·처음 보냄·오류) · 포스 소식(켜짐·오류) pstock/diag. 서버엔 지문만(secrets/stockpush). 저장 `pstock/meta`+rows(서버만) → `functions/stockrules.js` 가 재고 시트와 같은 표로 → normStock 그대로. `pos/cfg.stock` = 'plugin' 이면 buildInv 가 플러그인 값(30분 넘게 소식 없으면 시트). 관리자 카드 '포스 플러그인 재고': 받은 상태·포스 연결(승인)·시트와 비교·STOCK 재고 [구글 시트 | 포스 플러그인]. 제조사(1.0.9, 원제님 2026-12-17 · 상품 DB 시트를 앱에서 빼기 전 확인): 플러그인이 상품마다 provenance.displayProvenance 를 r 로 보냄 → 관리자 카드 '포스 제조사' = 상품 ID 로 상품 DB 제조사와 같음·다름·한쪽만(stockrules.makerCmp). 새 버전은 개발자센터 개발 배포에 올린 뒤 포스를 다시 켜면 받는데, 바로 안 바뀔 때가 있음(2026-12-17 1.0.8: 두 번 껐다 켠 뒤 몇 분 지나 바뀜) → 버전은 pstock/meta.v 로 확인. ACL = stockPush 주소. 테스트 tests/stockplug.test.js.
-  - 📤 일별 매출 → 구글 시트(원제님 2026-12-05, `functions/dayout.js`·규칙 `functions/dayoutrules.js`·화면 `web/src/dayout.js`): 데이터 연동 맨 아래 카드. 새 시트를 서버 이메일에 **편집자**로 공유 → 링크 연결 → 머리글에 날짜·(상회 건수·매출)·(이츠 건수·매출) 칸이 있는 탭(원제님 시트의 '매출 기입')이 있으면 그 양식대로 날짜 줄을 찾아 네 칸만 채움(오늘까지 · 날짜 없는 줄·오늘 뒤 줄·다른 칸은 안 건드림, 양식은 하루 한 번·연결·지금 쓰기 때 다시 찾음 = conn/dayout.form), 없으면 「일별 매출」 탭(만듦) A~E 에 표로. 값: 상회 결제 건수·할인 포함(할인 전) 매출 = sales/{날짜}, 이츠 결제 건수·매출 = pos/eats/days. tick 이 10분마다 오늘·어제를 고쳐 쓰고 그날 처음엔 처음부터 다시. 쓰기 권한(spreadsheets 범위)은 dayout.js 만 쓰고, 읽기 전용 두 시트·데이터 연동 원본 시트엔 못 씀(writeOk). conn/dayout(관리자) · 호출 dayout(관리자). 테스트 tests/dayout.test.js.
-  - API 키(2026-12-03): 카드마다 [구글 시트 | API]. 키 원문은 `secrets/{key}`(규칙상 앱에서 아무도 못 읽음, 서버만) · 화면엔 `conn/{key}.api` {last4, extra, test} 끝 4자리만. 서버 `apiKeySave`(저장하며 바로 시험 호출)·`apiKeyDel`(관리자만). 지금 시험 호출은 기상청(ASOS 일자료)만, 토스플레이스·방문자는 키만 저장(안내 문서 받으면 가져오기 붙임, 그전엔 시트).
-- ✅ 캘린더+할 일(2026-11-30, `web/src/cal.js`): 홈 📅 캘린더 + 사이드바 ✅ 할 일. 휴무 = **승인제**(원제님), 휴게조 남김.
-  - 화면(원제님 2026-11-30 다듬기): 월 달력 하나(근무 종류·근무표·목록 없음). 칸엔 이벤트·근무자 이름 전부(휴대폰도, 칸이 아래로 늘어남)·내 휴무·내 일정. 다른 사람 휴무는 달력 칸엔 안 보이고, 날짜 상세(오른쪽 칸)에만 그날 휴무 인원·메모(승인 대기는 표시)가 보임(원제님 2026-12-08) · 휴무·오전 반차·오후 반차·Early Off 카드 2×2(휴게조처럼, 원제님 2026-12-14) · '휴무 n명' 줄은 뺌(반차까지 세서 헷갈림) · 카드엔 메모 안 보임(이름 + 연차/월차/무급 표시만) · 휴게조 A/B/C 칸엔 반차·Early Off 표시 없음 · 휴무 신청 종류 = 연차/월차(종일, 관리 켜진 사람은 연차·월차 칩) · 휴무(연차·월차 안 쓰는 종일, 원제님 2026-12-14 · 화면 값 'off' → 저장은 kind·lt 없음) · 오전 반차 · 오후 반차 · Early Off. 보기 체크(근무·휴무·이벤트·내 일정) = PC 달력 왼쪽 아래, 휴대폰 ☰ 왼쪽 서랍(구글 캘린더처럼). 날짜 칸 = 보기만.
-  - 휴무 신청 = 별도 달력에서 여러 날 고르고 종류(종일·오전 반차·오후 반차·Early Off) + 메모(선택) → 한 번에 신청. 반차(offreq.kind am|pm, 원제님 2026-12-08) = 근무에서 안 빠지고 휴게조도 자동 배정, 달력 칸엔 표시 없음, 날짜 상세에만 '오후 반차' · 근무 일수 0.5일 · 보고용 명단·구독 주소에서도 근무로. Early Off(kind early, 2시간 일찍 퇴근, 원제님 2026-12-08) = 반차처럼 근무·휴게조에 그대로, 날짜 상세에만 'Early Off' · 근무 일수 1일 · 연차에서 안 뺌. 같은 날 최대 휴무 인원(maxOff)은 없앰. + 일정 = 날짜·시간·내용·알림 화면. '매장 이벤트' → '매장 일정'(원제님 2026-12-14) · 내 휴무 이름표 = '민아 휴무'·'민아 오전 반차'·'민아 오후 반차'·'민아 Early Off day'(예전 '내 휴무') · 근무 배치 칸도 '김민아 오후 반차'·'Early Off' 풀네임, 휴무 이름표는 줄을 넘겨 안 잘림 · 시각이 있는 매장 일정·내 일정은 달력 칸에도 '09:30 이름'.
-  - 📋 프로젝트 업무 보기(원제님 2026-12-17, 플로우 캘린더처럼, cal.js pjOn·pjLanes): 보기 체크 '프로젝트' + [내 담당 | 전체](prefs.cal.pj·pjAll) → 참여 중인 프로젝트(완료 뺌) 업무를 시작일~마감일 막대로, 프로젝트마다 색(PJC, 프로젝트 id 순서), 한 주 안에서 같은 업무는 같은 줄. PC = 글자 막대 3줄 + '+n', 휴대폰 = 글자 없는 얇은 막대. 완료 업무는 흐리게. 날짜 상세 '프로젝트 업무' = 색·이름·프로젝트·상태·기간·담당 → 누르면 업무 상세. 업무는 loadProj 가 프로젝트마다 전부 실시간 구독(C.pall), To Do List 는 그중 내 담당·마감·안 끝남(C.ptask).
-  - 🏖 연차·월차(원제님 2026-12-14, 계산 한 곳 `functions/leaverules.js` · 테스트 tests/leave.test.js): 관리자 탭 → 인력 관리 → '연차·월차' = 켜기(두 번 눌러)/끄기 · 기본 방식·기본 연차(일/년)·월차(일/달) · 직원마다 관리 여부·**방식(연차 또는 월차 하나만, 원제님 2026-12-14)**·개수(비우면 기본)·조정(연차 = 올해, 월차 = 이번 달). `leave/cfg` {on, t ann|mon, ann, mon}(직원 읽기·관리자 쓰기) · `hr/{email}.lv` {no, t, ann, mon, adj{연도|YYYY-MM}}(본인+관리자). 연차 = 1월 1일 기준, 입사한 해는 입사 달부터 남은 달만큼(0.5 내림) · 월차 = 달이 바뀌면 그달 개수로 새로(안 쓴 날은 사라짐, 쌓이지 않음). 휴무 신청 때 [연차 n일 또는 m월 월차 n일 · 무급] 칩(offreq.lt ann|mon|free) · 종일 1·반차 0.5·Early Off 안 셈 · 승인 대기 포함해 빼고, 모자라면 그 칩은 못 누름(앱에서만 막음, 규칙은 lt 값만 확인). 반려·취소면 돌아옴. 켜기 전 휴무(lt 없음)는 안 셈 → 조정으로. 승인 목록에 '연차 · 승인하면 n일 남음', 날짜 상세 이름 옆 연차/월차/무급, PEOPLE 내 정보 연차 칸도 켜지면 이 계산(꺼져 있으면 예전 입사일 법정 계산).
-  - 근무자 이름표(원제님 2026-12-03): 근무 명단에서 직급 crew.rk = m 매니저 | l 리더 | 없음 스탭(관리자 탭 직원 직급과 별개) → 날마다 매니저→리더→스탭, 같은 직급은 가나다. 이름표 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘(색 설명 없음), 성 빼고 이름만(한글 세 글자, 같은 이름 있으면 성까지), 나 = 연두색 이름표(테두리 없음, 2026-12-04). '사람 골라 보기'(PC 달 이동 아래 칩 줄, 휴대폰 ☰ 서랍) = 고른 사람만 진하게(C.pick, 기기에서만). 사이드바 "To Do List"(기한 칸 왼쪽 끝 + D-n, 급한 순). 다시 그려도 같은 화면이면 .page 스크롤 자리 지킴(render.js keepScroll).
-  - 📋 보고용 근무자 명단(원제님 2026-12-04, 예전 근무표 아티팩트 대신): 로그인 없이 비밀 주소 `https://asia-northeast3-sodam-notify.cloudfunctions.net/roster/{열쇠}` → 서버 `roster`가 열 때마다 최신으로 HTML 한 장(`functions/rosterpage.js`, 지난 2달~다음 3달). 날짜별 근무자 **이름만**, 이름표(색 없이 한 가지, 성까지 다 · 원제님 2026-12-04)(앱과 같은 순서: 매니저→리더→스탭, 같은 직급은 가나다 · calrules.byRank), 휴무일(board/cfg closed·hol)은 흐리게 '휴무'(그날 근무가 잡혀 있으면 이름도). 위에 고른 날(처음엔 오늘) 근무자 크게, PC 월 달력 · 640px 아래 날짜별 목록. 열쇠 `roster/{열쇠}` {by, at} 앱에서 아무도 못 읽음(규칙+테스트), 하나만 살아 있음. 관리 = 캘린더 관리 → 근무 명단 맨 위 카드(만들기·복사·열어 보기·새로 만들기(두 번 눌러, 예전 링크 끊김)·끊기, 서버 `rosterLink` 관리자만).
-  - 근무자 계산은 **한 곳** `functions/calrules.js`(fixedOn·onDayOf·dayIds) — 앱 캘린더 cal.js · 보고용 명단(rosterDays) · 구독 주소(workDays)가 같이 씀. 테스트 tests/roster.test.js(예전 cal.js 계산과 무작위 근무표로 날마다 비교).
-  - 고정 근무 요일: crew.dh=[{f 시작일, d[요일]}] (바꾸면 오늘부터 새 규칙), 계약 종료일까지 자동 근무. shifts a[id] = '근무'(넣음)·'x'(고정 요일인데 뺌)·없음(규칙대로).
-  - 관리(관리자만, 캘린더 오른쪽 위): 근무 배치(사람 고르고 날짜 눌러 넣고 빼기 · 고른 사람의 그달 근무 일수 표시(승인 휴무 뺌, 2026-12-04) + 휴무 신청이 달력·옆 목록에 같이 보여 바로 승인/반려, 휴무 승인 탭 없음) · 휴게조(**매일 자동**: 고정 휴게조 먼저, 나머지는 고르게 · 고친 날만 `b` 저장 · 자동으로 되돌리기 = `b` 지움, A/B/C 가로 칸) · 매장 이벤트 · 휴무 승인(모두 승인) · 근무 명단(고정 휴게조 A/B/C).
-  - `cal/crew` {list:[{id,name,email,ce,gone,fix}]} · `cal/cfg` {types:[{id,from,to}]} · `cal/events` {list} · `shifts/{YYYY-MM}` {d:{날짜:{a:{crewId:종류}, b:{crewId:조}}}} — 직원 읽기, 관리자 쓰기.
-  - `offreq/{id}` {email, crew, name, date, kind(am|pm|없음), memo, st wait|ok|no, by, at, dec, decAt}: 본인이 대기로 신청·취소, 관리자만 승인/반려. 승인되면 그날 근무에서 빠짐. 서버 `onOffReq`(관리자에게 알림)·`onOffDecided`(신청자에게 결과).
-  - 예전 근무표·휴무 신청 아티팩트 데이터 옮김(2026-11-30): 명단 15명(퇴사 4, Gmail 연결 6), 근무 525칸(10~12월), 휴게조 60일, 이벤트 17개, 휴무 36건(예전엔 승인 절차가 없어 모두 '승인', id `old_…`). 기먼제 = 김원제.
-  - 내 일정 `users/{uid}/cal` {title, s, e(끝나는 날, 여러 날 일정 2026-12-03 · 구독 주소엔 종일로), t1, rem}, 내 할 일 `users/{uid}/todo`(본인만). 알림은 리마인더 `users/{uid}/rem/ev_·td_`. 메시지 메뉴 '할 일로 만들기'. 프로젝트 업무 중 내 담당·마감 있는 것도 캘린더·할 일에 보임.
-- ✅ STOCK 1단계 상품 목록(2026-11-30, `web/src/stock.js`): 한 목록(한 줄: 상품·브랜드 | 판매가(2026-12-07) | 재고 | 상태) + 필터(판매 중(처음 열면 이것, 판매 중단 뺀 전부 · 원제님 2026-12-15)·전체·품절·최소 재고 미만·유통기한(적힌 상품, 판매 중단 뺌, 가까운 날 먼저 · 상태 칸에 적힌 유통기한 모두 날짜·D-n·수량, 원제님 2026-12-08·24)·판매 중단) + 카테고리·브랜드·정렬(재고 적은·많은 순, 판매량 적은·많은 순 — 원제님 2026-12-01) + 검색(바코드 끝자리·이름·브랜드). 상품 누르면 상세(PC 오른쪽 칸, 휴대폰 한 화면): 재고·7/30일 판매·남은 날·30일 그래프·최소 재고·유통기한·메모.
-  - 재고는 **열 때마다** 서버 `stockNow`(직원 누구나, 1분 안 중복은 한 번)가 시트를 다시 읽음 + 30분마다 자동. 시트 자체 갱신 시각(`upd`)을 "재고 기준"으로 보여 줌.
-  - `inv/meta` {cols(INV_COLS), n, chunks, hash, upd, src, at, pull} + `inv/meta/rows/{i}` {j}: 서버 `buildInv`가 재고 시트 + 상품 DB(제조사=브랜드, 상품 ID로) + 셀러관리(업체명, 상품명으로)를 **정해진 모양**으로 (sheetparse.normStock). 화면은 이것만 읽음 → 나중에 포스 API로 바꿔도 서버만 고치면 됨.
-  - 판매 = `sales/{날짜}.prods` 상품명으로 맞춤. 최소 재고는 '미만'일 때 '최소 재고 미만'(원제님 2026-12-03). 재고 관리하는 상품 중 최소 재고가 없던 850개를 3으로 채움(2026-12-03). `stockx/{상품ID}` {min, exp[{d,q,memo}], memo, stop(판매 중단 true), stopAt, by, at} 직원 누구나(규칙+테스트). 판매 중단(원제님 2026-12-04): 상세 맨 아래 '판매 중단'/'판매 재개'(직원 누구나 · 칸이 다 비어도 stockx 문서를 지우지 않고 칸만 비움 — 지우기는 관리자만이라 직원 '판매 재개'가 권한 없음으로 막혔음, 2026-12-15), 필터 '판매 중단'('안 팔림' 필터는 뺌), 판매 중단 상품은 품절·재고 부족 필터·업무 알림에서 빠짐(유통기한 필터·알림에서도, 원제님 2026-12-24 · 적어 둔 유통기한은 남아 '판매 재개'하면 다시 보임). 판매 중단 = 매장이 더 챙기지 않는 상품(원제님 2026-12-10): VMD 전체(vmd.js vItems · 오늘 할 일·브랜드·DP 기록 상품 고르기)·VMD 성과 알림(상품이 전부 중단인 브랜드, bizrules.stoppedBrands)·발주(상품 찾기·'발주 요청에 담기')에서 빠짐. 탭 성격(원제님 2026-12-10): OPS·VMD = 지금 매장 현황 관리라 판매 중단 뺌 · BOARD = 숫자 히스토리 전부라 판매 중단도 그대로(안 팔린 0개 포함, 상품 구성만 [판매 중 | 중단 포함] 고르기). 재고 이동·검수도 그대로.
-  - 🔗 상품 이름 바뀜(원제님 2026-12-08, 예: '모공 포어 패트' → '패드'로 고친 뒤 10월 매출이 0으로 보였음): 토스 주문엔 상품 ID가 없어 매출은 이름으로만 남아요. 서버 buildInv 가 재고를 만들 때마다 상품 ID별 이름을 지난번과 비교해 `inv/names` {last{ID:이름}, al{옛 이름:ID}, v}에 남기고(sheetparse.nameLog, 테스트 tests/names.test.js), 그 전에 바뀐 이름은 관리자 탭 → 데이터 연동 맨 아래 '🔗 상품 이름 연결'(web/src/pname.js · 최근 150일 매출 이름 중 지금 상품에 없는 것 + 비슷한 지금 상품 → 잇기/끊기, 서버 pname 관리자만). 화면은 stock.js nameMap·fixProds·curName 으로 옛 이름 매출을 지금 이름에 합쳐 보여요(BOARD agg · OPS 판매량 · VMD 브랜드), 매출 기록 자체는 그대로.
-  - 예전 워크툴 옮김: 최소 재고 34개(0은 뺌)·끝나지 않은 유통기한 120개 → 상품 140개 (바코드로, 못 맞춘 것 0). stockhold(잠깐 빼기) 4개는 안 옮김.
-- ✅ STOCK 2단계 발주(2026-12-01, `web/src/order.js`): STOCK 위 [상품 | 발주] · 발주 안 [발주 요청 | 발주서 | 히스토리]. 상품 상세 "발주 요청에 담기"(담기 = 이 기기 localStorage) → 요청 쓰기(구분 소담상회·소담이츠·로컬팝업·기타 행사, 상품 찾아 담기, 목록에 없는 상품 직접, 메모). 상품 찾기 결과 = 이름·브랜드 | 판매가 | 지금 재고, 담은 목록 = 이름 | 판매가 | 수량(원제님 2026-12-16, order.js priceTxt·linePrice · 지금 재고 목록 판매가).
-  - **발주 담당 = 관리자 + MD 팀**(규칙 isOrderer): 내용 확인 · 발주 변경(수량+사유, q0 남김) · 발주 불가(사유)·취소 · 엑셀 발주서 올리기(SheetJS CDN, 머리글·열 자동 맞춤, 업체명·입고 예정일 읽기, 관련 요청 자동 선택 → 발주 완료) · 발주서 지우기. 요청한 사람: 발주 전까지 수정(확인 풀림)·취소.
-  - `oreq/{id}` {ch, lines[{id,n,b,br,q,q0,x}], memo, st open|checked|ordered|rejected, by, at, chkBy/At, changes[], edits[], rejWhy/By/At, prevSt, poId, poTitle, ordMemo, ordBy, ordAt} · `po/{id}` {ch,title,vendor,file,date,eta,memo,phone,email,lines[{id,n,b,o,m,e,p,q,got,st}],st open|checking|issue|wait|done,by,at}. 알림: onOreq(새 요청→담당) · onOreqUpd(변경·불가·완료→요청자), 링크 `#stock/order`.
-  - 예전 워크툴 옮김: 발주 요청 47 · 발주서 118(줄 283, 상품 ID 238 맞춤) · 같은 문서 id. 앱 계정이 없는 사람(OM·영·JI UNG·inbornguy·Jin)은 `byN` 등 이름으로 보여 줌. 엑셀 속 상품 사진은 아직 안 옮김.
-- ✅ STOCK 3단계 입고(2026-12-01, `web/src/rcv.js`): STOCK [상품 | 발주 | 입고] · 입고 안 [검수 · 작업 · 이슈 · 로스 · 입고 완료]. 직원 누구나.
-  - 검수: 받은 수량 + 품목마다 완료/이슈(유형·내용·사진 3장) → 검수 완료 시 이슈·부족 있으면 po.st issue(이슈 탭 "업체 확인": 추가 입고 → n차 발주서 / 입고 완료 → 완료 대기 → 확인 완료) 없으면 done. 작업 = 상품 등록·POS 재고·바코드·POP + DP 요청(dpreq 만듦) 또는 적재 완료 → 입고 완료. 소담이츠 발주서(po.ch 소담이츠)는 작업이 '결제 완료'(tasks.pay)·'전달 완료'(tasks.dlv) 둘뿐, 둘 다 누르면 tasks.dp {mode eats} 가 같이 들어가 입고 완료(하나 풀면 다시 작업) · 원제님 2026-12-16.
-  - `iss/{id}` · `loss/{id}` · `dpreq/{id}`(VMD 단계에서 이어 받음) · po.tasks{reg,pos,bc,pop,dp{mode req|stock,reqId}}. 사진 Storage `stock/{iss|loss}/{uid}/{파일}`(직원 읽기·본인 칸), 옮긴 사진 `stock/old/mig/`.
-  - 🗑 발주서 지우기(원제님 2026-12-15): 입고/검수 상세 맨 아래 '발주서 지우기'(두 번 눌러) = 발주 담당(관리자+MD)만 · 검수 전만(st open, 받은 수량·완료·이슈 하나도 없음, 추가 입고분·추가 입고가 달린 것 제외). 발주 → 발주서 상세의 지우기와 같은 order.js poDel: 끝나지 않은 요청(open·checked·ordered)을 서버에서 다시 찾아 '발주됨' 표시를 되돌림.
-  - 규칙: po 수정은 직원 누구나, 새 발주서는 담당(추가 입고분은 parent 있으면 직원도), iss·loss 기록 직원·지우기 기록자/담당.
-  - 예전 워크툴 옮김: 이슈 39(사진 27) · 로스 4(사진 4) · DP 요청 52 · 발주서 118의 작업 기록(tasks)과 진행 중 발주서 상품 사진 30. 끝난 발주서의 상품 사진 158장은 안 옮김(필요하면 같은 방법으로).
-- ✅ 로스/이동(원제님 2026-12-09, `web/src/move.js` · 예전 이름 이동/로스, 2026-12-16 이름·순서 바꿈): OPS 입고/검수와 정산 사이 메뉴 · [로스 | 재고 이동], 들어가면 로스 먼저. 로스 = 입고/검수 안에 있던 로스를 그대로 옮김(rcv.js lossView, 입고/검수엔 검수·작업·이슈·입고 완료만). 로스 유형(rcv.js LTYPES) = 불량/파손 · 유통기한 만료 · 분실/도난. 기록 창(원제님 2026-12-17) = 상품·수량·사유(고르기, 데이터 type)·상세 사유(직접 적기, why)·사진 + 저장만(날짜는 고르지 않고 등록한 날 · POS 차감·처리 유형·처리 완료 뺌). 처리 단계는 목록 카드 버튼(입고 작업처럼, 직원 누구나, 다시 누르면 풀림, rcv.js lsCard): 업체 소통 완료(vc{by,at}) · [폐기 / 반송] 하나(세로로 나란히, 다른 버튼 절반 두께 · how·howBy·howAt, LHOW) · POS 출고 처리 완료(ded·dedBy·dedAt) · 처리 완료(fin{by,at}, 직원 누구나 · 원제님 2026-12-17) + 카드 댓글(원제님 2026-12-21, 예전 메모 칸 대신 · loss.cm[{id,u,t,at}] 300자·100개 · 직원 누구나 쓰고 지우기는 쓴 사람 · 처음엔 최근 3개 + "댓글 n개 더 보기" · Enter·등록 · 예전 memo 는 맨 위 댓글로 · 규칙은 그대로(loss 수정 = 직원 누구나), 테스트 추가) → 카드 '처리 n/4', 처리 완료(fin 또는 예전 done)면 '처리 완료', 요약 '처리 대기'. 예전 기록: how '업체 반송' = 반송, 유형이 '업체 반송'·'폐기'면 처리 방법으로, done(예전 관리자 처리 완료)이면 끝난 것으로, 승인자(ok)는 안 보임. 규칙의 done 관리자 제한(lossDoneBy)은 그대로 둠(이제 앱이 안 씀). 재고 이동 = `mv/{id}` {pack 패킹 날짜, date 이동 날짜, br, n, pid, q, smp 샘플, from 출고지, to 목적지, why, by, at, ub, upAt} — 한 양식에 상품 여러 줄(상품 찾아 담기·직접 적기) → 상품마다 한 건, 재고 숫자는 안 바꿈(기록만). 목록 = 이동 날짜 최근 순, 기간(이번 달·지난 달·최근 7일·전체·기간 선택) + 브랜드·상품명·목적지 검색(합계 카드는 없음, 집계용 아님 · 원제님 2026-12-09), 엑셀(고른 기간·검색 그대로, ExcelJS CDN). 규칙: 직원 누구나 기록·고치기(by 그대로), 지우기 기록한 사람·발주 담당(테스트 있음). 알림 주소 `#stock/mv`.
-- ✅ VMD(2026-12-01 · **단순하게 다시 2026-12-23**, `web/src/vmd.js` · 계획 docs/plan-vmd-simple.md · 공식·검사 docs/vmd-formulas.md): 목적 = 어느 자리가 잘 팔리는지 알고 진열에 참고. 지시·판정 말고 '지금까지의 데이터로 보면' 근거 + 질문 + 데이터 양(원제님). 메뉴 [진열 제안 · 매장 지도 · DP 요청 · DP 기록 · 자리 분석 · 설정].
-  - 진열 제안 = 자리 기록 며칠 + 생각거리 카드(잘 팔리는 자리·덜 팔리는 자리·옮긴 뒤·비교해 보기, 넘기기 = 이 기기 14일) + 자리 지키는 중(처음 팔렸거나 옮긴 지 14일 안 → 그대로 둬야 데이터가 쌓임, DP 기록 양식에서도 알려 줌) + 요즘 많이 팔린 브랜드. 재고 발주 제안은 없음(OPS 몫).
-  - 자리 분석 [구역 | 브랜드 | DP 전후] = 구역은 같은 카테고리의 다른 자리와 비교(우연일 수 있는 차이엔 이름을 안 붙임) · 브랜드는 평소 판매·지나온 자리·상품별 · DP 전후는 숫자만. PC 그 자리에서 펼침, 휴대폰 한 화면.
-  - 매일 배치 기록 `vmdday/{YYYY-MM}` {d{날짜: JSON {b{브랜드:[진열대 id]}, fx}}}: 서버 tick 밤 11시 50분(functions/vmdday.js), 직원 읽기·서버만 쓰기(규칙+테스트). **지도·배치를 넣은 날부터 쌓임.** 계산 한 곳 functions/vmdrules.js(주간 알림 functions/vmdweek.js 도).
-  - 뺀 것: DP 효과 판정·급락/급증·진열대 A/B/C 등급·자리 효과·예전 구역 메뉴·맞바꾸기·시험 진열·재고 보충/과다(데이터는 그대로).
-  - 🗺 매장 지도·플라노그램(원제님 2026-12-21 · 화면 web/src/vmdmap.js · 계산 functions/vmdmaprules.js · 테스트 tests/vmdmap.test.js): 층 칩 → 탑뷰(구역, 주황 점 = 배치 안 넣은 블록, 색 진하기 = 잘 팔리는 정도 + % · [한눈에 보기](원제님 2026-12-23) = 폭·높이에 맞춰 줄임(% 숨김, 기기에 기억 sodam_vgfit) · 바닥은 가로·세로 100칸까지 · 폭 1칸 세로 칸은 이름 세로쓰기 · 진열대·구조물 이름은 같은 글씨체·크기로 상하좌우 가운데, 원제님 2026-12-24) → 정면(블록 이름표·브랜드, '눈' 줄) → 블록 상세(PC 오른쪽 칸 · 휴대폰 한 화면) → '배치 수정'. 편집 = VMD 설정 → '플라노그램 편집'(PC만 · 직원 누구나): 칸을 끌어 **구역**(기호 A·B·1… · 두 층 통틀어 하나) · 진열면(앞·뒤·옆)은 고르지 않음(원제님 2026-12-23: 구역마다 정면 판 하나, 아일랜드 네 면은 칸을 늘려 옆으로 이어서) · 등록할 때 **'진열대' 체크**(원제님 2026-12-23): 체크 = 구역(기호·블록), 안 하면 구조물(fx.ob · 벽·계산대·계단… 이름·비워도 됨·겹쳐도 됨, 지도에 회색으로 보이기만 하고 누를 수 없음 · DP 기록·자리 분석·배치 기록에선 빠짐 = vmdmaprules allFx 가 진열대만 돌려줌) · 블록이 있는 구역은 체크를 못 풂 · 블록(일반·LED·적재, 번호 'A-1' · 구역 안에서 하나) — 구역 기호·블록 번호는 **자동으로 매기지 않고 편집자가 직접 입력**(만든 순서대로 붙으면 꼬여서, 원제님 2026-12-23 · 안 적거나 겹치면 못 만듦, 이미 쓰는 것을 옆에 보여 줌, 나중에 수정 가능 · 글자·숫자와 - _ , 6자까지 · 구조물 이름은 12자까지 = vmdmaprules NO_MAX·OB_MAX, 'A-1' 구역 2번 = 'A' 구역 1-2번처럼 같은 이름이 되면 막음, 원제님 2026-12-28) · 줄 번호 = 눈높이 · 삭제 두 번 · 수정 기록 50개. **구역에 이름·카테고리·공용은 정하지 않음**(원제님 2026-12-23: 카테고리명 안 쓰고 넘버링만 · 제안할 때만 지금 놓인 브랜드 카테고리로 짐작, vmdrules fits). 데이터 vmd/map {v, fl{1F,2F:{w,h,fx[]}}, log} · vmd/place {m{브랜드:[블록 id]}} 트랜잭션.
-  - DP 기록 v3(지도가 있을 때): 원래 자리 = 지금 배치 자동 · 옮긴 자리 = 층 → 구역(어디든) → 블록 여러 개 · '원래 자리도 그대로 둠' · 저장하면 dplog + vmd/place 같이(고치거나 지워도 배치는 그대로). from·to = 그때 모습 사본 {fx, fl, name, bl, lb, t, h}(snapOf). 지도가 없으면 예전 구역 목록으로(v2).
-  - `dplog/{id}` {v:2, date, brand, items[{n,b,id}], from{fl,z,s}|null, fromNew, to|null, out, rs[], why, bf[], af[](사진 Storage `stock/dp/`), by, byN, at, reqId} 직원 쓰기(본인), 지우기 관리자·본인 · `vmd/cfg` {zones{1F[],2F[]}, ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} 직원 누구나 고침·지우기는 관리자(원제님 2026-12-20, VMD 메뉴 '설정' 직원에게도 보임). DP 요청(`dpreq`)은 입고에서 와서 진열 완료 = DP 기록.
-  - 예전 워크툴 옮김: DP 기록 281(예전 v1 기록은 구역 이름으로 자리 추정) · VMD 제외 목록. 예전 일별 상품 매출 10/1~11/3을 `sales/{날짜}`(old:true)로 채움. DP 사진은 아직 안 옮김.
-- ✅ BOARD(2026-12-01, `web/src/board.js`): 예전 성과 대시보드를 옮김. **직원 모두 봐요**(원제님). 왼쪽 메뉴 [개요 · 매출 · 카테고리 · 브랜드/상품 · 방문·전환 · KPI · 달성 기록] (원제님 2026-12-16: 예전 '상품·카테고리' → '카테고리'(카테고리 카드만, 코드 키 prod 그대로) · '브랜드' → '브랜드/상품' 맨 위에 '상품 찾기'(결과 = 브랜드 성과표와 같은 상품 표 board.js ptblHTML: 상품명·가격·고른 기간 판매량·총판매액·지금 재고) · 예전 상품 순위 카드는 뺌). 엑셀 올리기·데이터 탭은 없앰(서버가 시트를 가져옴), 결제수단·카드사 표는 실시간 시트에 없어서 뺌.
-  - 데이터: 매출 `sales/{날짜}`(서버 parseSales: hours·cats·prods·size·aovb·maxOrder 등, 9/30~11/3은 예전 대시보드 기록 old:true) · 방문자·비고 `tables/visit` · 날씨 `tables/weather` · 브랜드 = STOCK 재고 목록의 br(상품 이름으로). 판매 없는 브랜드·상품도 0으로 보여 줌. 정렬은 브랜드·카테고리·상품 모두 매출 높은·낮은 순, 판매량 높은·낮은 순(원제님 2026-12-01).
-  - 상품·카테고리·브랜드 = **판매 수량 기준**(원제님 2026-12-08: 전액 할인으로 나간 상품이 '판매 없음'으로 보였음). 줄마다 수량을 크게, 금액은 결제 금액 대신 **판매가 = 정가 × 수량**(정산처럼). '판매 없음' = 수량 0. 기본 정렬 판매량 높은 순(판매량·판매가 높은·낮은 순). 브랜드 위 숫자·오른/떨어진 브랜드도 수량, 하루 평균은 뺌. 브랜드 성과표 줄을 누르면 상품 표(원제님 2026-12-15, .bptbl): 상품명 · 가격(한 개 정가 = 판매가 ÷ 수량, 안 팔린 상품은 지금 재고 판매가) · 판매량 · 총판매액(판매가) · 재고(지금 재고 목록, 관리 안 함·없음은 회색, 0 이하는 빨강, board.js stockCell), 50개까지. 엑셀 상품·카테고리·브랜드 시트도 같은 기준(안 팔린 상품·브랜드 0개 포함). 개요·매출은 그대로(실 매출·할인 포함). 브랜드는 재고 목록(상품 ID → 상품 DB 제조사)에서 먼저 찾고, 재고 목록에 없는 매출 이름(삭제·판매 종료 상품)은 서버가 만든 inv/brands {m{이름: 브랜드}}(상품 DB 시트 상품이름→제조사, 없으면 셀러관리 상품명→브랜드명 · sheetparse.nameBrands)로 한 번 더(board.js brandMap). 판매가 = 서버 parseSales 가 prods[n][3] 에 정가 합계(하루 요약 판 pv 2, 예전 판인 날은 tick pvDue 가 6일씩 다시 계산) · 예전 기록(9/30~11/3, old)은 서버 tick 이 한 번 채움(원제님 2026-12-10, toss.js oldListDue · sheetparse.fillList·priceBook, 테스트 tests/oldlist.test.js): 같은 날 토스 API 주문(pos/sang/days)의 그 상품 정가(한 개 값 × 예전 수량) → 없으면 지금 포스 판매가(옛 이름은 inv/names) → 상품 DB '기본가격 (원)' 추정, 날마다 sales.lpSrc {api, est, none}, 다 되면 pos/sang.oldLv = 2(toss.js OLD_LV, 예전 3칸에서 다시 채움). 매출·수량·카테고리는 예전 그대로. 그래도 비어 있으면 화면이 지금 재고 판매가 × 수량(board.js normProds).
-  - 🧮 검산(원제님 2026-12-10, 관리자만 · 왼쪽 메뉴 맨 아래, board.js chkHTML): 소담상회 하루 기록마다 '상품 판매가 합계 = 할인 포함 매출'(원제님 2026-12-10 정의: 0원·전액 할인 주문도 정가는 할인 포함 매출에, 같은 금액은 할인에 = 포스 리포트처럼 · 구매 건수·객단가·시간대는 결제된 주문만 · 서버 parseSales, 하루 요약 판 pv 4 · 남는 정상 차이 xl 은 보통 0) 인지 맞춰 봄. 엑셀 매출 분석에 '상품 판매가 합계' 타일, 일별 판매 수량 = 상품 시트 수량, 상품·카테고리 화면에 맞춤 한 줄 → 맞는 날·차이 있는 날(이유: 예전 기록 추정·다시 계산 전·확인 필요)·기록 없는 영업일(정기 휴무·임시 공휴일 빼고) + 전체 기간 합계(남은 차이). 테스트 tests/oldlist.test.js.
-  - 개요 맨 아래 "상품 구성"(원제님 2026-12-10, board.js compHTML): 지금 재고 목록 기준 [판매 중 | 중단 포함](B.cmpAll, stock.js isStop) 전체·카테고리별 브랜드 수·상품 수, 상품 많은 순. 한 브랜드가 여러 카테고리면 카테고리마다 셈.
-  - `kpi/{YYYY-MM}` {t{지표:값}, auto keep|grow|chal|adv, lvSrc rule|manual, why, at, fin{at, dt{날짜:[매출,건수,구매율]}, lvl}} · `board/cfg` {closed[요일](기본 월), hol[임시 공휴일]} — 직원 읽기, 관리자 쓰기.
-  - KPI 규칙(예전 그대로): 자동 목표 = 직전 3개월(+작년 같은 달) 평균 × 수준(유지 1·성장 1.1·도전 1.2·모험 1.5) · 자동 수준 = 지난달 하루 목표 달성일 70%↑ 올림/50~70% 그대로/50%↓ 내림 · 하루 목표 = 월 목표 × 요일 비중 × 날씨 보정(12월부터). 관리자가 BOARD를 열 때 이번 달 수준 저장·지난달 하루 목표 고정.
-  - 소담이츠(원제님 2026-12-05): 매출·상품·카테고리 메뉴만 제목 오른쪽 [소담상회 | 소담이츠 | 통합]. 화면은 똑같고 데이터만 바뀜 — 이츠 = 토스 API `pos/eats/days`(직원 읽기), 통합 = 날마다 상회+이츠 더함(board.js withStore·mergeDay, 그리는 동안만 POS 를 바꿔 끼움). 다른 메뉴·KPI·엑셀은 상회만(이츠·통합일 땐 엑셀 버튼 숨김). 이츠만 볼 땐 안 팔린 상품 0 채우기(상회 재고 목록) 안 함.
-  - 기간(원제님 2026-12-04): 오늘·어제·이번 달·지난 달·최근 7일·최근 4주·전체·기간 선택(B.cf~B.ct, 날짜 두 칸) · 처음엔 **오늘**(원제님 2026-12-23, 예전 최근 4주 · KPI 는 이번 달 그대로). 할인 포함 매출(= 할인 전 금액 gross, 없던 예전 기록은 매출+할인액) = 매출 화면 '기간별 매출'의 월·주·일 줄마다 '실 매출 | 할인 포함' 두 칸(휴대폰은 건수·객단가 빼고), 엑셀 매출 분석 요약·일별 표에도(보고용). 매출 타일 옆에 할인 포함 매출 타일(반씩, 금액 전부 · 원제님 2026-12-05).
-  - 🪟 비교하기(원제님 2026-12-23): 개요·매출·카테고리·브랜드/상품·방문·전환 오른쪽 위 [비교하기] → A | B 두 화면이 메뉴·매장·기간을 따로 고름(열면 B = 바로 앞 기간). 스크롤은 A·B 따로(원제님 2026-12-23, 자리 기억 = data-sk · render.js keepScroll, 한쪽 메뉴를 바꿔도 다른 쪽은 그대로). 같은 메뉴면 위에 차이 줄(A − B, boardrules.cmpDiff · 날 수가 다르면 영업일 하루 평균, 테스트 tests/board.test.js). 가운데 칸 800px 아래·휴대폰은 [A | B] 로 바꿔 보기(스크롤 자리 그대로). 왼쪽 메뉴 = 둘이 같은 메뉴면 같이 바뀜. 코드: 고른 값 묶음 B 를 BA·BB 두 개 두고 그리거나 누르는 동안만 바꿔 끼움(board.js withPane · 입력칸 id 는 B 쪽에 '-b'). 비교 중엔 엑셀 없음. 휴대폰 매장 버튼은 제목 아래 줄로.
-  - 엑셀로 내보내기(오른쪽 위 '엑셀'): 고른 기간의 매출 분석·상품·카테고리·브랜드 시트, 예전과 같은 내용(ExcelJS CDN). KPI 화면에 그 달 날씨 보정값 표시.
-  - 예전 대시보드 옮김: 일별 상세 매출 29일(9/30~11/3) · KPI 3개월(11월 '성장' 직접).
-- 순서: 데이터 연동 ✅ → 1) 캘린더+할 일 ✅ → 2) STOCK 1·2·3단계 ✅ → 3) VMD ✅ → 4) BOARD ✅ → 다음: 3단계(워크플로·외부 연동) → 4단계
-아티팩트를 참고해서 조금 더 발전된 버전으로 만든다(원제님). 기존 아티팩트 데이터는 옮길 때 함께 이전.
-1. 📅 캘린더(홈 안) = 근무표 + 휴무 신청 + 매장 이벤트. 월 달력, 날짜 누르면 이벤트·근무자·휴무 신청자, 각자 휴무 신청/취소, 관리자가 근무표·이벤트 작성. "오늘 근무·휴무" 띠는 넣지 않음(원제님). 근무표의 휴게 조·캡틴은 필요하면 나중에.
-2. 업무 지시(프로젝트 할 일 보드와 합치기)
-3. STOCK 탭 = 워크툴의 STOCK·발주·입고·이슈. 상품 DB(구글 시트) 읽는 방법(Apps Script 경유 / Cloud Functions) 먼저 정하기.
-4. VMD 탭 = 워크툴의 VMD(진열 기록·요청·효과)
-5. BOARD 탭 = 성과 대시보드
-6. ✅ 정산 옮김(2026-12-04): OPS 메뉴 '정산'(PIN · 2026-12-08 BOARD 에서 옮김). **예전 정산 아티팩트 코드를 그대로** web/public/settle.html 로 옮겨 그 칸 위에 띄움(iframe, settle.js 가 window.claude 대신 다리: db → Firestore st_{이름}(목록 안의 목록은 {__a}로 바꿔 저장·update 는 깊게 합치기) · Google Sheets get_values → 서버 settleSheet(settlerules.SHEETS 의 시트·범위만, 읽기만) · Gmail send_message → 서버 settleMail(공용 Gmail SMTP) · assets(사업자등록증) → st_assets 나눠 저장 · downloads → 브라우저 내려받기). 화면·기능은 예전 그대로(정산 만들기·지급 관리·업체 정보·정산 기록·설정), 색만 앱 남색.
-   - PIN: 관리자 탭 → 정산에서 정함(서버 settlePinSet, secrets/settle_pin 해시+소금) → BOARD → 정산에서 넣으면 서버 settleUnlock 이 settleok/{uid}.until(12시간, 10분 5번까지) → 규칙이 st_* 를 이 사람만. '잠그기' = 바로 닫음. 메일 앱 비밀번호도 관리자 탭 → 정산(settleMailKey, 저장하며 시험 메일, st_meta/mail 에 끝 4자리).
-   - 매출 출처(원제님 2026-12-05): 관리자 탭 → 정산 맨 위 '정산 매출 출처' [구글 시트 | API(12/1부터)](API 는 두 번 눌러) = pos/cfg.settle. API 면 서버 settleSheet 가 실시간 매출 시트를 넘길 때 SETTLE_CUT(2026-12-01) 전 날은 시트 줄, 그날부터는 pos/sang/orders(토스 API, 시트와 같은 칸)로 바꿔 넘겨요 — 정산 화면은 그대로, 바꾼 뒤 '실시간 매출 불러오기' 다시. 검수 = 같은 카드의 시트 vs API 비교(settleSrc, 12/1~어제, 정산 화면 계산 그대로 상품 줄마다 수량·정가·실판매금액·카테고리 · 날짜별 합계 · 다른 줄 예시). 규칙 functions/settlerules.js(mixRT·settleOut·settleCmp), 테스트 tests/settleapi.test.js(settle.html 계산을 그대로 꺼내 서버 계산과 같은지 확인).
-   - 포스 판매가 정산(원제님 2026-12-17, settle.html PCUT 2026-12-01): 12월부터 팔린 줄은 팔린 날의 POS 판매가(상품가격+옵션가격, 할인 전) × 수량 = 가격이 바뀌어도 그날 가격, 가격 변경일 필요 없음 · 같은 상품이 가격별로 여러 줄(판매 12.1~12.5) · POS 0원 줄만 상품 DB 판매가 · 그 전 판매(확정한 9~11월)는 예전처럼 DB 판매가+가격 변경일(설정에 '예전 가격 변경일' 접은 목록, 지우기만). 취소 주문은 원래 빠짐. 설정 '포스 가격이 바뀐 상품'(확인용, 날짜별 가격 흐름 · 0원·바뀌었다 돌아옴은 맨 위 표시) · 정산 만들기 'POS 금액과 비교'(관리자) 맨 아래 '참고 · 상품 DB 판매가로 했다면' 업체별·상품별 차이. 상품 DB 는 이제 업체·브랜드 찾기용.
-   - 예전 데이터 옮김(읽기만, 예전 앱은 그대로): 정산 기록 2(9~10월 마감·11월 확정) · 업체 195 · 세금계산서·지급 3 · 받은·메일 기록 2 · 설정·상품 이름 연결. 옮기지 않은 것: 상품 DB 복사본(시트에서 다시 불러옴) · 함께 쓰던 매출(실시간 매출 불러오기·리포트 엑셀로 다시) · 사업자등록증 파일 2개(설정에서 다시 올리기). 예전 사람 이름 = st_names/map(김원제·OM·윤주서).
-   - 처음 결정 기록: : 탭을 따로 두지 않고 BOARD 왼쪽 메뉴 '달성 기록' 아래 '정산'. 예전 정산 아티팩트(XwiC2wPfrygiFczUt3KAge)의 **기능을 모두** 그대로(자동 메일링 포함) — 구조·화면은 바꿔도 됨(단계 막대: 데이터→확인할 것→검수·확정→보내기→세금계산서→마감, 업체 한 줄 + 오른쪽 정산서). 쓰는 사람 = BOARD PIN(4자리)을 아는 모두 → BOARD 탭 들어갈 때 PIN. 정산 데이터(계좌 등)는 서버가 PIN을 확인한 사람만 읽게(규칙). 정산 메일 = 회사 공용 Gmail ominbpt@gmail.com 로그인(SMTP + 앱 비밀번호), 받는 분께 보이는 보내는 사람 = semd@omin.co.kr(원제님 2026-12-04, 관리자 탭에서 주소·이름 바꿈, ominbpt Gmail '다른 주소에서 메일 보내기'에 등록돼 있어야 함, 답장도 그 주소로). 앱 비밀번호는 원제님이 관리자 탭에 직접(서버만 읽는 secrets, 끝 4자리만 표시, 저장하면 테스트 메일).
-
-## 슬랙 UX/UI 참고 메모
-- 맨 왼쪽 세로 탭: 홈 · DM · 내 활동 · 나중에 · 더 보기. 맨 위 가운데 검색창.
-- 사이드바: 즐겨찾기 / 채널 / 프로젝트 / DM / (내 섹션). 안 읽음은 굵게, 멘션·DM은 숫자.
-- 채널 머리: 이름 · 멤버 수 · 탭(메시지 / 캔버스 / 파일 / 고정 / 할 일). 오른쪽 패널에 스레드·프로필·채널 정보.
-- 메시지: 마우스 올리면 도구 막대(반응·답글·전달·저장·더 보기 ⋯). 휴대폰은 길게 누르면 아래에서 메뉴.
-- 입력창: 서식 막대, + (파일·캔버스·워크플로), 😀, @, / 명령어.
-- 휴대폰: 아래 탭(홈·DM·활동·나), 한 화면씩.
-
-- 코드 정리(원제님 2026-12-10 '군더더기 전부'): 날짜·이름·금액 도우미 = `util.js` 한 곳(dk·pk·addD·today·md '12/4 (목)'·mdS '12/4'·nn·won·n0·WD) · 매출 불러오기 = `salesdb.js` 한 곳(needSales·salesDays) · 옛 이름 합치기 = stock.js fixProds 하나 · BOARD 엑셀 = `boardxls.js` · KPI(목표·수준 계산·KPI 화면·달성 기록·KPI 설정) = `boardkpi.js`(2026-12-11, 화면은 그대로 BOARD 안 · 계산은 board.js 것을 가져다 씀) · CSS 같은 선택자 두 번 정의 없앰 · 서버 코드도 lint.
-
-- 🧱 구조 규칙(검수 2026-12-20, docs/audit-2026-12-20.md): 화면 다시 그리기는 `redraw.js` 의 render·renderOverlay 만 가져와요(ui/render.js 를 직접 가져오지 않기) · 새 기능의 버튼 동작은 그 파일 맨 아래 `onActs(이름, 순서, fn)`(acts.js)로 등록하고 events.js 는 건드리지 않아요 · 같은 data-act 를 두 파일이 처리하면 tests/acts.test.js 가 실패 · 입력창 = ui/compose.js, ui/common.js 는 아바타·본문만 · 상품 찾기 결과 = stock.js pickHTML · PIN 4자리 칸 = pinbox.js. · 큰 파일 나눔(검수 3단계 2026-12-20): PEOPLE = peopletab.js(메뉴·버튼·설정) + ppcore.js(상태 P·데이터·주기·OKR 계산) + ppokr.js(OKR 대시보드·트리·상세·주간 보고·기록·만들기·체크인) + ppeval.js(평가) + ppoo.js(1:1 면담·칭찬) + pphr.js(연차·직원 카드·내 정보) · 캘린더 = cal.js(달력·휴무 신청·일정 더하기·날짜 상세·버튼) + calcore.js(상태 C·구독·근무/휴무/연차 계산·저장) + calgrid.js(달 이동·날짜 칸·휴게조 이름·근무 종류 표시·매장 일정 양식, 캘린더와 근무 관리가 같이 씀) + work.js(관리자 근무 배치·휴게조·매장 일정·휴무 승인·근무 명단·근무 종류 = calAdmPage) + pjhome.js(📁 프로젝트 페이지·전체 업무·To Do) + calgcal.js(구글 캘린더 연결·보기 창) · 서버 = functions/index.js(서버 함수 목록만) + fn_base.js(시작 설정·db·사람 찾기·sendTo·권한) + fn_chat(메시지 알림·채널·워크플로·웹훅·투표) · fn_jobs(tick·예약·runJobs) · fn_proj · fn_data(데이터 연동) · fn_off · fn_order(OPS 알림) · fn_cal(구독 주소·명단) · fn_toss · fn_plug · fn_att — 새 서버 함수는 기능 파일에 export const 로 만들고 index.js 목록에 한 줄. · 🔌 실시간 구독 = web/src/listen.js 하나(검수 5단계 2026-12-20): onSnapshot 을 직접 부르지 않고 listen('기능:무엇', 쿼리, 받기, 오류, 옵션) · 같은 열쇠 = 바꿔 끼움 · 기능 끄기 unlistenAll('기능:') · 로그아웃이면 state.js off 가 전부 끔(예전 LS·CU 목록 없앰, tests/listen.test.js 가 직접 호출을 막음, 정산 iframe 다리만 예외) · 화면 계산도 규칙 파일로(검수 4단계 2026-12-20): VMD 자리 비교·브랜드 평소 판매·DP 전후·진열 제안 = functions/vmdrules.js · BOARD 기간·집계·브랜드/카테고리·날씨 보정·KPI 목표·수준·하루 목표·달성 = functions/boardrules.js · OPS 상품 상태·찾기·거르기·정렬 = functions/opsrules.js(매일 11시 품절·재고 부족 알림 bizrules 도 같은 stockSt) — 화면 파일엔 같은 이름의 얇은 연결만, 계산을 고치면 tests/vmd·board·ops.test.js 도. 아래 설명의 cal.js·peopletab.js 함수 이름은 이 파일들에 있어요. 나눈 파일끼리는 공통 파일(ppcore·calcore)만 가져와요.
-- 🩺 앱 검수(원제님 2026-12-11, docs/audit-2026-12-11.md): 1분 작업은 작업마다 따로(functions/fn_jobs.js runJobs, 하나가 실패해도 나머지 계속, tick 300초) + 성공·실패 `sys/health`(관리자만, functions/healthrules.js · 테스트 tests/health.test.js) → 관리자 탭 → 자동화 맨 위 '🩺 서버 상태', 하루 넘게 실패하면 관리자 알림. 퇴사 처리 = 채널·프로젝트 멤버에서 빼고 근무 명단 gone(복직 = 공개 채널 다시, admin.js staffMove) · 퇴사자는 읽음 숫자·@멘션·담당 고르기에서 빠짐(state.js gone). 완료 프로젝트 업무는 To Do·캘린더에서 빠짐. BOARD 매출은 처음 최근 14달만(board.js salesFrom, '전체'·검산 때 더). 서버 주인 Gmail = functions/owner.js 한 곳. 발주서 머리 칸은 발주 담당만(규칙).
-- 💾 백업(원제님 2026-12-11, docs/backup.md): Firestore 매일 7일 + 매주 일요일 8주 자동 백업. 되돌리기는 새 데이터베이스로 풀어서 필요한 문서만 옮김(통째 덮지 않음).
-- 📷 다음 주 할 일(원제님 2026-12-10): 사진 원본 보내기 — 기획 docs/plan-photo-original.md ([원본] 버튼 · 줄인 사진 + 원본 같이 · 크게 보기에서 눌러야 원본 · 사진 30MB). 시작 전에 [원본] 기본값 정하기. 영상은 그다음.
-
-- 🛡 관리자 기능 한곳에(원제님 2026-12-20, web/src/admintab.js GROUPS): 관리자 탭 왼쪽 메뉴(휴대폰 위 칩) = **처리할 것**(첫 화면 · 휴무 승인 대기 · 출퇴근 고치기 요청 · 발주 요청 · 입고/검수 · DP 요청 · 실패한 서버 작업, 줄을 누르면 그 화면(admGo) · 메뉴 숫자 = 휴무·고치기·서버만) + **사람**(직원 · 근무 = 예전 캘린더 관리의 근무 배치·휴게조·근무 명단(cal.js calAdmPage) · 근태(아래 '근태 설정' 접기) · 연차·월차 · 직원 카드(아래 '체크리스트 양식') · 평가 · 1:1 면담 · OKR 설정(+체크인 현황 바로 가기)) · **매장 운영**(매장 일정 · KPI 설정 = BOARD 데이터가 필요해 그 자리에 두고 바로 가기 · 정산 · VMD 설정은 직원도 고쳐서 관리자 탭엔 없음) · **소통**(채널) · **시스템**(자동화 · 데이터 연동 · 기능 켜고 끄기). 'OKR·HR 설정'·'인력 관리' 칸은 없앰(예전 키 hr·people 은 card·feat 로). 캘린더 '관리' 버튼 = 관리자 탭 → 근무. 설정 접기 상태는 S.admOpen.
-
-- 🧹 앱 되돌아보기 뒤 고침(원제님 2026-12-23):
-  - 공휴일 = `functions/holidays.js` 한 곳(캘린더 이름 + BOARD 평일/주말 구분·KPI). 2026년부터 노동절 5/1·제헌절 7/17 포함. 해가 바뀌기 전에 다음 해 것을 더해요.
-  - 기능 켜고 끄기: 켤 때도 people/cfg.off.{기능} = false 로 저장(예전엔 한 번 끄면 다시 안 켜졌음 — merge 저장은 지운 칸을 남겨요). 끈 기능은 관리자 메뉴(admintab.js shown)·BOARD OKR 메뉴·홈 PEOPLE 에서 빠짐.
-  - BOARD 오늘 하루 = 전날 **같은 시각까지**와 비교(boardrules.cutDay, 매출·건수·객단가 · 시간 단위 기록이라 어림), 나머지(할인·카테고리·브랜드·방문자)는 영업 중엔 비교 안 함 · 하루만 볼 땐 일별 막대 대신 시간대별 매출(board.js hourCard) · 방문 기록이 없으면 '—' · 증감은 화살표로만.
-  - 이슈 숫자 = 진행 중인 발주서에 딸린 이슈는 그 발주서로 한 번만(rcv.js looseIss · badges.js).
-  - PC 스크롤 = 화면 오른쪽 끝(.page·.stmain.ord 는 max-width 대신 양옆 여백). 휴대폰 매장 도구 탭은 메뉴 칩과 같은 제목을 빼고 버튼만(util.js topCls · CSS .top.mt).
-  - 새 업무 작성 = 제목·내용 + 우선순위·담당자·기간(S.tkn), 상태는 늘 요청 · 목록 정렬 [상태·마감순 | 최신순 | 오래된순](기기 기억 sodam_tko).
-  - 칭찬 댓글(ppoo.js): `kudocm/{id}` {k 칭찬 id, uid, text 300자, ph[{u,p}] 4장, at} 직원 읽기·본인 이름으로만, 고치기 없음, 삭제 = 쓴 사람·관리자·칭찬 보낸 사람. 사진 Storage `stock/kudo/{uid}/`. 알림은 없음.
-  - 휴무 신청 달력에 내 근무일 흐리게 · 모두의 휴무·반차·Early Off 가 이름과 종류로 보임(겹치지 않게, 나도 똑같이 이름으로 · 나 = 연두색, 승인 대기 = 점선 · 메모·연차 구분·반려는 안 보임 · cal.js offNames, 원제님 2026-12-24) · 휴대폰 근무 배치는 승인 대기 휴무를 달력 위로 · 지각/조퇴 '6시간 21분'.
-- ⌨️ 적던 값 지키기(원제님 2026-12-23, `web/src/formkeep.js` · 테스트 tests/formkeep.test.js): 적는 중 입력란이 모두 초기화되던 것 — 예전엔 버튼을 하나라도 누르면 기억을 비워서 그 뒤 데이터가 오면 지워졌음. 이제 다시 그리기 직전 화면의 값을 읽어 옮겨요(snapFields: render·메시지·스레드·떠 있는 창). 데이터가 와서 그릴 땐 늘 그대로 + 커서도, 버튼을 눌러 그릴 땐 새 화면대로(홈에서 다른 칸을 눌렀을 땐 그대로). **저장한 뒤에도 남는 추가 칸은 저장할 때 스스로 비워야 해요(e.value = '')** · 화면에만 표시되는 고르기 버튼(점수·신호등)은 LIVE 에 등록 · 화면이 값을 따로 챙기는 칸은 data-own · innerHTML 로 입력칸을 다시 만드는 곳을 새로 만들면 snapFields 로 감싸요. 날짜·고르기 창이 떠 있으면 8초까지 다시 그리기를 미룸. 쓰던 메시지는 스레드를 열어도 그대로.
-- 🔒 저장 한 번만(검수 2026-12-24, `web/src/once.js` · 테스트 tests/once.test.js): 버튼 disabled 만으로는 다시 그릴 때 풀려서 느린 인터넷에 두 건이 생겼어요 → 새 문서를 만드는 저장은 앞에 `if (held('이름')) return` + `hold('이름', 약속)`. 새 저장을 만들면 테스트 목록에도 한 줄.
-- 🆕 새 버전 안내(원제님 2026-12-23, `web/src/newver.js` · 테스트 tests/newver.test.js): 켜 둔 앱은 예전 코드로 계속 돌아서 → 배포된 첫 페이지의 파일 이름이 지금 것과 다르면 위에 '새 버전이 있어요 · 새로 열기 · ✕'. 켠 지 30초 뒤·앱으로 돌아올 때·10분마다 확인, 저절로 새로 열지 않음, 적던 것(다른 대화에 쓰다 만 글·보내기 전 사진 포함)이 있으면 한 번 더 물음, ✕ = 1시간 뒤 다시. 화면 코드가 안 바뀐 배포(안내 글만 등)엔 안 뜸. **고쳤는데 그대로라고 하시면 예전 버전이 켜져 있는지부터 확인.**
-- 🔌 기능 켜고 끄기 · 🙂 나 페이지 · 검색 · 달력(원제님 2026-12-24, 위 설명보다 이것이 먼저):
-  - 기능 켜고 끄기 = 앱 전체 23개. 목록·이어진 기능·탭·버튼·업무 알림 표 = `functions/featrules.js` 한 곳(앱·서버 같이, 테스트 tests/feat.test.js). 앱은 `feat.js` on('기능')으로만, 서버는 `feats.js` featOn('기능')으로만 물어보고 people/cfg.off 를 직접 읽지 않아요(테스트가 막음). 화면 = `featpage.js`(관리자 탭 → 시스템). 켤 때도 off.{기능} = false 로 저장. 이어진 기능이 있으면 끄기 전에 한 번 더 물음. 못 읽으면 모두 켜진 것으로. 끄면 메뉴·탭·숫자·/명령어·알림·'처리할 것'·ⓘ 설명에서 빠지고 기록은 남음 · 보던 화면이 꺼지면 '나'로(featgate.js) · 매출 가져오기·배치 기록은 계속. 늘 켜짐 = 대화·알림·직원·나·할 일. **새 기능을 만들면 featrules.js 에 한 줄 + 메뉴·버튼·서버 알림에 on/featOn, 끈 상태도 화면으로 확인.**
-  - 🙂 나(`me.js`, 계산 `functions/merules.js`, 테스트 tests/me.test.js): 사이드바 To Do List·PEOPLE 을 합침 = 칩 [오늘 | 할 일 | 내 평가 | 1:1 면담 | 칭찬 | 내 근태 | 내 정보·서류](S.view.k = mine·todo·people). 오늘 = 출퇴근 카드·일정 → 해야 하는 일(답 안 한 멘션·할 일·담당 업무·체크인·자기 평가·발주 요청, 급한 순) → 나의 현황 → 내가 한 일(이번 주·이번 달). PC 첫 화면, 휴대폰은 홈 맨 위 '오늘 할 일 n' 카드. 나만 보고, 새로 쌓는 기록은 멘션 처리함 users/{uid}/priv/mens 뿐(그 채널에 글·답글·반응·✓ 하면 처리, 최근 7일). 내 것만 골라 듣는 구독 'me:…'.
-  - 검색: 최근 500개 + 스레드 답글, 맨 아래 '더 예전 메시지에서 찾기' = 대화마다 1,000개씩 처음까지. 예전 글을 누르면 그 글까지 한 번에 불러옴(conv.js reachLim, 3,000개까지) · 예전 스레드는 원래 글만 따로 읽음(state.js rootMsg).
-  - 달력: 하루 근무자가 12명을 넘으면 이름 대신 '근무 n명'(calgrid.js FOLD), 날짜를 누르면 이름.
-- 📅 고른 사람·근무 배치 이름표(원제님 2026-12-28): 캘린더에서 근무자를 고르면 이름표와 함께 그날 칸도 밝게(.mc.pkd, 근무 보기가 켜져 있을 때 · 앞뒤 달 칸은 색 없이 회색 그대로) · 근무 배치 달력은 '근무 n' 아래에 근무자 이름표를 모두(calgrid.js tagsHTML 공용 · 여기선 12명이 넘어도 접지 않음). 캘린더 위 '○○님 · n월 근무 n일' 줄 = 고른 근무자(없으면 나) · 계산은 근무 배치와 같은 calcore.js crewDaysIn 하나(반차 0.5일). 근무 배치 칸 맨 위 = 매장 휴무일(정기·임시, board/cfg = KPI 설정의 영업 설정 · calcore.js closedOn) + 매장 일정(끝까지 줄 넘김).
-- 🪧 DP 기록 = 위치 기준(원제님 2026-12-28, 양식·저장 `web/src/vmddp.js` · 위 VMD 설명의 'DP 기록 v3'보다 이것이 먼저): 위치(층 → 구역 → 블록) → 지금 놓인 브랜드가 나옴 → 뺄 브랜드(여기서만 빼기 | 다른 위치로 이동) · 새로 넣은 브랜드(다른 곳에서 옮겨 왔으면 빠진 위치 선택) → 이유·사진. **고른 블록만 바뀌고 같은 브랜드의 다른 위치·적재는 그대로**(vmdmaprules.dpPlace, 그사이 다른 사람이 배치를 바꿨으면 멈춤). 브랜드는 그대로고 진열만 손봤으면 이유나 사진만으로 기록(k stay, 배치 유지 기간은 안 셈). `dplog` v4 {loc 위치 사본, ch[{b, k in|out|stay, items, fr, to, pl 바꾼 뒤 그 브랜드의 구역 모두}]} · 읽을 땐 늘 vmdrules.dpEvents(브랜드마다 한 건으로 풀기). 저장 뒤엔 위치·브랜드는 못 고침 → 삭제하고 다시(오늘 남긴 기록이면 배치도 기록 전으로 + DP 요청도 다시 대기, 그사이 배치가 바뀌었으면 그대로 · ch.p0·p1, dpUndo). **일부 상품만 뺐으면 브랜드는 그 위치에 남음**(ch.rem, '나머지 상품: 여기 남아 있음 | 여기 없음'). 검색 = dpFind(위치·브랜드·상품(지금 이름도)·이유·메모, 낱말마다). 블록 상세에 그 위치의 지난 기록 5개(그 블록으로 옮겨 오거나 나간 것도). 예전 v1~v3 기록은 그대로 보고 고침.
-- 🔗 이전 DP 기록 블록 연결(원제님 2026-12-29, 화면 `web/src/vmdlink.js` · 계산 `functions/vmdlinkrules.js` · 테스트 tests/vmdlink.test.js): VMD → DP 기록 맨 위 '블록 연결' = 플라노그램 전 기록(v1·v2, 위치가 글)을 하나씩 보며 구역 → 진열대 그림에서 블록 + 상품을 선택 → 저장하고 다음. [현재 진열 = 그 상품의 마지막 기록 | 지난 기록 | 연결 완료]. 같은 위치 글을 이미 연결했으면 그 블록을 미리 선택. 연결한 기록 = v3 모양 + `lk`(원래 값 · 해제하면 원래대로), '지금도 여기에 진열 중'이면 vmd/place 에도 추가(다른 위치는 그대로), 지도에 없는 위치 = lk.no. 블록 상세에 브랜드마다 상품도 보임(itemsAt). 위치 분석은 상품마다 따라가고(trackBrand) 연결 안 한 기록이 섞인 날은 세지 않음.
-- 👣 고객 동선 기록(원제님 2026-12-29, 화면 `web/src/walk.js` · 계산 `functions/walkrules.js` · 테스트 tests/walk.test.js): OPS → 동선 기록 = 인원 → 입장 → 멈춘 구역 누르기(다시 누르면 해제) → 층 이동(내려올 때 상품/빈손) → 퇴장(상품/빈손/모름) · 마지막 취소 · 손님 놓침. `walk/{id}` {date, start, end, party, fr, st, pet, out, ev[누른 그대로], z{구역 이름 사본}} — 머문 시간은 늘 ev 로 계산(steps), 브랜드는 적지 않음(여러 곳에 있을 수 있어서). 쓰는 중·저장 대기는 기기(localStorage sodam_walk_{uid})에 남아 앱을 닫아도 이어짐. 구조물도 누를 수 있고 기둥·창고·이름 없는 칸은 뺌(canStop). 기능 관리 '고객 동선'(walk). 다음: 예전 관찰 기록 가져오기.
-- 👣 동선 활용(원제님 2026-12-29 '기록은 OPS, 이용은 VMD, 정리는 BOARD'): 모아 보기 = walkrules.js walkAgg 한 곳(팀 기준 비율 · 2층 구역은 2층에 간 팀 중 · 시간은 중앙값 · 놓침 제외 · 지금 지도에 없는 구역은 그때 이름), 불러오기 = walk.js walkSum(시작, 끝)(처음 최근 90일, 예전 기간을 보면 더). BOARD '방문·전환' → **'고객 분석'**(키 traffic 그대로) [방문·전환 | 동선](`web/src/boardwalk.js`, 비교하기도 됨). VMD = 매장 지도 [판매 | 발길] 색 + 구역·블록 상세·위치 분석에 발길 한 줄 + 인사이트 '발길 대비 판매 저조'(walkHints: 많이 멈추는데 판매 저조 위치). 최근 90일, 30팀(WMIN)부터·우연일 수 있는 차이엔 색 안 붙임, 발길은 판매 점수에 섞지 않음, 여러 곳 브랜드는 'n곳 · 나눠 계산' 표시.
-- 👣 이전 관찰 기록·이전 구역 연결(원제님 2026-12-29, 화면 `web/src/walkold.js` · 계산 walkrules.js linkList·walkAgg(lk)): 플라노그램 전 관찰 기록 = walk 문서 + `old`·`byN`, 구역은 이전 id(o1…) 그대로 두고 `vmd/wkold` {z 이전 구역(이름·층·이전 지도 자리), m{o1: {fx[지금 구역], no}}} 로만 이어요(직원 누구나 · 언제든 변경, 상품이 아니라 '자리' 기준, 같은 이름은 자동). 모두 한 번 정해야 고객 분석 '전체'·VMD 발길에 들어감 · 지금 여러 곳이면 1/n 씩(화면 '나눠 계산') · 이전 구역과 안 이어진 지금 구역은 이전 기록을 분모에서도 뺌. BOARD 동선 [전체 | 새 기록 | 이전 기록(그때 이름 그대로)]. 가져오기 = 관리자가 파일(kind sodam-walk-old, Claude 가 만들어 드림 · 저장소에 넣지 않음)을 한 번. Firestore 는 배열 안의 배열을 못 담아요.
-- 🔢 블록 번호 자동(원제님 2026-12-29, 위 '직접 입력'보다 이것이 먼저 · 구역 기호는 그대로 직접 입력): 번호 = '줄-칸', 줄 = 블록 밑변 높이로 아래에서부터 · 칸 = 그 줄에서 왼쪽부터 → 가장 아래·왼쪽 = 1-1(예: A-1-1). 계산 = vmdmaprules.js autoNo(지도를 읽을 때·블록 추가·삭제 때 다시 매김, 예전에 직접 적은 번호도 새 번호로). 배치는 블록 id 로 이어져 그대로 · DP 기록의 위치 이름도 지금 번호로(relabel). 정면의 줄 번호도 맨 아래가 1.
-- 🕘 출근·퇴근은 늘 서버 attPunch 로(원제님 2026-12-29): 앱이 직접 쓰지 않아요(마이페이지에서 GPS 설정을 못 받은 채 직접 저장해 '권한이 없어요'가 났음). 근무 명단 줄 찾기 = calrules.js crewFor(같은 Gmail 두 줄이면 그날 근무인 줄). 명단에 Gmail 이 없으면 본인 화면에 '연결되지 않았어요', 관리자 근태에 이름 목록. 아직 서버에서 못 받은 것은 '근무 없음'으로 그리지 않기(att.js unknown).
-- 📱 휴대폰 홈 '오늘 할 일' 카드는 뺌(원제님 2026-12-29) → PC처럼 '마이페이지' 줄 + 숫자.
-- 🚚 상품 목록 상태 '발주대기'·'입고예정'(원제님 2026-12-29, 계산 = opsrules.js orderMarks): 발주 요청(확인 전·확인함)의 상품 = 발주대기 · 입고/검수에 올라간 발주서의 상품 = 입고예정(작업 'POS 재고'를 누를 때까지, 둘 다면 입고예정). 품절·재고 부족·충분 대신 보이고 판매 중단은 그대로 · 소담상회 발주만 · 재고 수량, 필터 숫자, 11시 품절·재고 부족 알림은 안 바뀜. 상태 다섯 가지(입고예정 파랑·발주대기 보라·품절 빨강·재고부족 주황·재고충분 초록)는 같은 너비의 색 상자(.stb, 색 --st-*).
-- 🧩 브랜드는 여러 군데에 나뉘어 있을 수 있어요(원제님 2026-12-28): VMD·동선 계산에서 '브랜드 = 위치 하나'로 가정하지 않기. 어디서 팔렸는지는 포스에 없어서 건수와 날을 구역 수로 똑같이 나눠 세고 화면에 'n곳 · 나눠 계산', 같은 브랜드끼리 비교는 한 곳에만 있던 날로만(vmdrules places).
-- ☕ 휴게조 설정(원제님 2026-12-28, 계산 한 곳 `functions/brkrules.js` · 테스트 tests/brk.test.js): 관리자 → 근무 → 휴게조 = '적정 인원'(평일 | 주말·공휴일 A·B·C) + '겹치지 않을 사람'(두 사람 짝). 순서 = 그날 직접 수정 → 고정 휴게조 → 겹치지 않을 사람 → 적정 인원(근무자가 많거나 적으면 비율로), 못 지킨 날은 이유를 표시. 설정이 없으면 예전처럼 고르게. `cal/cfg.brk` [{f 시작일, wd, we, apart[{a,b}]}] = 저장한 날부터, 지난 날은 그대로.
-- 🗓 직원별 근태(원제님 2026-12-28, att.js gridCard · 칸 표시 = attrules.js dayMark): 관리자 → 근태의 '오늘 근무 현황' 아래 출석부 카드(예전 사람별 합계 목록 대신). PC = 한 달, 휴대폰 = 7일씩 + 그달 합계 · [전체 | 지각 | 조퇴 | 누락] · 줄을 누르면 그 직원 기록. 누락 시작일 전 빈 날은 '–'. 100일보다 예전 달을 보면 그때 더 불러옴(att.js hear).
-- 👏 칭찬 여러 명·알림(원제님 2026-12-24): 받는 사람 = 칩 여러 개 + '모두' · 카드는 한 장(댓글도 함께) · `kudo/{id}` 한 명 = to, 여러 명 = to '' + tos[Gmail 2~300] (+ all: true 모두 · 보낸 때의 직원), 받는 사람은 늘 functions/peoplerules.js kudoTo 로 읽어요 · 알림 = 서버 onKudo(functions/fn_kudo.js) → 받은 사람 모두 활동 `act/kd_{id}` {t:'kudo'} + 휴대폰 알림(각자 알림 시간을 지킴, 주소 #kudo → 나 → 칭찬 → 받은 칭찬), 삭제하면 활동에서도 빠짐. 규칙+테스트.
-- 📉 로스 여러 상품(원제님 2026-12-24): 발주 요청처럼 상품을 여러 개 담아 한 건으로 등록 = 카드 하나·처리 단계 한 번·업무 알림 하나. 사유·상세 사유·사진은 한 건에 하나씩(여러 상품이면 사진 10장). `loss/{id}`.lines[{id,n,b,br,q}] 50개까지 + n·q(합계)는 예전 앱용. 상품은 늘 functions/opsrules.js lossLines·lossQty·lossTitle 로 읽어요(예전 한 개 기록도 같은 모양).
-- 🏷 이름(원제님 2026-12-24, 위 설명의 예전 이름보다 이것이 먼저): 홈 '나' → **마이페이지**(잠깐 '나의 페이지'였음) · 그 안의 칩 할 일 → To Do List · 칭찬 → 칭찬 카드 · 내 근태 → 근태 관리(관리자 탭의 '근태'는 그대로).
-- 🔤 용어 정리(원제님 2026-12-24 '조금 더 전문적인 앱으로', 위 설명의 예전 이름보다 이것이 먼저): 기능 켜고 끄기 → **기능 관리** · 처리할 것 → 대기 업무 · 관리자 메뉴 묶음 사람·소통 → 인사·커뮤니케이션 · 나중에 알려줘 → 리마인더 · 들어오는 웹훅 → 수신 웹훅 · VMD: 생각거리 → 인사이트, 자리 → 위치(위치 분석·배치 기록·배치 유지 중), 잘/덜 팔리는 → 판매 우수/저조 · BOARD: 하루 평균 → 일평균, 하루 목표 → 일일 목표 · 나: 처리할 업무·내 현황·완료한 업무. 새 화면 말 = 제목·메뉴·버튼은 명사(~할 땐·~하기·'정말 ~' 대신 '삭제 확인'), 고르기 → 선택 · 바꾸기 → 변경 · 넣어/적어 주세요 → 입력해 주세요 · 예전 → 이전 · 빠짐 → 누락 · 풀기 → 해제, 문장은 짧은 ~해요. 저장되는 값(DP 사유·로스 유형 등)과 /명령어 이름은 그대로.
-- 💰 정산 검수(원제님 2026-12-24, docs/audit-settle-2026-12-24.md · 테스트 tests/settlecalc.test.js 가 settle.html 함수를 그대로 꺼내 씀 → 함수 이름·바로 뒤 주석을 바꾸면 테스트도): 정산서 줄 합 = 지급액(payLines) · 저장은 ready()(설정·업체·기록을 다 읽음) 뒤에만, 정산 기록은 putHist(저장 직전 다시 읽어 다른 사람이 바꿨으면 멈춤) · 확정한 정산과 날짜가 겹치면 확정 막음(overlapOf) · 다시 그려도 적던 칸 유지(keepIn/keepOut) · 메일 답을 못 받으면 'unsure' = 확인 필요 · 공휴일은 앱이 holi 로 넘김 · 셀러관리 자동 채우기는 이름이 정확히 맞을 때만.
-- 🔁 이전 정산 앱 기록 맞추기(원제님 2026-12-28): 옮긴 뒤(12/4)에도 이전 앱(아티팩트)에 발급·지급 표시가 계속 들어가서 → 정산 → 설정 맨 아래에서 파일(kind sodam-settle-old, Claude 가 이전 앱에서 읽어 만들어 드림 · 계좌가 있어 저장소에 넣지 않음)을 선택 → 다른 점 보기 → 두 번 눌러 저장(먼저 백업 내려받기). 이전 앱에서 더 진행된 것만 가져오고 새 앱에서 더 나아간 것은 그대로(settle.html oldDiff · 테스트 settlecalc).
-- 🖼 앱 여는 화면(원제님 2026-12-28): 카드·문구·아이콘 상자 없이 흰 SODAM 글자만(#splash 의 svg, web/index.html + web/src/splash.js). #app 에 무엇이든 그려지면 저절로 사라져요. 배경 = manifest background_color 와 같은 색.
-- ⚡ 효율(원제님 2026-12-29, docs/audit-efficiency-2026-12-29.md): listen() 으로 받은 데이터의 render() 는 0.05초 모아 한 번만 그려요 → 받기 함수 안에서 render() 바로 뒤에 화면을 읽지 않기(버튼은 예전처럼 바로 그림) · 큰 기록은 그 화면을 처음 열 때부터 구독(재고 이동·소담이츠 매출이 본보기) · 접속 기록만 바뀐 것은 안 그림(people.js usersSig) · 서버 1분 작업은 그날 끝났으면 기억해 두고 다시 읽지 않기.
-- 🔤 화면 말(원제님 2026-12-21): 버튼·안내는 실제로 쓰는 말로 — 수정(고치기 X) · 삭제(지우기 X) · 추가(더하기·넣기 X) · 연결 해제(끊기 X) · 설정(정하기 X) · 작성 · 다운로드 · 긴급 알림(DM) · 초기화 · 대조 · 테스트 · 참여하기. 검색창 ✕ 만 '검색어 지우기'. 코드 설명·데이터 값은 그대로.
-
-## 일하는 방식 (원제님 취향 · 어느 노트북·클라우드 세션이든 똑같이)
-- **한국어만**: 답변뿐 아니라 요약 상자·버튼·질문 창까지 전부.
-- **줄·카드는 얇게**: 날짜·상태 같은 보조 정보는 아래 줄에 쌓지 말고 같은 줄 옆에. 두 줄이 꼭 필요하면 먼저 물어보기.
+## 화면 규칙
+- **휴대폰 화면이 PC만큼 중요해요**(직원 절반이 휴대폰). 계획에 휴대폰 화면을 같이 넣고, 커밋 전에 375×812 로 직접 확인해요. 마우스 올리기로만 되는 기능은 만들지 않고, 누르는 곳은 44px 이상.
 - **PC와 휴대폰은 따로 설계**: PC = 누른 자리에서 펼침·오른쪽 칸, 휴대폰 = 아래에서 올라오는 메뉴·한 화면씩.
-- **숫자는 맞춰 보기**: 같아야 하는 합계끼리 실제 데이터로 검산하고, 정상인 차이는 이유를 화면에. 데이터 출처는 최소로(API 먼저, 없는 것만 구글 시트).
-- **상태는 앱 전체에 상식대로**: 판매 중단·퇴사·완료 같은 상태를 만들거나 바꾸면 모든 탭에서 어떻게 보여야 할지 하나씩 확인. OPS·VMD = 지금 현황(중단은 뺌), BOARD = 기록 전부(그대로).
-- **배포도 Claude 가**(2026-12-23): 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 `deploy:rules`·`deploy:fn`까지. 규칙은 게시된 것과 먼저 비교, 끝나면 읽기만으로 확인. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
-- **여러 곳에서 작업**: 시작할 때 최신으로 받고(git pull), 끝나면 올려요. 예전 코드에서 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인. Firebase 로그인이 없는 곳(클라우드 세션 등)에선 GitHub 배포('서버·규칙 배포', 위 명령어)를 써요. 진짜 배포 전에 연습으로 규칙 차이를 먼저 봐요.
+- **줄·카드는 얇게**: 날짜·상태 같은 보조 정보는 같은 줄 옆에. 두 줄이 꼭 필요하면 먼저 물어보기.
+- **🎞 자연스러운 움직임**(원제님 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초). 공용 = `motion.js` + style.css '움직임'. 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 새 화면의 '목록'·'돌아가기' 버튼은 motion.js INNER 에(양식이면 FORMS 도). 누른 자리가 밀려나지 않게, '동작 줄이기'면 끔.
+- **화면 말**: 제목·메뉴·버튼은 명사, 안내는 짧은 ~해요. 수정 · 삭제 · 추가 · 선택 · 변경 · 입력 · 설정 · 해제 · 이전 · 다운로드(고치기·지우기·더하기·고르기·바꾸기·풀기·예전 X). 삭제는 두 번 눌러 확인.
+- 디자인: 블랙 뼈대 + 다크 블루(`--accent`), 글꼴 Pretendard, 버튼은 `ui/icons.js` 선 아이콘. 라이트·다크 둘 다.
+
+## 일하는 방식 (어느 노트북·클라우드 세션이든 똑같이)
+- **한국어만**: 답변뿐 아니라 요약 상자·버튼·질문 창까지 전부.
+- **숫자는 맞춰 보기**: 같아야 하는 합계끼리 실제 데이터로 검산하고, 정상인 차이는 이유를 화면에. 데이터 출처는 최소로(API 먼저, 없는 것만 시트).
+- **상태는 앱 전체에 상식대로**: 판매 중단·퇴사·완료 같은 상태를 만들거나 바꾸면 모든 탭에서 어떻게 보일지 하나씩 확인. OPS·VMD = 지금 현황(중단은 뺌), BOARD = 기록 전부(그대로).
+- **배포도 Claude 가**: 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 서버·규칙까지. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
+- **여러 곳에서 작업**: 시작할 때 최신으로 받고, 끝나면 올려요. 예전 코드로 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인.
+- 기능마다 따로 코드 검토를 하고, 큰 검수는 docs 에 찾은 것·고친 것·한계를 남겨요.
+- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 · 4 큰 파일 나누기 · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
 
 ## 지켜야 할 것
-- **🎞 자연스러운 움직임**(원제님 2026-12-19 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초)을 넣어요. 공용 = `web/src/motion.js` + style.css 맨 아래 '움직임'. 앱은 바뀔 때마다 통째로 다시 그려서 그냥 두면 '툭' 바뀌어요 → 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 지금 있는 것: render() 끝 screenMotion = 휴대폰 들어가기(오른쪽에서 .mv-in)·뒤로(.mv-back)·같은 칸 이동(.mv-fade), 한 단계 깊은 화면(프로젝트·채널 정보·설정)은 viewDepth · PC 오른쪽 칸 열림(.mv-side)·가운데 화면 바뀜(.mv-fade) · 칸 안의 내용만 움직임(아래 탭 막대·경계 손잡이는 그대로) · 떠오르는 것(overlay.js ovOpen) = 아래 메뉴 올라옴·가운데 창 살짝 커짐·PC ⋯ 메뉴 누른 자리에서, 닫을 땐 .out 으로 사라진 뒤 비움, 여는 중 다시 그려도 --od 로 이어서 · (2026-12-24, docs/audit-2026-12-24.md) 휴대폰 들어가기·뒤로는 두 겹(motion.js slide, 옛 화면 .gz) + 밀어서 뒤로 = 화면이 손가락을 따라옴(backDrag · gesture.js) → 새 화면에 '목록'·'돌아가기' 버튼을 만들면 motion.js INNER 에 버튼 이름을 더해요(양식이면 FORMS 도) · 넘어가는 중에 온 데이터는 다 넘어간 뒤 그림(sliding) · 아래 메뉴·사진 크게 보기도 끌어서 닫기 · 알림 문구(.toast.on) 올라왔다 내려감 · 새로 온 메시지·답글·댓글만 떠오름(newIn, 처음 열기·이전 메시지 더 보기는 안 움직임) · 체크 '톡'(mark·popStyle, 세부업무·To Do) · 업무 카드 펼치기·접기(.tkin) · 버튼·칩 누르면 살짝 눌림. 펼치는 것은 레이아웃이 갑자기 밀려 누른 자리가 비켜나지 않게. '동작 줄이기' 설정이면 모두 끔.
-- **휴대폰 화면이 PC만큼 중요해요**(직원 절반이 휴대폰 사용, 원제님 2026-11-28). 덩어리마다 계획에 휴대폰 화면을 같이 넣고, 커밋 전에 에뮬레이터에서 휴대폰 크기(375×812)로 직접 확인해요. 마우스 올리기(hover)로만 되는 기능은 만들지 않고 휴대폰 동작(누르기·길게 누르기·아래 메뉴)을 같이 만들어요. 누르는 곳은 44px 이상.
-- 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 절대 쓰지 않아요(읽기만).
-- 예약 작업(스케줄)은 만들지 않아요. (Claude가 원제님 대신 정해진 시각에 뭔가 실행하는 작업 이야기. 앱 서버의 1분 반복 확인 `tick`은 원제님이 2026-11-30 허락)
-- 테스트 후 배포. 보안 규칙을 바꾸면 Firebase 에뮬레이터로 먼저 확인하고, 원제님 콘솔/CLI로 게시.
+- 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 **절대 쓰지 않아요**(읽기만).
+- 비밀값·서비스 계정 키·계좌·연락처·직원 개인정보·매장 실제 배치·관찰 기록은 저장소에 넣지 않아요(공개 저장소). 시험 데이터는 지어낸 이름만.
+- 예약 작업(스케줄)은 만들지 않아요(Claude 가 정해진 시각에 뭔가 실행하는 작업 이야기). 앱 서버의 1분 `tick` 은 허락받은 예외.
+- 테스트 후 배포. 보안 규칙을 바꾸면 에뮬레이터 테스트를 먼저 하고 게시해요.
+- 진짜 데이터를 되돌릴 땐 새 데이터베이스로 풀어 필요한 문서만 옮겨요(통째로 덮지 않음).
