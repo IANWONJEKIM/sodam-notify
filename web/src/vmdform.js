@@ -210,7 +210,7 @@ var DPCTX = {
   done: function () {
     var f = V.f || {};
     V.f = null;
-    V.v = f.reqId && !f.id ? 'req' : V.v === 'map' ? 'map' : V.v === 'perf' ? 'perf' : 'log';
+    V.v = f.reqId && !f.id ? 'req' : V.v === 'map' ? 'map' : V.v === 'res' ? 'res' : 'log';
   },
 };
 function formHTML() {

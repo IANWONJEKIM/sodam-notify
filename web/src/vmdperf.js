@@ -1,4 +1,4 @@
-/* 📈 VMD 위치 분석 (vmd.js 에서 나눔) — 구역 · 브랜드 · DP 기록 비교. 기준은 브랜드가 아니라 '진열된 위치'의 성과 */
+/* 📈 VMD 위치 분석(구역·진열대의 성과만) · 성과 분석(브랜드 · DP 전후) */
 import { V, chips, fxSt, fxTxt, recHTML, walkTxt, byDate } from './vmdcore.js';
 import { esc, nn, md, mdS, addD, today } from './util.js';
 import { ic } from './ui/icons.js';
@@ -7,27 +7,26 @@ import { pct, qty1, wonK } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { dpCard } from './vmdlog.js';
 
-/* ── 자리 분석: [구역 | 브랜드 | DP 기록] ── */
 var PSPAN = [
   ['30', '최근 30일'],
   ['90', '90일'],
   ['all', '전체'],
 ];
-function perfHTML(R) {
-  var mode = V.pv,
-    h =
-      '<div class="stf">' +
-      chips(
-        'vpv',
-        [
-          ['fx', '구역'],
-          ['br', '브랜드'],
-          ['dp', 'DP 전후'],
-        ],
-        mode,
-      ) +
-      '</div>';
-  return h + (mode === 'br' ? brandHTML(R) : mode === 'dp' ? dpHTML(R) : fixHTML(R));
+/* 성과 분석: [브랜드 | DP 전후] — 위치 분석(fixHTML)은 구역·진열대만 (원제님 2026-12-29) */
+function resHTML(R) {
+  return (
+    '<div class="stf">' +
+    chips(
+      'vpv',
+      [
+        ['br', '브랜드'],
+        ['dp', 'DP 전후'],
+      ],
+      V.pv,
+    ) +
+    '</div>' +
+    (V.pv === 'dp' ? dpHTML(R) : brandHTML(R))
+  );
 }
 /* 펼치는 한 줄: PC 는 그 자리에서, 휴대폰은 한 화면 */
 function openRow(o) {
@@ -275,4 +274,4 @@ function dpHTML(R) {
   );
 }
 
-export { perfHTML };
+export { fixHTML, resHTML };

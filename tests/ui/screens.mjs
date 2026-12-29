@@ -12,7 +12,7 @@ const CHIPS =
 const OPEN = (
   'thread cvopen cinfo cset convmenu prof pollnew schopen emopick open pjhome calday calmode caladd gcal ' +
   'stsel onew oup ochg orej ropen rlsnew rlsopen ' +
-  'vnew vbrgo vopen vgfx vpfx vgedit vreqdo vlinkgo vlinkof wkopen wogo ' +
+  'vnew vbrgo vopen vgfx vpfx vpbr vgedit vreqdo vlinkgo vlinkof wkopen wogo ' +
   'bcmp bbro bkset ppokrnew ppopen ppckgo ' +
   'atab ppwho ppevnew ppevopen ppoonew ppooopen evnew wfnew cfold'
 ).split(' ');

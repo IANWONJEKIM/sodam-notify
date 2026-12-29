@@ -16,7 +16,7 @@ function vItems() {
   return (invItems() || []).filter((it) => !isStop(it));
 }
 
-var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
+var V = { v: 'todo', pv: 'br', pspan: '30', snaps: {} };
 var ZDEF = {
   '1F': [
     'FANCY',

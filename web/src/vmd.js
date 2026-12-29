@@ -48,7 +48,7 @@ import {
   RDEF,
 } from './vmdcore.js';
 import { linkCtx, formHTML, setBrand, keepF, pickPh, saveF } from './vmdform.js';
-import { perfHTML } from './vmdperf.js';
+import { fixHTML, resHTML } from './vmdperf.js';
 import { logHTML, reqHTML } from './vmdlog.js';
 import { setHTML, saveCfg } from './vmdset.js';
 var ON = false;
@@ -185,7 +185,8 @@ var MENU = [
   ['map', 'layout', '매장 지도'],
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
-  ['perf', 'chart', '위치 분석'],
+  ['perf', 'pin', '위치 분석'],
+  ['res', 'chart', '성과 분석'],
 ];
 function vmdSide() {
   startVmd();
@@ -249,7 +250,8 @@ function vmdHTML() {
   else if (V.v === 'log') body = logHTML(R);
   else if (V.v === 'set') body = setHTML();
   else if (!R.ok) body = '<p class="muted stempty">매출·재고·DP 기록을 불러오는 중…</p>';
-  else if (V.v === 'perf') body = perfHTML(R);
+  else if (V.v === 'perf') body = fixHTML(R);
+  else if (V.v === 'res') body = resHTML(R);
   else body = hintHTML(R);
   return (
     top(title, V.v === 'log' || V.v === 'todo' ? newBtn : '', true) +
@@ -513,7 +515,7 @@ function vmdActs(a, b, id, v) {
     return true;
   }
   if (a === 'vbrgo') {
-    V.v = 'perf';
+    V.v = 'res';
     V.pv = 'br';
     V.pbr = v;
     V.bq = v;
