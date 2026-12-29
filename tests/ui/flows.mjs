@@ -222,6 +222,48 @@ export const FLOWS = [
     },
   },
   {
+    name: '이전 구역 연결',
+    solo: true,
+    async run(open) {
+      const [a, b] = await Promise.all([open('phone', staff('phone')), open('pc', ADMIN)]);
+      const link = async (p) => {
+        await tab(p, 'stock');
+        await menu(p, '동선 기록');
+        await act(p, 'wogo').click();
+      };
+      await link(a);
+      /* 예시코너 = 지금 두 곳 */
+      await act(a, 'wofl', '1F').click();
+      await act(a, 'woz', 'o2').click();
+      for (const x of ['xb', 'xc'])
+        if (!(await a.locator(`[data-v="${x}"].wkon`).count())) await act(a, 'wofx', x).click();
+      const bad = await look(a, '구역 고르기');
+      await act(a, 'wosave').click();
+      /* 저장이 끝나면 다음 구역으로 저절로 넘어가요 */
+      await a.locator('.woz[data-v="o3"][aria-pressed="true"]').waitFor();
+      await act(a, 'wonone').click();
+      await a.locator('.woz[data-v="o4"][aria-pressed="true"]').waitFor();
+      if (!(await a.locator('[data-v="xf"].wkon').count())) await act(a, 'wofx', 'xf').click();
+      await act(a, 'wosave').click();
+      /* 상대방 화면: 다 연결 → 고객 분석에 이전 기록 6팀이 들어가고 나눠 계산으로 보여요 */
+      await tab(b, 'stock');
+      await menu(b, '동선 기록');
+      await act(b, 'wogo').getByText('모두 연결했어요').waitFor();
+      await act(b, 'wogo').click();
+      bad.push(...(await look(b, 'PC 연결 화면')));
+      await tab(b, 'board');
+      await menu(b, '고객 분석');
+      await act(b, 'bpre', 'all').click();
+      await act(b, 'bcv', 'walk').click();
+      await main(b).getByText('이전 기록 6팀이 들어 있어요').waitFor();
+      await main(b).getByText('나눠 계산').first().waitFor();
+      await act(b, 'bcw', 'old').click();
+      await main(b).getByText('예시코너').first().waitFor();
+      bad.push(...(await look(b, '이전 기록')));
+      return bad;
+    },
+  },
+  {
     name: '할 일',
     async run(open, size) {
       const a = await open(size, staff(size)),

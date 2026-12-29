@@ -36,10 +36,12 @@ for (const size of ['pc', 'phone']) {
           },
         });
   for (const f of FLOWS)
-    jobs.push({
-      name: `동작 ${f.name} ${NAME[size]}`,
-      run: async (open) => ({ bad: await f.run(open, size), note: '' }),
-    });
+    /* 하나뿐인 문서를 고치는 동작(solo)은 서로 부딪히지 않게 한 번만 (안에서 휴대폰·PC를 같이 써요) */
+    if (!f.solo || size === 'pc')
+      jobs.push({
+        name: `동작 ${f.name} ${NAME[size]}`,
+        run: async (open) => ({ bad: await f.run(open, size), note: '' }),
+      });
 }
 
 /* 한 가지 검사: 창을 열고 → 돌리고 → 닫아요. 문제가 있으면 그때 화면을 사진으로 남겨요 */

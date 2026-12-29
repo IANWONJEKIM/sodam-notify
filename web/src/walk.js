@@ -14,6 +14,7 @@ import { ic } from './ui/icons.js';
 import { play } from './motion.js';
 import { who } from './order.js';
 import { mapData, startMap } from './vmdmap.js';
+import { oldBar, oldPick, oldHTML, oldOn } from './walkold.js';
 import * as P from '../../functions/vmdmaprules.js';
 import * as W from '../../functions/walkrules.js';
 
@@ -21,6 +22,7 @@ var LIST = null /* FROM 부터의 기록 */,
   FROM = '' /* 구독한 시작 날짜 */,
   GOT = '' /* 받은 시작 날짜 */,
   LV = 0 /* 기록이 바뀐 횟수 */,
+  LINK /* 이전 구역 연결 vmd/wkold (불러오기 전 undefined, 없으면 null) */,
   SUM = {},
   D = null /* 이 기기: {w 쓰는 중, q[{id, d}] 저장 대기} */,
   DU = '',
@@ -81,6 +83,23 @@ function need(from) {
     GOT = '';
   }
   FROM = from;
+  if (!listening('walk:link')) {
+    LINK = undefined;
+    listen(
+      'walk:link',
+      dref('vmd/wkold'),
+      function (d) {
+        LINK = d.exists ? d.data() : null;
+        LV++;
+        soon();
+      },
+      function () {
+        LINK = LINK || null;
+        LV++;
+        soon();
+      },
+    );
+  }
   listen(
     'walk:list',
     dcol('walk').where('date', '>=', from),
@@ -109,20 +128,25 @@ function start() {
   need(base());
   if (!on) flush(false);
 }
-/* 기간 합계 (아직 불러오는 중이면 null) · 같은 기간은 바뀐 때만 다시 계산 */
-function walkSum(f, t) {
+/* 기간 합계 (아직 불러오는 중이면 null) · 같은 기간은 바뀐 때만 다시 계산
+   how = '' 전체(이전 기록은 이전 구역을 다 연결한 뒤부터) | 'new' 새 기록만 | 'old' 이전 기록만(그때 구역 이름 그대로) */
+function walkSum(f, t, how) {
   need(f < base() ? f : base());
   var m = mapData();
-  if (!LIST || !GOT || GOT > f || !m.map) return null;
+  if (!LIST || !GOT || GOT > f || !m.map || LINK === undefined) return null;
   var k = LV + '|' + m.ver,
-    q = f + '|' + t;
+    q = f + '|' + t + '|' + (how || '');
   if (SUM.k !== k) SUM = { k: k };
-  return (SUM[q] =
-    SUM[q] ||
-    W.walkAgg(
-      LIST.filter((w) => w.date >= f && w.date <= t),
-      W.stopsOf(m.map),
-    ));
+  if (SUM[q]) return SUM[q];
+  var L = LIST.filter((w) => w.date >= f && w.date <= t),
+    Z = W.stopsOf(m.map),
+    O = W.linkList(LINK, Z),
+    A = L.filter((w) => (how === 'old' ? w.old : !w.old || (how !== 'new' && O.ready)));
+  SUM[q] = how === 'old' ? W.walkAgg(A, O.L) : W.walkAgg(A, Z, (LINK && LINK.m) || {});
+  /* 이 기간의 이전 기록 수 · 아직 연결하지 않아서 뺐나 */
+  SUM[q].has = L.filter((w) => w.old).length;
+  SUM[q].left = O.ready ? 0 : O.left;
+  return SUM[q];
 }
 /* 가장 최근 기록 날짜 (불러온 것 중) */
 function walkLast() {
@@ -137,9 +161,10 @@ function hm(ms) {
 function walkHTML() {
   start();
   var map = mapData().map;
-  if (!map || !LIST) return '<p class="muted stempty">불러오는 중…</p>';
+  if (!map || !LIST || LINK === undefined) return '<p class="muted stempty">불러오는 중…</p>';
   var w = mine().w;
   if (w && K.on) return recHTML(w, map);
+  if (oldOn()) return oldHTML(LINK, map);
   return startHTML(w, map);
 }
 /* 지금 기록하는 화면인가 (제목 줄을 빼려고) */
@@ -199,7 +224,7 @@ function startHTML(w, map) {
       '</div><button class="btn wkin" data-act="wkin"' +
       (K.p ? '' : ' disabled') +
       '>입장</button><p class="small muted">손님이 들어오는 순간 입장을 눌러요. 일행은 한 팀으로 기록해요.</p></div>';
-  return h + listHTML() + '</div>';
+  return h + oldBar(LINK, map) + listHTML() + oldPick(LINK, map) + '</div>';
 }
 function listHTML() {
   var q = mine().q.map((x) => Object.assign({}, x.d, { id: x.id, wait: true })),
@@ -251,7 +276,7 @@ function rowHTML(x) {
       ? '<div class="wkrd">' +
         pathHTML(x, x.end) +
         '<div class="wkrf"><span class="small muted">' +
-        esc(who(x.by)) +
+        (x.old ? '이전 관찰 기록 · ' + esc(x.byN || '') : esc(who(x.by))) +
         '</span><span class="sp"></span>' +
         (can
           ? '<button class="btn ghost sm" data-act="wkdel" data-v="' +

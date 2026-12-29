@@ -12552,3 +12552,89 @@ button.btile {
     grid-template-columns: 230px minmax(0, 1fr) auto;
   }
 }
+/* 👣 이전 구역 연결 (원제님 2026-12-29) */
+.wopick {
+  align-self: flex-start;
+}
+.wold > p,
+.wopair > p {
+  margin: 0;
+}
+.wopair {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.woz .ic {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+}
+.woz.lost {
+  color: var(--warn);
+}
+.womap {
+  flex: none;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.womapi {
+  position: relative;
+  min-width: 600px;
+}
+.womapi span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+}
+.womapi span.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.woft {
+  position: sticky;
+  bottom: -40px; /* .stmain 아래 여백만큼 */
+  gap: 8px;
+  z-index: 5;
+  align-items: center;
+  padding: 8px 0;
+  background: var(--surface);
+}
+.bcust > .small {
+  margin: 0;
+}
+@media (min-width: 768px) {
+  .womap {
+    max-width: 640px;
+  }
+}
+@media (max-width: 767px) {
+  .woft {
+    bottom: calc(-80px - var(--sab));
+  }
+  .wozs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wozs .chip {
+    flex: none;
+  }
+  .wold .ochs .chip,
+  .woft .btn {
+    min-height: 44px;
+  }
+}

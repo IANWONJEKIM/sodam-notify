@@ -23,7 +23,7 @@ import { ppPage, ckDue, startPeople } from './peopletab.js';
 import { on as featOn } from './feat.js';
 import { xlsExport, xlsPanel } from './boardxls.js';
 import { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI } from './boardkpi.js';
-import { walkBoard, walkPane } from './boardwalk.js';
+import { walkBoard, walkPane, walkHow } from './boardwalk.js';
 import { walkDiff, dur } from '../../functions/walkrules.js';
 import * as BR from '../../functions/boardrules.js';
 import {
@@ -53,6 +53,7 @@ var B = {
   prs: 'qd',
   brc: '',
   cv: '' /* 고객 분석: '' 방문·전환 | 'walk' 동선 */,
+  cw: '' /* 동선: '' 전체 | 'new' 새 기록 | 'old' 이전 기록 */,
   sd2: '' /* 비교하기 오른쪽(B) 화면이면 '-b' (입력칸 id 뒤에 붙음) */,
 };
 /* 🪟 비교하기 (원제님 2026-12-23): 화면 두 개가 메뉴·매장·기간을 따로 — 고른 값 묶음(B)을 BA(A)·BB(B) 두 개 두고
@@ -915,7 +916,7 @@ function diffHTML() {
   var one = wk[0]
       ? function () {
           var P = period();
-          return walkSum(P.f, P.t);
+          return walkSum(P.f, P.t, walkHow(B));
         }
       : paneSum,
     X = withPane('a', one),
@@ -2172,7 +2173,7 @@ function custHTML(P) {
         ])
       : '') +
     '<div class="bcust">' +
-    (walkPane(B) ? walkBoard(P) : trafficHTML(P)) +
+    (walkPane(B) ? walkBoard(P, B) : trafficHTML(P)) +
     '</div>'
   );
 }
@@ -2334,6 +2335,12 @@ function paneActs(a, b, id, v) {
   if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
   if (a === 'bcv') {
     B.cv = v;
+    render();
+    play(document.querySelector('#app .bcust'), 'mv-fade');
+    return true;
+  }
+  if (a === 'bcw') {
+    B.cw = v;
     render();
     play(document.querySelector('#app .bcust'), 'mv-fade');
     return true;

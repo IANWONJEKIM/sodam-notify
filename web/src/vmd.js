@@ -289,11 +289,12 @@ function walkTxt(id) {
     (z.fl === '2F' ? '2층에 간 ' : '') +
     z.N +
     '팀 중 ' +
-    z.t +
+    Math.round(z.t) +
     '팀(' +
     Math.round(z.r * 100) +
     '%) 멈춤' +
-    (z.t ? ' · ' + dur(z.ms) : '')
+    (z.t ? ' · ' + dur(z.ms) : '') +
+    (z.sp > 1 ? ' · 이전 기록은 ' + z.sp + '곳으로 나눠 계산' : '')
   );
 }
 /* 매장 지도 색: 판매 | 발길 */
@@ -311,6 +312,7 @@ function walkKey() {
     who +
     n +
     '팀 중 멈춘 팀' +
+    (W.old ? ' · 이전 관찰 기록 ' + W.old + '팀 포함' : '') +
     (n < WMIN
       ? ' · ' + WMIN + '팀부터 많고 적음을 색으로 비교해요'
       : '<br>색이 진할수록 많이 멈춘 구역 <span class="pgkey lv-lo"></span> 적음 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 많음')

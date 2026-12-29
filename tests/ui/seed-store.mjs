@@ -352,6 +352,46 @@ export function store(put, { A, M, S }) {
       ],
       2 + (i % 20),
     );
+  /* 이전 관찰 기록 + 이전 구역 연결 (지어낸 이름·자리) */
+  const oz = { o1: ['A', '1F', 4], o2: ['예시코너', '1F', 30], o3: ['예시선반', '1F', 60], o4: ['예시창가', '2F', 20] };
+  for (let i = 0; i < 6; i++) {
+    const t = now - 40 * 864e5 + i * 1e6;
+    put('walk/old_e' + i, {
+      v: 1,
+      old: true,
+      byN: '이수아',
+      date: k(-40),
+      start: t,
+      end: t + 300000,
+      party: 2,
+      fr: false,
+      st: false,
+      pet: false,
+      out: i % 3 ? 'none' : 'buy',
+      ev: [
+        { t: 'in', at: t },
+        { t: 'z', z: 'o1', at: t + 9000 },
+        { t: 'z', z: 'o2', at: t + 40000 },
+        { t: 'up', at: t + 90000 },
+        { t: 'z', z: 'o4', at: t + 99000 },
+        { t: 'dn', b: false, at: t + 200000 },
+      ],
+      z: { o1: { n: 'A', fl: '1F' }, o2: { n: '예시코너', fl: '1F' }, o4: { n: '예시창가', fl: '2F' } },
+      by: S,
+      at: t + 300000,
+    });
+  }
+  put('vmd/wkold', {
+    z: Object.fromEntries(
+      Object.entries(oz).map(([id, [n, fl, x]]) => [
+        id,
+        { n, fl, r: [{ x, y: 10, w: 18, h: 40 }], c: id === 'o3' ? 0 : 6 },
+      ]),
+    ),
+    f: { '1F': 40, '2F': 35 },
+    m: { o1: { fx: ['xa'], no: false, auto: true, ...by } },
+    ...by,
+  });
   const days = {};
   for (let d = 1; d < 62; d++) {
     const day = k(-d),

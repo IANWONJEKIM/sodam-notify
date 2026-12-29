@@ -1,6 +1,6 @@
 /* 👣 BOARD → 고객 분석 → 동선 (원제님 2026-12-29) — OPS 동선 기록(walk.js)을 기간으로 모아 봐요 · 계산 functions/walkrules.js walkAgg
    비율은 모두 '팀' 기준, 시간은 중앙값 · 놓친 손님은 빼요 */
-import { card, hbars, tile, pct } from './board.js';
+import { card, hbars, tile, pct, seg } from './board.js';
 import { walkSum, walkLast } from './walk.js';
 import { on } from './feat.js';
 import { esc, md } from './util.js';
@@ -10,12 +10,44 @@ import { WMIN, dur } from '../../functions/walkrules.js';
 export function walkPane(B) {
   return B.cv === 'walk' && on('walk');
 }
+/* 이 화면이 보는 기록: '' 전체 | 'new' | 'old' */
+export function walkHow(B) {
+  return B.cw || '';
+}
 function sm(t) {
   return '<span class="bd flat">' + t + '</span>';
 }
-export function walkBoard(P) {
-  var W = walkSum(P.f, P.t);
+export function walkBoard(P, B) {
+  var how = walkHow(B),
+    W = walkSum(P.f, P.t, how);
   if (!W) return '<p class="muted stempty">동선 기록을 불러오는 중…</p>';
+  return head(W, how) + body(W);
+}
+/* 이전 기록이 있는 기간에만: 고르기 + 안내 */
+function head(W, how) {
+  if (!W.has && !how) return '';
+  return (
+    seg('bcw', how, [
+      ['', '전체'],
+      ['new', '새 기록'],
+      ['old', '이전 기록'],
+    ]) +
+    '<p class="small muted">' +
+    (how === 'old'
+      ? '플라노그램을 만들기 전에 관찰한 기록이에요. 그때 구역 이름 그대로 보여요.'
+      : how === 'new'
+        ? '앱의 동선 기록으로 남긴 것만 보여요.'
+        : W.left
+          ? '이전 기록 ' +
+            W.has +
+            '팀은 아직 빠져 있어요. OPS → 동선 기록 → 이전 구역 연결에서 ' +
+            W.left +
+            '곳을 정하면 함께 보여요.'
+          : '이전 기록 ' + W.old + '팀이 들어 있어요. 이전 구역이 지금 여러 곳이면 똑같이 나눠 계산해요.') +
+    '</p>'
+  );
+}
+function body(W) {
   if (!W.n) {
     var l = walkLast();
     return (
@@ -65,7 +97,7 @@ function spot(x, o) {
 function zones(W, f, t) {
   if (!W.fl[f]) return card(t, '', '<p class="muted small">이 기간에 2층에 간 팀이 없어요.</p>');
   var L = W.zs.filter((z) => z.fl === f),
-    zero = L.filter((z) => !z.t && !z.ob);
+    zero = L.filter((z) => !z.t && !z.ob && z.N);
   return card(
     t,
     (f === '2F' ? '2층에 간 ' : '') + W.fl[f] + '팀 중 멈춘 비율 · 머문 시간 중앙값',
@@ -74,7 +106,12 @@ function zones(W, f, t) {
         n: z.n + (z.gone ? ' (지금 없음)' : ''),
         v: z.r,
         lab: pct(z.r, 0),
-        sub: z.t + '팀 · ' + dur(z.ms),
+        sub:
+          (z.N !== W.fl[f] && !z.gone ? z.N + '팀 중 ' : '') +
+          Math.round(z.t) +
+          '팀 · ' +
+          dur(z.ms) +
+          (z.sp > 1 ? ' · 나눠 계산' : ''),
       })),
       { empty: '멈춘 구역이 없어요.' },
     ) +

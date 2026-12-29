@@ -161,4 +161,84 @@ describe('모아 보기 (고객 분석·발길)', () => {
       R = W.walkDiff(X, W.walkAgg([], Z));
     expect(R.map((r) => r.d)).toEqual([1, null, null, null]);
   });
+
+  /* 이전 관찰 기록 (구역 id o1… = 그때 이름) */
+  const od = (L, end = 100) => ({
+    ...doc('none', end, L),
+    old: true,
+    z: { o1: { n: 'FAN', fl: '1F' }, o2: { n: 'HOM', fl: '1F' }, o3: { n: 'TOP', fl: '2F' } },
+  });
+  const zz = (R, id) => R.zs.find((z) => z.id === id);
+  it('이전 기록: 지금 여러 곳이면 나눠 세고, 이어지지 않은 구역은 분모에서도 빼요', () => {
+    const L = [
+        od([
+          ['o1', 10],
+          ['o2', 40],
+        ]),
+        od([
+          ['o1', 0],
+          ['o1', 50],
+        ]),
+        doc('buy', 60, [['c', 0]]),
+      ],
+      R = W.walkAgg(L, Z, { o1: { fx: ['a', 'b'] }, o2: { fx: ['a'] } });
+    expect(R).toMatchObject({ n: 3, old: 2, fl: { '1F': 3, '2F': 0 } });
+    /* 첫 팀: 'a'에 확실히(HOM) → 1, 둘째 팀: 반 */
+    expect(zz(R, 'a')).toMatchObject({ t: 1.5, N: 3, sp: 2 });
+    expect(zz(R, 'b')).toMatchObject({ t: 1, N: 3, sp: 2 });
+    /* 이전 구역과 안 이어진 c 는 새 기록 1팀만 놓고 봐요 (3팀 중 1팀이 아니라) */
+    expect(zz(R, 'c')).toMatchObject({ t: 1, N: 1, r: 1, sp: 1 });
+    expect(R.paths).toEqual([{ a: null, b: { n: 'A·B', fl: '1F' }, n: 2 }]);
+  });
+  it("이전 기록: '지금은 없음'·지도에서 지운 구역은 그때 이름으로 · 비율은 이전 기록만 놓고", () => {
+    const L = [
+        od([
+          ['o1', 0],
+          ['o2', 9],
+        ]),
+        doc('buy', 60, [['a', 0]]),
+      ],
+      R = W.walkAgg(L, Z, { o1: { fx: [], no: true }, o2: { fx: ['zz'] } });
+    expect(
+      R.zs
+        .filter((z) => z.gone)
+        .map((z) => [z.n, z.t, z.N])
+        .sort(),
+    ).toEqual([
+      ['FAN', 1, 1],
+      ['HOM', 1, 1],
+    ]);
+    expect(zz(R, 'a')).toMatchObject({ t: 1, N: 1 });
+  });
+  it('이전 기록만 볼 땐 그때 구역 그대로', () => {
+    const O = W.linkList({ z: { o1: { n: 'FAN', fl: '1F', c: 1 }, o2: { n: 'HOM', fl: '1F', c: 1 } } }, Z),
+      R = W.walkAgg([od([['o1', 0]]), od([['o2', 0]])], O.L);
+    expect(R.zs.map((z) => [z.n, z.t, z.N, !!z.gone])).toEqual([
+      ['FAN', 1, 2, false],
+      ['HOM', 1, 2, false],
+    ]);
+  });
+  it('구역 연결: 이름이 같고 층도 같으면 자동 · 다 정하면 ready · 지도에서 사라지면 다시 선택', () => {
+    const oz = { o1: { n: ' a', fl: '1F', c: 2 }, o2: { n: 'HOM', fl: '1F', c: 5 }, o3: { n: 'A', fl: '2F', c: 1 } },
+      m = W.autoLink(oz, Z, 'u', 1);
+    expect(Object.keys(m)).toEqual(['o1']);
+    expect(W.linkList({ z: oz, m }, Z)).toMatchObject({ left: 2, ready: false });
+    m.o2 = { fx: ['b', 'zz'] };
+    m.o3 = { fx: [], no: true };
+    expect(W.linkList({ z: oz, m }, Z)).toMatchObject({ left: 0, ready: true });
+    m.o2 = { fx: ['zz'] };
+    const Q = W.linkList({ z: oz, m }, Z);
+    expect([Q.left, Q.ready, Q.L[0].st]).toEqual([1, true, 'lost']);
+    expect(W.linkList(null, Z)).toMatchObject({ left: 0, ready: false });
+  });
+  it('가져올 파일 확인', () => {
+    const x = { id: 'old_a', d: { ...od([['o1', 5]]), v: 1, date: '2027-01-01', at: T } },
+      f = { kind: 'sodam-walk-old', z: { o1: { n: 'FAN', fl: '1F' } }, L: [x] };
+    expect(W.oldBad(f)).toBe('');
+    expect(W.oldBad(null)).toContain('아니에요');
+    expect(W.oldBad({ ...f, kind: 'x' })).toContain('아니에요');
+    expect(W.oldBad({ ...f, z: {} })).toContain('1건'); /* 구역 이름이 없는 기록 */
+    expect(W.oldBad({ ...f, L: [{ ...x, id: 'w1' }] })).toContain('1건');
+    expect(W.oldBad({ ...f, L: [{ ...x, d: { ...x.d, end: 0 } }] })).toContain('1건');
+  });
 });
