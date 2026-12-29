@@ -1,6 +1,7 @@
 /* 🏖 휴무 신청 알림 (검수 3단계 2026-12-20, index.js 에서 나눔) */
 /* ══ 휴무 신청(승인제) 알림 ══ 신청 → 관리자에게 · 승인·반려 → 신청한 사람에게 (알림 시간과 상관없이) */
 /* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
+import { crewFor } from './calrules.js';
 import { featOn } from './feats.js';
 import { offWord, offBack } from './leaverules.js';
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
@@ -23,7 +24,7 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
   const em = String(o.email || '').toLowerCase();
   const c = crew.find((x) => x.id === o.crew);
   if (!c || String(c.email || '').toLowerCase() !== em) {
-    const mine = crew.find((x) => !x.gone && String(x.email || '').toLowerCase() === em);
+    const mine = crewFor(crew, em, String(o.date || ''), {});
     if (!mine) {
       await ev.data.ref.update({
         st: 'no',

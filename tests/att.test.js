@@ -11,6 +11,7 @@ import {
   geoCheck,
   okHM,
   hmToMs,
+  outToMs,
   kstMin,
   kstDay,
 } from '../functions/attrules.js';
@@ -113,6 +114,17 @@ describe('출퇴근 규칙', () => {
     expect(okHM('24:00')).toBe(false);
     expect(okHM('9:05')).toBe(false);
     expect(kstMin(hmToMs('2026-12-20', '19:30'))).toBe(1170);
+  });
+  it('퇴근 시각 수정: 새벽 6시 전은 다음 날 (예전엔 출근보다 앞이라 0시간·조퇴로 셌음)', () => {
+    const k = '2026-12-20',
+      p = planOf({}, '', true, T, null),
+      a = { in: hmToMs(k, '10:25'), out: outToMs(k, '00:30') };
+    expect(a.out).toBe(at(0, 30, '2026-12-21'));
+    expect(judge(a, p)).toEqual({ late: 0, early: 0 });
+    expect(outToMs(k, '05:59')).toBe(at(5, 59, '2026-12-21'));
+    expect(outToMs(k, '06:00')).toBe(at(6, 0));
+    expect(outToMs(k, '19:30')).toBe(at(19, 30));
+    expect(outToMs(k, '')).toBe(0);
   });
 });
 describe('직원별 근태 한 칸', () => {

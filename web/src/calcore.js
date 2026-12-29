@@ -7,7 +7,7 @@ import { onDayOf as pjDays } from './ui/pjviews.js';
 import { S, UN, isAdmin, chan, joined } from './state.js';
 import { dref, dcol } from './store.js';
 import { render, renderOverlay } from './redraw.js';
-import { onDayOf, dayIds, byRank } from '../../functions/calrules.js';
+import { onDayOf, dayIds, byRank, crewFor, twins } from '../../functions/calrules.js';
 import { TYPES_DEF, renameShifts } from '../../functions/attrules.js';
 import { LT, lvOn, lvBal } from '../../functions/leaverules.js';
 import { brkRule, brkAssign, brkNext } from '../../functions/brkrules.js';
@@ -323,10 +323,15 @@ function lvLeft(email, day) {
 function lvTag(o) {
   return o.lt && LT[o.lt] ? '<small class="lvt lvt-' + o.lt + '">' + LT[o.lt] + '</small>' : '';
 }
-function myCrew() {
-  return crewAll().filter(function (c) {
-    return c.email && c.email.toLowerCase() === S.email && !c.gone;
-  })[0];
+/* 근무 명단의 내 줄 (k 를 안 주면 오늘) · 계약을 새로 해서 줄이 둘이면 그날에 맞는 줄 (calrules.crewFor) */
+function myCrew(k) {
+  k = k || today();
+  return crewFor(crewAll(), S.email, k, dayData(k).a) || undefined;
+}
+/* 이 줄(id)이 나인지 */
+function isMe(id) {
+  var c = crewById(id);
+  return !!(c && c.email && c.email.toLowerCase() === S.email);
 }
 function dayData(k) {
   var m = C.sh[k.slice(0, 7)] || {};
@@ -448,7 +453,7 @@ function halfLbl(o) {
 function halfMap(k) {
   var m = {};
   (C.off || []).forEach(function (o) {
-    if (o.date === k && o.st === 'ok' && halfOf(o)) m[o.crew] = halfOf(o);
+    if (o.date === k && o.st === 'ok' && halfOf(o)) twins(crewAll(), o.crew).forEach((id) => (m[id] = halfOf(o)));
   });
   return m;
 }
@@ -493,11 +498,12 @@ function weekStart(k) {
 }
 /* 한 사람의 그달 근무 일수 (승인된 휴무는 빼고, 반차는 0.5일 · Early Off 는 1일) — 캘린더 위 줄·근무 배치가 같이 써요 */
 function crewDaysIn(id, ym) {
-  var n = 0;
+  var n = 0,
+    ids = twins(crewAll(), id);
   for (var k = ym + '-01'; k.slice(0, 7) === ym; k = addD(k, 1))
     if (
       workers(k).some(function (x) {
-        return x.id === id;
+        return ids.indexOf(x.id) >= 0;
       })
     )
       n += /^(am|pm)$/.test(halfMap(k)[id] || '') ? 0.5 : 1;
@@ -618,6 +624,7 @@ export {
   myCrew,
   pickHTML,
   crewDaysIn,
+  isMe,
   closedOn,
   crewAll,
   pjOn,

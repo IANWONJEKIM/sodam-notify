@@ -10,8 +10,8 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
-import { addDay, onDayOf } from './calrules.js';
-import { geoCheck, kstDay, kstMin, planOf, missOf, DEF as ATT_DEF } from './attrules.js';
+import { addDay, onDayOf, twins } from './calrules.js';
+import { geoCheck, kstDay, kstMin, planOf, missOf, NIGHT, DEF as ATT_DEF } from './attrules.js';
 import { isStaffReq, db, adminUids, nameOf, sendTo, APP, activeStaff, usersByEmail } from './fn_base.js';
 function attDayTxt(k) {
   const p = String(k || '').split('-');
@@ -51,7 +51,7 @@ export const attPunch = onCall(async (req) => {
     }
     /* 자정을 넘겨 퇴근: 새벽 6시 전이면 어제 기록에 */
     const y = (await tx.get(yref)).data();
-    if (y && y.in && !y.out && kstMin(now) < 360) {
+    if (y && y.in && !y.out && kstMin(now) < NIGHT) {
       tx.update(yref, Object.assign({ out: FieldValue.serverTimestamp() }, dist));
       return { ok: true, d: g.d };
     }
@@ -120,7 +120,7 @@ async function attMissDue(now) {
     const em = String(c.email || '').toLowerCase();
     if (!em || c.gone) return;
     const v = (dd.a || {})[c.id],
-      off = offs.find((o) => o.crew === c.id) || null;
+      off = offs.find((o) => twins(crew, c.id).includes(o.crew)) || null;
     const p = planOf(c, v, onDayOf(c, v, y), types, off, go);
     const m = missOf(p, att[em], y, day);
     if (m) miss[em] = m;

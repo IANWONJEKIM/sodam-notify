@@ -1,6 +1,6 @@
 /* 📋 보고용 근무자 명단: 앱 캘린더와 같은 근무자가 나오는지 (functions/calrules.js 한 곳) */
 import { describe, it, expect } from 'vitest';
-import { crewFor, rosterDays, dayIds, workDays, addDay } from '../functions/calrules.js';
+import { crewFor, twins, rosterDays, dayIds, workDays, addDay } from '../functions/calrules.js';
 
 /* 비교용: 공통 파일로 옮기기 전 앱 캘린더(cal.js)의 workers() 계산을 그대로 옮긴 것 */
 function oldWorkers(crew, sh, offs, k) {
@@ -190,5 +190,18 @@ describe('내 근무 명단 줄 (근태)', () => {
     expect(crewFor(crew, 'a@x.com', '2026-11-24', {}).id).toBe('o');
     expect(crewFor(crew, 'b@x.com', '2026-12-29', {})).toBe(null);
     expect(crewFor(null, 'a@x.com', '2026-12-29')).toBe(null);
+  });
+  it('계약을 새로 해서 줄이 둘이면: 쉬는 날에도 끝나지 않은 줄 · 옛 줄로 낸 휴무도 새 줄 근무에서 빠짐', () => {
+    const crew = [
+      { id: 'o', name: '가', email: 'a@x.com', ce: '2026-12-20', dh: [{ f: '2026-01-01', d: [2] }] },
+      { id: 'n', name: '가', email: 'A@x.com', dh: [{ f: '2026-01-01', d: [3] }] }, // 수요일
+      { id: 'z', name: '나', dh: [{ f: '2026-01-01', d: [3] }] },
+      { id: 'y', name: '다', dh: [{ f: '2026-01-01', d: [3] }] },
+    ];
+    expect(crewFor(crew, 'a@x.com', '2026-12-29', {}).id).toBe('n');
+    expect(twins(crew, 'o')).toEqual(['o', 'n']);
+    expect(twins(crew, 'z')).toEqual(['z']); // Gmail 이 없는 줄끼리는 남남
+    expect(dayIds(crew, {}, ['o'], '2026-12-30')).toEqual(['z', 'y']);
+    expect(dayIds(crew, {}, ['z'], '2026-12-30')).toEqual(['n', 'y']);
   });
 });

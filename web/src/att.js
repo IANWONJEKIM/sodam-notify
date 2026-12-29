@@ -14,9 +14,9 @@ import { dref, dcol } from './store.js';
 import { firebase, fns } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { onDayOf, crewFor } from '../../functions/calrules.js';
+import { onDayOf, crewFor, twins } from '../../functions/calrules.js';
 import { HOLI } from '../../functions/holidays.js';
-import { planOf, judge, missOf, dayMark, DEF, TYPES_DEF, kstMin, hmToMs } from '../../functions/attrules.js';
+import { planOf, judge, missOf, dayMark, DEF, TYPES_DEF, kstMin, hmToMs, outToMs } from '../../functions/attrules.js';
 
 var FV = firebase.firestore.FieldValue;
 var A = {};
@@ -168,7 +168,8 @@ function dayA(k) {
   return ((A.sh || {})[k.slice(0, 7)] || {})[k] || {};
 }
 function offOf(c, k) {
-  return (A.off || []).filter((o) => o.crew === c.id && o.date === k)[0] || null;
+  var ids = twins(A.crew, c.id);
+  return (A.off || []).filter((o) => ids.indexOf(o.crew) >= 0 && o.date === k)[0] || null;
 }
 function planFor(e, k, c0) {
   var c = crewOf(e, k);
@@ -954,7 +955,7 @@ function attWrite(e, k, d) {
   var o = { email: e, date: k, fix: S.u.uid };
   ['in', 'out'].forEach(function (f) {
     if (d[f] === undefined) return;
-    o[f] = d[f] ? firebase.firestore.Timestamp.fromMillis(hmToMs(k, d[f])) : FV.delete();
+    o[f] = d[f] ? firebase.firestore.Timestamp.fromMillis((f === 'out' ? outToMs : hmToMs)(k, d[f])) : FV.delete();
   });
   if (!attOn(e, k)) o.by = S.u.uid;
   return dref('att/' + e + '_' + k).set(o, { merge: true });

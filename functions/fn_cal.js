@@ -99,7 +99,8 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
     from = addDay(today, -60),
     to = addDay(today, 120);
   const crew = ((await db.doc(dataPath('cal/crew')).get()).data() || {}).list || [];
-  const me = crew.filter((c) => c.email && c.email.toLowerCase() === email && !c.gone)[0];
+  /* 계약을 새로 해서 줄이 둘이면 두 줄 근무를 모두 */
+  const me = crew.filter((c) => c.email && c.email.toLowerCase() === email && !c.gone);
   const sh = {};
   for (let m = from.slice(0, 7); m <= to.slice(0, 7);) {
     sh[m] = (await db.doc(dataPath('shifts/' + m)).get()).data() || {};
@@ -118,7 +119,13 @@ export const ical = onRequest({ maxInstances: 3, timeoutSeconds: 60 }, async (re
     (e) => (e.e || e.s) >= from && e.s <= to,
   );
   const body = buildIcs(
-    { name: u.dname || u.name || '', work: workDays(me, sh, offs, from, to), offs, mine, events },
+    {
+      name: u.dname || u.name || '',
+      work: [...new Set(me.flatMap((c) => workDays(c, sh, offs, from, to)))].sort(),
+      offs,
+      mine,
+      events,
+    },
     now,
   );
   res.set('Content-Type', 'text/calendar; charset=utf-8');

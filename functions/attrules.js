@@ -155,3 +155,8 @@ export function hmToMs(k, s) {
     m = tmin(s);
   return Date.UTC(p[0], p[1] - 1, p[2]) - 9 * 3600000 + m * 60000;
 }
+/* 퇴근 시각 → ms: 새벽 6시 전이면 자정을 넘긴 퇴근 = 다음 날 (attPunch 와 같은 기준 · 검수 2026-12-29) */
+export const NIGHT = 360;
+export function outToMs(k, s) {
+  return s ? hmToMs(k, s) + (tmin(s) < NIGHT ? 86400000 : 0) : 0;
+}

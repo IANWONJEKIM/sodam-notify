@@ -8,6 +8,7 @@ import { typeOf } from '../../functions/attrules.js';
 import {
   C,
   myCrew,
+  isMe,
   pjOn,
   pjCol,
   evsOn,
@@ -37,7 +38,6 @@ function navHTML() {
 var FOLD = 12; /* 하루 근무자가 이보다 많으면 이름을 접어요 */
 /* 근무자 이름표 (캘린더·근무 배치 공용) · pick = 이 사람만 진하게 */
 function tagsHTML(w, pick) {
-  var me = myCrew();
   return (
     '<span class="ce sh shl">' +
     w
@@ -45,7 +45,7 @@ function tagsHTML(w, pick) {
         return (
           '<i class="' +
           RKC[rkOf(x.c)] +
-          (me && x.id === me.id ? ' cme' : '') +
+          (isMe(x.id) ? ' cme' : '') +
           (pick && pick !== x.id ? ' dim' : '') +
           '">' +
           esc(given(x.c)) +
@@ -84,7 +84,7 @@ function cellBits(k, V) {
   if (V.shift) {
     var w = workers(k);
     if (w.length) {
-      var mine = me && w.some((x) => x.id === me.id);
+      var mine = w.some((x) => isMe(x.id));
       var cnt = '<span class="ce sh shn' + (mine ? ' cme' : '') + '">근무 ' + w.length + '</span>';
       /* 사람이 많은 날은 이름 대신 '근무 14명' (누르면 이름 · 원제님 2026-12-24) · 골라 보는 사람은 이름도 */
       var many = w.length > FOLD;
@@ -96,7 +96,7 @@ function cellBits(k, V) {
     }
   }
   /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */
-  var myo = me && offsOn(k).filter((x) => x.crew === me.id)[0];
+  var myo = me && offsOn(k).filter((x) => isMe(x.crew))[0];
   /* '민아 휴무' · '민아 오후 반차' · '민아 Early Off day' (원제님 2026-12-14, 예전엔 모두 '내 휴무') */
   if (myo)
     b.push(

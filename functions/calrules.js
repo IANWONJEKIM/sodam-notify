@@ -36,7 +36,8 @@ export function byRank(p, q) {
 export function onDayOf(c, v, k) {
   return v === 'x' ? false : v ? true : fixedOn(c, k);
 }
-/* 이 Gmail 의 근무 명단 줄 (원제님 2026-12-29): 퇴사 전인 줄 · 같은 Gmail 이 두 줄이면 그날 근무인 줄 먼저 · a = 그날 배치 */
+/* 이 Gmail 의 근무 명단 줄 (원제님 2026-12-29): 퇴사 전인 줄 · 같은 Gmail 이 두 줄이면(계약을 새로 하며 줄을 더 만든 때)
+   그날 근무인 줄 → 계약이 안 끝난 줄 먼저 · a = 그날 배치 */
 export function crewFor(crew, email, k, a) {
   const L = (crew || []).filter(
     (c) =>
@@ -44,14 +45,23 @@ export function crewFor(crew, email, k, a) {
         .trim()
         .toLowerCase() === email && !(c.gone && k >= c.gone),
   );
-  return L.filter((c) => onDayOf(c, (a || {})[c.id], k))[0] || L[0] || null;
+  return L.filter((c) => onDayOf(c, (a || {})[c.id], k))[0] || L.filter((c) => !(c.ce && k > c.ce))[0] || L[0] || null;
+}
+/* 같은 사람(같은 Gmail)의 줄 id 모두 · Gmail 이 없으면 그 줄만 — 휴무가 옛 줄로 신청돼 있어도 새 줄 근무에서 빠지게 (검수 2026-12-29) */
+export function twins(crew, id) {
+  const mail = (c) =>
+      String((c && c.email) || '')
+        .trim()
+        .toLowerCase(),
+    e = mail((crew || []).filter((c) => c.id === id)[0]);
+  return e ? crew.filter((c) => mail(c) === e).map((c) => c.id) : [id];
 }
 /* 그날 근무자 id 목록 (앱 캘린더·보고용 명단이 같이 씀)
    crew = 근무 명단 · a = 그날 배치 {crewId: 종류|'x'} · offOk = 그날 휴무가 승인된 crewId 목록
    순서: 배치에 있는 사람(적힌 순) → 고정 근무 요일인 사람(명단 순) */
 export function dayIds(crew, a, offOk, k) {
   a = a || {};
-  offOk = offOk || [];
+  offOk = (offOk || []).reduce((L, id) => L.concat(twins(crew, id)), []);
   const byId = {};
   crew.forEach((c) => (byId[c.id] = c));
   const ids = Object.keys(a);

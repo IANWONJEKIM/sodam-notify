@@ -33,6 +33,7 @@ import {
   startCal,
   watchMonth,
   myCrew,
+  isMe,
   pickHTML,
   crewDaysIn,
   crewAll,
@@ -170,18 +171,18 @@ function monthHTML(V) {
 
 /* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
 /* 그날 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 나도 동료도 똑같이 이름과 종류(나 = 연두색, 맨 위), 메모·연차 구분은 안 보여요 */
-function offNames(k, me) {
+function offNames(k) {
   return offsOn(k)
     .filter(function (o) {
       var c = crewById(o.crew);
       return !(c && c.gone && c.gone <= k);
     })
-    .sort((a, b) => (b.crew === me.id) - (a.crew === me.id))
+    .sort((a, b) => isMe(b.crew) - isMe(a.crew))
     .map(function (o) {
       return (
         '<span class="ce off ofo' +
         (o.st === 'wait' ? ' wait' : '') +
-        (o.crew === me.id ? ' ofm' : '') +
+        (isMe(o.crew) ? ' ofm' : '') +
         '"><b>' +
         esc(given(crewById(o.crew) || o)) +
         '</b> ' +
@@ -213,12 +214,12 @@ function offPickHTML() {
   h +=
     '<div class="page calpage"><div class="calmain">' +
     gridHTML(function (k) {
-      var mine = offsOn(k).filter((o) => o.crew === me.id)[0];
+      var mine = offsOn(k).filter((o) => isMe(o.crew))[0];
       if (mine)
         return {
           dis: true,
           cls: ' pk-had',
-          body: offNames(k, me),
+          body: offNames(k),
         };
       if (k < t) return { dis: true, cls: ' pk-past' };
       var on = !!pick[k];
@@ -229,8 +230,8 @@ function offPickHTML() {
         /* 내가 근무인 날을 흐리게 (원제님 2026-12-23: 근무일을 보고 고르게) */
         body:
           (on ? '<span class="pkck">' + ic('check') + '</span>' : '') +
-          (onDay(me.id, k) ? '<span class="ce sh pkwk">근무</span>' : '') +
-          offNames(k, me),
+          (onDay((myCrew(k) || me).id, k) ? '<span class="ce sh pkwk">근무</span>' : '') +
+          offNames(k),
       };
     }) +
     '</div></div>';
@@ -332,7 +333,6 @@ function addHTML() {
 function calDayHTML() {
   var k = C.sel,
     adm = isAdmin(),
-    me = myCrew(),
     w = workers(k),
     offs = offsOn(k),
     br = brkOf(k);
@@ -372,7 +372,7 @@ function calDayHTML() {
     var nm = function (x) {
       return (
         '<span class="pn' +
-        (me && x.id === me.id ? ' cme' : '') +
+        (isMe(x.id) ? ' cme' : '') +
         '">' +
         esc((x.c && x.c.name) || '?') +
         tyTag(x.c, x.t) +
@@ -396,9 +396,9 @@ function calDayHTML() {
   }
   h += '</section>';
   /* 휴무: 달력 칸엔 내 것만, 날짜 상세엔 그날 휴무 인원 전부 + 메모 (원제님 2026-12-08) */
-  var myo = me && offs.filter((o) => o.crew === me.id)[0];
+  var myo = offs.filter((o) => isMe(o.crew))[0];
   var oth = offs
-    .filter((o) => !(me && o.crew === me.id))
+    .filter((o) => !isMe(o.crew))
     .sort(
       (p, q) =>
         (p.st === q.st ? 0 : p.st === 'ok' ? -1 : 1) || String(p.name || '').localeCompare(String(q.name || ''), 'ko'),
@@ -425,7 +425,7 @@ function calDayHTML() {
         (L.length
           ? L.map(function (o) {
               var c = crewById(o.crew),
-                mine = me && o.crew === me.id;
+                mine = isMe(o.crew);
               return (
                 '<span class="pn offp' +
                 (mine ? ' cme' : '') +
@@ -1086,7 +1086,7 @@ function offSend() {
   days.forEach(function (k) {
     var o = {
       email: S.email,
-      crew: me.id,
+      crew: (myCrew(k) || me).id,
       name: me.name,
       date: k,
       memo: memo,
