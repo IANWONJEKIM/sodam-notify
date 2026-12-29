@@ -2,15 +2,13 @@
 /* ══ 휴무 신청(승인제) 알림 ══ 신청 → 관리자에게 · 승인·반려 → 신청한 사람에게 (알림 시간과 상관없이) */
 /* 반차(am·pm)는 근무에서 안 빠져요 (원제님 2026-12-08) */
 import { featOn } from './feats.js';
+import { offWord, offBack } from './leaverules.js';
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { db, adminUids, sendTo, APP } from './fn_base.js';
 function halfOff(o) {
   return o && (o.kind === 'am' || o.kind === 'pm' || o.kind === 'early'); /* 근무에서 안 빠짐 */
-}
-function offKind(o) {
-  return o.kind === 'am' ? ' · 오전 반차' : o.kind === 'pm' ? ' · 오후 반차' : o.kind === 'early' ? ' · Early Off' : '';
 }
 function offDay(k) {
   const p = String(k || '').split('-');
@@ -43,8 +41,8 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
   const to = (await adminUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
-    '🗓 휴무 신청',
-    (o.name || '') + ' · ' + offDay(o.date) + offKind(o) + (o.memo ? ' · ' + o.memo : ''),
+    '🗓 ' + offWord(o) + ' 신청',
+    (o.name || '') + ' · ' + offDay(o.date) + (o.memo ? ' · ' + o.memo : ''),
     APP,
     'off_' + ev.params.id,
   );
@@ -57,8 +55,8 @@ export const onOffRemoved = onDocumentDeleted('offreq/{id}', async (ev) => {
   const to = (await adminUids()).filter((u) => u !== o.by);
   const n = await sendTo(
     to,
-    '🗓 승인된 휴무 취소',
-    (o.name || '') + ' · ' + offDay(o.date) + ' 근무로 돌아와요',
+    '🗓 승인된 ' + offWord(o) + ' 취소',
+    (o.name || '') + ' · ' + offDay(o.date) + ' · ' + offBack(o),
     APP,
     'offx_' + ev.params.id,
   );
@@ -70,8 +68,8 @@ export const onOffDecided = onDocumentUpdated('offreq/{id}', async (ev) => {
   if (!b || a.st === b.st || (b.st !== 'ok' && b.st !== 'no') || !b.by || !(await featOn('leave'))) return;
   const n = await sendTo(
     [b.by],
-    b.st === 'ok' ? '✅ 휴무가 승인됐어요' : '휴무 신청이 반려됐어요',
-    offDay(b.date) + offKind(b) + (b.decMemo ? ' · ' + b.decMemo : ''),
+    b.st === 'ok' ? '✅ ' + offWord(b) + '가 승인됐어요' : offWord(b) + ' 신청이 반려됐어요',
+    offDay(b.date) + (b.decMemo ? ' · ' + b.decMemo : ''),
     APP,
     'offd_' + ev.params.id,
   );

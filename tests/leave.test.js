@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lvOn, lvCost, annQuota, monQuota, lvBal, lvCheck, lvType } from '../functions/leaverules.js';
+import { lvOn, lvCost, annQuota, monQuota, lvBal, lvCheck, lvType, offWord, offBack } from '../functions/leaverules.js';
 
 const cfg = { on: true, ann: 15, mon: 1 };
 const M = { t: 'mon' };
@@ -70,5 +70,19 @@ describe('연차·월차 계산', () => {
     expect(lvCheck(cfg, { ann: 1 }, '', [], E, ['2026-12-31', '2027-01-02'], '', 'ann')).toBe('');
     expect(lvCheck({ on: false }, {}, '', [], E, ['2026-03-20'], '', 'ann')).toBe('');
     expect(lvCheck(cfg, {}, '', [], E, ['2026-03-20'], '', '')).toMatch('선택해');
+  });
+});
+
+describe('알림에 쓰는 종류 이름 (원제님 2026-12-29)', () => {
+  it('반차·Early Off 는 휴무라고 하지 않아요', () => {
+    expect(['am', 'pm', 'early', ''].map((kind) => offWord({ kind }))).toEqual([
+      '오전 반차',
+      '오후 반차',
+      'Early Off',
+      '휴무',
+    ]);
+    expect(offWord({})).toBe('휴무');
+    expect(offBack({ kind: 'early' })).toBe('원래 근무 시간으로 돌아와요');
+    expect(offBack({})).toBe('근무로 돌아와요');
   });
 });

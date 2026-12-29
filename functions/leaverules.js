@@ -8,6 +8,15 @@
 
 export const LT = { ann: '연차', mon: '월차', free: '무급' };
 export const DEF = { t: 'ann', ann: 15, mon: 1 };
+/* 알림·안내에 쓰는 종류 이름 (원제님 2026-12-29: 반차·Early Off 를 취소해도 '휴무 취소'로 알림이 갔어요) · 종일 = '휴무' */
+const KIND = { am: '오전 반차', pm: '오후 반차', early: 'Early Off' };
+export function offWord(o) {
+  return (o && KIND[o.kind]) || '휴무';
+}
+/* 승인된 신청을 취소했을 때: 종일은 근무로, 반차·Early Off 는 원래 근무 시간으로 돌아와요 */
+export function offBack(o) {
+  return o && KIND[o.kind] ? '원래 근무 시간으로 돌아와요' : '근무로 돌아와요';
+}
 
 function num(v, d) {
   return v === '' || v === null || v === undefined || isNaN(+v) ? d : +v;

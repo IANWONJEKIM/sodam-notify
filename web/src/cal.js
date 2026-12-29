@@ -914,11 +914,12 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'offdel') {
+    var od = (C.off || []).filter((o) => o.id === v)[0];
     dcol('offreq')
       .doc(v)
       .delete()
       .then(function () {
-        toast('휴무 신청을 삭제했어요');
+        toast((halfLbl(od) || '휴무') + ' 신청을 취소했어요');
       }, fail);
     return true;
   }
