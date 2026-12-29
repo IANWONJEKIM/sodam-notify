@@ -3,9 +3,9 @@
    - 편집(직원 모두, PC만 · VMD 설정 → 플라노그램 편집): 칸을 끌어 골라 합치기 = 구역 · 정면 칸 합치기 = 블록(일반·LED·적재) · 줄 번호 = 눈높이
    - 계산은 functions/vmdmaprules.js(테스트 tests/vmdmap.test.js)
    - 데이터 vmd/map(지도, 수정 기록 log) · vmd/place(지금 배치, 배치만 수정 = DP 로 안 셈) — 둘 다 트랜잭션으로 */
-import { listen } from './listen.js';
+import { listen, listening } from './listen.js';
 import { onActs } from './acts.js';
-import { S, narrow, nameOf } from './state.js';
+import { S, UN, narrow, nameOf } from './state.js';
 import { esc, toast, errMsg, md } from './util.js';
 import { dref } from './store.js';
 import { db } from './firebase.js';
@@ -32,7 +32,10 @@ var M = {
 var CTX = { brands: {}, grade: null, fxg: null, dpTo: null };
 var VER = 0; /* 지도·배치가 바뀐 횟수 (VMD 계산을 다시 할 때) */
 
+/* VMD 말고 OPS 동선 기록·BOARD 고객 분석도 지도를 써요 → 어디서 먼저 부르든 한 번만 */
 function startMap() {
+  if (listening('vmd:map')) return;
+  UN.push(resetMap);
   listen(
     'vmd:map',
     dref('vmd/map'),
@@ -41,7 +44,7 @@ function startMap() {
       VER++;
       if (M.fx && !P.findFx(M.map, M.fx)) M.fx = '';
       if (M.bl && !P.findBl(M.map, M.bl)) M.bl = '';
-      if (S.tab === 'vmd') render();
+      soon();
     },
     function () {},
   );
@@ -51,10 +54,13 @@ function startMap() {
     function (d) {
       M.place = d.data() || { m: {} };
       VER++;
-      if (S.tab === 'vmd') render();
+      soon();
     },
     function () {},
   );
+}
+function soon() {
+  if (S.tab === 'vmd' || S.tab === 'stock' || S.tab === 'board') render();
 }
 function resetMap() {
   M.map = M.place = null;
@@ -300,6 +306,7 @@ function viewHTML() {
     '<button class="chip" data-act="vgfit" aria-pressed="' +
     fitOn() +
     '">한눈에 보기</button>' +
+    (CTX.modes || '') +
     '<span class="sp"></span><span class="small' +
     (st.total && st.done < st.total ? '' : ' muted') +
     '">배치 넣은 블록 <b>' +
@@ -310,7 +317,10 @@ function viewHTML() {
     topGrid(false) +
     '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음' +
     (M.map.fl[M.fl].fx.some((q) => q.ob) ? ' · <span class="pgkey ob"></span> 구조물' : '') +
-    '<br>색이 진할수록 판매 우수 위치 <span class="pgkey lv-lo"></span> 판매 저조 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 판매 우수 · % = 같은 카테고리 다른 위치보다</p></div>'
+    '<br>' +
+    (CTX.key ||
+      '색이 진할수록 판매 우수 위치 <span class="pgkey lv-lo"></span> 판매 저조 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 판매 우수 · % = 같은 카테고리 다른 위치보다') +
+    '</p></div>'
   );
 }
 /* 오른쪽 칸 (PC) */
@@ -361,10 +371,8 @@ function fxInfo(fx) {
 }
 /* 이 구역에서 지금까지 팔린 만큼 (자리 분석과 같은 숫자) */
 function fxGradeHTML(id) {
-  var z = CTX.fxg && CTX.fxg(id);
-  return z && z.txt
-    ? '<p class="small muted">지금까지의 기록: ' + esc((z.rel ? z.rel + ' · ' : '') + z.txt) + '</p>'
-    : '';
+  var t = (CTX.fxTxt && CTX.fxTxt(id)) || [];
+  return t.map((x) => '<p class="small muted">' + esc(x) + '</p>').join('');
 }
 function blockScreen() {
   return (
@@ -1022,7 +1030,7 @@ function mapLeave() {
 }
 /* VMD 계산·DP 기록이 쓰는 지도·배치 */
 function mapData() {
-  return { map: M.map, place: M.place, ver: VER };
+  return { map: M.map, place: M.place, ver: VER, fl: M.fl };
 }
 onActs('vmdmap', 79, mapActs);
 export { startMap, resetMap, mapPage, mapLeave, mapData };

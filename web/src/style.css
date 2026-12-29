@@ -12525,3 +12525,30 @@ button.btile {
     grid-template-rows: repeat(var(--rows), clamp(26px, (var(--vvh, 100dvh) - 270px - var(--sab)) / var(--rows), 40px));
   }
 }
+/* 👣 고객 분석 · 발길 (원제님 2026-12-29) */
+.bcust {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vgmm {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.vgview > .stf > .small {
+  flex: none;
+  white-space: nowrap;
+  align-self: center;
+}
+/* 길 이름은 '1F 소담스테이지 → 2F 로컬센트룸'처럼 길어요 */
+.wkpaths .hb {
+  grid-template-columns: minmax(60px, 52%) minmax(40px, 1fr) auto;
+}
+@media (min-width: 768px) {
+  .wkpaths .hb {
+    grid-template-columns: 230px minmax(0, 1fr) auto;
+  }
+}

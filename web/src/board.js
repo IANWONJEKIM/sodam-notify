@@ -18,10 +18,13 @@ import { render } from './redraw.js';
 import { play } from './motion.js';
 import { ic } from './ui/icons.js';
 import { invItems, invVer, fixProds, nameBrand, startStock, isStop } from './stock.js';
+import { walkSum } from './walk.js';
 import { ppPage, ckDue, startPeople } from './peopletab.js';
 import { on as featOn } from './feat.js';
 import { xlsExport, xlsPanel } from './boardxls.js';
 import { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI } from './boardkpi.js';
+import { walkBoard, walkPane } from './boardwalk.js';
+import { walkDiff, dur } from '../../functions/walkrules.js';
 import * as BR from '../../functions/boardrules.js';
 import {
   div,
@@ -49,6 +52,7 @@ var B = {
   brs: 'qd',
   prs: 'qd',
   brc: '',
+  cv: '' /* 고객 분석: '' 방문·전환 | 'walk' 동선 */,
   sd2: '' /* 비교하기 오른쪽(B) 화면이면 '-b' (입력칸 id 뒤에 붙음) */,
 };
 /* 🪟 비교하기 (원제님 2026-12-23): 화면 두 개가 메뉴·매장·기간을 따로 — 고른 값 묶음(B)을 BA(A)·BB(B) 두 개 두고
@@ -784,7 +788,7 @@ var MENU = [
   ['sales', 'chart', '매출'],
   ['prod', 'box', '카테고리'] /* 예전 상품·카테고리 → 카테고리만 (원제님 2026-12-16) */,
   ['brand', 'layout', '브랜드/상품'],
-  ['traffic', 'users', '방문·전환'],
+  ['traffic', 'users', '고객 분석'] /* 예전 방문·전환 · 안에 [방문·전환 | 동선] (원제님 2026-12-29) */,
   ['kpi', 'check', 'KPI'],
   ['okr', 'target', 'OKR'] /* PEOPLE 탭의 OKR 을 BOARD 로 (원제님 2026-12-08) */,
   ['chk', 'edit', '검산'] /* 관리자만 (원제님 2026-12-10) */,
@@ -904,13 +908,30 @@ function paneSum() {
   });
 }
 function diffHTML() {
+  var wk = BA.v === 'traffic' && BB.v === 'traffic' ? [walkPane(BA), walkPane(BB)] : [];
+  if (wk[0] !== wk[1])
+    return '<p class="small muted">A와 B를 같은 보기(방문·전환 | 동선)로 맞추면 여기에 차이가 나와요.</p>';
   if (BA.v !== BB.v) return '<p class="small muted">A와 B를 같은 메뉴로 맞추면 여기에 차이가 나와요.</p>';
-  var X = withPane('a', paneSum),
-    Y = withPane('b', paneSum);
+  var one = wk[0]
+      ? function () {
+          var P = period();
+          return walkSum(P.f, P.t);
+        }
+      : paneSum,
+    X = withPane('a', one),
+    Y = withPane('b', one);
   if (!X || !Y) return '<p class="small muted">불러오는 중…</p>';
-  var R = BR.cmpDiff(BA.v, X, Y),
+  var R = wk[0] ? { rows: walkDiff(X, Y) } : BR.cmpDiff(BA.v, X, Y),
     show = (v, u) =>
-      v == null ? '—' : u === '%' ? pct(v, 2) : u === '원' ? wonS(v) + '원' : num(v, R.avg ? 1 : 0) + u,
+      v == null
+        ? '—'
+        : u === 'ms'
+          ? dur(v)
+          : u === '%'
+            ? pct(v, 2)
+            : u === '원'
+              ? wonS(v) + '원'
+              : num(v, R.avg ? 1 : 0) + u,
     sgn = (r) =>
       r.d == null
         ? '비교 없음'
@@ -1085,7 +1106,7 @@ function boardBody(sto) {
           : B.v === 'brand'
             ? pbar + brandHTML(P)
             : B.v === 'traffic'
-              ? pbar + trafficHTML(P)
+              ? pbar + custHTML(P)
               : B.v === 'chk'
                 ? chkHTML()
                 : B.v === 'kpi'
@@ -2141,6 +2162,20 @@ function brandHTML(P) {
   return h;
 }
 
+/* 고객 분석: [방문·전환 | 동선] */
+function custHTML(P) {
+  return (
+    (featOn('walk')
+      ? seg('bcv', walkPane(B) ? 'walk' : '', [
+          ['', '방문·전환'],
+          ['walk', '동선'],
+        ])
+      : '') +
+    '<div class="bcust">' +
+    (walkPane(B) ? walkBoard(P) : trafficHTML(P)) +
+    '</div>'
+  );
+}
 /* 방문·전환 */
 function trafficHTML(P) {
   var T = agg(P.f, P.t),
@@ -2297,6 +2332,12 @@ function paneActs(a, b, id, v) {
   }
   if (a === 'bstore') return ((B.store = v), (B.sel = null), (B.hsel = null), render(), true);
   if (a === 'bpre') return ((B.pre = v), (B.sel = null), render(), true);
+  if (a === 'bcv') {
+    B.cv = v;
+    render();
+    play(document.querySelector('#app .bcust'), 'mv-fade');
+    return true;
+  }
   if (a === 'bdtf') return ((B.dtf = v), render(), true);
   if (a === 'bcmpall') return ((B.cmpAll = v === '1'), render(), true);
   if (a === 'bcmpv') return ((B.cmpv = v), render(), true);
@@ -2432,6 +2473,8 @@ export { boardHTML, boardSide, boardGo };
 /* boardxls.js(엑셀)·boardkpi.js(KPI)가 같은 계산을 쓰게 */
 export {
   B,
+  tile,
+  hbars,
   TODAY,
   won,
   num,

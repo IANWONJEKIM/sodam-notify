@@ -17,6 +17,7 @@ import { needSales, salesDays, salesVer } from './salesdb.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
+import { walkHTML, walkOn } from './walk.js';
 import { moveHTML, moveActs, moveGo } from './move.js';
 import { orderHTML, orderActs, startOrder, orderBadge, reqAll, poAll, cartAdd, cartCount, orderGo } from './order.js';
 
@@ -319,6 +320,13 @@ function stockHTML() {
       back +
       '<h2>로스/이동</h2></div><div class="stwrap"><div class="stmain ord">' +
       moveHTML() +
+      '</div></div>'
+    );
+  if (K.sub === 'walk')
+    return (
+      (walkOn() ? '' : '<div class="' + topCls() + '">' + back + '<h2>동선 기록</h2></div>') +
+      '<div class="stwrap"><div class="stmain ord vgmain">' +
+      walkHTML() +
       '</div></div>'
     );
   if (K.sub === 'order')
@@ -801,6 +809,7 @@ function stockSide() {
     it('order', 'doc', '발주', orderBadge()) +
     it('rcv', 'check', '입고/검수', rcvBadge()) +
     it('mv', 'fwd', '로스/이동', 0) +
+    it('walk', 'users', '동선 기록', 0) +
     it('settle', 'doc', '정산', 0)
   );
 }
@@ -831,9 +840,9 @@ function stockGo(sub) {
   if (K.sub === 'rcv') rcvGo('chk');
   if (K.sub === 'mv') moveGo('loss');
 }
-var SUBS = ['order', 'rcv', 'mv', 'settle'];
+var SUBS = ['order', 'rcv', 'mv', 'walk', 'settle'];
 /* 메뉴 → 기능 (끈 메뉴를 보고 있었으면 켜진 첫 메뉴로) */
-var SF = { list: 'inv', order: 'order', rcv: 'rcv', mv: 'mv', settle: 'settle' };
+var SF = { list: 'inv', order: 'order', rcv: 'rcv', mv: 'mv', walk: 'walk', settle: 'settle' };
 function subNow() {
   var c = SUBS.indexOf(K.sub) >= 0 ? K.sub : 'list';
   if (!featOn(SF[c])) c = ['list'].concat(SUBS).filter((x) => featOn(SF[x]))[0] || 'list';

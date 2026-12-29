@@ -30,6 +30,7 @@ import { dref, dcol } from './store.js';
 import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
+import { play } from './motion.js';
 import { who } from './order.js';
 import { invItems, invVer, fixProds, startStock, isStop } from './stock.js';
 import { needSales, salesDays, salesReady, salesVer } from './salesdb.js';
@@ -38,7 +39,7 @@ function vItems() {
   return (invItems() || []).filter((it) => !isStop(it));
 }
 import { upStockPhotos, upProg } from './files.js';
-import { startMap, resetMap, mapPage, mapLeave, mapData } from './vmdmap.js';
+import { startMap, mapPage, mapLeave, mapData } from './vmdmap.js';
 import {
   newLoc,
   editLoc,
@@ -52,7 +53,8 @@ import {
   blockLogs,
   blockTxt,
 } from './vmddp.js';
-import { walkHTML, walkOn } from './walk.js';
+import { walkSum, walkBase } from './walk.js';
+import { WMIN, walkHints, dur } from '../../functions/walkrules.js';
 import { on } from './feat.js';
 import { linkBar, linkHTML, linkOpen } from './vmdlink.js';
 import { linkState, oldTxt, itemsAt } from '../../functions/vmdlinkrules.js';
@@ -123,7 +125,6 @@ function startVmd() {
     ON = false;
     V.logs = V.req = V.cfg = null;
     V.snaps = {};
-    resetMap();
   });
   startMap();
   listen(
@@ -267,10 +268,61 @@ function skip(key) {
     localStorage.setItem('sodam_vmdskip2', JSON.stringify(k));
   } catch {}
 }
+/* 👣 발길 = OPS 동선 기록 최근 90일 (판매 점수와 섞지 않아요) · 꺼져 있거나 불러오는 중이면 null */
+function walks() {
+  return on('walk') ? walkSum(walkBase(), today()) : null;
+}
+function walkTips(R) {
+  var W = walks();
+  return W && R.hasMap ? walkHints(W, R.fx, (b) => ((R.brands[b] || {}).locs || []).length) : [];
+}
+function walkZ(id) {
+  var W = walks();
+  return W && W.n ? W.zs.filter((z) => z.id === id)[0] : null;
+}
+/* '최근 90일 발길: 58팀 중 20팀(34%) 멈춤 · 45초' */
+function walkTxt(id) {
+  var z = walkZ(id);
+  if (!z || !z.N) return '';
+  return (
+    '최근 90일 발길: ' +
+    (z.fl === '2F' ? '2층에 간 ' : '') +
+    z.N +
+    '팀 중 ' +
+    z.t +
+    '팀(' +
+    Math.round(z.r * 100) +
+    '%) 멈춤' +
+    (z.t ? ' · ' + dur(z.ms) : '')
+  );
+}
+/* 매장 지도 색: 판매 | 발길 */
+function mapMode() {
+  return on('walk') && V.mm === 'walk' ? 'walk' : 'sale';
+}
+function walkKey() {
+  var W = walks(),
+    n = W ? W.fl[mapData().fl] || 0 : 0,
+    who = mapData().fl === '2F' ? '2층에 간 ' : '';
+  if (!W) return '동선 기록을 불러오는 중…';
+  if (!n) return '최근 90일 동안 이 층의 동선 기록이 없어요. OPS → 동선 기록에서 남겨요.';
+  return (
+    '% = 최근 90일 동안 ' +
+    who +
+    n +
+    '팀 중 멈춘 팀' +
+    (n < WMIN
+      ? ' · ' + WMIN + '팀부터 많고 적음을 색으로 비교해요'
+      : '<br>색이 진할수록 많이 멈춘 구역 <span class="pgkey lv-lo"></span> 적음 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 많음')
+  );
+}
 function hintList(R) {
   var sk = dismissed(),
     t = today();
-  return R.hints.filter((x) => !(sk[x.k + '|' + x.key] > t)).slice(0, cfg().rule.daily);
+  return walkTips(R)
+    .concat(R.hints)
+    .filter((x) => !(sk[x.k + '|' + x.key] > t))
+    .slice(0, cfg().rule.daily);
 }
 
 /* ── 그리기 ── */
@@ -280,16 +332,12 @@ var MENU = [
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
   ['perf', 'chart', '위치 분석'],
-  ['walk', 'users', '동선 기록'],
 ];
-function menuOn() {
-  return MENU.filter((m) => m[0] !== 'walk' || on('walk'));
-}
 function vmdSide() {
   startVmd();
   var on = S.tpane !== 'list' || !narrow(),
     openReq = (V.req || []).filter((r) => r.st !== 'done').length,
-    L = menuOn().concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
+    L = MENU.concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
   return L.map(function (m) {
     var n = m[0] === 'req' ? openReq : 0;
     return (
@@ -333,14 +381,6 @@ function vmdHTML() {
       '</div></div>'
     );
   if (V.v === 'map' || V.v === 'mapedit') return mapView();
-  if (V.v === 'walk' && !on('walk')) V.v = 'todo';
-  if (V.v === 'walk')
-    return (
-      (walkOn() ? '' : top('동선 기록', '', true)) +
-      '<div class="stwrap"><div class="stmain ord vgmain">' +
-      walkHTML() +
-      '</div></div>'
-    );
   if (V.v === 'link')
     return (
       top('블록 연결', '', true) +
@@ -393,7 +433,8 @@ function blItems(id) {
 /* 매장 지도·플라노그램 편집 (vmdmap.js) */
 function mapView() {
   var R = calc(),
-    edit = V.v === 'mapedit';
+    edit = V.v === 'mapedit',
+    walk = mapMode() === 'walk';
   return (
     top(
       edit ? '플라노그램 편집' : '매장 지도',
@@ -404,10 +445,34 @@ function mapView() {
       {
         brands: brandsAll(),
         grade: (b) => (R.ok && R.brands[b] ? R.brands[b].grade : ''),
+        modes: on('walk')
+          ? '<span class="vgmm">' +
+            chips(
+              'vmm',
+              [
+                ['sale', '판매'],
+                ['walk', '발길'],
+              ],
+              mapMode(),
+            ) +
+            '</span>'
+          : '',
+        key: walk ? walkKey() : '',
         fxg: function (id) {
+          if (walk) {
+            var z = walkZ(id);
+            return z && z.N ? { lv: z.lv, rel: Math.round(z.r * 100) + '%' } : {};
+          }
           var f = R.ok && R.fx[id];
-          if (!f) return {};
-          return { lv: f.lv, rel: f.enough ? pct(f.rel) : '', txt: fxTxt(f) + ' · ' + fxSt(f)[1] };
+          return f ? { lv: f.lv, rel: f.enough ? pct(f.rel) : '' } : {};
+        },
+        /* 구역·블록 상세의 기록 줄: 판매, 발길 따로 */
+        fxTxt: function (id) {
+          var f = R.ok && R.fx[id];
+          return [
+            f ? '지금까지의 판매 기록: ' + (f.enough ? pct(f.rel) + ' · ' : '') + fxTxt(f) + ' · ' + fxSt(f)[1] : '',
+            walkTxt(id),
+          ].filter(Boolean);
         },
         dpTo: function (id) {
           V.f = atBlock(id);
@@ -445,6 +510,7 @@ function mapView() {
 }
 /* ── 진열 제안 (생각거리) ── */
 var KIND = {
+  walk: ['발길 대비 판매 저조', 'warn'],
   lift: ['판매 우수 위치', 'ok'],
   try: ['판매 저조 위치', 'warn'],
   after: ['이동 후', 'info'],
@@ -769,7 +835,9 @@ function num1(n) {
   return Math.round(n * 10) / 10;
 }
 function fixDetail(f) {
+  var w = walkTxt(f.id);
   return (
+    (w ? '<p class="small" style="margin:0">' + esc(w) + '</p>' : '') +
     '<p class="small" style="margin:0">' +
     (f.same
       ? '<b>같은 브랜드끼리 비교</b> · 여기와 다른 위치에 모두 있던 브랜드 ' +
@@ -1747,6 +1815,12 @@ function vmdActs(a, b, id, v) {
     V.f = null;
     V.v = a === 'vlinkback' ? 'log' : 'link';
     render();
+    return true;
+  }
+  if (a === 'vmm') {
+    V.mm = v;
+    render();
+    play(document.querySelector('#app .vgg.floor'), 'mv-fade');
     return true;
   }
   if (a === 'vsub') {

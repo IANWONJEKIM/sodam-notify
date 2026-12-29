@@ -18,7 +18,7 @@ export const FEATS = [
   { k: 'mv', g: '매장 운영', n: '로스/이동', d: '로스·재고 이동 기록' },
   { k: 'settle', g: '매장 운영', n: '정산', d: '업체 정산·지급' },
   { k: 'vmd', g: '매장 운영', n: 'VMD', d: '진열 제안·매장 지도·DP 기록' },
-  { k: 'walk', g: '매장 운영', n: '고객 동선', d: '손님이 멈춘 구역·시간 기록', need: ['vmd'] },
+  { k: 'walk', g: '매장 운영', n: '고객 동선', d: 'OPS 동선 기록·VMD 발길·BOARD 고객 분석', need: ['vmd'] },
   { k: 'board', g: '성과', n: 'BOARD 매출', d: '매출·카테고리·브랜드·방문' },
   { k: 'kpi', g: '성과', n: 'KPI', d: '월 목표·달성률', need: ['board'] },
   { k: 'okr', g: '성과', n: 'OKR', d: '목표·핵심 결과' },
@@ -59,7 +59,7 @@ export function offPatch(k, turnOn) {
 }
 /* 탭 → 그 탭에 들어 있는 기능 (하나라도 켜져 있으면 탭이 보여요) */
 export const TAB_FEATS = {
-  stock: ['inv', 'order', 'rcv', 'mv', 'settle'],
+  stock: ['inv', 'order', 'rcv', 'mv', 'walk', 'settle'],
   vmd: ['vmd'],
   board: ['board', 'okr'],
 };

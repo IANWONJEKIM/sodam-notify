@@ -306,10 +306,10 @@ export function store(put, { A, M, S }) {
   put('vmd/place', { m: P1, ...by });
   put('vmd/cfg', {});
   // 고객 동선
-  const walk = (id, t, party, out, L) =>
+  const walk = (id, t, party, out, L, ago = 1, D = ago * 864e5) =>
     put('walk/' + id, {
       v: 1,
-      date: k(-1),
+      date: k(-ago),
       start: now - D + t,
       end: now - D + t + 400000,
       party,
@@ -321,7 +321,7 @@ export function store(put, { A, M, S }) {
         { t: 'in', at: now - D + t },
         ...L.map(([x, s, z]) => ({ t: x, at: now - D + t + s * 1000, ...(z ? { z } : {}) })),
       ],
-      z: { xa: { n: 'A', fl: '1F' }, xf: { n: 'F', fl: '2F' } },
+      z: { xa: { n: 'A', fl: '1F' }, xb: { n: 'B', fl: '1F' }, xf: { n: 'F', fl: '2F' } },
       by: S,
       at: now - D + t + 400000,
     });
@@ -332,6 +332,26 @@ export function store(put, { A, M, S }) {
     ['dn', 300],
   ]);
   walk('w2', 900000, 1, 'none', [['z', 15, 'xa']]);
+  /* 고객 분석·발길: 구역 비교가 시작되는 30팀 넘게 */
+  for (let i = 0; i < 34; i++)
+    walk(
+      'wm' + i,
+      i * 1000,
+      (i % 2) + 1,
+      i % 11 === 5 ? 'lost' : i % 4 ? 'none' : 'buy',
+      [
+        ['z', 10, 'xa'],
+        ...(i % 3 ? [] : [['z', 60, 'xb']]),
+        ...(i % 2
+          ? [
+              ['up', 100],
+              ['z', 120, 'xf'],
+              ['dn', 200],
+            ]
+          : []),
+      ],
+      2 + (i % 20),
+    );
   const days = {};
   for (let d = 1; d < 62; d++) {
     const day = k(-d),

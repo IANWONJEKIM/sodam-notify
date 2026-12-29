@@ -1,4 +1,5 @@
-/* 👣 고객 동선 기록 (원제님 2026-12-29) — VMD → 동선 기록 · 계산 functions/walkrules.js
+/* 👣 고객 동선 기록 (원제님 2026-12-29) — OPS → 동선 기록(처음엔 VMD, 같은 날 옮김) · 계산 functions/walkrules.js
+   모아 보기 walkSum(시작, 끝) = VMD 발길(매장 지도·인사이트)·BOARD 고객 분석(boardwalk.js)이 같이 써요
    인원 → 입장 → 멈춘 구역 누르기(다시 누르면 해제) → 층 이동(내려올 때 상품/빈손) → 퇴장(상품/빈손/모름)
    - 쓰는 중인 기록은 이 기기에만(localStorage sodam_walk_{uid}) → 화면을 닫거나 잠가도 이어서 (시각은 누른 때로 계산)
    - 퇴장하면 바로 다음 손님을 받을 수 있게 저장 대기(q)에 넣고 보내요. 문서 이름을 미리 정해서 다시 보내도 하나만 생겨요
@@ -6,17 +7,21 @@
 import { listen, listening } from './listen.js';
 import { onActs } from './acts.js';
 import { S, narrow } from './state.js';
-import { esc, toast, errMsg, dk, md, today } from './util.js';
+import { esc, toast, errMsg, dk, md, today, addD } from './util.js';
 import { dref, dcol } from './store.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
 import { who } from './order.js';
-import { mapData } from './vmdmap.js';
+import { mapData, startMap } from './vmdmap.js';
 import * as P from '../../functions/vmdmaprules.js';
 import * as W from '../../functions/walkrules.js';
 
-var LIST = null /* 최근 기록 */,
+var LIST = null /* FROM 부터의 기록 */,
+  FROM = '' /* 구독한 시작 날짜 */,
+  GOT = '' /* 받은 시작 날짜 */,
+  LV = 0 /* 기록이 바뀐 횟수 */,
+  SUM = {},
   D = null /* 이 기기: {w 쓰는 중, q[{id, d}] 저장 대기} */,
   DU = '',
   K = { p: 0, fr: false, st: false, pet: false, on: false, out: 0, lost: false, open: '', del: '', more: 20 },
@@ -66,22 +71,62 @@ function flush(say) {
       );
   });
 }
-function start() {
-  if (listening('vmd:walk')) return;
-  LIST = null;
+/* 기록 불러오기: 처음엔 최근 90일, 더 예전 기간을 보면 그때부터 다시 */
+function need(from) {
+  startMap();
+  var on = listening('walk:list');
+  if (on && FROM <= from) return;
+  if (!on) {
+    LIST = null;
+    GOT = '';
+  }
+  FROM = from;
   listen(
-    'vmd:walk',
-    dcol('walk').orderBy('at', 'desc').limit(300),
+    'walk:list',
+    dcol('walk').where('date', '>=', from),
     function (s) {
       LIST = s.docs.map((d) => Object.assign(d.data(), { id: d.id }));
-      if (S.tab === 'vmd') render();
+      GOT = from;
+      LV++;
+      soon();
     },
     function () {
-      LIST = [];
-      if (S.tab === 'vmd') render();
+      LIST = LIST || [];
+      GOT = from;
+      LV++;
+      soon();
     },
   );
-  flush(false);
+}
+function soon() {
+  if (S.tab === 'stock' || S.tab === 'vmd' || S.tab === 'board') render();
+}
+function base() {
+  return addD(today(), -89);
+}
+function start() {
+  var on = listening('walk:list');
+  need(base());
+  if (!on) flush(false);
+}
+/* 기간 합계 (아직 불러오는 중이면 null) · 같은 기간은 바뀐 때만 다시 계산 */
+function walkSum(f, t) {
+  need(f < base() ? f : base());
+  var m = mapData();
+  if (!LIST || !GOT || GOT > f || !m.map) return null;
+  var k = LV + '|' + m.ver,
+    q = f + '|' + t;
+  if (SUM.k !== k) SUM = { k: k };
+  return (SUM[q] =
+    SUM[q] ||
+    W.walkAgg(
+      LIST.filter((w) => w.date >= f && w.date <= t),
+      W.stopsOf(m.map),
+    ));
+}
+/* 가장 최근 기록 날짜 (불러온 것 중) */
+function walkLast() {
+  return (LIST || []).reduce((a, w) => (w.date > a ? w.date : a), '');
 }
 
 /* ── 그리기 ── */
@@ -458,4 +503,4 @@ function acts(a, b, id, v) {
   return true;
 }
 onActs('walk', 81, acts);
-export { walkHTML, walkOn };
+export { walkHTML, walkOn, walkSum, walkLast, base as walkBase };

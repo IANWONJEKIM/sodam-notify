@@ -71,3 +71,94 @@ describe('동선 기록', () => {
     expect(W.whoTxt({ party: 4, st: true })).toBe('4명 이상 · 유모차');
   });
 });
+
+describe('모아 보기 (고객 분석·발길)', () => {
+  const Z = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ id: x, n: x.toUpperCase(), fl: '1F', ob: false }));
+  Z.push({ id: 'f', n: 'F', fl: '2F', ob: false });
+  /* L = [구역 id | 'up' | 'dn', 초] */
+  const doc = (out, end, L, party = 1) => ({
+    out,
+    party,
+    start: T,
+    end: s(end),
+    ev: [
+      { t: 'in', at: T },
+      ...L.map(([x, n]) => (x === 'up' || x === 'dn' ? { t: x, at: s(n) } : { t: 'z', z: x, at: s(n) })),
+    ],
+    z: Object.fromEntries([...Z, { id: 'old', n: '옛구역', fl: '1F' }].map((z) => [z.id, { n: z.n, fl: z.fl }])),
+  });
+  it('팀 기준 비율 · 시간은 중앙값 · 놓침은 빼고 · 모름은 빈손 비율에서 빼기', () => {
+    const R = W.walkAgg(
+      [
+        doc(
+          'buy',
+          100,
+          [
+            ['a', 10],
+            ['b', 30],
+            ['a', 50],
+          ],
+          2,
+        ),
+        doc('none', 300, [
+          ['a', 0],
+          ['up', 100],
+          ['f', 150],
+        ]),
+        doc('unk', 200, [['old', 20]]),
+        doc('lost', 9999, [['c', 10]]),
+      ],
+      Z,
+    );
+    expect(R).toMatchObject({
+      n: 3,
+      lost: 1,
+      ppl: 4,
+      ms: 200000,
+      buy: 1,
+      none: 1,
+      empty: 0.5,
+      fl: { '1F': 3, '2F': 1 },
+    });
+    const z = (n) => R.zs.find((x) => x.n === n);
+    /* 두 번 멈춰도 한 팀, 시간은 더해서: 70초·100초 → 85초 */
+    expect(z('A')).toMatchObject({ t: 2, N: 3, ms: 85000, lv: '' });
+    expect(z('F')).toMatchObject({ t: 1, N: 1, r: 1 }); /* 2층은 2층에 간 팀 중 */
+    expect(z('C').t).toBe(0);
+    expect(z('옛구역')).toMatchObject({ gone: true, t: 1 });
+    expect(R.paths).toEqual([{ a: null, b: { n: 'A', fl: '1F' }, n: 2 }]);
+  });
+  it('기록이 없으면 비율은 없음(0% 아님)', () => {
+    expect(W.walkAgg([], Z)).toMatchObject({ n: 0, ms: null, up: null, empty: null });
+  });
+  it('30팀부터, 우연이 아닐 만한 차이만 색을 붙여요 · 판매가 적은 곳만 인사이트', () => {
+    const mk = (n) =>
+      Array.from({ length: n }, (_, i) =>
+        doc('none', 60, [
+          ['a', 1],
+          ...(i % 5
+            ? []
+            : [
+                ['b', 9],
+                ['c', 20],
+              ]),
+        ]),
+      );
+    expect(W.walkAgg(mk(29), Z).zs.every((z) => !z.lv)).toBe(true);
+    const R = W.walkAgg(mk(40), Z),
+      lv = Object.fromEntries(R.zs.map((z) => [z.id, z.lv]));
+    expect(lv).toMatchObject({ a: 'hi', b: 'mid', d: 'lo', f: '' });
+    const f = (lv) => ({ a: { lv, rel: -0.4, now: ['가', '나'] } });
+    expect(W.walkHints(R, f(''), () => 1)).toEqual([]);
+    const H = W.walkHints(R, f('lo'), (b) => (b === '나' ? 3 : 1));
+    expect(H).toHaveLength(1);
+    expect(H[0].t).toContain('40팀 중 40팀(100%)');
+    expect(H[0].t).toContain('나 3곳은 판매를 나눠 계산');
+    expect(H[0].t).not.toContain('가 1곳');
+  });
+  it('비교하기 차이: 한쪽 기록이 없으면 비교 없음', () => {
+    const X = W.walkAgg([doc('buy', 60, [['a', 1]])], Z),
+      R = W.walkDiff(X, W.walkAgg([], Z));
+    expect(R.map((r) => r.d)).toEqual([1, null, null, null]);
+  });
+});

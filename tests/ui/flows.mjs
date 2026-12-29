@@ -157,7 +157,7 @@ export const FLOWS = [
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]);
       for (const p of [a, b]) {
-        await tab(p, 'vmd');
+        await tab(p, 'stock');
         await menu(p, '동선 기록');
       }
       const n = size === 'pc' ? '3' : '4',
@@ -172,7 +172,7 @@ export const FLOWS = [
       /* 앱을 새로 열어도 쓰던 기록이 남아 있어요 */
       await a.reload();
       await ready(a);
-      await tab(a, 'vmd');
+      await tab(a, 'stock');
       await menu(a, '동선 기록');
       await act(a, 'wkgo').click();
       await a.locator('[data-v="xa"].wkon').waitFor();
@@ -213,7 +213,7 @@ export const FLOWS = [
       await a.context().setOffline(false);
       await a.reload();
       await ready(a);
-      await tab(a, 'vmd');
+      await tab(a, 'stock');
       await menu(a, '동선 기록');
       await has(b, t2).waitFor();
       await has(a, t2).getByText('모름').waitFor();
