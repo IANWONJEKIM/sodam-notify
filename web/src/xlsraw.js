@@ -139,18 +139,7 @@ function rawProds(K, P, name) {
       .forEach(function (n) {
         var a = L[n];
         if (!a[0] && !a[1] && !a[3]) return;
-        rows.push([
-          xd(d),
-          wk(d),
-          DTN[dtype(d)],
-          a[2] || '미분류',
-          BM[nn(n)] || UNK,
-          n,
-          a[1],
-          Math.round(a[3]),
-          Math.round(a[3]) - Math.round(a[0]),
-          Math.round(a[0]),
-        ]);
+        rows.push([xd(d), wk(d), DTN[dtype(d)], a[2] || '미분류', BM[nn(n)] || UNK, n, a[1], Math.round(a[3])]);
       });
   });
   K.raw(
@@ -164,8 +153,6 @@ function rawProds(K, P, name) {
       ['상품', 42],
       ['판매 수량', 10, XN.cnt],
       ['할인 포함 매출', 14, XN.won],
-      ['할인액', 11, XN.won],
-      ['실 결제', 12, XN.won],
     ],
     rows,
     { fix: 1 },

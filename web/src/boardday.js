@@ -8,7 +8,7 @@ import { dayMatrix, datesIn } from '../../functions/boardrules.js';
 var MAXD = 100;
 /* 상품 합계와 그날 매출의 차이 (예전 기록은 상품 가격을 추정해서) */
 var REST = '· 기록 차이';
-/* by = 'brand' | 'cat' | 'prod' */
+/* by = 'brand' | 'cat' */
 function dayMat(P, by) {
   return cache('DM|' + by + '|' + P.f + '|' + P.t, function () {
     var BM = brandMap();
@@ -16,7 +16,7 @@ function dayMat(P, by) {
       datesIn(P.f, P.t),
       POS,
       dayProds,
-      by === 'prod' ? (n) => n : by === 'cat' ? (n, a) => a[2] || '미분류' : (n) => BM[nn(n)] || UNK,
+      by === 'cat' ? (n, a) => a[2] || '미분류' : (n) => BM[nn(n)] || UNK,
       REST,
     );
   });
@@ -78,18 +78,18 @@ function dayHTML(P, nz) {
 }
 
 /* 예전 기록 차이 안내 (있을 때만) */
-function gapTxt(P, short) {
+function gapTxt(P) {
   var r = dayMat(P, 'brand').rows.filter((x) => x.k === REST)[0];
   if (!r) return '';
   var ds = Object.keys(r.d);
   return (
-    (short ? ' ' : ' · ') +
+    ' · ' +
     md(ds[0]) +
     (ds.length > 1 ? ' 등 ' + ds.length + '일' : '') +
-    (short ? '은 상품 합계와 매출이 ' : '은 상품 가격을 추정한 예전 기록이라 상품 합계와 매출이 ') +
+    '은 상품 가격을 추정한 예전 기록이라 상품 합계와 매출이 ' +
     won(Math.abs(r.t[2])) +
     '원 달라요. 차이는 ‘기록 차이’ 줄에 있어요.'
   );
 }
 
-export { REST, dayMat, dayHTML, gapTxt };
+export { dayMat, dayHTML };

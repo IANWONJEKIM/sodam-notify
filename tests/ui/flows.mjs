@@ -445,29 +445,26 @@ export const FLOWS = [
           bad.push('일별 성과표 합계가 달라요 ' + i);
       });
       if (T.tot.length < 20 || !T.tot[0]) bad.push('일별 성과표에 날짜가 모자라요');
-      /* 할인: 네 숫자가 맞고, 날짜별·브랜드별·상품별 표를 더하면 모두 위 숫자와 같아요 */
+      /* 할인: 네 숫자가 맞고, 날짜별 표를 더하면 위 숫자와 같아요 */
       await menu(a, '할인');
-      for (const by of ['day', 'brand', 'prod']) {
-        await act(a, 'bdk', by).click();
-        await a.locator(`[data-sk="bdisc${by}"]`).waitFor();
-        if (await act(a, 'bdkall').count()) await act(a, 'bdkall').click();
-        const D = await a.evaluate(() => {
-          const n = (e) => +e.textContent.replace(/[^0-9.-]/g, '') || 0,
-            rows = (q) => [...document.querySelectorAll(q)].map((r) => [...r.querySelectorAll('td')].map(n));
-          return {
-            top: [...document.querySelectorAll('.bmain .btile .v')].map(n),
-            tot: rows('.bdisc .tot')[0],
-            rows: rows('.bdisc tbody tr'),
-          };
-        });
-        if (!D.tot[1] || D.tot[0] - D.tot[1] !== D.tot[2]) bad.push('할인 숫자가 안 맞아요: ' + D.tot.join());
-        if (D.tot.join() !== [...D.top.slice(0, 3), D.tot[3]].join())
-          bad.push('할인 표와 위 숫자가 달라요: ' + D.top.join());
-        for (const i of [0, 1, 2])
-          if (Math.abs(D.rows.reduce((s, r) => s + r[i], 0) - D.tot[i]) > D.rows.length)
-            bad.push('할인 ' + by + ' 합계가 달라요 ' + i);
-        bad.push(...(await look(a, '할인 ' + by)));
-      }
+      await a.locator('[data-sk="bdiscday"]').waitFor();
+      if (await act(a, 'bdkall').count()) await act(a, 'bdkall').click();
+      const D = await a.evaluate(() => {
+        const n = (e) => +e.textContent.replace(/[^0-9.-]/g, '') || 0,
+          rows = (q) => [...document.querySelectorAll(q)].map((r) => [...r.querySelectorAll('td')].map(n));
+        return {
+          top: [...document.querySelectorAll('.bmain .btile .v')].map(n),
+          tot: rows('.bdisc .tot')[0],
+          rows: rows('.bdisc tbody tr'),
+        };
+      });
+      if (!D.tot[1] || D.tot[0] - D.tot[1] !== D.tot[2]) bad.push('할인 숫자가 안 맞아요: ' + D.tot.join());
+      if (D.tot.join() !== [...D.top.slice(0, 3), D.tot[3]].join())
+        bad.push('할인 표와 위 숫자가 달라요: ' + D.top.join());
+      for (const i of [0, 1, 2])
+        if (Math.abs(D.rows.reduce((s, r) => s + r[i], 0) - D.tot[i]) > D.rows.length)
+          bad.push('할인 합계가 달라요 ' + i);
+      bad.push(...(await look(a, '할인')));
       await fakeXls(a);
       await act(a, 'bxls').first().click();
       const get = a.waitForEvent('download');
@@ -484,7 +481,6 @@ export const FLOWS = [
         '방문·전환',
         '동선',
         '할인',
-        '할인_상품',
         '원본_동선',
         '이츠_일별',
       ])

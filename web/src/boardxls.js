@@ -8,7 +8,6 @@ import { invItems } from './invdb.js';
 import { on } from './feat.js';
 import { B, TODAY, LD, POS, agg, period, prevOf, card, withStore, needEats, onSales } from './boardcore.js';
 import { datesIn } from '../../functions/boardrules.js';
-import { discNote } from './boarddisc.js';
 import { needSales, salesReady } from './salesdb.js';
 import { walkSum, walkRows } from './walk.js';
 import { loadExcel, xlsKit } from './xlskit.js';
@@ -107,7 +106,7 @@ function xlsBook(EX, P, o) {
       ],
       [
         '할인액 · 실 결제',
-        '할인 포함 매출 − 할인액 = 실 결제예요. 할인 시트와 원본 시트에 셋 다 있어요. ' + discNote(P),
+        '할인 포함 매출 − 할인액 = 실 결제예요. 할인·원본_일별·원본_시간대 시트에 셋 다 있어요. 할인은 결제 한 건에 적용돼서 브랜드·상품별로는 나누지 않아요.',
       ],
       ['시간대 금액', '예전 기록은 시간대별 할인 금액이 없어서 그날 할인율로 나눈 어림값이에요.'],
       ['구매 금액대 · 최고 결제 금액', '실 결제 금액 기준이에요.'],

@@ -1,5 +1,5 @@
-/* BOARD 엑셀 — 할인 시트 3장: 할인(위 숫자·날짜별) · 할인_브랜드 · 할인_상품 (원제님 2026-12-29) · 줄은 화면(boarddisc.js)과 같은 discRows */
-import { discRows, discNote } from './boarddisc.js';
+/* BOARD 엑셀 — 할인 시트(위 숫자·날짜별 · 원제님 2026-12-29) · 줄은 화면(boarddisc.js)과 같은 discRows */
+import { discRows } from './boarddisc.js';
 import { XN, DF, dl, xd, wk } from './xlskit.js';
 
 var P2 = '0.00%';
@@ -36,38 +36,11 @@ function discSheet(K, X) {
     ws,
     [['날짜', DF], ['요일']].concat(COL),
     [['합계', ''].concat(sum)].concat(
-      discRows(X.P, 'day')
+      discRows(X.P)
         .reverse()
         .map((r) => [xd(r.k), wk(r.k)].concat(nums(r))),
     ),
   );
-  ws = K.mk('할인_브랜드', [6, 28, 15, 13, 15, 11]);
-  K.note('할인_브랜드', '브랜드별 할인 포함 매출·할인액·실 결제·할인율');
-  K.band(ws, '브랜드별 할인');
-  K.sec(ws, '브랜드별', '할인액 큰 순');
-  K.table(
-    ws,
-    [['#'], ['브랜드']].concat(COL),
-    [['', '합계'].concat(sum)].concat(discRows(X.P, 'brand').map((r, i) => [i + 1, r.k].concat(nums(r)))),
-    { boldCol: 1 },
-  );
-  note(K, ws, X.P);
-  ws = K.mk('할인_상품', [6, 40, 20, 15, 13, 15, 11]);
-  K.note('할인_상품', '상품별 할인 포함 매출·할인액·실 결제·할인율');
-  K.band(ws, '상품별 할인');
-  K.sec(ws, '상품별', '할인액 큰 순');
-  K.table(
-    ws,
-    [['#'], ['상품'], ['브랜드']].concat(COL),
-    [['', '합계', ''].concat(sum)].concat(
-      discRows(X.P, 'prod').map((r, i) => [i + 1, r.k, r.br || ''].concat(nums(r))),
-    ),
-    { boldCol: 1, mutCol: 2 },
-  );
-  note(K, ws, X.P);
-}
-function note(K, ws, P) {
-  K.cell(ws, ws.__r, 1, discNote(P), { sz: 9, col: 'FF6B7280' });
 }
 
 export { discSheet };

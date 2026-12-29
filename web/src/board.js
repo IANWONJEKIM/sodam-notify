@@ -456,13 +456,6 @@ function paneActs(a, b, id, v) {
   if (a === 'bdaysel') return ((B.sel = B.sel === v ? null : v), render(), true);
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
-  if (a === 'bdk') {
-    B.dk = v;
-    B.dkAll = false;
-    render();
-    play(document.querySelector('#app .bdisc'), 'mv-fade');
-    return true;
-  }
   if (a === 'bdkall') return ((B.dkAll = !B.dkAll), render(), true);
   if (a === 'bbrall') return ((B.brAll = !B.brAll), render(), true);
   if (a === 'bsd') {
