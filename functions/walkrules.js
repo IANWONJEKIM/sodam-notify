@@ -10,7 +10,7 @@ export const DOUBLE = 400;
 /* 이만큼 아무것도 안 누른 기록은 '끝내지 않은 기록'으로 물어봐요 */
 export const STALE = 60 * 60 * 1000;
 export const MAX_EV = 400;
-export const OUT = { buy: '상품 구매', none: '빈손', unk: '모름', lost: '놓침' };
+export const OUT = { buy: '상품 구매', none: '미구매', unk: '모름', lost: '추적 중단' };
 
 /* 손님이 멈출 수 있는 칸: 진열대 모두 + 이름 있는 구조물(계산대·포토존…), 기둥·벽·창고 등은 뺌 */
 export function canStop(fx) {
@@ -322,9 +322,9 @@ export function oldBad(o) {
 export function walkDiff(X, Y) {
   return [
     ['관찰', '팀', (w) => w.n],
-    ['머문 시간', 'ms', (w) => w.ms],
+    ['체류 시간', 'ms', (w) => w.ms],
     ['2층 방문', '%', (w) => w.up],
-    ['빈손', '%', (w) => w.empty, -1],
+    ['미구매', '%', (w) => w.empty, -1],
   ].map(function (r) {
     var a = r[2](X),
       b = r[2](Y),
@@ -353,12 +353,12 @@ export function walkHints(W, F, split) {
           Math.round(z.t) +
           '팀(' +
           P(z.r) +
-          ')이 멈췄어요. 이 층 평균은 ' +
+          ')이 체류했어요. 이 층 평균은 ' +
           P(W.avg[z.fl]) +
           '예요. 판매는 같은 카테고리 다른 위치보다 ' +
           Math.round(Math.abs(f.rel) * 100) +
           '% 적어요.' +
-          (f.now.length ? ' 지금 놓인 브랜드: ' + f.now.join(', ') : '') +
+          (f.now.length ? ' 현재 진열 브랜드: ' + f.now.join(', ') : '') +
           (S.length ? ' · ' + S.map((b) => b + ' ' + split(b) + '곳').join(', ') + '은 판매를 나눠 계산' : '') +
           (z.sp > 1 ? ' · 이전 동선 기록은 ' + z.sp + '곳으로 나눠 계산' : ''),
         q: '보고 지나가는 이유가 있을까요? 가격 표시·상품 구성·눈높이 진열을 함께 살펴보면 어떨까요?',

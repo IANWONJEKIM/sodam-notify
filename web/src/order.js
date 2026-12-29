@@ -2,7 +2,8 @@
    - 발주 요청 oreq/{id} {ch, lines[{id, n, b, br, q, q0, x}], memo, st open|checked|ordered|rejected, by, at,
        chkBy, chkAt, changes[{at, by, why, lines[{n, from, to}]}], edits[...], rejWhy, rejBy, rejAt, prevSt,
        poId, poTitle, ordMemo, ordBy, ordAt}
-   - 발주서 po/{id} {ch, title, vendor, file, date, eta, memo, phone, email, lines[{id, n, b, o, m, e, p, q, got, st}], st, by, at}
+   - 발주서 po/{id} {ch, title, vendor, file, date, eta, memo, phone, email, lines[{id, n, b, o, m, e, p, q, got, st, xn, xs}], st, by, at}
+     xn = 업체가 발주서에 쓴 상품명(우리 상품과 달라서 직접 연결한 줄) · xs = 발주서 한 줄을 여러 상품으로 나눔
      (엑셀에서 읽은 줄. 검수(got·st)는 다음 단계)
    - 발주 담당 = 관리자 + MD 팀 (규칙이 같은 기준) · 담기(장바구니)는 이 기기에만(localStorage)
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
@@ -17,7 +18,8 @@ import { ic } from './ui/icons.js';
 import { isOrderer, CH } from './opswho.js';
 import { invItems, pickHTML } from './invdb.js';
 import { O, reqTitle, fail } from './ordercore.js';
-import { upFormHTML, upKeep, pickFiles, upNext, upSave, readFiles } from './orderxls.js';
+import { linkRes, linkQty, linkAct } from './orderlink.js';
+import { poLines, upFormHTML, upKeep, pickFiles, upNext, upSave, upSum, readFiles } from './orderxls.js';
 import { reqListHTML, poListHTML, poDetailHTML, histHTML, reqResHTML } from './orderview.js';
 var ON = false;
 var CART_KEY = 'sodam_cart';
@@ -147,7 +149,7 @@ function formHTML() {
       h +
       '<div class="ocard"><h3>발주 불가 · ' +
       esc(reqTitle(r)) +
-      '</h3><p class="small muted" style="margin:0">진행 중에서 빠지고 사유와 함께 남아요. 요청한 직원에게 알림이 가요.</p><textarea class="inp" id="of-why" rows="3" maxlength="300" placeholder="예: 업체 단종으로 발주 불가"></textarea><div class="row"><span class="sp"></span><button class="btn bad" data-act="orejsave" data-v="' +
+      '</h3><p class="small muted" style="margin:0">진행 중 목록에서 제외되고 사유와 함께 기록돼요. 요청한 직원에게 알림이 가요.</p><textarea class="inp" id="of-why" rows="3" maxlength="300" placeholder="예: 업체 단종으로 발주 불가"></textarea><div class="row"><span class="sp"></span><button class="btn bad" data-act="orejsave" data-v="' +
       r.id +
       '">발주 불가로 표시</button></div></div>'
     );
@@ -159,8 +161,8 @@ function formHTML() {
     (chg ? '발주 변경' : '요청 수정') +
     ' · ' +
     esc(reqTitle(r)) +
-    '</h3><p class="small muted" style="margin:0">바뀌는 수량만 수정해요. 0이면 ' +
-    (chg ? '그 상품은 발주하지 않아요.' : '요청에서 빠져요.') +
+    '</h3><p class="small muted" style="margin:0">변경할 수량만 수정해요. 0이면 ' +
+    (chg ? '그 상품은 발주하지 않아요.' : '요청에서 제외돼요.') +
     (!chg && r.st === 'checked' ? ' 담당자가 이미 확인했으면 다시 확인해요.' : '') +
     '</p><ul class="olines">' +
     (r.lines || [])
@@ -228,11 +230,11 @@ function newFormHTML(f) {
             ic('x') +
             '</button></span></li>',
         ).join('')
-      : '<li class="muted">아직 담은 상품이 없어요. 아래에서 찾아 담거나, OPS 상품 화면에서 담아요.</li>') +
+      : '<li class="muted">아직 담은 상품이 없어요. 아래에서 검색해 담거나, OPS 상품 화면에서 담아요.</li>') +
     '</ul>';
   /* 상품 찾아 담기 */
   h +=
-    '<div class="opick"><input class="inp" id="o-pq" type="search" placeholder="상품 찾아 담기 · 바코드 끝자리·상품명·브랜드" autocomplete="off" value="' +
+    '<div class="opick"><input class="inp" id="o-pq" type="search" placeholder="상품 검색 · 바코드 끝자리·상품명·브랜드" autocomplete="off" value="' +
     esc(f.pq || '') +
     '"><div id="o-pres">' +
     pickRes(f.pq) +
@@ -240,7 +242,7 @@ function newFormHTML(f) {
   h +=
     '<details class="oman"' +
     (f.man ? ' open' : '') +
-    '><summary class="small muted">목록에 없는 상품 직접 적기</summary><div class="row"><input class="inp" id="o-mb" maxlength="40" placeholder="브랜드" value="' +
+    '><summary class="small muted">목록에 없는 상품 직접 입력</summary><div class="row"><input class="inp" id="o-mb" maxlength="40" placeholder="브랜드" value="' +
     esc(f.mb || '') +
     '"><input class="inp" id="o-mn" maxlength="80" placeholder="상품명" value="' +
     esc(f.mn || '') +
@@ -490,7 +492,7 @@ function orderActs(a, b, id, v) {
     });
     if (chg) {
       var w = ((document.getElementById('of-why') || {}).value || '').trim();
-      if (!diff.length) return (toast('바뀐 수량이 없어요'), true);
+      if (!diff.length) return (toast('변경된 수량이 없어요'), true);
       if (!w) return (toast('변경 사유를 입력해 주세요'), true);
       if (NL.every((l) => !l.q)) return (toast('모두 0이면 발주 불가로 표시해 주세요'), true);
       dcol('oreq')
@@ -506,7 +508,7 @@ function orderActs(a, b, id, v) {
         }, fail);
     } else {
       var mm = ((document.getElementById('of-memo') || {}).value || '').trim();
-      if (!diff.length && mm === (r.memo || '')) return (toast('바뀐 내용이 없어요'), true);
+      if (!diff.length && mm === (r.memo || '')) return (toast('변경된 내용이 없어요'), true);
       if (!NL.length) return (toast('모두 0개면 요청 취소를 눌러 주세요'), true);
       dcol('oreq')
         .doc(v)
@@ -577,6 +579,14 @@ function orderActs(a, b, id, v) {
     }, fail);
     return true;
   }
+  if (/^ul(yes|find|add|new|undo|close|pick)$/.test(a) && O.form && O.form.U) {
+    upKeep();
+    linkAct(a, v, (k) => (poLines(O.form.U).filter((l) => l.k === k)[0] || {}).q || 0);
+    render();
+    if (a === 'ulfind' || a === 'uladd')
+      setTimeout(() => (document.getElementById('ul-q') || { focus() {} }).focus(), 0);
+    return true;
+  }
   if (a === 'uch') {
     upKeep();
     O.form.U.ch = v;
@@ -585,6 +595,7 @@ function orderActs(a, b, id, v) {
   }
   if (a === 'ureq') {
     upKeep();
+    O.form.U.reqT = 1; /* 직접 고른 뒤에는 상품을 연결해도 그대로 */
     var R = O.form.U.reqs,
       k = R.indexOf(v);
     if (k >= 0) R.splice(k, 1);
@@ -603,6 +614,15 @@ document.addEventListener('input', function (ev) {
     O.q = t.value;
     var r = document.getElementById('ores');
     if (r) r.innerHTML = reqResHTML();
+  }
+  if (t.id === 'ul-q' && O.form && O.form.U) {
+    O.form.U.lq = t.value;
+    var lr = document.getElementById('ul-res');
+    if (lr) lr.innerHTML = linkRes(t.value);
+  }
+  if (t.hasAttribute && t.hasAttribute('data-ulq') && O.form && O.form.U) {
+    linkQty(t);
+    upSum();
   }
   if (t.id === 'o-pq' && O.form) {
     O.form.pq = t.value;
@@ -628,7 +648,10 @@ document.addEventListener('change', function (ev) {
     upKeep();
     var U = O.form.U;
     U.map[t.getAttribute('data-map')] = t.value === '' ? null : +t.value;
+    U.lk = {};
+    U.lo = '';
     U.reqs = null;
+    U.reqT = 0;
     render();
   }
 });

@@ -266,6 +266,7 @@ function poDetailHTML() {
       return (
         '<li><span>' +
         esc(l.n) +
+        (l.xn ? ' <small class="muted">발주서 표기 · ' + esc(l.xn) + '</small>' : '') +
         (l.o ? ' <small class="muted">' + esc(l.o) + '</small>' : '') +
         (l.b
           ? ' <small class="muted bcd">' +

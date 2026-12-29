@@ -3,6 +3,7 @@
    - 앞으로 바뀌는 이름: 서버가 재고를 만들 때 상품 ID별로 알아서 이어요 (sheetparse.nameLog → inv/names.al)
    - 그 전에 바뀐 이름: 여기서 '지금 상품에 없는 매출 이름'과 비슷한 지금 상품을 골라 잇기 (서버 pname)
    이어진 옛 이름 매출은 BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요 (stock.js nameMap · 매출 기록은 그대로) */
+import { bigr, sim } from '../../functions/porules.js';
 import { fns } from './firebase.js';
 import { esc, toast, today, md, nn, addD } from './util.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
@@ -34,20 +35,6 @@ function onSales() {
   P.sales = M;
   P.loading = false;
   render();
-}
-/* 글자 두 개씩 겹치는 정도 (0~1) */
-function bigr(s) {
-  var o = {};
-  for (var i = 0; i < s.length - 1; i++) o[s.slice(i, i + 2)] = (o[s.slice(i, i + 2)] || 0) + 1;
-  return o;
-}
-function sim(a, B, bl) {
-  var A = bigr(a),
-    al = Math.max(0, a.length - 1),
-    hit = 0;
-  if (!al || !bl) return 0;
-  for (var k in A) if (B[k]) hit += Math.min(A[k], B[k]);
-  return (2 * hit) / (al + bl);
 }
 var CUT = 0.55;
 function opened() {
@@ -104,7 +91,7 @@ function call(d, ok) {
 export function pnameHTML() {
   var h =
     '<div class="card conncard" id="pnadm"><h3>🔗 상품 이름 연결 <span class="small muted">이전 이름 매출을 지금 상품에</span></h3>' +
-    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 수정하면 이전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 알아서 이어요. 그 전에 바뀐 이름은 아래에서 이어 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
+    '<p class="small muted" style="margin:0">매출은 상품 이름으로만 남아서, 포스에서 이름을 수정하면 이전 매출이 따로 보여요. 이제부터 바뀌는 이름은 서버가 상품 ID로 자동으로 연결해요. 그 전에 바뀐 이름은 아래에서 연결해 주세요 — BOARD·OPS·VMD 에서 지금 이름으로 합쳐 보여요(매출 기록은 그대로).</p>';
   /* 펼쳤을 때만 매출을 불러와요 (접기·펼치기 = conn.js fold, 기억 sodam_cfold) */
   if (!opened()) return h + '</div>';
   startStock();
@@ -156,7 +143,7 @@ export function pnameHTML() {
       (r.top.length > 1
         ? '<select class="inp sm" id="pn-' +
           i +
-          '" aria-label="이을 상품">' +
+          '" aria-label="연결할 상품">' +
           r.top.map((t) => '<option value="' + esc(t.it.id) + '">' + esc(t.it.n) + '</option>').join('') +
           '</select>'
         : '<b>' + esc(r.top[0].it.n) + '</b>') +
@@ -188,7 +175,7 @@ export function pnameActs(a, b) {
   if (a === 'pnon') {
     var sel = document.getElementById('pn-' + b.getAttribute('data-i')),
       id = sel ? sel.value : b.getAttribute('data-id');
-    return (call({ old: b.getAttribute('data-v'), id: id }, '이었어요'), true);
+    return (call({ old: b.getAttribute('data-v'), id: id }, '연결했어요'), true);
   }
   if (a === 'pnoff') return (call({ old: b.getAttribute('data-v'), id: '' }, '연결을 해제했어요'), true);
   return false;

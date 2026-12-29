@@ -167,7 +167,7 @@ function walkKey() {
     (W.old ? ' · 이전 관찰 기록 ' + W.old + '팀 포함' : '') +
     (n < WMIN
       ? ' · ' + WMIN + '팀부터 많고 적음을 색으로 비교해요'
-      : '<br>색이 진할수록 많이 멈춘 구역 <span class="pgkey lv-lo"></span> 적음 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 많음')
+      : '<br>색이 진할수록 체류가 많은 구역 <span class="pgkey lv-lo"></span> 적음 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 많음')
   );
 }
 function hintList(R) {
@@ -288,7 +288,7 @@ function mapView() {
               'vmm',
               [
                 ['sale', '판매'],
-                ['walk', '발길'],
+                ['walk', '체류'],
               ],
               mapMode(),
             ) +
@@ -347,7 +347,7 @@ function mapView() {
 }
 /* ── 진열 제안 (생각거리) ── */
 var KIND = {
-  walk: ['발길 대비 판매 저조', 'warn'],
+  walk: ['체류 대비 판매 저조', 'warn'],
   lift: ['판매 우수 위치', 'ok'],
   try: ['판매 저조 위치', 'warn'],
   after: ['이동 후', 'info'],
@@ -356,7 +356,7 @@ var KIND = {
 function hintHTML(R) {
   var L = hintList(R),
     h =
-      '<p class="small muted rhelp">지금까지의 데이터로 본 <b>인사이트</b>예요. 정답이 아니니 매장을 함께 보고 판단해 주세요.</p>' +
+      '<p class="small muted rhelp">지금까지의 데이터로 본 <b>인사이트</b>예요. 참고 자료이니 매장 상황을 함께 고려해 주세요.</p>' +
       recHTML(R);
   h += L.map(function (x, i) {
     var kd = KIND[x.k];
@@ -375,16 +375,16 @@ function hintHTML(R) {
       (x.k === 'after'
         ? '<button class="btn sm ghost" data-act="vopen" data-v="' + x.log + '">DP 기록 보기</button>'
         : x.mv
-          ? '<button class="btn sm" data-act="vdo" data-v="' + i + '">옮기기 · DP 기록</button>'
+          ? '<button class="btn sm" data-act="vdo" data-v="' + i + '">위치 이동 · DP 기록</button>'
           : '') +
       '<button class="btn sm ghost" data-act="vskip" data-v="' +
       esc(x.k + '|' + x.key) +
-      '">넘기기</button></div></div>'
+      '">숨기기</button></div></div>'
     );
   }).join('');
   if (!L.length)
     h +=
-      '<p class="muted stempty">지금 데이터로는 따로 제안할 것이 없어요.<br>그대로 두고 데이터를 쌓아도 좋은 날이에요.</p>';
+      '<p class="muted stempty">현재 데이터 기준으로 제안할 내용이 없어요.<br>현재 배치를 유지하며 데이터를 수집해 주세요.</p>';
   return h + keepHTML(R) + topHTML(R);
 }
 /* 자리 지키기: 처음 팔렸거나 옮긴 지 얼마 안 된 브랜드 */
@@ -412,7 +412,7 @@ function keepHTML(R) {
               esc(b) +
               '</b><span class="small muted">' +
               md(k.d) +
-              (k.why === 'new' ? ' 첫 판매' : ' 옮김') +
+              (k.why === 'new' ? ' 첫 판매' : ' 이동') +
               '</span><span class="small">' +
               md(k.until) +
               '까지</span></div>'

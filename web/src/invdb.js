@@ -163,21 +163,6 @@ function isStop(it) {
 function invItems() {
   return K.items;
 }
-/* 바코드(없으면 이름)로 재고 상품 찾기 */
-function findItem(b, n) {
-  var L = K.items || [],
-    bb = String(b || '').trim();
-  if (bb)
-    for (var i = 0; i < L.length; i++)
-      if (
-        String(L[i].b || '')
-          .split(/[,\s]+/)
-          .indexOf(bb) >= 0
-      )
-        return L[i];
-  var k = nn(n);
-  return L.filter((x) => x.nn === k)[0] || null;
-}
 /* 재고가 바뀌었는지 알아보는 표시 (VMD·BOARD 계산 캐시용 · 이름 바뀜 기록도 같이) */
 function invVer() {
   return (
@@ -239,19 +224,4 @@ function fixProds(p) {
   return o;
 }
 
-export {
-  invVer,
-  fixProds,
-  K,
-  soon,
-  startStock,
-  SORTS,
-  ON,
-  withStock,
-  invItems,
-  pickHTML,
-  findItem,
-  namesAl,
-  nameBrand,
-  isStop,
-};
+export { invVer, fixProds, K, soon, startStock, SORTS, ON, withStock, invItems, pickHTML, namesAl, nameBrand, isStop };

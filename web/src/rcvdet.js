@@ -53,7 +53,7 @@ function chkHTML() {
   var W = waitPO(),
     L = chkPO().sort((a, b) => (a.eta || a.date || '').localeCompare(b.eta || b.date || ''));
   var h =
-    '<details class="rhelp small muted"><summary>사용법</summary>받은 수량을 적고 품목마다 <b>완료</b> 또는 <b>이슈</b>를 눌러요. 다 확인하면 <b>검수 완료</b>.</details>';
+    '<details class="rhelp small muted"><summary>사용법</summary>받은 수량을 입력하고 품목마다 <b>완료</b> 또는 <b>이슈</b>를 눌러요. 다 확인하면 <b>검수 완료</b>.</details>';
   if (W.length)
     h +=
       '<p class="lbl">완료 대기 · 확인하고 <b>확인 완료</b></p>' +
@@ -329,6 +329,7 @@ function lineHTML(p, l, i, edit) {
       ? ' · <span class="bcd">' + esc(String(l.b).slice(0, -4)) + '<b>' + esc(String(l.b).slice(-4)) + '</b></span>'
       : ' · <span class="warnt">바코드 없음</span>') +
     '</small>' +
+    (l.xn ? '<small class="muted rle">발주서 표기 · ' + esc(l.xn) + '</small>' : '') +
     (l.e ? '<small class="muted rle">' + esc(l.e) + '</small>' : '') +
     (is
       ? '<button class="isline" data-act="risopen" data-v="' +

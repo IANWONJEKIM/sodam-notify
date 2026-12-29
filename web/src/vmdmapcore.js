@@ -94,7 +94,7 @@ function fxTile(fx, edit, bb) {
     esc(fx.no) +
     '</b>' +
     (g.rel ? '<em>' + g.rel + '</em>' : '') +
-    (!edit && nb && nf < nb ? '<i class="pgdot" title="배치 안 넣은 블록 ' + (nb - nf) + '개"></i>' : '') +
+    (!edit && nb && nf < nb ? '<i class="pgdot" title="배치 미등록 블록 ' + (nb - nf) + '개"></i>' : '') +
     '</button>'
   );
 }
@@ -154,7 +154,7 @@ function frontGrid(fx, fc, edit) {
         '" aria-label="' +
         (fc.h - y) +
         '번째 줄 눈높이 ' +
-        (eye ? '빼기' : '표시') +
+        (eye ? '제외' : '표시') +
         '">' +
         (eye ? '눈' : fc.h - y) /* 블록 번호처럼 맨 아래 줄이 1 */ +
         '</button>'

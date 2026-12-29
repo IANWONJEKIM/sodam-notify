@@ -1,7 +1,9 @@
 /* 📄 엑셀 발주서 올리기 (order.js 에서 나눔) — 읽기 · 맞춰 보기 · 저장 */
-import { O, reqTitle, fail } from './ordercore.js';
-import { dk, pad, nn, esc, today, toast } from './util.js';
-import { findItem } from './invdb.js';
+import { O, openReqs, reqTitle, fail } from './ordercore.js';
+import { dk, pad, esc, today, toast } from './util.js';
+import { invItems } from './invdb.js';
+import { linkHTML, linkedOf, linkWait } from './orderlink.js';
+import { exact, hitter, bcOf } from '../../functions/porules.js';
 import { who, CH } from './opswho.js';
 import { render } from './redraw.js';
 import { held, hold } from './once.js';
@@ -10,10 +12,6 @@ import { dcol } from './store.js';
 import { db } from './firebase.js';
 
 var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
-function openReqs() {
-  return (O.req || []).filter((r) => r.st === 'open' || r.st === 'checked');
-}
-
 /* ── 엑셀 발주서 올리기 ── */
 var PO_COLS = [
   ['n', '상품명', /상품명|품명|품목명|제품명|item|name/i, true, /상품(?!사진)|품목|제품/],
@@ -128,24 +126,20 @@ function poLines(U) {
     var bv = m.b != null ? row[m.b] : '',
       b = typeof bv === 'number' ? bv.toFixed(0) : cellS(bv),
       pr = m.p != null ? parseFloat(String(row[m.p] == null ? '' : row[m.p]).replace(/[^0-9.-]/g, '')) : NaN,
-      it = findItem(b, n);
+      it = exact({ n: n, b: b }, invItems());
     /* 숫자로 저장된 바코드는 앞자리 0 이 빠져요 → 0 을 붙여서도 찾아봐요 */
     if (typeof bv === 'number' && b && (!it || !it.id)) {
-      var it0 = findItem('0' + b, '');
-      if (
-        it0 &&
-        String(it0.b || '')
-          .split(/[,\s]+/)
-          .indexOf('0' + b) >= 0
-      ) {
+      var it0 = exact({ n: '', b: '0' + b }, invItems());
+      if (it0) {
         it = it0;
         b = '0' + b;
       }
     }
     out.push({
+      k: r + '|' + n /* 상품 연결에서 이 줄을 부르는 이름 (저장 안 함) */,
       id: (it && it.id) || '',
       n: n,
-      b: b,
+      b: bcOf(b, it),
       o: g(row, 'o'),
       m: g(row, 'm'),
       e:
@@ -162,22 +156,9 @@ function poLines(U) {
   }
   return out;
 }
-/* 발주서 줄과 겹치는지 보는 도구 (바코드·상품명·브랜드) */
-function hitter(U, L) {
-  var bs = {},
-    ns = {},
-    ms = {};
-  L.forEach(function (l) {
-    if (l.b) bs[l.b] = 1;
-    ns[nn(l.n)] = 1;
-    if (l.m) ms[nn(l.m)] = 1;
-  });
-  if (U.vendor) ms[nn(U.vendor)] = 1;
-  return (l) => !!((l.b && bs[l.b]) || ns[nn(l.n)] || (l.br && ms[nn(l.br)]));
-}
 /* 이 발주서에 담긴 요청 미리 고르기 (바코드·상품명·브랜드가 겹치는 것) */
 function autoReqs(U, L) {
-  var hit = hitter(U, L);
+  var hit = hitter(U.vendor, L);
   return openReqs()
     .filter((r) => (!r.ch || !U.ch || r.ch === U.ch) && (r.lines || []).some((l) => !l.po && hit(l)))
     .map((r) => r.id);
@@ -199,9 +180,52 @@ function dupOf(U, L) {
   if (!p) return '';
   return (p.title || p.vendor || '발주서') + ' · ' + (p.date || '') + ' 등록';
 }
+/* 미리 보기 (발주서에 저장될 줄) */
+function prevHTML(L) {
+  var nob = L.filter((l) => !l.b).length,
+    sum = L.reduce((a, l) => a + l.q, 0),
+    h = '<p class="lbl">미리 보기 · 품목 ' + L.length + '개 · 수량 ' + sum + '개</p>';
+  if (nob)
+    h +=
+      '<p class="small warnt" style="margin:0">바코드가 없는 상품이 ' +
+      nob +
+      '개 있어요. 입고 전에 자체 바코드를 만들어 붙여야 해요.</p>';
+  h += L.length
+    ? '<ul class="olines">' +
+      L.slice(0, 12)
+        .map(
+          (l) =>
+            '<li><span>' +
+            esc(l.n) +
+            (l.b ? ' <small class="muted">' + esc(l.b) + '</small>' : ' <small class="warnt">바코드 없음</small>') +
+            (l.id ? '' : ' <small class="warnt">· 상품 미연결</small>') +
+            '</span><b>' +
+            l.q +
+            '개</b></li>',
+        )
+        .join('') +
+      (L.length > 12 ? '<li class="muted">외 ' + (L.length - 12) + '개</li>' : '') +
+      '</ul>'
+    : '<p class="muted">상품명과 수량 열을 선택해 주세요. 수량이 0이거나 빈 줄, 합계 줄은 제외돼요.</p>';
+  return h;
+}
+/* 나눈 수량을 입력하는 동안: 다시 그리면 다음 칸을 누를 때 입력이 끊겨서, 바뀌는 곳만 고쳐요 */
+function upSum() {
+  var U = O.form.U,
+    L0 = poLines(U),
+    w = linkWait(U, L0),
+    set = (id, f) => {
+      var e = document.getElementById(id);
+      if (e) f(e);
+    };
+  set('up-prev', (e) => (e.innerHTML = prevHTML(linkedOf(U, L0))));
+  set('up-wait', (e) => (e.textContent = w));
+  set('up-save', (e) => (e.disabled = !!w || !L0.length));
+}
 function upFormHTML(f) {
   var U = f.U,
-    L = poLines(U),
+    L0 = poLines(U),
+    L = linkedOf(U, L0),
     head = U.hr >= 0 ? U.rows[U.hr] : U.rows[0] || [];
   if (U.title == null) {
     var vs = {};
@@ -215,8 +239,6 @@ function upFormHTML(f) {
   }
   if (U.reqs == null) U.reqs = autoReqs(U, L);
   var dupW = dupOf(U, L);
-  var nob = L.filter((l) => !l.b).length,
-    sum = L.reduce((a, l) => a + l.q, 0);
   var h =
     '<div class="ocard"><h3>발주서 확인' +
     (f.n > 1 ? ' · ' + f.i + '/' + f.n : '') +
@@ -278,33 +300,12 @@ function upFormHTML(f) {
         '</select></label>',
     ).join('') +
     '</div></details>';
-  h += '<p class="lbl">미리 보기 · 품목 ' + L.length + '개 · 수량 ' + sum + '개</p>';
-  if (nob)
-    h +=
-      '<p class="small warnt" style="margin:0">바코드가 없는 상품이 ' +
-      nob +
-      '개 있어요. 입고 전에 자체 바코드를 만들어 붙여야 해요.</p>';
-  h += L.length
-    ? '<ul class="olines">' +
-      L.slice(0, 12)
-        .map(
-          (l) =>
-            '<li><span>' +
-            esc(l.n) +
-            (l.b ? ' <small class="muted">' + esc(l.b) + '</small>' : ' <small class="warnt">바코드 없음</small>') +
-            (l.id ? '' : ' <small class="muted">· 재고 목록에 없음</small>') +
-            '</span><b>' +
-            l.q +
-            '개</b></li>',
-        )
-        .join('') +
-      (L.length > 12 ? '<li class="muted">외 ' + (L.length - 12) + '개</li>' : '') +
-      '</ul>'
-    : '<p class="muted">상품명과 수량 열을 선택해 주세요. 수량이 0이거나 빈 줄, 합계 줄은 빼요.</p>';
+  h += linkHTML(U, L0);
+  h += '<div id="up-prev" class="upprev">' + prevHTML(L) + '</div>';
   var op = openReqs();
   if (op.length)
     h +=
-      '<p class="lbl">발주 완료로 바꿀 요청 · 이 발주서에 담긴 요청을 선택해요</p><div class="ochs">' +
+      '<p class="lbl">발주 완료로 변경할 요청 · 이 발주서에 담긴 요청을 선택해요</p><div class="ochs">' +
       op
         .map(
           (r) =>
@@ -328,9 +329,9 @@ function upFormHTML(f) {
     esc(U.memo || '') +
     '</textarea>' +
     (dupW
-      ? '<p class="small bad" role="alert" style="margin:0">⚠ 이미 올린 발주서 같아요 · ' +
+      ? '<p class="small bad" role="alert" style="margin:0">⚠ 이미 등록한 발주서로 보여요 · ' +
         esc(dupW) +
-        ' · 같은 걸 또 올리는 거면 ' +
+        ' · 중복 등록이면 ' +
         (f.n > 1 ? '건너뛰기' : '돌아가기') +
         '를 눌러 주세요</p>'
       : '') +
@@ -340,10 +341,12 @@ function upFormHTML(f) {
       : dupW
         ? '<button class="btn ghost" data-act="oclose">돌아가기</button>'
         : '') +
-    '<span class="sp"></span><button class="btn' +
+    '<span class="sp"></span><span class="small warnt" id="up-wait">' +
+    linkWait(U, L0) +
+    '</span><button class="btn' +
     (dupW ? ' danger' : '') +
-    '" data-act="usave"' +
-    (L.length ? '' : ' disabled') +
+    '" id="up-save" data-act="usave"' +
+    (L.length && !linkWait(U, L0) ? '' : ' disabled') +
     '>' +
     (dupW ? '그래도 올리기' : f.i < f.n ? '올리고 다음' : '발주서 올리기') +
     '</button></div></div>';
@@ -414,7 +417,7 @@ function readFiles(files) {
         O.upq = ok.slice(1);
         O.form = { k: 'up', U: ok[0], n: ok.length, i: 1 };
         render();
-        if (bad.length) toast('읽지 못해 뺀 파일: ' + bad.join(', '));
+        if (bad.length) toast('읽지 못한 파일: ' + bad.join(', '));
       });
     },
     function () {
@@ -434,7 +437,10 @@ function upNext() {
 function upSave(btn) {
   upKeep();
   var U = O.form.U,
-    L = poLines(U);
+    L0 = poLines(U),
+    w = linkWait(U, L0),
+    L = linkedOf(U, L0);
+  if (w) return toast(w);
   if (!L.length || held('po')) return;
   btn.disabled = true;
   var ref = dcol('po').doc(),
@@ -458,7 +464,7 @@ function upSave(btn) {
   });
   /* 고른 요청: 이 발주서와 겹치는 줄만 '발주됨(po)' 표시 · 모든 줄이 발주됐을 때만 요청이 '발주 완료'
      (겹치는 줄이 하나도 없는데 직접 고른 요청이면 요청 전체를 이 발주서로 봐요) */
-  var hit = hitter(U, L),
+  var hit = hitter(U.vendor, L),
     nAll = 0,
     nPart = 0;
   (U.reqs || []).forEach(function (id) {
@@ -502,4 +508,4 @@ function upSave(btn) {
   );
 }
 
-export { upFormHTML, upKeep, pickFiles, upNext, upSave, readFiles };
+export { poLines, upFormHTML, upKeep, pickFiles, upNext, upSave, upSum, readFiles };

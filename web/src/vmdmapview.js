@@ -34,7 +34,7 @@ function viewHTML() {
       '</b></div>' +
       (fc.bl.length
         ? frontGrid(fx, fc, false) +
-          '<p class="small muted">블록을 누르면 놓인 브랜드를 보고 배치를 수정해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
+          '<p class="small muted">블록을 누르면 진열 중인 브랜드를 보고 배치를 수정해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
         : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
       '</div>'
     );
@@ -49,13 +49,13 @@ function viewHTML() {
     (CTX.modes || '') +
     '<span class="sp"></span><span class="small' +
     (st.total && st.done < st.total ? '' : ' muted') +
-    '">배치 넣은 블록 <b>' +
+    '">배치 등록 블록 <b>' +
     st.done +
     '</b>/' +
     st.total +
     '</span></div>' +
     topGrid(false) +
-    '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 안 넣은 블록이 있음' +
+    '<p class="small muted">구역을 누르면 정면을 봐요. <span class="pgkey dot"></span> = 배치 미등록 블록 있음' +
     (M.map.fl[M.fl].fx.some((q) => q.ob) ? ' · <span class="pgkey ob"></span> 구조물' : '') +
     '<br>' +
     (CTX.key ||
@@ -69,7 +69,7 @@ function asideHTML() {
   if (M.bl && P.findBl(M.map, M.bl)) return blockHTML();
   var f = M.fx && P.findFx(M.map, M.fx);
   if (f) return fxInfo(f.fx);
-  return '<p class="small muted stsel0">구역을 누르면 정면을, 블록을 누르면 놓인 브랜드를 여기서 봐요.</p>';
+  return '<p class="small muted stsel0">구역을 누르면 정면을, 블록을 누르면 진열 중인 브랜드를 여기서 봐요.</p>';
 }
 function fxInfo(fx) {
   var bb = P.byBlock(M.place),
@@ -142,12 +142,12 @@ function blockHTML() {
       (h ? '<span class="pill">' + P.HT[h] + '</span>' : '') +
       '</div>' +
       (x.bl.t === 'st'
-        ? '<p class="small muted">적재 블록이에요. 진열 위치로 치지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
+        ? '<p class="small muted">적재 블록이에요. 진열 위치에는 포함되지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
         : '');
   if (M.pick) return head + pickHTML() + '</div>';
   return (
     head +
-    '<p class="lbl">놓인 브랜드 ' +
+    '<p class="lbl">진열 브랜드 ' +
     L.length +
     '</p>' +
     (L.length
@@ -166,7 +166,7 @@ function blockHTML() {
           );
         }).join('') +
         '</div>'
-      : '<p class="small muted">아직 넣은 브랜드가 없어요.</p>') +
+      : '<p class="small muted">등록된 브랜드가 없어요.</p>') +
     fxGradeHTML(x.fx.id) +
     '<div class="row">' +
     (x.bl.t !== 'st' && CTX.dpTo
@@ -174,7 +174,7 @@ function blockHTML() {
       : '') +
     '<button class="btn ghost" data-act="vgpick">' +
     ic('edit') +
-    ' 배치 수정</button></div><p class="small muted">진열을 바꿨으면 DP 기록으로 남겨요. 전후를 비교할 수 있어요. 배치 수정은 잘못 넣은 것을 바로잡을 때 써요. 둘 다 그날 밤 배치 기록에 남아요.</p>' +
+    ' 배치 수정</button></div><p class="small muted">진열을 변경했으면 DP 기록으로 등록해요. 변경 전후를 비교할 수 있어요. 배치 수정은 잘못 등록한 정보를 정정할 때 사용해요. 둘 다 그날 밤 배치 기록에 남아요.</p>' +
     (CTX.dpLog ? CTX.dpLog(x.bl.id) : '') +
     '</div>'
   );

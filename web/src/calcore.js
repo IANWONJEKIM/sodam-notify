@@ -378,7 +378,7 @@ function pickHTML(cls) {
   return (
     '<div class="cpick ' +
     cls +
-    '" role="group" aria-label="강조할 사람">' +
+    '" role="group" aria-label="강조할 직원">' +
     '<button class="chip" data-act="calpick" data-v="" aria-pressed="' +
     !C.pick +
     '">전체</button>' +

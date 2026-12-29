@@ -17,7 +17,7 @@ function row(f) {
     '"><span class="ftn"><b>' +
     esc(f.n) +
     '</b><small class="muted">' +
-    (rest || (s.by.length && !s.sw) ? esc(s.by.join('·')) + ' 기능을 켜면 쓸 수 있어요' : esc(f.d)) +
+    (rest || (s.by.length && !s.sw) ? esc(s.by.join('·')) + ' 기능을 켜면 사용할 수 있어요' : esc(f.d)) +
     '</small></span><button class="ftsw' +
     (rest ? ' rest' : '') +
     '" role="switch" aria-checked="' +

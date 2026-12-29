@@ -549,6 +549,65 @@
 .opres .str {
   grid-template-columns: minmax(0, 1fr) auto 40px 28px;
 }
+/* 발주서 상품 연결 (orderlink.js, 원제님 2026-12-29) */
+.ullist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ulrow {
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+.ulrow.ok {
+  border-color: var(--line);
+}
+.ulh,
+.ulb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ulh > span,
+.uln {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ulh > b {
+  flex: none;
+}
+.ulh > small,
+.ulb > .pill {
+  flex: none;
+}
+.ulbt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ulrow .btn {
+  flex: none;
+}
+.upprev {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 899px) {
+  .ulrow .btn {
+    min-height: 44px;
+  }
+}
 /* 발주 찾기·담은 목록의 판매가 (원제님 2026-12-16) */
 .opres .stpr,
 .olines .opr {

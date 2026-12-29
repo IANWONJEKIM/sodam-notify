@@ -106,7 +106,7 @@ function fixHTML(R) {
   return (
     one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
-      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 어떤 브랜드가 놓였는지도 섞인 숫자라, 줄을 펼쳐 브랜드를 같이 봐 주세요. 우연히 생길 만한 차이에는 이름을 붙이지 않아요. 여러 구역에 나뉘어 진열한 브랜드는 어디서 팔렸는지 알 수 없어서, 판매를 구역 수로 나눠 계산해요.</p><div class="stf">' +
+      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 진열한 브랜드의 영향도 포함된 수치이므로, 줄을 펼쳐 브랜드를 함께 확인해 주세요. 우연히 생길 수 있는 차이는 우수·저조로 표시하지 않아요. 여러 구역에 나뉘어 진열한 브랜드는 어디서 팔렸는지 알 수 없어서, 판매를 구역 수로 나눠 계산해요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
       (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')
@@ -143,7 +143,7 @@ function fixDetail(f) {
           ]),
         )
       : '<p class="small muted" style="margin:0">' +
-        (f.now.length ? '지금 놓인 브랜드: ' + esc(f.now.join(', ')) : '아직 놓인 브랜드가 없어요.') +
+        (f.now.length ? '현재 진열 브랜드: ' + esc(f.now.join(', ')) : '현재 진열 중인 브랜드가 없어요.') +
         '</p>')
   );
 }
@@ -236,7 +236,7 @@ function brandDetail(R, b) {
             qty1(x.nd * 10) + '건',
           ]),
         )
-      : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 지도에 배치를 넣은 날부터 쌓여요.</p>') +
+      : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 지도에 배치를 등록한 날부터 쌓여요.</p>') +
     (b.st && b.st.length ? '<p class="small muted" style="margin:0">적재 ' + esc(b.st.join(', ')) + '</p>' : '') +
     '<p class="lbl">상품별 최근 30일</p>' +
     table(

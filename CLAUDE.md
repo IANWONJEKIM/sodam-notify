@@ -36,13 +36,13 @@
 - 사이트: https://ianwonjekim.github.io/sodam-notify/app/ (GitHub Pages). **저장소는 공개** 상태예요.
 
 ### 파일 지도 (`web/src/`)
-- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore` `evmsg` 메시지 · `evside` 사람·왼쪽 목록 · `evdrag` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css`(부르는 순서만) + `css/` 기능별 디자인 · `tabinfo.js` ⓘ 설명
+- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore.js` `evmsg.js` 메시지 · `evside.js` 사람·왼쪽 목록 · `evdrag.js` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `ui/sidemenu.js` 대화 메뉴 · `ui/common.js` 공통 조각 · `ui/emoji.js` 이모지 · `ui/notify.js` 알림 설정 · `style.css`(부르는 순서만) + `css/` 기능별 디자인 · `tabinfo.js` ⓘ 설명
 - 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
 - 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
 - 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)
 - 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppokrdt.js` 상세 · `ppokred.js` 양식·체크인 · `ppeval.js` `ppoo.js` `pphr.js`
-- OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
+- OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) `orderlink.js`(발주서 상품 연결) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
 - VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치·성과 분석 · `vmdform.js` `vmdlog.js` DP 기록 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
 - 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
 - 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
@@ -66,6 +66,15 @@
 - 노트북에서: `npm run deploy:fn` · `npm run deploy:rules`. Firebase CLI 는 프로젝트 안에만 있어서 원제님께 드리는 명령은 늘 `npm run …` 또는 `npx firebase …`.
 - 새 규칙·서버가 필요한 앱 변경은 main 에 올린 바로 뒤 규칙·서버도 배포해요(앱이 먼저 나가 있으면 '권한이 없어요'가 나요).
 - 끝나면 실제 사이트에 새 코드가 올라갔는지 읽기만으로 확인해요. "고쳤는데 그대로"라고 하시면 예전 버전이 켜져 있는지부터 봐요.
+
+## 🧹 정리된 상태 유지 (원제님 2026-12-29, 개발 규칙)
+수정과 배포가 쉬운 상태를 **기능을 만들 때마다** 지켜요. 나중에 몰아서 정리하지 않아요. ✔ = 테스트가 막아요(배포도 멈춤).
+- **한 파일 = 한 기능**: 코드 1,000줄 · 디자인 1,600줄까지 ✔. 넘을 것 같으면 숫자를 올리지 말고 먼저 나눠요. 새 기능은 되도록 새 파일로.
+- **파일끼리 물리지 않게** ✔ · 새 파일은 위 '파일 지도'에 ✔ · 디자인은 `css/` 기능 파일에 ✔.
+- **같은 일은 한 곳에서**: 새로 만들기 전에 이미 있는 것을 찾아 쓰고, 옮기거나 바꾼 뒤 안 쓰게 된 코드는 바로 지워요.
+- **계산은 규칙 파일 + 테스트, 중요한 저장은 화면 검사(`flows.mjs`)** 를 같은 작업에서 같이 만들어요.
+- **기능이 바뀌면 같이**: guide 문서 한 줄 · ⓘ 설명(`tabinfo.js`) · 사용설명서(원제님께 고칠 곳 알리기) · 화면 말 확인.
+- **배포 전**: lint · 테스트 · 화면 검사 통과 + PC·휴대폰 화면 직접 확인. 검사를 끄거나 줄여서 통과시키지 않아요.
 
 ## 코드 규칙 (새 코드는 꼭 이렇게)
 - **다시 그리기**: `redraw.js` 의 render·renderOverlay 만 가져와요(`ui/render.js` 직접 X). 앱은 바뀔 때마다 통째로 다시 그려요.
@@ -95,7 +104,7 @@
 - **PC와 휴대폰은 따로 설계**: PC = 누른 자리에서 펼침·오른쪽 칸, 휴대폰 = 아래에서 올라오는 메뉴·한 화면씩.
 - **줄·카드는 얇게**: 날짜·상태 같은 보조 정보는 같은 줄 옆에. 두 줄이 꼭 필요하면 먼저 물어보기.
 - **🎞 자연스러운 움직임**(원제님 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초). 공용 = `motion.js` + `css/motion.css`. 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 새 화면의 '목록'·'돌아가기' 버튼은 motion.js INNER 에(양식이면 FORMS 도). 누른 자리가 밀려나지 않게, '동작 줄이기'면 끔.
-- **화면 말**: 제목·메뉴·버튼은 명사, 안내는 짧은 ~해요. 수정 · 삭제 · 추가 · 선택 · 변경 · 입력 · 설정 · 해제 · 이전 · 다운로드(고치기·지우기·더하기·고르기·바꾸기·풀기·예전 X). 삭제는 두 번 눌러 확인.
+- **화면 말**: 제목·메뉴·버튼은 명사, 안내는 짧은 ~해요. 수정 · 삭제 · 추가 · 선택 · 변경 · 입력 · 설정 · 해제 · 이전 · 다운로드(고치기·지우기·더하기·고르기·바꾸기·풀기·예전 X). 업무 용어로: 고객·미구매·체류·제외·추가·이동·진열 중·직접 입력·분리 배정(손님·빈손·발길·빼기·넣기·옮기기·놓인·적기 X). 삭제는 두 번 눌러 확인.
 - 디자인: 블랙 뼈대 + 다크 블루(`--accent`), 글꼴 Pretendard, 버튼은 `ui/icons.js` 선 아이콘. 라이트·다크 둘 다.
 
 ## 일하는 방식 (어느 노트북·클라우드 세션이든 똑같이)
@@ -105,7 +114,7 @@
 - **배포도 Claude 가**: 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 서버·규칙까지. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
 - **여러 곳에서 작업**: 시작할 때 최신으로 받고, 끝나면 올려요. 예전 코드로 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인.
 - 기능마다 따로 코드 검토를 하고, 큰 검수는 docs 에 찾은 것·고친 것·한계를 남겨요.
-- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 ✅ · 5 style.css 나누기 ✅. `settle.html` 은 뺐어요.
+- 코드 정리 5단계(2026-12-29)는 모두 끝났어요. 지금부터는 위 '🧹 정리된 상태 유지'를 따라요. `settle.html` 은 정리에서 뺐어요.
 
 ## 지켜야 할 것
 - 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 **절대 쓰지 않아요**(읽기만).

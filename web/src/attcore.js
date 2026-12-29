@@ -257,7 +257,7 @@ function fixFormHTML(r) {
     hmOf(msOf(r.a && r.a.in)) +
     '"></label><label class="small">퇴근 <input class="inp" type="time" id="af-out" value="' +
     hmOf(msOf(r.a && r.a.out)) +
-    '"></label></div><input class="inp" id="af-why" maxlength="200" placeholder="사유 (예: 퇴근을 깜빡했어요)" aria-label="사유">' +
+    '"></label></div><input class="inp" id="af-why" maxlength="200" placeholder="사유 (예: 퇴근 기록 누락)" aria-label="사유">' +
     '<div class="row"><span class="sp"></span><button class="btn ghost" data-act="ppatfixx">취소</button><button class="btn" data-act="ppatfixsend" data-v="' +
     r.k +
     '">보내기</button></div></div>'

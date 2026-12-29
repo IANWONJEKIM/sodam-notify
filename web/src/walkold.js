@@ -106,7 +106,7 @@ export function oldHTML(link, map) {
         '</b></button>'
       );
     }).join('') +
-    '</div><p class="small muted">이전 구역이 있던 <b>자리</b>가 지금 어느 구역인지 선택해요. 상품이 바뀌었어도 자리를 기준으로, 여러 곳도 돼요.</p><div class="ochs wozs">' +
+    '</div><p class="small muted">이전 구역의 <b>위치</b>에 해당하는 현재 구역을 선택해요. 진열 상품이 달라졌어도 위치를 기준으로 선택하고, 여러 구역도 선택할 수 있어요.</p><div class="ochs wozs">' +
     Q.L.filter((x) => x.fl === K.fl)
       .map(
         (x) =>
@@ -129,7 +129,7 @@ export function oldHTML(link, map) {
     esc(z.n) +
     ' <span class="small muted">' +
     z.c +
-    '팀이 멈춘 곳</span></p>' +
+    '팀 체류</span></p>' +
     oldMap(Q.L, z) +
     '<p class="lbl">지금 지도 · ' +
     (K.fx.length ? esc(K.fx.map((i) => nm[i]).join(', ')) : '구역을 눌러 선택') +
@@ -143,11 +143,11 @@ export function oldHTML(link, map) {
     F.fx.map(tile).join('') +
     '</div></div></div><div class="row woft"><button class="btn ghost" data-act="wonone" aria-pressed="' +
     !!(z.m && z.m.no) +
-    '">지금은 없음</button><span class="small muted">' +
+    '">현재 없음</button><span class="small muted">' +
     (z.m
       ? z.m.auto
         ? '이름이 같아 자동 연결'
-        : esc(who(z.m.by)) + ' ' + (z.m.no ? "'지금은 없음'으로 저장" : '저장')
+        : esc(who(z.m.by)) + ' ' + (z.m.no ? "'현재 없음'으로 저장" : '저장')
       : '') +
     '</span><span class="sp"></span><button class="btn" data-act="wosave"' +
     (K.fx.length ? '' : ' disabled') +

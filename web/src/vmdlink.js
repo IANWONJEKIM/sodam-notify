@@ -166,7 +166,7 @@ function photos(l) {
 function itemsHTML(f) {
   if (!f.brand)
     return (
-      '<p class="small muted" style="margin:0">브랜드가 비어 있는 기록이에요. 브랜드를 선택해 주세요.</p><input class="inp" id="vk-bq" type="search" autocomplete="off" placeholder="브랜드 검색" value="' +
+      '<p class="small muted" style="margin:0">브랜드가 등록되지 않은 기록이에요. 브랜드를 선택해 주세요.</p><input class="inp" id="vk-bq" type="search" autocomplete="off" placeholder="브랜드 검색" value="' +
       esc(K.q) +
       '"><div class="vits" id="vk-bres">' +
       brandRes() +
@@ -310,7 +310,7 @@ function cardHTML(Q, l, map) {
     esc(who(l.by, l.byN)) +
     '</span></div><h3>' +
     esc(f.brand || '(브랜드 없음)') +
-    '</h3><p class="vkold"><small>기록에 적힌 위치</small><b>' +
+    '</h3><p class="vkold"><small>기록된 위치</small><b>' +
     esc(L.oldTxt(l)) +
     '</b></p>' +
     (l.why ? '<p class="small muted" style="margin:0">' + esc(l.why) + '</p>' : '') +
@@ -329,10 +329,10 @@ function cardHTML(Q, l, map) {
         (lbs.length ? ' · ' + esc(lbs.join(', ')) : '') +
         '</p>' +
         (f.why === 'same'
-          ? '<p class="small rhelp" style="margin:0">같은 위치로 적힌 기록에서 선택한 블록이에요. 맞으면 바로 저장해요.</p>'
+          ? '<p class="small rhelp" style="margin:0">같은 위치의 다른 기록에서 선택한 블록이에요. 맞으면 저장해 주세요.</p>'
           : '') +
         front(fx.fx, f)
-      : '<p class="small muted" style="margin:0">구역을 선택하면 진열대가 나와요.</p>') +
+      : '<p class="small muted" style="margin:0">구역을 선택하면 진열대가 표시돼요.</p>') +
     '<p class="lbl">상품' +
     (f.brand ? ' · ' + f.items.length + '개' : '') +
     '</p>' +

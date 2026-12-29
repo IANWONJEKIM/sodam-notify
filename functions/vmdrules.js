@@ -118,7 +118,7 @@ export function dpTxt(e) {
     : e.k === 'out'
       ? e.to
         ? at + ' → ' + locLb(e.to) + (e.rem ? ' (일부 상품)' : '')
-        : at + (e.rem ? '에서 일부 상품 뺌' : '에서 뺌')
+        : at + (e.rem ? '에서 일부 상품 제외' : '에서 제외')
       : at + ' 진열 정리';
 }
 /* 위치에서 바뀐 것 한 줄: '나 추가 · 가 뺌' */
@@ -131,18 +131,21 @@ export function dpSum(l) {
         c.b +
         (c.k === 'in'
           ? c.fr
-            ? ' (' + locLb(c.fr) + '에서 옮김)'
+            ? ' (' + locLb(c.fr) + '에서 이동)'
             : ' 추가'
           : c.k === 'out'
             ? c.to
               ? (c.rem ? ' 일부 → ' : ' → ') + locLb(c.to)
               : c.rem
-                ? ' 일부 뺌'
-                : ' 뺌'
+                ? ' 일부 제외'
+                : ' 제외'
             : ' 진열 정리'),
     )
     .join(' · ');
 }
+/* 변경 이유: 저장된 값(예전 기록과 같게)은 그대로 두고 화면에만 업무용 말로 */
+const RSN = { '잘 팔려서 확대': '판매 호조', '신상 입고': '신상품 입고', '진열 손봄': '진열 정리' };
+export const rsLb = (r) => RSN[r] || r;
 /* DP 기록 찾기: 브랜드·상품(지금 이름도)·위치·이유·메모 — 띄어 쓴 낱말이 모두 들어 있으면 · 돌려주는 값 = null 또는 찾은 상품 이름 목록
    txt 예전 기록의 위치 글 · cur {상품 id: 지금 이름} */
 export function dpFind(l, q, nn, cur, txt) {
@@ -154,7 +157,7 @@ export function dpFind(l, q, nn, cur, txt) {
   var ch = l.v === 4 ? l.ch || [] : [{ b: l.brand, items: l.items }],
     IT = ch.reduce((a, c) => a.concat(c.items || []), []),
     names = (x) => nn(x.n) + '\n' + nn((cur && x.id && cur[x.id]) || ''),
-    T = [txt, locLb(l.loc), (l.rs || []).join(' '), l.why, l.result]
+    T = [txt, locLb(l.loc), (l.rs || []).map((r) => r + ' ' + rsLb(r)).join(' '), l.why, l.result]
       .concat(ch.reduce((a, c) => a.concat([c.b, locLb(c.fr), locLb(c.to)]), []))
       .map((x) => nn(x || ''))
       .concat(IT.map(names))
@@ -577,7 +580,7 @@ function hints(R, T) {
       hd: N(f),
       t: '판매 우수 위치예요. ' + base(f) + ' · 지금 ' + weak.name + ' ' + per10(weak.nd),
       q: strong
-        ? '판매가 더 좋은 ' + strong.name + '(' + per10(strong.nd) + ')을 여기 놓아 보면 어떨까요?'
+        ? '판매가 더 좋은 ' + strong.name + '(' + per10(strong.nd) + ')을 이 위치에 진열해 보면 어떨까요?'
         : '이 위치에 더 잘 맞는 브랜드가 있을까요?',
       mv: strong ? { b: strong.name, to: f.id } : null,
     });
@@ -624,7 +627,7 @@ function hints(R, T) {
           ')' +
           (o.cf != null ? ' · 같은 카테고리는 ' + pct(o.cf) : ''),
         q: !o.an
-          ? '14일 동안 안 팔렸어요. 품절이었을까요, 위치에서 잘 안 보였을까요?'
+          ? '14일 동안 판매가 없어요. 품절이었을까요, 위치에서 잘 안 보였을까요?'
           : o.rel > 0
             ? '위치 효과일까요, 행사·계절일까요, 우연일까요? 비슷한 브랜드에도 해 볼 만할까요?'
             : '위치 때문일까요, 재고·계절일까요, 우연일까요? 전후 사진을 같이 보면 어떨까요?',

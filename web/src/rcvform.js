@@ -93,7 +93,7 @@ function lsProds(f) {
         '</ul>'
       : '') +
     '<div class="opick"><input class="inp" id="r-pq" type="search" placeholder="' +
-    (L.length ? '상품 추가' : '상품 찾아 담기') +
+    (L.length ? '상품 추가' : '상품 검색') +
     ' · 바코드 끝자리·상품명·브랜드" autocomplete="off" value="' +
     esc(f.pq || '') +
     '"><div id="r-pres">' +
@@ -140,7 +140,7 @@ function formHTML() {
       h +=
         '<label class="fld">실제로 들어온 수량 *<input class="inp oq" type="number" min="0" inputmode="numeric" id="rf-got" value="' +
         esc(f.gotQ == null ? '' : f.gotQ) +
-        '"><small class="muted">불량·파손이어도 실제로 들어온 개수를 적어요</small></label>';
+        '"><small class="muted">불량·파손이어도 실제 입고 수량을 입력해요</small></label>';
     h +=
       '<label class="fld">입고일<input class="inp" type="date" id="rf-date" value="' +
       esc(f.date || today()) +
@@ -170,7 +170,7 @@ function formHTML() {
         '">업체 확인 중</button><button class="chip" data-act="rfst" data-v="done" aria-pressed="' +
         (f.st === 'done') +
         '">완료</button></div></div><label class="fld">조치 내용' +
-        (f.st === 'done' ? ' · 완료하려면 꼭 적어요 *' : '') +
+        (f.st === 'done' ? ' · 완료하려면 필수 *' : '') +
         '<textarea class="inp" id="rf-res" rows="2" maxlength="500" placeholder="예: 업체에서 2개 추가 발송 / 반송 완료">' +
         esc(f.res || '') +
         '</textarea></label><p class="small muted" style="margin:0">기록 ' +

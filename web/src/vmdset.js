@@ -15,7 +15,7 @@ function setHTML() {
       '</div>' +
       (hasMap()
         ? '<div>'
-        : '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">매장 지도를 만들기 전까지 DP 기록에서 고르는 구역이에요.</p>');
+        : '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">매장 지도를 만들기 전까지 DP 기록에서 선택하는 구역이에요.</p>');
   (hasMap() ? [] : ['1F', '2F']).forEach(function (fl) {
     h +=
       '<p class="lbl">' +
@@ -44,7 +44,7 @@ function setHTML() {
       '">추가</button></div>';
   });
   h +=
-    '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">제안·분석 계산에서 빼요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
+    '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">제안·분석 계산에서 제외해요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
   [
     ['c', '카테고리'],
     ['m', '브랜드'],

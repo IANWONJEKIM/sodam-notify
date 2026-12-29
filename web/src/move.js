@@ -113,7 +113,7 @@ function moveHTML() {
 }
 function listHTML() {
   var h =
-    '<div class="row"><p class="small muted rhelp" style="margin:0">매장·창고 사이로 옮긴 재고를 기록해요. 재고 숫자는 바뀌지 않아요.</p><span class="sp"></span><button class="btn sm ghost" data-act="mvxls"' +
+    '<div class="row"><p class="small muted rhelp" style="margin:0">매장·창고 간 이동한 재고를 기록해요. 재고 수량은 변경되지 않아요.</p><span class="sp"></span><button class="btn sm ghost" data-act="mvxls"' +
     (M.list && M.list.length ? '' : ' disabled') +
     '>' +
     ic('download') +
@@ -252,9 +252,9 @@ function formHTML() {
     '</div>';
   if (!edit)
     h +=
-      '<div class="fld">상품 찾아 담기<input class="inp" id="mf-pq" type="search" placeholder="상품명·브랜드·바코드 끝자리" autocomplete="off"><div id="mf-pres"></div><button class="btn sm ghost" data-act="mvladd" style="align-self:flex-start">' +
+      '<div class="fld">상품 검색<input class="inp" id="mf-pq" type="search" placeholder="상품명·브랜드·바코드 끝자리" autocomplete="off"><div id="mf-pres"></div><button class="btn sm ghost" data-act="mvladd" style="align-self:flex-start">' +
       ic('plus') +
-      ' 목록에 없는 상품 직접 적기</button></div>';
+      ' 목록에 없는 상품 직접 입력</button></div>';
   else
     h +=
       '<p class="small muted" style="margin:0">기록 ' +

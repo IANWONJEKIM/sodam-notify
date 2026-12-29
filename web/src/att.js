@@ -82,7 +82,7 @@ function geoOk() {
 var WHY = {
   acc: '위치가 아직 정확하지 않아요 · 창가로 가거나 잠시 뒤 다시 눌러 주세요',
   nopos: '위치를 받지 못했어요 · 잠시 뒤 다시 눌러 주세요',
-  unset: '관리자가 매장 위치를 아직 정하지 않았어요',
+  unset: '관리자가 매장 위치를 아직 설정하지 않았어요',
   done: '이미 기록됐어요',
   noin: '오늘 출근 기록이 없어요 · 아래 날짜에서 수정 요청을 보내 주세요',
 };
@@ -430,7 +430,9 @@ function attActs(a, v, pc) {
             lat: Math.round(p.coords.latitude * 1e6) / 1e6,
             lng: Math.round(p.coords.longitude * 1e6) / 1e6,
           });
-          pcSet({ geo: g3 }).then(() => toast('매장 위치를 정했어요 · 오차 약 ' + Math.round(p.coords.accuracy) + 'm'));
+          pcSet({ geo: g3 }).then(() =>
+            toast('매장 위치를 설정했어요 · 오차 약 ' + Math.round(p.coords.accuracy) + 'm'),
+          );
         },
         function (err) {
           A.hereBusy = false;

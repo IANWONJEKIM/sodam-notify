@@ -99,7 +99,7 @@ function todayHTML(c0) {
       '</span></button>';
   });
   h += '</div>';
-  if (!L.length) return h + '<p class="small muted">오늘 근무가 잡힌 사람이 없어요.</p></div>';
+  if (!L.length) return h + '<p class="small muted">오늘 근무자가 없어요.</p></div>';
   h += '<div class="att-tl">';
   show.forEach(function (x) {
     var s = TS.filter((y) => y[0] === x.s)[0];
@@ -328,7 +328,7 @@ function cfgLine(c0) {
     '<div class="row"><span class="small muted">근무 종류 시간 기준 · 지각 유예 ' +
     c0.grace +
     '분' +
-    (c0.from ? ' · 누락은 ' + md(c0.from) + '부터' : ' · 누락은 시작일을 정하면 세요') +
+    (c0.from ? ' · 누락은 ' + md(c0.from) + '부터' : ' · 누락은 시작일을 설정하면 집계해요') +
     (c0.geo.on ? ' · 📍 GPS 확인 켜짐' : '') +
     '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppatcsv">' +
     ic('download') +
@@ -346,7 +346,7 @@ function admHTML(c0) {
       ic('back') +
       ' 모두</button><b>' +
       esc(sname(A.who)) +
-      '</b></div><p class="small muted">시각을 수정하면 바로 저장돼요 · 누락된 날도 시각을 넣으면 기록이 생겨요.</p>' +
+      '</b></div><p class="small muted">시각을 수정하면 바로 저장돼요 · 누락된 날도 시각을 입력하면 기록이 생겨요.</p>' +
       (R.length
         ? R.map((r) => rowHTML(A.who, r, 'edit')).join('')
         : '<p class="small muted">이 달엔 근무·기록이 없어요.</p>')
@@ -398,12 +398,12 @@ function attCfgHTML(pc) {
     g = c0.geo,
     set = typeof g.lat === 'number';
   return (
-    '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 사람마다 그날 근무 종류 시간으로 따져요. 근무 시간과 반차 시각은 관리자 탭 → 근무 → 근무 명단 → 근무 종류에서 바꿔요. 연장·야간은 표시하지 않아요.</p>' +
+    '<div class="card"><h3>근태 설정</h3><p class="small muted" style="margin:0">지각·조퇴는 직원별 해당일 근무 종류의 시간을 기준으로 계산해요. 근무 시간과 반차 시각은 관리자 탭 → 근무 → 근무 명단 → 근무 종류에서 변경해요. 연장·야간은 표시하지 않아요.</p>' +
     '<label class="row small">지각 유예 <input class="inp" type="number" id="pa-grace" min="0" max="60" value="' +
     c0.grace +
     '" style="width:80px"> 분</label><label class="row small">누락 집계 시작일 <input class="inp" type="date" id="pa-from" value="' +
     esc(c0.from) +
-    '"></label><p class="small muted" style="margin:0">이날부터 근무인데 출퇴근 기록이 없으면 누락으로 표시하고 다음 날 아침 본인에게 알려요. 비워 두면 누락을 세지 않아요.</p><h4 style="margin:6px 0 0">📍 GPS 출퇴근 확인</h4>' +
+    '"></label><p class="small muted" style="margin:0">이날부터 근무인데 출퇴근 기록이 없으면 누락으로 표시하고 다음 날 아침 본인에게 알려요. 비워 두면 누락을 집계하지 않아요.</p><h4 style="margin:6px 0 0">📍 GPS 출퇴근 확인</h4>' +
     '<div class="row"><span class="small">' +
     (g.on ? '<b class="pill ok">켜짐</b>' : '<b class="pill">꺼짐</b>') +
     '</span><span class="sp"></span><button class="btn sm' +
@@ -412,9 +412,7 @@ function attCfgHTML(pc) {
     (g.on ? '끄기' : A.geoArm ? '한 번 더 누르면 켜져요' : '켜기') +
     '</button></div>' +
     '<div class="row"><span class="small">매장 위치 ' +
-    (set
-      ? '정해 둠 <span class="muted">(' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ')</span>'
-      : '<b>아직 안 정함</b>') +
+    (set ? '설정됨 <span class="muted">(' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ')</span>' : '<b>미설정</b>') +
     '</span><span class="sp"></span><button class="btn sm ghost" data-act="ppatgeohere"' +
     (A.hereBusy ? ' disabled' : '') +
     '>' +
@@ -422,7 +420,7 @@ function attCfgHTML(pc) {
     '</button></div><label class="row small">반경 <input class="inp" type="number" id="pa-r" min="30" max="1000" step="10" value="' +
     (g.r || DEF.r) +
     '" style="width:90px"> m</label>' +
-    '<p class="small muted" style="margin:0">켜면 매장 반경 안에서만 출근·퇴근이 기록돼요(처음 한 번 위치 확인 동의). 좌표는 저장하지 않고 거리만 남겨요. 실내에선 위치가 수십 m 튈 수 있어 100m 안팎을 권해요. 켜기 전에 서버 배포와 보안 규칙 게시가 끝나 있어야 해요.</p>' +
+    '<p class="small muted" style="margin:0">켜면 매장 반경 안에서만 출근·퇴근이 기록돼요(처음 한 번 위치 확인 동의). 좌표는 저장하지 않고 거리만 남겨요. 실내에선 위치가 수십 m 튈 수 있어 100m 내외를 권장해요. 켜기 전에 서버 배포와 보안 규칙 게시가 끝나 있어야 해요.</p>' +
     '<div class="row"><span class="sp"></span><button class="btn" data-act="ppatcfgsave">저장</button></div></div>'
   );
 }

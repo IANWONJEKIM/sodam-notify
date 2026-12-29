@@ -131,14 +131,14 @@ function walkTxt(id) {
   var z = walkZ(id);
   if (!z || !z.N) return '';
   return (
-    '최근 90일 발길: ' +
+    '최근 90일 체류: ' +
     (z.fl === '2F' ? '2층에 간 ' : '') +
     z.N +
     '팀 중 ' +
     Math.round(z.t) +
     '팀(' +
     Math.round(z.r * 100) +
-    '%) 멈춤' +
+    '%)' +
     (z.t ? ' · ' + dur(z.ms) : '') +
     (z.sp > 1 ? ' · 이전 기록은 ' + z.sp + '곳으로 나눠 계산' : '')
   );
@@ -150,13 +150,13 @@ function recHTML(R) {
     h = '<div class="ocard vrec"><div class="vrecb"><b>';
   if (!R.hasMap)
     h +=
-      '배치 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 넣으면, 그날부터 매일 밤 배치가 기록돼요.' +
+      '배치 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 등록하면, 그날부터 매일 밤 배치가 기록돼요.' +
       (narrow() ? ' 지도는 PC에서 만들어요.' : '') +
       '</small></div>' +
       (narrow() ? '' : '<button class="btn sm" data-act="vgedit">매장 지도 만들기</button>');
   else if (!st.done)
     h +=
-      '지도에 브랜드를 배치해 주세요</b><small class="muted">배치를 넣은 날부터 어느 위치에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
+      '지도에 브랜드를 배치해 주세요</b><small class="muted">배치를 등록한 날부터 어느 위치에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
   else
     h +=
       '배치 기록 ' +
@@ -165,9 +165,9 @@ function recHTML(R) {
       (R.nrec < DMIN ? ' / ' + DMIN + '일' : '') +
       '</b><small class="muted">' +
       (R.nrec < DMIN
-        ? DMIN + '일이 쌓이면 위치끼리 비교하기 시작해요. 오래 쌓일수록 믿을 만해져요.'
-        : '오래 쌓일수록 믿을 만해져요.') +
-      (st.done < st.total ? ' 배치를 넣은 블록 ' + st.done + '/' + st.total : '') +
+        ? DMIN + '일 이상 기록되면 위치별 비교가 시작돼요. 기록 기간이 길수록 비교가 정확해져요.'
+        : '기록 기간이 길수록 비교가 정확해져요.') +
+      (st.done < st.total ? ' 배치를 등록한 블록 ' + st.done + '/' + st.total : '') +
       '</small></div>' +
       (R.nrec < DMIN
         ? '<i class="vbar"><i style="width:' + Math.round((100 * R.nrec) / DMIN) + '%"></i></i>'

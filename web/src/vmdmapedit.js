@@ -27,7 +27,7 @@ function editHTML() {
       sizer('face', '줄', fc.h) +
       '</div>' +
       frontGrid(fx, fc, true) +
-      '<p class="small muted">칸을 끌어 골라 블록을 만들어요. 번호는 가장 아래·가장 왼쪽이 1-1이 되도록 자동으로 매겨요. 왼쪽 줄 번호를 누르면 눈높이 줄로 표시해요. 아일랜드처럼 여러 면이면 칸을 늘려 옆으로 이어서 만들어요.</p></div>'
+      '<p class="small muted">칸을 끌어 선택해 블록을 만들어요. 번호는 가장 아래·가장 왼쪽이 1-1이 되도록 자동으로 매겨요. 왼쪽 줄 번호를 누르면 눈높이 줄로 표시해요. 아일랜드처럼 여러 면이면 칸을 늘려 옆으로 이어서 만들어요.</p></div>'
     );
   }
   var F = M.map.fl[M.fl];
@@ -39,7 +39,7 @@ function editHTML() {
     sizer('floor', '세로', F.h) +
     '</div>' +
     topGrid(true) +
-    '<p class="small muted">빈 칸을 끌어 골라 진열대나 구조물을 등록해요. 누르면 수정·정면 편집.</p></div>'
+    '<p class="small muted">빈 칸을 끌어 선택해 진열대나 구조물을 등록해요. 누르면 수정·정면 편집.</p></div>'
   );
 }
 function sizer(k, lb, v) {
@@ -69,7 +69,7 @@ function editAside() {
   if (M.sel || (M.fx && M.form)) return fxForm();
   var log = (M.map.log || []).slice(-6).reverse();
   return (
-    '<div class="vgside"><p class="small muted">빈 칸을 끌어 골라 진열대나 구조물을 등록하거나, 눌러서 수정해요.</p>' +
+    '<div class="vgside"><p class="small muted">빈 칸을 끌어 선택해 진열대나 구조물을 등록하거나, 눌러서 수정해요.</p>' +
     (log.length
       ? '<p class="lbl">수정 기록</p>' +
         log
@@ -195,7 +195,7 @@ function frontAside() {
       '</button></div>'
     );
   }
-  return '<div class="vgside"><p class="small muted">칸을 끌어 골라 블록을 만들거나, 블록을 눌러 종류를 바꿔요.</p></div>';
+  return '<div class="vgside"><p class="small muted">칸을 끌어 선택해 블록을 만들거나, 블록을 눌러 종류를 변경해요.</p></div>';
 }
 
 export { editHTML, editAside };

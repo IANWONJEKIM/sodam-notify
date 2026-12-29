@@ -8,7 +8,7 @@ import { ic } from './ui/icons.js';
 import { atLoc, dpForm, saveLoc } from './vmddp.js';
 import { linkCan } from './vmdlink.js';
 import { linkState, oldTxt } from '../../functions/vmdlinkrules.js';
-import { locOf } from '../../functions/vmdrules.js';
+import { locOf, rsLb } from '../../functions/vmdrules.js';
 import { render } from './redraw.js';
 import { upStockPhotos, upProg } from './files.js';
 import { held, hold } from './once.js';
@@ -227,7 +227,7 @@ function formHTML() {
         ? '아직 블록을 연결하지 않은 기록이에요.'
         : linkState(f) === 'no'
           ? '지도에 없는 위치로 저장한 기록이에요.'
-          : '기록에 적힌 위치 · ' + esc(oldTxt(f))) +
+          : '기록된 위치 · ' + esc(oldTxt(f))) +
       '</span><span class="sp"></span><button class="btn sm" data-act="vlinkof" data-v="' +
       f.id +
       '">' +
@@ -320,7 +320,7 @@ function rsHTML(f, n) {
         '" aria-pressed="' +
         ((f.rs || []).indexOf(r) >= 0) +
         '">' +
-        esc(r) +
+        esc(rsLb(r)) +
         '</button>',
     ).join('') +
     '</div><textarea class="inp" id="vf-why" rows="2" maxlength="500" placeholder="메모 (선택) · 예: 눈높이 단으로 올리고 컬러 순서로">' +
@@ -368,7 +368,7 @@ function keepNote(f) {
         (k.why === 'new' ? ' 판매를 시작한 지 얼마 되지 않은 브랜드예요. ' : ' 이동한 브랜드예요. ') +
         '<b>' +
         md(k.until) +
-        '까지</b> 그대로 두면 이 위치의 데이터가 쌓여요. 그래도 옮길 이유가 있으면 옮겨도 돼요.</p>'
+        '까지</b> 그대로 두면 이 위치의 데이터가 쌓여요. 이동이 필요하면 진행해도 돼요.</p>'
     : '';
 }
 function setBrand(f, b) {

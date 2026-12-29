@@ -223,7 +223,7 @@ function startHTML(w, map) {
         .join('') +
       '</div><button class="btn wkin" data-act="wkin"' +
       (K.p ? '' : ' disabled') +
-      '>입장</button><p class="small muted">손님이 들어오는 순간 입장을 눌러요. 일행은 한 팀으로 기록해요.</p></div>';
+      '>입장</button><p class="small muted">고객이 들어올 때 입장을 눌러요. 일행은 한 팀으로 기록해요.</p></div>';
   return h + oldBar(LINK, map) + listHTML() + oldPick(LINK, map) + '</div>';
 }
 function listHTML() {
@@ -265,7 +265,7 @@ function rowHTML(x) {
     esc(W.whoTxt(x)) +
     ' · ' +
     W.dur(x.end - x.start) +
-    ' · 멈춤 ' +
+    ' · 체류 ' +
     n +
     '번</span><span class="pill wko-' +
     x.out +
@@ -298,10 +298,14 @@ function pathHTML(w, end) {
     (L.length
       ? L.map(function (s) {
           if (s.t !== 'z')
-            return '<span class="fl">' + (s.t === 'up' ? '↑ 2층' : '↓ 1층 · ' + (s.b ? '상품' : '빈손')) + '</span>';
+            return (
+              '<span class="fl">' +
+              (s.t === 'up' ? '↑ 2층' : '↓ 1층 · ' + (s.b ? '상품 소지' : '상품 없음')) +
+              '</span>'
+            );
           return '<span>' + esc(s.n) + (s.ms === null ? '' : ' <em>' + W.dur(s.ms) + '</em>') + '</span>';
         }).join('')
-      : '<span class="fl">' + (end ? '멈춘 곳 없음' : '입장') + '</span>') +
+      : '<span class="fl">' + (end ? '체류 구역 없음' : '입장') + '</span>') +
     '</div>'
   );
 }
@@ -314,9 +318,9 @@ function recHTML(w, map) {
     bar = K.out
       ? '<button class="' +
         big +
-        '" data-act="wkout" data-v="buy">상품 들고</button><button class="' +
+        '" data-act="wkout" data-v="buy">상품 구매</button><button class="' +
         big +
-        '" data-act="wkout" data-v="none">빈손</button><button class="' +
+        '" data-act="wkout" data-v="none">미구매</button><button class="' +
         big +
         ' ghost" data-act="wkout" data-v="unk">모름</button>'
       : s.fl === '1F'
@@ -327,9 +331,9 @@ function recHTML(w, map) {
           '" data-act="wkexit">퇴장</button>'
         : '<button class="' +
           big +
-          '" data-act="wkfl" data-v="1">↓ 상품 들고</button><button class="' +
+          '" data-act="wkfl" data-v="1">↓ 상품 소지</button><button class="' +
           big +
-          '" data-act="wkfl" data-v="0">↓ 빈손으로</button>';
+          '" data-act="wkfl" data-v="0">↓ 상품 없음</button>';
   tick();
   return (
     '<div class="wkrec" data-k="' +
@@ -364,11 +368,11 @@ function recHTML(w, map) {
     pathHTML(w, 0) +
     '<div class="wkft"><div class="wks">' +
     (K.out
-      ? '<b>퇴장 · 무엇을 들고 나갔나요?</b><span class="sp"></span><button class="btn ghost" data-act="wkexit" data-v="0">계속 기록</button>'
+      ? '<b>퇴장 · 구매 여부를 선택해 주세요</b><span class="sp"></span><button class="btn ghost" data-act="wkexit" data-v="0">계속 기록</button>'
       : '<button class="btn ghost" data-act="wkundo">' +
         (w.ev.length < 2 ? '입장 취소' : '마지막 취소') +
         '</button><button class="btn ghost" data-act="wklost">' +
-        (K.lost ? '놓침으로 저장 확인' : '손님 놓침') +
+        (K.lost ? '추적 중단 확인' : '추적 중단') +
         '</button>') +
     '</div><div class="wkbar">' +
     bar +
@@ -439,7 +443,7 @@ function done(out, end) {
   K = { p: 0, fr: false, st: false, pet: false, on: false, out: 0, lost: false, open: '', del: '', more: 20 };
   X = {};
   flush(true);
-  toast(out === 'lost' ? '놓침으로 기록했어요' : '기록을 마쳤어요');
+  toast(out === 'lost' ? '추적 중단으로 기록했어요' : '기록을 마쳤어요');
   render();
 }
 function acts(a, b, id, v) {

@@ -25,6 +25,23 @@ async function admin(page, name) {
   await menu(page, name);
 }
 
+/* 엑셀 읽기 도구는 바깥 인터넷에서 받아요 → 검사에선 쉼표로 나눈 글(csv)만 읽는 작은 것으로 바꿔요 */
+async function upload(page, name, rows) {
+  await page.route('https://cdn.sheetjs.com/**', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `export const read = (s) => ({ SheetNames: ['시트'], Sheets: { 시트: s } });
+        export const utils = { sheet_to_json: (s) => s.split('\\n').map((l) => l.split(',')) };`,
+    }),
+  );
+  const pick = page.waitForEvent('filechooser');
+  await act(page, 'oup').click();
+  await (
+    await pick
+  ).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(rows.map((r) => r.join(',')).join('\n')) });
+}
+
 export const FLOWS = [
   {
     name: '메시지·답글',
@@ -93,6 +110,57 @@ export const FLOWS = [
       await card(b).locator('[data-act="ochk"][aria-pressed="true"]').waitFor();
       await card(a).getByText('내용 확인').first().waitFor();
       return [...(await look(a, '요청한 쪽')), ...(await look(b, '확인한 쪽'))];
+    },
+  },
+  {
+    /* 업체가 쓴 상품명이 우리 상품과 다를 때: 추정 확인 · 여러 상품으로 나누기 · 검색해 선택 · 신규 상품 */
+    name: '발주서 상품 연결',
+    async run(open, size) {
+      const a = await open(size, size === 'pc' ? MINA : ADMIN),
+        t = tag();
+      await tab(a, 'stock');
+      await menu(a, '발주');
+      await upload(a, t + '.csv', [
+        ['상품명', '바코드', '수량', '업체'],
+        ['예시 화병', '', 3, '예시도예'],
+        ['화병 (예시)', '자체 바코드', 4, '예시도예'],
+        ['예시도예 2종 세트', '', 10, '예시도예'],
+        ['처음 보는 ' + t, '', 5, '예시도예'],
+      ]);
+      const row = (x) => a.locator('.ulrow', { hasText: x }),
+        on = (x, act, v) => row(x).locator(`[data-act="${act}"]` + (v ? `[data-v="${v}"]` : ''));
+      await a.getByText('확인 필요 3개').waitFor();
+      const bad = await look(a, '확인 전');
+      await a.locator('#up-title').fill(t);
+      if (!(await act(a, 'usave').isDisabled())) bad.push('확인하지 않아도 등록할 수 있어요');
+      await row('화병 (예시)').getByText('이 상품이 맞나요?').waitFor();
+      await on('화병 (예시)', 'ulyes').click();
+      await row('화병 (예시)').getByText('연결', { exact: true }).waitFor();
+      for (const [open1, q] of [
+        ['ulfind', '화병'],
+        ['uladd', '향꽂이'],
+      ]) {
+        await on('2종 세트', open1).click();
+        await a.locator('#ul-q').fill(q);
+        if (q === '향꽂이') bad.push(...(await look(a, '검색')));
+        await on('2종 세트', 'ulpick').first().click();
+      }
+      await row('2종 세트').locator('[data-ulq]').nth(0).fill('6');
+      await row('2종 세트').locator('[data-ulq]').nth(1).fill('4');
+      await on(t, 'ulfind').click();
+      await on(t, 'ulnew').click();
+      await a.getByText('모두 확인했어요').waitFor();
+      bad.push(...(await look(a, '확인 뒤')));
+      await act(a, 'usave').click();
+      /* 발주서에는 우리 상품명으로, 업체가 쓴 이름은 옆에 */
+      await a.locator('[data-act="opo"]', { hasText: t }).locator('visible=true').first().click();
+      const line = (x, q) =>
+        a.locator('.olines li', { hasText: x }).filter({ hasText: q }).locator('visible=true').first().waitFor();
+      await line('발주서 표기 · 화병 (예시)', '4개');
+      await line('발주서 표기 · 예시도예 2종 세트', '6개');
+      await line('예시 향꽂이', '4개');
+      await line('처음 보는 ' + t, '5개');
+      return [...bad, ...(await look(a, '올린 발주서'))];
     },
   },
   {
@@ -191,7 +259,7 @@ export const FLOWS = [
       /* 상대방 화면에도: 인원·결과·지나온 길 */
       const t = (n === '4' ? '4명 이상' : '3명') + ' · 유모차';
       await has(b, t).click();
-      for (const x of ['상품 구매', 'A', '↑ 2층', 'F', '↓ 1층 · 상품'])
+      for (const x of ['상품 구매', 'A', '↑ 2층', 'F', '↓ 1층 · 상품 소지'])
         await b
           .locator('.wkr.on')
           .getByText(x, { exact: x.length === 1 ? false : true })

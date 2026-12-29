@@ -123,8 +123,8 @@ function shiftAdmHTML() {
         +C.ym.slice(5) +
         '월 근무 <b class="adays">' +
         crewDaysIn(p, C.ym) +
-        '일</b> · 종류를 선택하고 날짜를 눌러 넣고 빼요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
-      : '사람을 선택한 뒤 날짜를 눌러 근무를 넣고 빼요. ' +
+        '일</b> · 종류를 선택하고 날짜를 눌러 추가하거나 제외해요 · 고정 근무 요일·기본 종류는 "근무 명단"에서'
+      : '직원을 선택한 뒤 날짜를 눌러 근무를 추가하거나 제외해요. ' +
         (featOn('leave') ? '휴무 신청은 달력과 ' + (narrow() ? '목록' : '오른쪽') + '에 보여요' : '')) +
     '</p><div class="pickrow">' +
     crew
@@ -207,7 +207,7 @@ function brkSetHTML() {
     ['we', '주말·공휴일', brkRule(C.cfg.brk, today(), true)],
   ];
   var h =
-    '<div class="card"><h3>적정 인원</h3><p class="small muted" style="margin:0">자동으로 나눌 때 맞출 인원이에요. 근무자가 더 많거나 적으면 비율로 나눠요. 모두 비우면 고르게 나눠요.</p><div class="bqs">' +
+    '<div class="card"><h3>적정 인원</h3><p class="small muted" style="margin:0">자동 배정 기준 인원이에요. 근무자가 더 많거나 적으면 비율에 맞춰 배정해요. 모두 비우면 균등하게 배정해요.</p><div class="bqs">' +
     R.map(function (x) {
       var q = x[2].q || [0, 0, 0],
         sum = q[0] + q[1] + q[2];
@@ -235,7 +235,7 @@ function brkSetHTML() {
           })
           .join('') +
         '<span class="small muted">' +
-        (sum ? '합계 ' + sum + '명' : '고르게') +
+        (sum ? '합계 ' + sum + '명' : '균등 배정') +
         '</span></div>'
       );
     }).join('') +
@@ -243,7 +243,7 @@ function brkSetHTML() {
   var L = R[0][2].apart.filter((p) => pairOk(p)),
     pk1 = C.apPick;
   h +=
-    '<div class="card"><h3>겹치지 않을 사람</h3><p class="small muted" style="margin:0">함께 정한 두 사람은 자동으로 서로 다른 조에 들어가요.</p><div class="apl">' +
+    '<div class="card"><h3>분리 배정</h3><p class="small muted" style="margin:0">함께 지정한 두 직원은 서로 다른 조에 배정돼요.</p><div class="apl">' +
     L.map(function (p) {
       return (
         '<span class="apc">' +
@@ -262,7 +262,7 @@ function brkSetHTML() {
     (pk1 == null
       ? '<button class="btn ghost" data-act="apnew">' + ic('plus') + ' 추가</button></div>'
       : '</div><div class="appick"><div class="row"><b class="small">' +
-        (pk1 ? esc(crewById(pk1).name) + '님과 겹치지 않을 사람을 선택해 주세요' : '첫 번째 사람을 선택해 주세요') +
+        (pk1 ? esc(crewById(pk1).name) + '님과 분리 배정할 직원을 선택해 주세요' : '첫 번째 직원을 선택해 주세요') +
         '</b><span class="sp"></span><button class="btn sm ghost" data-act="apcancel">취소</button></div><div class="pickrow">' +
         crewOn(today())
           .filter((c) => !L.some((p) => pk1 && ((p.a === pk1 && p.b === c.id) || (p.b === pk1 && p.a === c.id))))
@@ -295,8 +295,8 @@ function brkWhy(r) {
         why = r.manual
           ? '이날 직접 수정한 조예요'
           : fa && +fa === +(crewById(p[1]) || {}).fix
-            ? '두 사람의 고정 휴게조가 같아요'
-            : '서로 떨어뜨릴 조가 모자라요';
+            ? '두 직원의 고정 휴게조가 같아요'
+            : '분리 배정할 조가 부족해요';
       return nm(p[0]) + ' ↔ ' + nm(p[1]) + '님이 같은 조예요 · ' + why;
     });
   if (r.rule.q)
@@ -304,10 +304,10 @@ function brkWhy(r) {
       if (n)
         L.push(
           GL[i + 1] +
-            '조가 맞출 인원보다 ' +
+            '조가 적정 인원보다 ' +
             n +
             '명 많아요 · ' +
-            (r.manual ? '이날 직접 수정한 조예요' : '고정 휴게조와 겹치지 않을 사람을 먼저 맞췄어요'),
+            (r.manual ? '이날 직접 수정한 조예요' : '고정 휴게조와 분리 배정을 우선 적용했어요'),
         );
     });
   return L.length ? '<ul class="bwhy">' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul>' : '';
@@ -317,7 +317,7 @@ function brkAdmHTML() {
     r = brkOf(k);
   /* 고정 휴게조: 한 번 정하면 매일 그 조로 */
   var h =
-    '<div class="page"><div class="card"><h3>고정 휴게조</h3><p class="small muted" style="margin:0">한 번 정하면 근무하는 날마다 그 조로 들어가요. 정하지 않은 사람은 매일 자동으로 고르게 나눠요.</p><div class="fixl">' +
+    '<div class="page"><div class="card"><h3>고정 휴게조</h3><p class="small muted" style="margin:0">한 번 정하면 근무일마다 해당 조에 배정돼요. 지정하지 않은 직원은 매일 자동으로 균등 배정돼요.</p><div class="fixl">' +
     crewOn(today())
       .map(function (c) {
         return (
@@ -361,7 +361,7 @@ function brkAdmHTML() {
     '<p class="small ' +
     (r.manual ? 'warnt' : 'muted') +
     '" style="margin:0">' +
-    (r.manual ? '이날만 직접 수정했어요.' : '자동으로 나눴어요.') +
+    (r.manual ? '이날만 직접 수정했어요.' : '자동으로 배정했어요.') +
     (r.rule.q ? ' ' + (weOf(k) ? '주말·공휴일' : '평일') + ' 적정 인원 기준이에요.' : '') +
     ' 이날만 바꾸려면 이름을 눌러요 (A → B → C).</p>' +
     brkWhy(r) +
@@ -471,7 +471,7 @@ function offSideHTML() {
       '</div>'
     );
   };
-  var h = '<aside class="offside"><p class="lbl">휴무 신청 · 승인 기다림 ' + wait.length + '</p>';
+  var h = '<aside class="offside"><p class="lbl">휴무 신청 · 승인 대기 ' + wait.length + '</p>';
   h += wait.length ? wait.map(row).join('') : '<p class="small muted">없어요</p>';
   if (wait.length > 1) h += '<button class="btn ghost" data-act="offokall">모두 승인</button>';
   if (ok.length)
@@ -518,7 +518,7 @@ function daysHTML(c) {
 function crewHTML() {
   var staff = Object.keys(S.staff || {}).sort();
   var h =
-    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 올라가는 사람이에요. Gmail을 연결하면 그 사람이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요. 고정 근무 요일을 선택하면 계약 종료일까지 그 요일은 자동으로 근무예요(바꾸면 오늘부터 적용).</p>';
+    '<div class="card"><h3>근무 명단</h3><p class="small muted" style="margin:0">근무표에 표시되는 직원이에요. Gmail을 연결하면 해당 직원이 앱에서 "내 근무"를 보고 휴무를 신청할 수 있어요. 고정 근무 요일을 선택하면 계약 종료일까지 그 요일은 자동으로 근무예요(바꾸면 오늘부터 적용).</p>';
   crewAll().forEach(function (c) {
     if (c.gone) return;
     h +=

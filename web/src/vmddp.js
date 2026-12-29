@@ -228,7 +228,7 @@ function outRow(f, b) {
     '" aria-pressed="' +
     !!o +
     '">' +
-    (o ? (rem ? '일부 뺌' : '뺌') : '빼기') +
+    (o ? (rem ? '일부 제외' : '제외됨') : '제외') +
     '</button></div>' +
     (o
       ? '<div class="vpsub' +
@@ -237,7 +237,7 @@ function outRow(f, b) {
         esc('0|' + b) +
         '" aria-pressed="' +
         !o.t +
-        '">여기서만 빼기</button><button class="chip" data-act="vdmv" data-v="' +
+        '">이 위치에서만 제외</button><button class="chip" data-act="vdmv" data-v="' +
         esc('1|' + b) +
         '" aria-pressed="' +
         !!o.t +
@@ -246,10 +246,10 @@ function outRow(f, b) {
           ? picker(o.t, b, f.bl)
           : '<p class="small muted" style="margin:0">' +
             (rem
-              ? '선택한 상품만 빠져요.'
+              ? '선택한 상품만 제외돼요.'
               : el.length
                 ? esc(el.map(lbOf).join(', ')) + '의 진열은 그대로예요.'
-                : '다른 위치가 없어서 매장 진열에서 모두 빠져요.') +
+                : '다른 위치가 없어서 매장 진열에서 모두 제외돼요.') +
             '</p>') +
         itemsHTML(f, b) +
         (rest
@@ -282,7 +282,7 @@ function inRow(f, x, here) {
     ic('x') +
     '</button></div>' +
     (!dup && el.length
-      ? '<p class="small muted" style="margin:0">다른 위치에도 있어요. 완전히 빠진 위치가 있으면 선택해 주세요. 그대로 있으면 선택하지 않아도 돼요.</p><div class="vtbl">' +
+      ? '<p class="small muted" style="margin:0">다른 위치에도 있어요. 진열을 모두 종료한 위치가 있으면 선택해 주세요. 그대로 있으면 선택하지 않아도 돼요.</p><div class="vtbl">' +
         el
           .map(
             (y) =>
@@ -334,9 +334,9 @@ function dpForm(f, ctx) {
               '</div>',
           )
           .join('') +
-          '<p class="small muted" style="margin:0">위치와 브랜드는 저장한 뒤 바꿀 수 없어요. 잘못 적었으면 삭제하고 다시 기록해 주세요. ' +
+          '<p class="small muted" style="margin:0">위치와 브랜드는 저장한 뒤 변경할 수 없어요. 잘못 입력했으면 삭제하고 다시 기록해 주세요. ' +
           (canUndo(f)
-            ? '오늘 남긴 기록이라 삭제하면 지도의 배치도 기록 전으로 돌아가요.'
+            ? '오늘 등록한 기록이므로 삭제하면 지도의 배치도 기록 전으로 돌아가요.'
             : '삭제해도 지도의 배치는 그대로예요.') +
           '</p>',
       );
@@ -346,17 +346,17 @@ function dpForm(f, ctx) {
     var here = hereOf(f),
       add = f.ins.map((x) => inRow(f, x, here)).join('');
     h +=
-      step(1, '진열을 바꾼 위치', picker(f, '')) +
+      step(1, '진열 변경 위치', picker(f, '')) +
       step(
         2,
         '브랜드',
         (f.bl.length
           ? here.length
-            ? '<p class="small muted" style="margin:0">지금 이 위치에 있는 브랜드 · 뺀 브랜드를 선택해 주세요</p>' +
+            ? '<p class="small muted" style="margin:0">현재 진열 중인 브랜드 · 제외한 브랜드를 선택해 주세요</p>' +
               here.map((b) => outRow(f, b)).join('')
             : '<p class="small muted" style="margin:0">지금 이 위치에 등록된 브랜드가 없어요.</p>'
-          : '<p class="small muted" style="margin:0">위치를 선택하면 지금 있는 브랜드가 나와요.</p>') +
-          '<p class="lbl" style="margin:6px 0 0">새로 넣은 브랜드' +
+          : '<p class="small muted" style="margin:0">위치를 선택하면 현재 진열 중인 브랜드가 표시돼요.</p>') +
+          '<p class="lbl" style="margin:6px 0 0">추가한 브랜드' +
           (f.ins.length ? ' · ' + f.ins.length : '') +
           '</p>' +
           add +
@@ -389,7 +389,7 @@ function delLoc(f) {
     return Promise.all([tr.get(pr), rq ? tr.get(rq) : null]).then(function (ds) {
       var M = now ? P.dpUndo(ds[0].data(), f.ch) : null,
         r = ds[1] && ds[1].data();
-      if (now && !M) stop('방금 다른 사람이 배치를 바꿨어요. 다시 확인해 주세요');
+      if (now && !M) stop('다른 직원이 방금 배치를 변경했어요. 다시 확인해 주세요');
       tr.delete(ref);
       if (M) tr.set(pr, { m: M, by: S.u.uid, at: Date.now() });
       /* 이 기록으로 끝낸 DP 요청은 다시 진열 대기로 */
@@ -425,7 +425,7 @@ function saveLoc(btn) {
     btn.disabled = true;
     return done(hold('dplog', dcol('dplog').doc(f.id).update(o)), btn, 'DP 기록을 저장했어요');
   }
-  if (!f.bl.length) return toast('진열을 바꾼 블록을 선택해 주세요');
+  if (!f.bl.length) return toast('진열을 변경한 블록을 선택해 주세요');
   var here = hereOf(f),
     ch = here
       .filter((b) => f.out[b])
@@ -446,13 +446,13 @@ function saveLoc(btn) {
     );
   });
   var both = f.ins.filter((x) => f.out[x.b] && here.indexOf(x.b) >= 0)[0];
-  if (both) return toast(both.b + '이(가) 뺀 브랜드와 넣은 브랜드에 모두 있어요');
+  if (both) return toast(both.b + '이(가) 제외한 브랜드와 추가한 브랜드에 모두 있어요');
   var none = ch.filter((c) => !itemsOf(f, c.b).length && CTX.items(c.b).length)[0];
   if (none) return toast(none.b + '의 상품을 하나 이상 선택해 주세요');
   if (!ch.length) {
     /* 브랜드는 그대로 두고 진열만 손본 기록 */
-    if (!here.length) return toast('새로 넣은 브랜드를 선택해 주세요');
-    if (!o.rs.length && !o.why && !o.af.length) return toast('바뀐 브랜드가 없으면 변경 이유나 사진을 남겨 주세요');
+    if (!here.length) return toast('추가한 브랜드를 선택해 주세요');
+    if (!o.rs.length && !o.why && !o.af.length) return toast('변경된 브랜드가 없으면 변경 이유나 사진을 남겨 주세요');
     ch = here.map((b) => ({ b: b, k: 'stay' }));
   }
   var chg = ch.some((c) => c.k === 'in' || (c.k === 'out' && !(c.rem && !c.to)));
@@ -476,7 +476,7 @@ function saveLoc(btn) {
             stop('선택한 블록이 지도에서 없어졌어요. 다시 선택해 주세요');
           /* 그사이 다른 사람이 배치를 바꿨으면 멈춤 */
           var moved = ch.filter((c) => on(c.b) !== (c.k !== 'in'))[0];
-          if (moved) stop('방금 다른 사람이 ' + moved.b + ' 배치를 바꿨어요. 위치를 다시 확인해 주세요');
+          if (moved) stop('다른 직원이 방금 ' + moved.b + ' 배치를 변경했어요. 위치를 다시 확인해 주세요');
           var M = P.dpPlace(pl, f.bl, ch),
             show = P.placeIndex(m, { m: M }).show,
             snap = (ids) => (ids && ids.length ? P.snapOf(m, ids) : null);

@@ -1,5 +1,5 @@
 /* 🗂 VMD DP 기록 목록·카드 · DP 요청 (vmd.js 에서 나눔) */
-import { pct, wonK, per10, dpSum, dpFind, locLb } from '../../functions/vmdrules.js';
+import { pct, wonK, per10, dpSum, dpFind, locLb, rsLb } from '../../functions/vmdrules.js';
 import { esc, md, safeUrl, nn, dk } from './util.js';
 import { moveTxt, V, byDate } from './vmdcore.js';
 import { linkBar } from './vmdlink.js';
@@ -108,7 +108,7 @@ function logHTML(R) {
           md(l.date) +
           '</b>' +
           (c && (o.rel != null || !o.fin) ? '<b class="pill">' + c[1] + ' ' + c[0] + '</b>' : '') +
-          (l.rs || []).map((r) => '<b class="pill">' + esc(r) + '</b>').join('') +
+          (l.rs || []).map((r) => '<b class="pill">' + esc(rsLb(r)) + '</b>').join('') +
           '<span class="otl">' +
           esc(v4 ? locLb(l.loc) : l.brand || '(브랜드 없음)') +
           '</span><span class="small muted">' +

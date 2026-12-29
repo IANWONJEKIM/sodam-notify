@@ -49,7 +49,7 @@ function newVer(S) {
   function go(btn) {
     if (writing(S) && !btn.dataset.sure) {
       btn.dataset.sure = '1';
-      bar.querySelector('span').textContent = '적던 내용이 사라져요';
+      bar.querySelector('span').textContent = '작성 중인 내용이 삭제돼요';
       btn.textContent = '그래도 열기';
       return;
     }

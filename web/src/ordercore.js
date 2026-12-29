@@ -18,4 +18,9 @@ function reqTitle(r) {
   return b.length ? (b.length > 2 ? b.slice(0, 2).join(', ') + ' 외 ' + (b.length - 2) : b.join(', ')) : '발주 요청';
 }
 
-export { O, reqTitle, fail };
+/* 아직 발주되지 않은 요청 */
+function openReqs() {
+  return (O.req || []).filter((r) => r.st === 'open' || r.st === 'checked');
+}
+
+export { O, openReqs, reqTitle, fail };

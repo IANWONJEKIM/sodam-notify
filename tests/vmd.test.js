@@ -399,12 +399,12 @@ describe('위치 기준 DP 기록 (v4)', () => {
       { b: '라', k: 'out', to: c1 },
     ];
     expect(dpEvents(log(-1, ch)).map(dpTxt)).toEqual([
-      '1F A-3-1에서 뺌',
+      '1F A-3-1에서 제외',
       '1F C-1-1 → 1F A-3-1',
       '1F A-3-1에 추가',
       '1F A-3-1 → 1F C-1-1',
     ]);
-    expect(dpSum(log(-1, ch))).toBe('나 (1F C-1-1에서 옮김) · 다 추가 · 가 뺌 · 라 → 1F C-1-1');
+    expect(dpSum(log(-1, ch))).toBe('나 (1F C-1-1에서 이동) · 다 추가 · 가 제외 · 라 → 1F C-1-1');
     expect(dpSum(log(-1, [{ b: '가', k: 'stay' }]))).toBe('가 진열 정리');
   });
   it('검색: 브랜드 · 상품(옛 이름·지금 이름) · 위치 · 섞어서 — 띄어쓰기 상관없이', () => {

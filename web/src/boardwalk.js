@@ -40,10 +40,10 @@ function head(W, how) {
         : W.left
           ? '이전 기록 ' +
             W.has +
-            '팀은 아직 빠져 있어요. OPS → 동선 기록 → 이전 구역 연결에서 ' +
+            '팀은 아직 제외돼 있어요. OPS → 동선 기록 → 이전 구역 연결에서 ' +
             W.left +
-            '곳을 정하면 함께 보여요.'
-          : '이전 기록 ' + W.old + '팀이 들어 있어요. 이전 구역이 지금 여러 곳이면 똑같이 나눠 계산해요.') +
+            '곳을 연결하면 함께 표시돼요.'
+          : '이전 기록 ' + W.old + '팀이 들어 있어요. 이전 구역이 지금 여러 곳이면 균등하게 나눠 계산해요.') +
     '</p>'
   );
 }
@@ -58,23 +58,33 @@ function body(W) {
   }
   return (
     '<div class="btiles">' +
-    tile('관찰', W.n, '팀', sm('손님 ' + W.ppl + '명 이상' + (W.lost ? ' · 놓침 ' + W.lost + '팀 제외' : '')), 'main') +
-    tile('머문 시간', dur(W.ms), '', sm('입장부터 퇴장까지 중앙값')) +
+    tile(
+      '관찰',
+      W.n,
+      '팀',
+      sm('고객 ' + W.ppl + '명 이상' + (W.lost ? ' · 추적 중단 ' + W.lost + '팀 제외' : '')),
+      'main',
+    ) +
+    tile('체류 시간', dur(W.ms), '', sm('입장부터 퇴장까지 중앙값')) +
     tile('2층 방문', pct(W.up, 0), '', sm(W.n + '팀 중 ' + W.fl['2F'] + '팀')) +
     tile(
-      '빈손 퇴장',
+      '미구매 퇴장',
       pct(W.empty, 0),
       '',
       sm(W.buy + W.none ? W.buy + W.none + '팀 중 ' + W.none + '팀' : '아직 기록이 없어요'),
     ) +
     '</div>' +
     (W.n < WMIN
-      ? '<p class="small muted">아직 ' + W.n + '팀이라 참고만 해 주세요. ' + WMIN + '팀이 넘으면 비교하기 좋아져요.</p>'
+      ? '<p class="small muted">아직 ' +
+        W.n +
+        '팀이므로 참고용으로 활용해 주세요. ' +
+        WMIN +
+        '팀이 넘으면 비교에 활용할 수 있어요.</p>'
       : '') +
     zones(W, '1F', '1층 구역') +
     zones(W, '2F', '2층 구역') +
     card(
-      '많이 다닌 길',
+      '주요 이동 경로',
       '두 팀 이상',
       '<div class="wkpaths">' +
         hbars(
@@ -84,7 +94,7 @@ function body(W) {
             lab: e.n + '팀',
             sub: pct(e.n / W.n, 0),
           })),
-          { empty: '아직 두 팀 이상 겹치는 길이 없어요.' },
+          { empty: '아직 두 팀 이상 겹치는 경로이 없어요.' },
         ) +
         '</div>',
     )
@@ -100,7 +110,7 @@ function zones(W, f, t) {
     zero = L.filter((z) => !z.t && !z.ob && z.N);
   return card(
     t,
-    (f === '2F' ? '2층에 간 ' : '') + W.fl[f] + '팀 중 멈춘 비율 · 머문 시간 중앙값',
+    (f === '2F' ? '2층에 간 ' : '') + W.fl[f] + '팀 중 체류율 · 체류 시간 중앙값',
     hbars(
       L.filter((z) => z.t).map((z) => ({
         n: z.n + (z.gone ? ' (지금 없음)' : ''),
@@ -113,10 +123,10 @@ function zones(W, f, t) {
           dur(z.ms) +
           (z.sp > 1 ? ' · 나눠 계산' : ''),
       })),
-      { empty: '멈춘 구역이 없어요.' },
+      { empty: '체류한 구역이 없어요.' },
     ) +
       (zero.length
-        ? '<p class="small muted">멈춘 팀이 없는 구역: ' + esc(zero.map((z) => z.n).join(', ')) + '</p>'
+        ? '<p class="small muted">체류한 팀이 없는 구역: ' + esc(zero.map((z) => z.n).join(', ')) + '</p>'
         : ''),
   );
 }
