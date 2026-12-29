@@ -1,0 +1,791 @@
+/* 뼈대: 색(라이트·다크)·레이아웃·버튼·입력칸·카드·창·메뉴처럼 앱 전체가 같이 쓰는 모양 */
+/* 아이폰 아래 홈 막대 자리. 키보드가 떠 있으면 0 (원제님 2026-12-23: 입력칸과 키보드 사이 1cm 틈) — vv.js html.kbo */
+:root {
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+html.kbo {
+  --sab: 0px;
+}
+/* 소담상회 올인원 · 왼쪽 목록(채널·DM) + 가운데 대화 + 오른쪽 스레드. 휴대폰에서는 한 화면씩 넘겨 봐요 */
+/* 다크: 시스템 설정을 따르거나(설정 = 시스템), 설정에서 고르면 data-theme 로 정해요 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0d1017;
+    --surface: #12151d;
+    --soft: #191d28;
+    --ink: #e7eaf1;
+    --muted: #8b93a6;
+    --line: #232836;
+    --rail: #050609;
+    --side: #0b0d13;
+    --side-ink: #c7cdda;
+    --side-muted: #7a8396;
+    --side-line: #1c2130;
+    --side-hover: #151925;
+    --side-on: #2a4bb0;
+    --accent: #3b5fd0;
+    --accent-hi: #4a6fe0;
+    --accent-text: #8fa8f5;
+    --accent-soft: #18213b;
+    --accent-ink: #ffffff;
+    --ok: #3cc488;
+    --bad: #f06b6f;
+    --warn: #f0a93a;
+    --st-in: #7fb0ff;
+    --st-ok: #3cc488;
+    --st-wait: #c09bf7;
+    --men: #3a3115;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  /* 휴대폰: 화면 확대·좌우로 밀리는 것 막기 (원제님 2026-12-05) — 세로 스크롤·가로 칩 줄 스크롤은 그대로 */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-x pan-y;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--f);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.btn.danger {
+  background: var(--bad);
+  color: #fff;
+}
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + var(--sab));
+  /* translate 를 따로 쓰면 빌드가 transform 에 합쳐 자리가 어긋나요 → transform 하나로 */
+  transform: translate(-50%, 10px) scale(0.98);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 16px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 60;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* 레이아웃 */
+.shell {
+  display: grid;
+  grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr);
+  height: 100%;
+  height: calc(100dvh / var(--z, 1));
+  /* 휴대폰 키보드가 올라오면 보이는 칸 높이로 (vv.js) */
+  height: calc(var(--vvh, 100dvh) / var(--z, 1));
+}
+/* 키보드 올라오고 내려갈 때 높이를 부드럽게 (vv.js kbm) */
+html.kbm .shell {
+  transition: height 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.shell.thr {
+  grid-template-columns: 64px var(--sw, 260px) minmax(0, 1fr) var(--tw, 380px);
+}
+.ws img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.ws button {
+  background: none;
+  border: 0;
+  color: var(--side-muted);
+  font-size: 13px;
+  padding: 4px;
+}
+.slist {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 8px 20px;
+}
+.sh button {
+  background: none;
+  border: 0;
+  color: var(--side-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px;
+  border-radius: 5px;
+}
+.sh button:hover {
+  background: var(--side-hover);
+  color: var(--side-ink);
+}
+.si:hover {
+  background: var(--side-hover);
+}
+.si .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.si .hash {
+  opacity: 0.7;
+  width: 16px;
+  text-align: center;
+  flex: none;
+}
+.si .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+.av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.av.sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.main,
+.thread {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  min-width: 0;
+}
+.thread {
+  border-left: 1px solid var(--line);
+  position: relative;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+.top h2 small {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 8px;
+}
+.top .back {
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  padding: 2px 6px;
+  display: none;
+  color: var(--ink);
+}
+/* 관리 · 새 DM */
+.page {
+  flex: 1;
+  overflow-y: auto;
+  /* 스크롤은 화면 오른쪽 끝까지, 내용만 가운데 828px (원제님 2026-12-23: 빈 곳에서 휠이 안 먹고 스크롤 막대가 가운데 있었음) */
+  padding: 18px max(16px, calc((100% - 828px) / 2)) 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+.card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp {
+  flex: 1;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-ink);
+}
+.srow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.srow:first-of-type {
+  border-top: 0;
+}
+.srow .who {
+  flex: 1;
+  min-width: 160px;
+}
+.srow .who b {
+  display: block;
+}
+.pill {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.pill.ok {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.pill.warn {
+  background: var(--men);
+  color: var(--warn);
+}
+.plist button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 9px 6px;
+  border-radius: 9px;
+  text-align: left;
+}
+.plist button:hover {
+  background: var(--soft);
+}
+#slist .srow[hidden],
+.plist button[hidden] {
+  display: none;
+}
+.plist button[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.side .si .av.sm {
+  background: #2a3348;
+}
+/* 프로젝트 · 할 일 */
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.tabs button {
+  border: 0;
+  background: none;
+  padding: 9px 10px 8px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent-text);
+}
+.lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 0 0 5px;
+}
+/* 휴대폰: 한 화면씩 */
+@media (max-width: 899px) {
+  .shell,
+  .shell.thr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell[data-pane='list'] .main,
+  .shell[data-pane='list'] .thread {
+    display: none;
+  }
+  .shell[data-pane='conv'] .side,
+  .shell[data-pane='conv'] .thread {
+    display: none;
+  }
+  .shell[data-pane='thread'] .side,
+  .shell[data-pane='thread'] .main {
+    display: none;
+  }
+  .thread {
+    border-left: 0;
+  }
+  .top .back {
+    display: block;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* 그룹 DM 사진 · 채널 찾아보기 · 미리 보기 */
+.avg {
+  display: inline-flex;
+  flex: none;
+}
+.avg .av + .av {
+  margin-left: -9px;
+  box-shadow: 0 0 0 2px var(--side);
+}
+.si .gn {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-left: -4px;
+  flex: none;
+}
+.top .avg .av + .av {
+  box-shadow: 0 0 0 2px var(--bg, #fff);
+}
+.si.pv {
+  font-style: italic;
+}
+.plist .ck {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+.plist button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.plist button[aria-pressed='true'] .ck {
+  background: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-ink);
+}
+.srow .who.lk {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.srow .who.lk:hover b {
+  text-decoration: underline;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mmenu button,
+.sheet-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.mmenu button:hover {
+  background: var(--soft);
+}
+.mmenu .bad,
+.sheet-list .bad {
+  color: var(--bad);
+}
+/* 위에 뜨는 것: 아래 메뉴 · 전달 창 */
+.ov {
+  display: none;
+}
+.ov.on {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.ovbg {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  padding: 6px 12px calc(12px + var(--sab));
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.grab {
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  align-self: center;
+  margin: 4px 0;
+}
+.sheet-q {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.sheet-emo {
+  display: flex;
+  justify-content: space-between;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 6px;
+}
+.sheet-emo button {
+  border: 0;
+  background: var(--surface);
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  font-size: 22px;
+}
+.sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+.sheet-list button {
+  min-height: 48px;
+  font-size: 16px;
+}
+.sheet-x {
+  min-height: 46px;
+}
+.dlg {
+  position: absolute;
+  left: 50%;
+  top: 10vh;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 24px));
+  max-height: 80vh;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dlg-hd {
+  display: flex;
+  align-items: center;
+}
+.dlg-hd h3 {
+  flex: 1;
+  margin: 0;
+}
+.fwl {
+  overflow-y: auto;
+  min-height: 120px;
+  max-height: 38vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+}
+.fwl .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 899px) {
+  .shell,
+  .shell.thr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dlg {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(16px + var(--sab));
+  }
+}
+/* 휴대폰: 누르는 곳 44px (뒤로 ‹ · 머리 버튼 · 반응 칩) */
+@media (max-width: 899px) {
+  .top .back {
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    margin-left: -8px;
+  }
+  .top .btn.sm {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .page .btn,
+  .main .btn {
+    min-height: 44px;
+  }
+}
+/* ══ 새 디자인 (2026-11-29): 블랙 뼈대 + 다크 블루 포인트 · Pretendard · 선 아이콘 ══ */
+.ic {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+  vertical-align: -3px;
+}
+/* 버튼 · 칸 */
+.btn {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 9px 15px;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.btn:not(.ghost):not(.danger):not([disabled]):hover {
+  background: var(--accent-hi);
+}
+.btn.sm {
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.btn.sm .ic {
+  width: 16px;
+  height: 16px;
+}
+.btn.ghost:hover {
+  background: var(--soft);
+}
+.inp {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 9px 11px;
+  font-size: 15px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+}
+.inp:focus {
+  border-color: var(--accent-text);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-hi) 18%, transparent);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.top h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  font-size: 16.5px;
+}
+.top .back .ic {
+  width: 22px;
+  height: 22px;
+}
+/* 🗗 새 창(대화만) — 목록·탭 막대 없이 대화 + (넓으면) 스레드 옆 칸 */
+.shell.pop {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell.pop.thr {
+  grid-template-columns: minmax(0, 1fr) var(--tw, 380px);
+}
+.shell.pop[data-pane='conv'] > .main > .top > .back {
+  display: none;
+}
+/* ↔ 칸 경계 끌기 (PC만, resize.js) */
+.rsz {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 7px;
+  margin-left: -3px;
+  cursor: col-resize;
+  z-index: 6;
+  touch-action: none;
+}
+.rsz::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.rsz:hover::after,
+.rsz.on::after {
+  background: var(--accent-text);
+}
+.main > .rsz[data-rz='sw'] {
+  margin-left: 0;
+}
+.stwrap > .rsz[data-rz='stw'] {
+  left: auto;
+  right: var(--stw, 400px);
+  margin: 0 -4px 0 0;
+}
+.pjsplit > .rsz[data-rz='pw'] {
+  left: var(--pw, 50%);
+}
+html.rzing,
+html.rzing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+html.rzing iframe {
+  pointer-events: none;
+}
+@media (max-width: 899px) {
+  .rsz {
+    display: none;
+  }
+}
+/* 누를 때 살짝 눌리는 느낌 (앱 전체 버튼·칩) */
+.btn,
+.chip,
+.seg button {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s,
+    transform 0.08s;
+}
+.btn:not([disabled]):active,
+.chip:not([disabled]):active,
+.seg button:not([disabled]):active {
+  transform: scale(0.97);
+}
+@media (max-width: 899px) {
+  .top.mt {
+    min-height: 0;
+    padding: 6px 12px 0;
+    border-bottom: 0;
+  }
+  .top.mt h2,
+  .top.mt .back,
+  .top.mt0 {
+    display: none;
+  }
+}
+/* 화면이 바뀌는 움직임(4px) 동안 문서 스크롤 막대가 번쩍이지 않게 */
+.shell {
+  overflow: clip;
+}

@@ -1,0 +1,278 @@
+/* 🎞 움직임 (motion.js 와 한 짝) */
+/* ══ 🎞 움직임 (원제님 2026-12-19 · motion.js) — 화면이 바뀔 때만, 0.15~0.3초 ══ */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+/* 칸 자체가 아니라 안의 내용만 움직여요 (아래 탭 막대·칸 경계 손잡이는 그 자리에)
+   --md = 움직이는 중에 다시 그려졌을 때 이어 갈 자리 */
+.mv-fade > :not(.bot):not(.rsz):not(.gz) {
+  animation: mvFade 0.18s ease-out var(--md, 0ms);
+}
+/* PC: 칸 안에서 한 단계 들어가기·나오기 (매장 지도) */
+.mv-in > * {
+  animation: mvIn 0.24s var(--ease-out);
+}
+.mv-back > * {
+  animation: mvBack 0.24s var(--ease-out);
+}
+@keyframes mvIn {
+  from {
+    transform: translateX(28px);
+    opacity: 0.35;
+  }
+}
+@keyframes mvBack {
+  from {
+    transform: translateX(-28px);
+    opacity: 0.35;
+  }
+}
+/* PC 오른쪽 칸: 옆에서 열림 */
+.mv-side > :not(.rsz) {
+  animation: mvSide 0.24s var(--ease-out) var(--md, 0ms);
+}
+/* 달 넘기기: 넘긴 쪽에서 살짝 */
+.mv-nx {
+  animation: mvNx 0.22s var(--ease-out) var(--md, 0ms);
+}
+.mv-pv {
+  animation: mvPv 0.22s var(--ease-out) var(--md, 0ms);
+}
+/* 칩·탭으로 바뀐 내용 · 펼친 내용 */
+.mv-sw {
+  animation: mvSw 0.16s ease-out;
+}
+.mv-open,
+.mv-det > :not(summary) {
+  animation: mvOpen 0.2s var(--ease-out);
+}
+@keyframes mvNx {
+  from {
+    transform: translateX(28px);
+    opacity: 0.2;
+  }
+}
+@keyframes mvPv {
+  from {
+    transform: translateX(-28px);
+    opacity: 0.2;
+  }
+}
+@keyframes mvSw {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes mvOpen {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+/* 휴대폰 두 겹 화면 전환 (motion.js slide·backDrag): 밑 화면(-u) · 어둡게(gzd) · 위 화면(-o) · 아래 탭 막대(gzbot) */
+.shell.tr {
+  position: relative;
+}
+.shell.gz {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  background: none;
+  z-index: 1;
+}
+.shell.gz > .side,
+.shell.gz > .main,
+.shell.gz > .thread,
+.shell.tr > .gzl {
+  display: flex !important;
+  position: absolute;
+  inset: 0;
+}
+.shell.tr > .gzl {
+  z-index: 1;
+  pointer-events: none;
+}
+.shell.tr > .tr-u {
+  position: relative;
+  z-index: 1;
+}
+.gzd {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+.shell.gz.gz-o {
+  z-index: 3;
+}
+.shell.tr > .tr-o {
+  position: relative;
+  z-index: 3;
+}
+.shell.tr > .tr-o,
+.shell.gz.gz-o > * {
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.22);
+}
+.gzbot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+/* PC 오른쪽 칸 닫기 */
+@media (min-width: 900px) {
+  .shell.gz {
+    left: auto;
+    z-index: 7;
+  }
+  .shell.gz > .thread {
+    top: 0;
+  }
+}
+@keyframes mvFade {
+  from {
+    opacity: 0.25;
+    transform: translateY(4px);
+  }
+}
+@keyframes mvSide {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+/* 새로 온 메시지·답글·댓글 */
+.mv-new {
+  animation: mvNew 0.26s var(--ease-out);
+}
+@keyframes mvNew {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* 체크 '톡' (다시 그려도 --pd 만큼 이어서) */
+.sbck.mv-pop span {
+  animation: mvPop 0.34s var(--ease-out) var(--pd, 0ms) both;
+}
+@keyframes mvPop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* 떠오르는 것: 아래 메뉴(올라옴) · 가운데 창(살짝 커지며) · PC ⋯ 메뉴(누른 자리에서) · 배경은 서서히 */
+.ov.enter .ovbg {
+  animation: mvBg 0.22s ease-out var(--od, 0ms) both;
+}
+.ov.enter .sheet {
+  animation: mvUp 0.28s var(--ease-out) var(--od, 0ms) both;
+}
+.ov.enter .dlg {
+  animation: mvDlg 0.22s var(--ease-out) var(--od, 0ms) both;
+}
+.ov.enter.popm .sheet {
+  animation: mvPopm 0.16s var(--ease-out) var(--od, 0ms) both;
+  transform-origin: top left;
+}
+.ov.out {
+  pointer-events: none;
+}
+.ov.out .ovbg {
+  animation: mvBg 0.17s var(--ease-in) reverse both;
+}
+.ov.out .sheet {
+  animation: mvUp 0.17s var(--ease-in) reverse both;
+}
+.ov.out .dlg {
+  animation: mvDlg 0.15s var(--ease-in) reverse both;
+}
+.ov.out.popm .sheet {
+  animation: mvPopm 0.12s var(--ease-in) reverse both;
+}
+@keyframes mvBg {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mvUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes mvDlg {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+@keyframes mvPopm {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+/* 끌어내려 닫은 창은 이미 내려가 있어요 → 닫는 움직임 없이 */
+.ov.dragged.out .sheet,
+.ov.dragged.out .dlg,
+.ov.dragged.out .cdrawer,
+.ov.dragged.out .ovbg {
+  animation: none;
+  visibility: hidden;
+}
+.ov.out .cdrawer {
+  animation: cdr-in 0.16s var(--ease-in) reverse both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-in > *,
+  .mv-back > *,
+  .mv-nx,
+  .mv-pv,
+  .mv-sw,
+  .mv-open,
+  .mv-det > *,
+  .cdrawer,
+  .mv-fade > *,
+  .mv-side > *,
+  .mv-new,
+  .sbck.mv-pop span,
+  .ov.enter *,
+  .ov.out * {
+    animation: none !important;
+  }
+  .toast {
+    transition: none;
+  }
+}
+/* 좁은 화면(899px 아래): 가운데 창(.dlg)도 아래에서 올라오는 모양이라 같이 올라와요 */
+@media (max-width: 899px) {
+  .ov.enter .dlg {
+    animation-name: mvUp;
+  }
+  .ov.out .dlg {
+    animation-name: mvUp;
+  }
+}
+/* 관리자: 참여하지 않은 프로젝트 (프로젝트 페이지 맨 아래) */
+.pjoth {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  animation: mvNew 0.22s var(--ease-out);
+}

@@ -49,3 +49,12 @@ describe('파일 연결', () => {
     expect((loop(G) || []).join(' → ')).toBe('');
   });
 });
+
+describe('디자인 파일', () => {
+  it('css/ 의 파일은 모두 style.css 에서 한 번씩 불러요', () => {
+    const L = [...fs.readFileSync(ROOT + '/style.css', 'utf8').matchAll(/@import '\.\/css\/([^']+)'/g)].map(
+      (m) => m[1],
+    );
+    expect([...L].sort()).toEqual(fs.readdirSync(ROOT + '/css').sort());
+  });
+});

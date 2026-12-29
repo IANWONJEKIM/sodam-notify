@@ -1,0 +1,1317 @@
+/* 프로젝트·업무 카드·간트차트·프로젝트 캘린더 */
+.page.wide {
+  padding-inline: 16px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.col {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 72px;
+}
+.col h4 {
+  margin: 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  gap: 6px;
+}
+.tk:hover {
+  border-color: var(--muted);
+}
+.tk .tt {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tk.done .tt {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.tm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tm .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.od {
+  color: var(--bad);
+  font-weight: 700;
+}
+.tk .btn {
+  align-self: flex-start;
+}
+.tkd {
+  padding: 6px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cm {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 16px;
+}
+.cm .hd {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.cm .hd time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cm .x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 4px;
+  margin-left: auto;
+}
+.cm .tx {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm .tx .at {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 600;
+}
+@media (max-width: 899px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* ══ 프로젝트 업무 보드 (Flow 참고) ══ */
+.bdpage {
+  gap: 12px;
+  background: var(--bg);
+  container: bd / inline-size;
+}
+/* 거르기·보기 한 줄 (원제님 2026-12-19) */
+.bdbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bdbar .pjvb {
+  display: contents;
+}
+.bdbar .seg button {
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.bdbar .seg button small {
+  font-weight: 500;
+  opacity: 0.75;
+  margin-left: 2px;
+}
+.bdfs button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.bdsel,
+.bdbar .tkgl select {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 28px 6px 10px;
+  font-size: 13px;
+}
+/* 새 업무 쓰기 자리 (누르면 제목·내용 칸이 열려요) */
+.tkcompose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14.5px;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.tkcompose:hover {
+  border-color: color-mix(in srgb, var(--accent-hi) 50%, var(--line));
+  box-shadow: 0 2px 10px rgb(15 23 42 / 0.05);
+}
+.tkcompose .ic {
+  color: var(--accent-text);
+}
+.tkcompose span {
+  flex: 1;
+}
+.tkcompose small {
+  font-size: 12px;
+}
+.pjt > .bdpage {
+  scrollbar-gutter: stable;
+}
+/* 새 업무 쓰기 (제목 + 내용) */
+.tknew {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--accent-hi);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
+  animation: tkpop 0.18s ease-out;
+}
+.tknew #tk-title {
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.tknew textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.5;
+}
+.tknew .row {
+  gap: 6px;
+}
+@keyframes tkpop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.bdempty {
+  text-align: center;
+  padding: 40px 12px;
+}
+.bdh,
+.bdr {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 72px 62px 86px 104px 64px;
+  gap: 10px;
+  align-items: center;
+}
+.bdh {
+  padding: 0 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bdl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 업무 한 개 = 줄 + (PC) 펼친 카드 */
+.bdi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.2s;
+  scroll-margin-top: 8px;
+}
+.bdi:hover {
+  border-color: color-mix(in srgb, var(--accent-hi) 40%, var(--line));
+}
+.bdi.open {
+  border-color: color-mix(in srgb, var(--accent-hi) 70%, var(--line));
+  box-shadow: 0 6px 22px rgb(15 23 42 / 0.08);
+  margin: 4px 0;
+}
+.bdr {
+  padding: 2px 12px 2px 4px;
+  min-height: 46px;
+  border-radius: 10px;
+}
+.bdr[data-act] {
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.bdr[data-act]:active {
+  background: var(--soft);
+}
+.bdi.open > .bdr {
+  border-bottom: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+}
+.bdx .ic {
+  transition: transform 0.2s ease;
+}
+/* 펼치기·접기 움직임 (높이 0 → 원래) */
+.tkin {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.tkin > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.tkin.anim {
+  animation: tkopen 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tkin.out {
+  animation: tkclose 0.17s ease-in forwards;
+}
+@keyframes tkopen {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes tkclose {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tkin.anim,
+  .tkin.out,
+  .tknew {
+    animation: none;
+  }
+}
+.bdr.done .tt {
+  color: var(--muted);
+}
+.bdx {
+  width: 32px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.bdx:hover {
+  background: var(--soft);
+}
+.ic.rot {
+  transform: rotate(90deg);
+}
+.bdt {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 6px 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.bdt .tt {
+  font-weight: 600;
+  font-size: 14.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bdt .cc {
+  color: var(--muted);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.bdt .cc .ic {
+  width: 14px;
+  height: 14px;
+}
+.bdsub {
+  margin: -2px 0 4px 36px;
+  padding: 6px 12px;
+  border-left: 2px solid var(--line);
+}
+/* 상태 · 우선순위 · 진척 · 마감 */
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  justify-self: start;
+}
+.st::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.st-req {
+  --c: #5b6b8c;
+}
+.st-prog {
+  --c: var(--accent-text);
+}
+.st-fb {
+  --c: var(--warn);
+}
+.st-done {
+  --c: var(--ok);
+}
+.st-hold {
+  --c: #8a93a5;
+}
+.st.st-req,
+.st.st-prog,
+.st.st-fb,
+.st.st-done,
+.st.st-hold {
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+.pri {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pri-high {
+  color: var(--warn);
+}
+.pri-urg {
+  color: var(--bad);
+}
+.pg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.pgb {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+  min-width: 30px;
+}
+.pgb i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-hi);
+}
+.due {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.due.late,
+.inp.late {
+  color: var(--bad);
+  font-weight: 600;
+}
+.ppl {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ppl .av {
+  margin-left: -5px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.ppl .av:first-child {
+  margin-left: 0;
+}
+.ppl .more {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+/* 세부업무 */
+.sb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  min-height: 40px;
+  flex-wrap: wrap;
+}
+.sbck {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: -8px;
+}
+.sbck span {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--muted);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.sbck[aria-checked='true'] span {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.sbck .ic {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.sb .sbt {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+span.sbt {
+  font-size: 14px;
+}
+.sb.done span.sbt,
+.sb.done input.sbt {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.sbw {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sb .inp {
+  padding: 6px 8px;
+  font-size: 13.5px;
+}
+.sb select.sbw {
+  flex: 0 1 120px;
+  width: auto;
+}
+.sb .sbd {
+  flex: 0 1 140px;
+  width: auto;
+}
+.sbdel {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.sbdel:hover {
+  color: var(--bad);
+  background: var(--soft);
+}
+.sbnew {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.sbnew #sb-new {
+  flex: 1 1 100%;
+}
+.sbnew select,
+.sbnew input[type='date'] {
+  flex: 1 1 120px;
+  width: auto;
+}
+/* 업무 상세 */
+.tdt:hover {
+  border-color: var(--line);
+}
+.tkv {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 0;
+  align-items: center;
+}
+.tkv dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tkv dd {
+  margin: 0;
+  min-width: 0;
+}
+.tkv .chips {
+  gap: 4px;
+}
+.tdates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tkv .chip.st-req[aria-pressed='true'],
+.tkv .chip.st-prog[aria-pressed='true'],
+.tkv .chip.st-fb[aria-pressed='true'],
+.tkv .chip.st-done[aria-pressed='true'],
+.tkv .chip.st-hold[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  border-color: var(--c);
+  color: var(--c);
+}
+.tsec {
+  display: flex;
+  flex-direction: column;
+}
+/* 좁을 때(휴대폰, PC 반반 화면 등): 두 줄 카드 = 이름·마감 / 상태·우선순위·진척·담당 (원제님 2026-12-19: 두껍지 않게) */
+@container bd (max-width: 640px) {
+  .bdh {
+    display: none;
+  }
+  .bdr {
+    grid-template-columns: 32px auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'x t t t d'
+      '. s p g w';
+    row-gap: 2px;
+    column-gap: 8px;
+    padding: 2px 12px 8px 4px;
+  }
+  .bdr .bdt {
+    min-height: 40px;
+    padding: 4px 0 0;
+  }
+  .bdr .pg {
+    max-width: 140px;
+  }
+  .bdr .bdx {
+    grid-area: x;
+  }
+  .bdr .bdt {
+    grid-area: t;
+  }
+  .bdr .st {
+    grid-area: s;
+  }
+  .bdr .due {
+    grid-area: d;
+    justify-self: end;
+  }
+  .bdr .pri {
+    grid-area: p;
+  }
+  .bdr .ppl {
+    grid-area: w;
+    justify-self: end;
+  }
+  .bdr .pg {
+    grid-area: g;
+  }
+  .bdsub {
+    margin-left: 12px;
+  }
+  .tkv .chip {
+    min-height: 36px;
+  }
+}
+/* 업무 상세의 세부업무 줄: 첫 줄 = 체크·이름·지우기, 둘째 줄 = 담당·마감 */
+.sb.ed {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 36px;
+  grid-template-areas:
+    'c t t x'
+    '. w d .';
+  gap: 4px 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sb.ed .sbck {
+  grid-area: c;
+}
+.sb.ed .sbt {
+  grid-area: t;
+}
+.sb.ed .sbw {
+  grid-area: w;
+}
+.sb.ed .sbd {
+  grid-area: d;
+}
+.sb.ed .sbdel {
+  grid-area: x;
+}
+.sb.ed select.sbw,
+.sb.ed .sbd {
+  width: 100%;
+  min-width: 0;
+}
+/* 목록에서 펼친 세부업무: 한 줄 */
+.sb:not(.ed) {
+  flex-wrap: nowrap;
+}
+.sb:not(.ed) .sbt {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tdates .inp {
+  width: auto;
+  flex: 1 1 0;
+  padding: 6px 8px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+/* 프로젝트 PC 넓은 화면: 왼쪽 업무 | 오른쪽 대화 */
+.pjsplit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--pw, 50%) minmax(0, 1fr);
+  position: relative;
+}
+.pjt,
+.pjc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.pjt {
+  background: var(--bg);
+}
+.pjt > .bdpage {
+  flex: 1;
+  overflow-y: auto;
+}
+.pjc {
+  border-left: 1px solid var(--line);
+}
+.pjh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.pjh b {
+  color: var(--ink);
+}
+/* ✅ 완료된 프로젝트 = 읽기 전용 (입력칸 자리 안내 · 업무 상세는 fieldset disabled) */
+.robar {
+  margin: 8px 12px 12px;
+  padding: 11px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bdpage > .robar {
+  margin: 0;
+}
+.rofs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: contents;
+}
+.rofs :disabled {
+  opacity: 1;
+  cursor: default;
+}
+.rofs .inp:disabled {
+  background: transparent;
+  color: var(--ink);
+}
+/* 반반 화면에선 오른쪽 대화 아래 안내로 충분해요 */
+.pjt .bdpage > .robar {
+  display: none;
+}
+/* 캘린더 '프로젝트' (원제님 2026-12-17): 업무 기간 막대 · 프로젝트마다 색 · 이어지는 날은 칸 경계까지 붙여 한 줄로 */
+.cv-pj i {
+  background: #7c4dcc;
+}
+.ce.pjb {
+  color: #fff;
+  font-weight: 600;
+}
+.ce.pjb.pl {
+  margin-left: -5px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.ce.pjb.pr {
+  margin-right: -4px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.ce.pjb.pjd,
+.pjrow.pjd {
+  opacity: 0.45;
+}
+.cvpj {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 4px 22px;
+}
+.cvpj .chip {
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.pjrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+.pjdot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+  margin-top: 4px;
+}
+.pjtx {
+  display: flex;
+  flex: 1; /* 글이 길어도 색 네모와 같은 줄에 */
+  flex-direction: column;
+  min-width: 0;
+}
+.pjtx small {
+  white-space: normal;
+}
+@media (max-width: 899px) {
+  .ce.pjb.pl {
+    margin-left: -2px;
+  }
+  .ce.pjb.pr {
+    margin-right: -1px;
+  }
+}
+.ce.pjgap {
+  background: none;
+}
+.ce.pjthin {
+  height: 5px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  margin-top: 1px;
+}
+@media (max-width: 899px) {
+  .cvpj .chip {
+    min-height: 44px;
+    padding: 2px 14px;
+  }
+}
+/* ══ 프로젝트 업무 보기 (원제님 2026-12-17, 플로우처럼): [목록 | 간트차트 | 캘린더] · 묶기 · 업무 번호 ══ */
+.pjvb {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.pjvb .seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tkgl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tkgl .inp {
+  width: auto;
+  min-height: 40px;
+  padding: 4px 28px 4px 10px;
+}
+.tkno {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.bdg {
+  margin: 6px 2px -2px;
+  font-size: 13px;
+}
+/* 막대 상태 색 (프로젝트 화면 · 색을 정하지 않은 막대) */
+.ce.pjb[class*='st-'],
+.gtb {
+  background: var(--c);
+}
+.ce.pjb.st-done,
+.gtb.st-done {
+  --c: #2e8a6e;
+}
+/* 간트차트 */
+.gt {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overscroll-behavior-x: contain;
+}
+.gti {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+.gtr {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  min-height: 36px;
+}
+.gtr:last-of-type {
+  border-bottom: 0;
+}
+.gtr.sel .gtn {
+  background: color-mix(in srgb, var(--accent-hi) 12%, var(--surface));
+}
+.gtn {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: var(--gn);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+  min-width: 0;
+}
+.gtn small {
+  color: var(--muted);
+  font-weight: 600;
+  flex: none;
+}
+.gtn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gtn.gtc {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.gtt {
+  position: relative;
+  flex: none;
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: var(--gw) 100%;
+}
+.gth .gtt {
+  background: none;
+}
+.gtms {
+  position: relative;
+  height: 18px;
+}
+.gtm {
+  position: absolute;
+  top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  padding-left: 4px;
+  white-space: nowrap;
+}
+.gtds {
+  display: flex;
+}
+.gtd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10.5px;
+  line-height: 1.15;
+  padding: 2px 0 4px;
+  color: var(--muted);
+}
+.gtd b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.gtd.sun b,
+.gtd.sun small {
+  color: var(--bad);
+}
+.gtd.sat b,
+.gtd.sat small {
+  color: var(--accent-text);
+}
+.gtd.now b {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+.gtb {
+  position: absolute;
+  top: 7px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 6px;
+  text-align: left;
+  overflow: hidden;
+  min-width: 10px;
+}
+.gtb span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gtb.pjd {
+  opacity: 0.5;
+}
+.gtno {
+  position: sticky;
+  left: calc(var(--gn) + 8px);
+  display: inline-block;
+  padding: 10px 0 0 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.gtnow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bad);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 프로젝트 캘린더 */
+.pjcal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pjm .mc {
+  cursor: pointer;
+  min-height: 96px;
+}
+.pjm .ce.pjb {
+  cursor: pointer;
+}
+@media (max-width: 899px) {
+  .gtr {
+    min-height: 44px;
+  }
+  .gtb {
+    top: 11px;
+  }
+  .pjm .mc {
+    min-height: 64px;
+  }
+}
+.atf {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.pjrow .tkno {
+  margin-right: 4px;
+}
+.pjtx .late {
+  color: var(--bad);
+}
+.pjtx .st {
+  padding: 0 6px;
+  font-size: 11px;
+}
+/* 📁 프로젝트 페이지 (원제님 2026-12-18, 플로우 프로젝트 홈처럼) */
+.top .back.pjback {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+}
+.pjtabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.pjtabs button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.pjtabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.pjtabs small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pjhome .lbl {
+  margin-top: 4px;
+}
+.pjgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.pjcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--c);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  min-width: 0;
+}
+.pjcard:hover {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+.pjcard.done {
+  opacity: 0.75;
+}
+.pjch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pjnm {
+  flex: 1 1 auto;
+  font-size: 15.5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pjcard.un .pjnm {
+  font-weight: 800;
+}
+.pjper .late,
+.pjst .late {
+  color: var(--bad);
+}
+.pjpg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pjpg .ppbar i {
+  background: var(--c);
+}
+.pjst {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+}
+.pjst .mine {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.pjmem {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+}
+.pjdone {
+  min-height: 44px;
+  margin: 4px 0 8px;
+}
+@media (max-width: 640px) {
+  .pjgrid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ══ 업무 카드 (원제님 2026-12-19, 플로우 글처럼: 쓴 사람·제목·내용 → 속성 → 세부업무 → 댓글) ══ */
+.tkd.inl {
+  padding: 14px 16px 6px;
+  gap: 16px;
+}
+.tkpost {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tkmeta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-height: 32px;
+}
+.tkmeta .muted {
+  font-size: 12px;
+}
+.tkmeta .btn.sm {
+  min-height: 32px;
+}
+.tkh {
+  margin: 2px 0 0;
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tkbody {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tkbody.muted {
+  font-size: 13px;
+}
+.tkpost .tdt {
+  font-size: 16px;
+  font-weight: 700;
+}
+.tkpost .tdm {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.55;
+}
+.tkedb {
+  gap: 6px;
+}
+.tkd .tkv {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  gap: 8px 12px;
+}
+.tkv .chip {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.chip.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chip.who .av {
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  margin-left: -4px;
+}
+/* 날짜가 비어 있으면 '연도-월-일' 글자를 흐리게 */
+.inp.nod[type='date'],
+.sb .sbd.nod {
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.tkcms #tkcm {
+  display: flex;
+  flex-direction: column;
+}
+.tkd .cm {
+  padding: 8px 0;
+}
+.tkd .cm + .cm {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.tkcm0 {
+  margin: 0 0 8px;
+}
+/* 휴대폰: 날짜 두 칸이 잘리지 않게 (달력 아이콘 빼기 · 눌러도 고르기 창은 열려요) */
+@media (max-width: 640px) {
+  .tdates .inp {
+    padding: 6px;
+  }
+  .tdates .inp::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+.tkd.inl .comp {
+  padding: 4px 0 10px;
+}
+.tkd.inl .comp .hint {
+  display: none;
+}
+#tkd > .tkd {
+  padding-top: 12px;
+}
+/* 카드 안 댓글칸: 글 꾸미기 막대는 칸을 누르기 전엔 흐리게 (숨기면 자리가 바뀌어 누른 곳이 비켜나요) */
+.tkd.inl .comp .fbar {
+  transition: opacity 0.15s;
+}
+.tkd.inl .comp:not(:focus-within) .fbar {
+  opacity: 0.45;
+}

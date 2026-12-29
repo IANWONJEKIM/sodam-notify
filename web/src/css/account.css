@@ -1,0 +1,609 @@
+/* 로그인·계정·PIN·프로필·상태·알림 설정 */
+/* 로그인 */
+.gate {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.gate .box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 32px 26px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.gate img {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+}
+.gate h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.gbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 11px;
+  font-weight: 700;
+}
+.gbtn svg {
+  width: 18px;
+  height: 18px;
+}
+/* 시험용 로그인 버튼 (에뮬레이터에서만 보여요) */
+.emuas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+.emuas .btn {
+  min-height: 44px;
+}
+/* ── 사람: 접속 중 점 · 상태 이모지 · 프로필 ── */
+.av {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 15px;
+  color: #fff;
+  flex: none;
+  overflow: hidden;
+  background: #3b4a6b;
+  position: relative;
+}
+.av.on::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.side .av.on::after,
+.rail .av.on::after {
+  box-shadow: 0 0 0 2px var(--side);
+}
+.av.sm.on::after {
+  width: 7px;
+  height: 7px;
+  right: 0;
+  bottom: 0;
+}
+.avb,
+.nmb {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.avb {
+  align-self: start;
+  border-radius: 9px;
+}
+.nmb {
+  font-weight: 700;
+}
+.nmb:hover {
+  text-decoration: underline;
+}
+.m.cont .avb {
+  visibility: hidden;
+  height: 0;
+}
+/* 나 (왼쪽 아래 · PC 세로 막대 아래) */
+button.me {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--side-ink);
+  text-align: left;
+  min-height: 56px;
+}
+button.me:hover {
+  background: var(--side-hover);
+}
+.me .mechev {
+  color: var(--side-muted);
+  font-size: 18px;
+}
+.rme {
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 10px;
+}
+/* PC 세로 막대 아래: 다른 계정 (세로) + 지금 계정 (흰 테두리) */
+.racc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  margin-bottom: 4px;
+  border-top: 1px solid var(--side-line, rgba(255, 255, 255, 0.1));
+  border-bottom: 1px solid var(--side-line, rgba(255, 255, 255, 0.1));
+}
+.racb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  padding: 4px;
+  border-radius: 12px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.racb:hover,
+.racb:focus-visible {
+  opacity: 1;
+  background: var(--side-hover);
+}
+.racb img,
+.racb span {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  object-fit: cover;
+  background: #444;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+.rme.cur {
+  box-shadow:
+    0 0 0 2px var(--side),
+    0 0 0 4px #fff;
+}
+.mehd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+}
+.mehd > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* 프로필 패널 */
+.prof {
+  align-items: center;
+  text-align: center;
+}
+.prof .card {
+  width: 100%;
+  text-align: left;
+}
+.pbig .av {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  font-size: 38px;
+}
+.pbig .av.on::after {
+  width: 16px;
+  height: 16px;
+  right: 4px;
+  bottom: 4px;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.pname {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pname b {
+  font-size: 20px;
+}
+.pst {
+  background: var(--soft);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+.pseen {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+}
+.pseen i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.pseen.on i {
+  background: var(--ok);
+}
+.pdl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px 10px;
+  font-size: 14px;
+}
+.pdl dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pdl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pdl a {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.pbtns {
+  width: 100%;
+  justify-content: center;
+}
+.pbtns .btn {
+  min-height: 44px;
+  flex: 1;
+}
+/* 상태 고르기 */
+.strow {
+  display: flex;
+  gap: 8px;
+}
+.stemo {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  font-size: 22px;
+}
+.stpre {
+  display: flex;
+  flex-direction: column;
+}
+.stpre button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 9px 6px;
+  border-radius: 8px;
+  font-size: 15px;
+  min-height: 44px;
+}
+.stpre button:hover {
+  background: var(--soft);
+}
+.stpre span {
+  font-size: 20px;
+  width: 26px;
+  text-align: center;
+}
+.dlg.stdlg {
+  overflow-y: auto;
+}
+/* 설정: 고르기 버튼 묶음 */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  align-self: flex-start;
+}
+.seg button {
+  border: 0;
+  background: var(--surface);
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  min-height: 40px;
+}
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+.seg button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* ══ 알림 설정 · 💤 · 그래도 알리기 ══ */
+.ntcard .lbl {
+  margin-top: 6px;
+}
+.ntdev {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.ntdev .btn {
+  min-height: 40px;
+}
+.ntt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ntt .inp {
+  width: auto;
+  flex: 1 1 0;
+}
+.ntck input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: none;
+}
+.ntnow {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.zz {
+  font-size: 0.85em;
+  margin-left: 2px;
+}
+.urgbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 14px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--soft);
+  font-size: 13px;
+  color: var(--muted);
+}
+.urgbar .chip {
+  min-height: 44px;
+}
+.urgbar .chip[aria-pressed='true'] {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #fff;
+}
+.ntck {
+  gap: 8px;
+  align-items: flex-start;
+  min-height: 32px;
+  display: flex;
+  flex-wrap: nowrap;
+  line-height: 1.45;
+}
+.ntck span {
+  flex: 1;
+  min-width: 0;
+}
+/* 키워드 알림 */
+.kwl:empty {
+  display: none;
+}
+.kwc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+}
+.kwc button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+  border-radius: 50%;
+}
+.kwadd {
+  display: flex;
+  gap: 6px;
+}
+.kwadd .inp {
+  flex: 1;
+}
+.kwadd .btn {
+  min-height: 40px;
+}
+/* 👥 계정 바꾸기 (나 메뉴) */
+.sheet-list .acct span:first-child img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: block;
+}
+.sheet-list .acct .acn,
+.sheet-list .acct .acn span {
+  width: auto;
+  text-align: left;
+}
+.sheet-list .acct .acn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+.sheet-list .acct .acn .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 🔒 계정 PIN */
+.pinov {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(7, 9, 13, 0.55);
+  display: grid;
+  place-items: center;
+}
+.pinbox {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 20px 18px;
+  width: min(320px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.pinbox h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.pinbox p {
+  margin: 0;
+}
+.pindots {
+  display: flex;
+  gap: 14px;
+  margin: 6px 0;
+}
+.pindots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+.pindots i.on {
+  background: var(--accent);
+}
+.pinerr {
+  color: var(--bad);
+  min-height: 1.2em;
+}
+.pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 10px;
+}
+.pinpad .pk {
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+}
+.pinpad .pk:active {
+  background: var(--accent-soft);
+}
+.pinx {
+  margin-top: 6px;
+  min-height: 44px;
+}
+/* PIN 화면: 어느 계정인지 · 다른 계정 고르기 (원제님 2026-12-03) */
+.pinwho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  margin: 4px auto 2px;
+  max-width: 280px;
+}
+.pinwho img,
+.pinwho i {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font-style: normal;
+  font-weight: 700;
+}
+.pinwho span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pinwho b,
+.pinwho small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pinwho small {
+  color: var(--muted);
+}
+.pinwho.sm img,
+.pinwho.sm i {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.pinalts {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pinalts p {
+  margin: 0 0 2px;
+}
+.pinalt {
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  min-height: 48px;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: inherit;
+}
+.pinalt:hover {
+  background: var(--line);
+}
+.pinalt .pinwho {
+  margin: 0;
+}

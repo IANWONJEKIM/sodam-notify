@@ -36,7 +36,7 @@
 - 사이트: https://ianwonjekim.github.io/sodam-notify/app/ (GitHub Pages). **저장소는 공개** 상태예요.
 
 ### 파일 지도 (`web/src/`)
-- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore` `evmsg` 메시지 · `evside` 사람·왼쪽 목록 · `evdrag` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
+- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore` `evmsg` 메시지 · `evside` 사람·왼쪽 목록 · `evdrag` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css`(부르는 순서만) + `css/` 기능별 디자인 · `tabinfo.js` ⓘ 설명
 - 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
 - 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
 - 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
@@ -75,6 +75,7 @@
 - **계산**: 화면 파일이 아니라 `functions/*rules.js` 에 두고 테스트를 같이. 화면엔 얇은 연결만.
 - **새 문서를 만드는 저장**: `once.js` 의 held·hold 로 두 번 저장을 막고 `tests/once.test.js` 목록에 한 줄.
 - **적던 값**: `formkeep.js` 가 다시 그려도 지켜요 → 저장 뒤에도 남는 추가 칸은 스스로 비우고(`e.value = ''`), 고르기 버튼은 LIVE 에 등록, 입력칸을 innerHTML 로 다시 만들면 snapFields 로 감싸요. 옆으로 미는 칸은 `ui/render.js` 의 HX 에.
+- **디자인**: `web/src/css/` 의 그 기능 파일에(두 곳 이상 쓰면 `base.css`). 같은 힘의 규칙은 `style.css` 에서 **나중에 부른 파일이 이겨요** → 부르는 순서는 바꾸지 않아요.
 - **기능 관리**: 새 기능은 `functions/featrules.js` 에 한 줄 + 메뉴·버튼은 `on('기능')`, 서버 알림은 `featOn('기능')`. people/cfg.off 를 직접 읽지 않아요. **끈 상태도 화면으로 확인**.
 - **서버 함수**: `fn_*.js` 에 만들고 `index.js` 목록에 한 줄. 이름을 바꾸면 새 함수가 돼요. 1분 작업은 `runJobs` 에 따로 넣고, 그날 끝난 것은 다시 읽지 않아요.
 - **파일끼리 서로 물리지 않게**(`tests/imports.test.js` 가 막아요): 나눈 파일끼리는 공통 파일(`*core.js`·`invdb`)만 가져오고, 아래층이 위층 일을 불러야 하면 등록 방식(`redraw.js setPart` 처럼). 상품 찾기 = `invdb.js pickHTML`, PIN 칸 = `pinbox.js`, 공휴일 = `holidays.js` 처럼 이미 있는 한 곳을 써요.
@@ -93,7 +94,7 @@
 - **휴대폰 화면이 PC만큼 중요해요**(직원 절반이 휴대폰). 계획에 휴대폰 화면을 같이 넣고, 커밋 전에 375×812 로 직접 확인해요. 마우스 올리기로만 되는 기능은 만들지 않고, 누르는 곳은 44px 이상.
 - **PC와 휴대폰은 따로 설계**: PC = 누른 자리에서 펼침·오른쪽 칸, 휴대폰 = 아래에서 올라오는 메뉴·한 화면씩.
 - **줄·카드는 얇게**: 날짜·상태 같은 보조 정보는 같은 줄 옆에. 두 줄이 꼭 필요하면 먼저 물어보기.
-- **🎞 자연스러운 움직임**(원제님 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초). 공용 = `motion.js` + style.css '움직임'. 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 새 화면의 '목록'·'돌아가기' 버튼은 motion.js INNER 에(양식이면 FORMS 도). 누른 자리가 밀려나지 않게, '동작 줄이기'면 끔.
+- **🎞 자연스러운 움직임**(원제님 '새 페이지를 만들 때 반드시 기억'): 새 화면·기능엔 처음부터 짧은 움직임(0.15~0.3초). 공용 = `motion.js` + `css/motion.css`. 화면이 바뀐 때만 움직이고 데이터가 와서 다시 그릴 땐 그대로. 새 화면의 '목록'·'돌아가기' 버튼은 motion.js INNER 에(양식이면 FORMS 도). 누른 자리가 밀려나지 않게, '동작 줄이기'면 끔.
 - **화면 말**: 제목·메뉴·버튼은 명사, 안내는 짧은 ~해요. 수정 · 삭제 · 추가 · 선택 · 변경 · 입력 · 설정 · 해제 · 이전 · 다운로드(고치기·지우기·더하기·고르기·바꾸기·풀기·예전 X). 삭제는 두 번 눌러 확인.
 - 디자인: 블랙 뼈대 + 다크 블루(`--accent`), 글꼴 Pretendard, 버튼은 `ui/icons.js` 선 아이콘. 라이트·다크 둘 다.
 
@@ -104,7 +105,7 @@
 - **배포도 Claude 가**: 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 서버·규칙까지. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
 - **여러 곳에서 작업**: 시작할 때 최신으로 받고, 끝나면 올려요. 예전 코드로 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인.
 - 기능마다 따로 코드 검토를 하고, 큰 검수는 docs 에 찾은 것·고친 것·한계를 남겨요.
-- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 ✅ · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
+- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 ✅ · 5 style.css 나누기 ✅. `settle.html` 은 뺐어요.
 
 ## 지켜야 할 것
 - 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 **절대 쓰지 않아요**(읽기만).

@@ -1,0 +1,1318 @@
+/* 캘린더·할 일·휴무·근무 배치·휴게조 줄·연차 */
+/* ══ 캘린더 · 할 일 ══ */
+.calbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px 4px;
+}
+.calnav b {
+  font-size: 17px;
+  min-width: 110px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.calnav .ib {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.calme {
+  margin: 0;
+  padding: 0 16px;
+}
+.calpage {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 90px;
+  padding-inline: 16px; /* 캘린더는 가운데 칸을 꽉 채워요 */
+  overflow-x: hidden; /* 휴대폰에서 옆으로 밀려 흔들리지 않게 */
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+.calvis {
+  flex: none;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+}
+.cvl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.cvl input {
+  width: 18px;
+  height: 18px;
+}
+.cvl i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.calvis.sh {
+  width: auto;
+  position: static;
+  padding: 0 6px 8px;
+}
+.calvis.sh .cvl {
+  min-height: 44px;
+  font-size: 15px;
+}
+.cv-shift i {
+  background: var(--accent-hi);
+}
+.cv-ev i {
+  background: #c2477a;
+}
+.cv-mine i,
+.d-mine {
+  background: #2e8a6e;
+}
+.mwd {
+  background: var(--surface);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.mwd.sun,
+.mc.sun .mn b {
+  color: var(--bad);
+}
+.mwd.sat,
+.mc.sat .mn b {
+  color: var(--accent-text);
+}
+.mc {
+  background: var(--surface);
+  border: 0;
+  min-height: 108px;
+  padding: 4px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  min-width: 0;
+  color: var(--ink);
+}
+.mc.out {
+  background: var(--soft);
+}
+.mc.out > * {
+  opacity: 0.5;
+}
+.mc.sel {
+  box-shadow: inset 0 0 0 2px var(--accent-hi);
+}
+.mn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.mn b {
+  font-size: 12.5px;
+  font-weight: 600;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.mc.today .mn b {
+  background: var(--accent);
+  color: #fff !important;
+}
+.mn small {
+  font-size: 10px;
+  color: var(--bad);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ce {
+  display: block;
+  font-size: 11px;
+  line-height: 1.35;
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ce.ev {
+  background: color-mix(in srgb, #c2477a 15%, transparent);
+  color: #c2477a;
+  font-weight: 600;
+}
+.ce.sh {
+  white-space: normal;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 6px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+/* 내 이름: 배경 없이 글자색만 */
+.ce.sh i.cme,
+.ce.sh.cme {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.ce.off {
+  background: color-mix(in srgb, #e08a2c 16%, transparent);
+  color: #b4651a;
+}
+/* 휴무 이름표는 잘리지 않게 줄을 넘겨요 ('민아 오후 반차' · 근무 배치 '김민아 Early Off' · 원제님 2026-12-14) */
+.ce.off {
+  white-space: normal;
+  word-break: keep-all;
+}
+.ce.d-mine {
+  color: #fff;
+}
+.ce.more {
+  color: var(--muted);
+}
+.cdots {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+}
+.cdots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.wk {
+  border-collapse: separate;
+  border-spacing: 3px;
+  width: 100%;
+  min-width: 520px;
+}
+.wk th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+.wk th b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.wk th.sun,
+.wk th.sun b {
+  color: var(--bad);
+}
+.wk th.today b {
+  color: var(--accent-text);
+}
+.calfab {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 10px 16px calc(10px + var(--sab));
+  background: linear-gradient(transparent, var(--bg) 35%);
+}
+.calfab .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.crw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.crw .inp {
+  width: auto;
+  flex: 1 1 120px;
+}
+.crw label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.cdp section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.evc {
+  border-left: 3px solid #c2477a;
+  background: color-mix(in srgb, #c2477a 8%, transparent);
+  border-radius: 4px 8px 8px 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.evc p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+}
+.evform {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.brk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.brk .bg {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  width: 44px;
+}
+.brk .chip {
+  min-height: 44px;
+}
+.brk .chip.cme {
+  border-color: var(--accent-hi);
+}
+.offr,
+.myev {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 40px;
+}
+.warnt {
+  color: var(--warn);
+  margin: 0;
+}
+.okt {
+  color: var(--ok, #2e8a6e);
+  margin: 0;
+}
+.lkrow {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--ink);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.lkrow small.late,
+.tdt small.late {
+  color: var(--bad);
+  font-weight: 600;
+}
+.tdpage {
+  gap: 8px;
+}
+.tdadd {
+  display: flex;
+  gap: 6px;
+}
+.tdadd .inp:first-child {
+  flex: 1;
+}
+.tdadd .inp[type='date'] {
+  width: 150px;
+}
+.tdadd .btn {
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+.tdr {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+}
+.tdt {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  resize: none;
+  border-color: transparent;
+  margin: 0 -8px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  color: var(--ink);
+}
+.tdt span {
+  font-size: 15px;
+}
+.tdr.done .tdt span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.tded .row .inp {
+  width: auto;
+  flex: 1 1 120px;
+}
+.tdempty {
+  text-align: center;
+  padding: 30px 0;
+}
+.tddone summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+@media (max-width: 899px) {
+  .calpage {
+    flex-direction: column;
+  }
+  .mc {
+    min-height: 74px;
+    padding: 2px 1px 4px;
+  }
+  .ce {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+  .mn small {
+    display: none;
+  }
+  .tdadd .inp[type='date'] {
+    width: 130px;
+  }
+}
+/* PC: 달력 칸이 좁아지면(날짜 칸을 연 때 등) 이름 대신 '근무 n' */
+.calmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+  align-self: stretch;
+  width: 100%;
+}
+.ce.shn {
+  display: none;
+}
+@container (max-width: 640px) {
+  .ce.shl {
+    display: none;
+  }
+  .ce.shn {
+    display: block;
+  }
+}
+@media (max-width: 899px) {
+  .ce.shn {
+    display: block;
+  }
+}
+/* 휴대폰: 날짜 칸·할 일 화면도 옆으로 흔들리지 않게, 달력 두 번 눌러 확대 막기 */
+.page.cdp,
+.page.tdpage {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+  gap: 1px;
+  touch-action: manipulation;
+}
+/* ══ 캘린더 v3: 휴무 신청 달력 · 일정 더하기 · 관리 · 보기 체크 ══ */
+.calvis.dk {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: auto;
+  position: static;
+  gap: 4px 18px;
+  padding: 2px 2px 0;
+}
+.calmenu {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.calmenu svg {
+  width: 22px;
+  height: 22px;
+}
+.cdrawer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: min(300px, 82vw);
+  background: var(--surface);
+  border-radius: 0 16px 16px 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
+  animation: cdr-in 0.18s ease-out;
+}
+@keyframes cdr-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.cdr-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.cdr-h b {
+  font-size: 18px;
+}
+.cdr-h .ib {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.mc[disabled] {
+  cursor: default;
+}
+.mc.pk-past > * {
+  opacity: 0.35;
+}
+.mc.pk-on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent-hi);
+}
+/* 캘린더에서 고른 사람이 근무하는 날 (앞뒤 달 칸은 색을 안 넣어 이번 달과 구분, 원제님 2026-12-28) */
+.mc.pkd:not(.out) {
+  background: color-mix(in srgb, var(--accent-hi) 16%, var(--surface));
+}
+.pkin .mc.pkd:not(.out) {
+  animation: pkd 0.25s ease-out;
+}
+@keyframes pkd {
+  from {
+    background: var(--surface);
+  }
+}
+/* 근무 배치: 매장 일정은 줄을 넘겨 끝까지, 매장 휴무일은 회색 */
+.calmain.wkadm .ce.ev {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ce.cls {
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  font-weight: 600;
+}
+/* 근무 배치는 칸이 좁아도 이름표를 늘 보여요 */
+.calmain.wkadm .ce.shl {
+  display: flex;
+}
+.pkck {
+  align-self: flex-start;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.pkck svg {
+  width: 14px;
+  height: 14px;
+}
+.offbar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--sab));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.offbar .inp {
+  flex: 1;
+  min-width: 0;
+}
+.offbar .btn {
+  min-height: 44px;
+  flex: none;
+}
+.atabs,
+.pickrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px 4px;
+}
+.atabs .chip,
+.pickrow .chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+.atabs .chip .cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--bad);
+  color: #fff;
+  font-size: 11px;
+}
+.brkgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.brkbox {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.brkbox > b {
+  font-size: 15px;
+  color: var(--accent-text);
+}
+.brkbox.none > b {
+  color: var(--muted);
+  font-size: 13px;
+}
+.brkl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.brkl .chip {
+  min-height: 40px;
+}
+.brkl .pn {
+  font-size: 14px;
+}
+.brkl:not(.col) .pn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.pn.cme {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.addcard .fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.addcard .inp {
+  width: 100%;
+}
+.row2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bdate {
+  width: auto;
+  margin-left: 6px;
+}
+.calmain > * {
+  flex-shrink: 0;
+}
+.brkl.col .chip {
+  text-align: left;
+}
+.cdrawer .calvis {
+  width: 100%;
+  align-items: stretch;
+  padding: 0;
+}
+.cdrawer .cvl {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 48px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.cdrawer .lbl {
+  margin: 4px 0 0;
+}
+.calnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.brkl.col {
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+@media (max-width: 899px) {
+  .bdate {
+    width: 132px;
+    margin-left: 0;
+  }
+  .brkl .chip,
+  .atabs .chip,
+  .pickrow .chip {
+    min-height: 44px;
+  }
+  .brkbox {
+    padding: 8px;
+  }
+}
+/* 휴대폰 달력: 근무자 이름을 모두 (칸이 아래로 늘어나요) */
+@media (max-width: 899px) {
+  .calmain .ce.shl {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    font-size: 10.5px;
+    line-height: 1.35;
+    padding: 1px 1px 0;
+    letter-spacing: -0.03em;
+  }
+  .calmain .ce.shl i {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+  .calmain .ce.shn {
+    display: none !important;
+  }
+  .mc {
+    min-height: 92px;
+  }
+}
+/* 관리 → 휴게조: 고정 휴게조 줄 */
+.fixl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 20px;
+}
+.fixr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.fixr > span {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fixs {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.fixs .chip {
+  min-width: 40px;
+  min-height: 40px;
+}
+@media (max-width: 899px) {
+  .fixs .chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* To Do List: 왼쪽 끝 기한 칸 */
+.tddue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.tddue > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* 기한 칸: 날짜 오른쪽에 D-n (한 줄, 줄이 두꺼워지지 않게) */
+.tdd {
+  flex: none;
+  width: 104px;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.tdd b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tdd small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.tdd.none {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tdd.soon small,
+.tdd.soon b {
+  color: var(--warn);
+}
+.tdd.late small,
+.tdd.late b {
+  color: var(--bad);
+  font-weight: 700;
+}
+.tdr.done .tdd {
+  opacity: 0.5;
+}
+.tded {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0 12px 36px;
+  padding-left: 0;
+}
+/* 근무 배치 + 휴무 신청 같이 */
+.ce.off.wait {
+  background: none;
+  border: 1px dashed #e08a2c;
+}
+.offside {
+  flex: none;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+}
+.offside .offr {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+@media (max-width: 899px) {
+  .offside {
+    width: 100%;
+    position: static;
+  }
+  .tdadd {
+    flex-wrap: wrap;
+  }
+  .tdadd .inp:first-child {
+    flex: 1 1 100%;
+  }
+  .tddue {
+    flex: 1;
+  }
+  .tddue .inp {
+    flex: 1;
+  }
+}
+/* 근무 명단: 고정 근무 요일 */
+.wdays {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.wdays .chip {
+  min-width: 36px;
+  min-height: 44px;
+  padding: 4px 8px;
+}
+@media (max-width: 899px) {
+  .wdays .chip {
+    min-width: 40px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 899px) {
+  .tdr .sbck {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* 📅 구글 캘린더에 연결 */
+.cvgc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gcaldlg .gcsteps {
+  margin: 0;
+  padding-left: 18px;
+}
+/* 구글 캘린더에서 가져온 일정 (나만) */
+.cv-gc i,
+.d-gc {
+  background: #4b7bd6;
+}
+.ce.d-gc {
+  color: #fff;
+}
+.gcev b {
+  font-weight: 600;
+}
+.ginh {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.ginh.first {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* 📅 근무자 이름표 (원제님 2026-12-03): 직급 색 = 매니저 남색 · 리더 파랑 · 스탭 연한 하늘 · 나 = 연두색 이름표(테두리 없음, 원제님 2026-12-04) · 사람 골라 강조 */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --soft: #f2f4f7;
+  --ink: #0f1420;
+  --muted: #667085;
+  --line: #e5e7ec;
+  --rail: #07090d;
+  --side: #0f121a;
+  --side-ink: #c7cdda;
+  --side-muted: #7a8396;
+  --side-line: #1f2431;
+  --side-hover: #171b26;
+  --side-on: #1e3a8a;
+  --accent: #1e3a8a;
+  --accent-hi: #2748a8;
+  --accent-text: #1e3a8a;
+  --accent-soft: #e9eefb;
+  --accent-ink: #ffffff;
+  --ok: #22a06b;
+  --bad: #e5484d;
+  --warn: #b7791f;
+  --st-in: #1d5fd6;
+  --st-ok: #17784f;
+  --st-wait: #7c3fc4;
+  --men: #fff6d9;
+  --shadow: 0 8px 28px rgba(10, 14, 25, 0.12);
+  --f:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
+    'Malgun Gothic', system-ui, sans-serif;
+  --rk-m: #1e3a8a;
+  --rk-m-ink: #fff;
+  --rk-l: #2f6fe0;
+  --rk-l-ink: #fff;
+  --rk-s: #dbeafe;
+  --rk-s-ink: #1e3a8a;
+  --me-tag: #b9e986;
+  --me-tag-ink: #234d0b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --rk-m: #3550b8;
+    --rk-l: #3f86f0;
+    --rk-s: #20365c;
+    --rk-s-ink: #d6e6ff;
+    --me-tag: #4f8a1c;
+    --me-tag-ink: #f1ffe4;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #0d1017;
+  --surface: #12151d;
+  --soft: #191d28;
+  --ink: #e7eaf1;
+  --muted: #8b93a6;
+  --line: #232836;
+  --rail: #050609;
+  --side: #0b0d13;
+  --side-ink: #c7cdda;
+  --side-muted: #7a8396;
+  --side-line: #1c2130;
+  --side-hover: #151925;
+  --side-on: #2a4bb0;
+  --accent: #3b5fd0;
+  --accent-hi: #4a6fe0;
+  --accent-text: #8fa8f5;
+  --accent-soft: #18213b;
+  --accent-ink: #ffffff;
+  --ok: #3cc488;
+  --bad: #f06b6f;
+  --warn: #f0a93a;
+  --st-in: #7fb0ff;
+  --st-ok: #3cc488;
+  --st-wait: #c09bf7;
+  --men: #3a3115;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  --rk-m: #3550b8;
+  --rk-l: #3f86f0;
+  --rk-s: #20365c;
+  --rk-s-ink: #d6e6ff;
+  --me-tag: #4f8a1c;
+  --me-tag-ink: #f1ffe4;
+}
+.ce.sh.shl {
+  gap: 2px;
+  padding: 1px 0;
+}
+.ce.sh i {
+  font-style: normal;
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.ce.sh i.rk-m {
+  background: var(--rk-m);
+  color: var(--rk-m-ink);
+}
+.ce.sh i.rk-l {
+  background: var(--rk-l);
+  color: var(--rk-l-ink);
+}
+.ce.sh i.rk-s {
+  background: var(--rk-s);
+  color: var(--rk-s-ink);
+}
+.ce.sh i.cme {
+  background: var(--me-tag);
+  color: var(--me-tag-ink);
+  font-weight: 700;
+}
+.ce.sh i.dim {
+  opacity: 0.25;
+}
+.cpick {
+  display: flex;
+  gap: 4px;
+}
+.cpick.dk {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 16px 8px;
+}
+.cpick.dk .chip {
+  flex: none;
+}
+.cpick.sh {
+  flex-wrap: wrap;
+  padding: 0 6px 8px;
+}
+.cpick.sh .chip {
+  min-height: 40px;
+}
+.cpick .chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.crk {
+  max-width: 96px;
+}
+/* 반차 (원제님 2026-12-08): 날짜 상세 근무 이름 옆 작은 표시 · 휴무 신청 종류 고르기 */
+.pn .half {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text);
+  margin-left: 2px;
+  white-space: nowrap;
+}
+.offbar .offkind {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+}
+/* 날짜 상세 휴무 카드 2×2 (원제님 2026-12-14) */
+.brkgrid.g2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+/* 이름 오른쪽에 연차·월차 표시 (원제님 2026-12-14, 메모는 안 보여요) */
+.pn.offp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+/* 연차·월차 (원제님 2026-12-14) */
+.offfoot {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.offfoot .offbar {
+  position: static;
+}
+.offlv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 0;
+  border-top: 1px solid var(--line);
+}
+.offlv .chip {
+  min-height: 44px;
+}
+.offlv .chip:disabled {
+  opacity: 0.45;
+}
+.offfoot .offlv + .offbar {
+  border-top: 0;
+}
+.offwhy {
+  flex-basis: 100%;
+}
+.lvt {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--muted);
+  vertical-align: middle;
+}
+.lvt-ann {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.lvt-mon {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
+}
+.lvdef {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+}
+.lvdef label,
+.lvrow label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lvdef .inp,
+.lvrow .inp {
+  width: 72px;
+  min-height: 40px;
+}
+.lvrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.lvrow .lvname {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 120px;
+}
+.lvrow .lvck {
+  min-height: 44px;
+}
+.lvdef select.inp,
+.lvrow select.inp {
+  width: 80px;
+}
+.lvrow .lvleft {
+  margin-left: auto;
+}
+.lvrow.lvoff .lvname b {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .lvrow .lvname {
+    flex-basis: 100%;
+  }
+  .lvrow .inp {
+    width: 60px;
+  }
+  .lvrow select.inp {
+    width: 72px;
+  }
+}
+/* 근무 종류: 근무 배치 고르기 · 이름 옆 작은 표시 */
+.typick small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.pty,
+.pkty {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.pkty {
+  display: block;
+  margin: 2px 0 0;
+}
+.tyrow {
+  display: grid;
+  grid-template-columns: 76px 254px repeat(3, 116px) 1fr;
+  align-items: center;
+  gap: 6px 8px;
+}
+.tyhd {
+  margin-bottom: -4px;
+}
+.tyrow .inp {
+  width: 100%;
+  min-width: 0;
+}
+.tyrow .inp[type='time'] {
+  padding-left: 8px;
+  padding-right: 6px;
+}
+.tyt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tyh > span {
+  display: none;
+}
+.tyrow > .btn {
+  justify-self: end;
+}
+.tybad {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--bad);
+}
+/* 휴대폰·좁은 창: 이름 + 삭제 / 시작~끝 / 오전 반차·오후 반차·Early Off 세 칸 */
+@media (max-width: 1270px) {
+  .tyhd {
+    display: none;
+  }
+  .tyrow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tyrow .inp {
+    min-height: 44px;
+  }
+  .tyrow .inp[type='time']::-webkit-calendar-picker-indicator {
+    margin-left: 0;
+  }
+  .tyrow > .btn {
+    grid-area: 1 / 3;
+    min-height: 44px;
+  }
+  .tyt {
+    grid-column: 1 / -1;
+  }
+  .tyh > span {
+    display: block;
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 640px) {
+  .tyrow .inp[type='time']::-webkit-calendar-picker-indicator {
+    display: none; /* 휴대폰은 칸을 누르면 시각 고르기가 떠요 */
+  }
+}
+/* 휴무 신청: 내 근무일 */
+.pkwk {
+  opacity: 0.6;
+}
+/* 휴무 신청: 동료 휴무 이름표 (원제님 2026-12-24) */
+.ofo b {
+  font-weight: 700;
+}
+/* 나 = 연두색 (캘린더 이름표와 같게) · 대기는 점선 */
+.ce.off.ofm {
+  background: var(--me-tag);
+  color: var(--me-tag-ink);
+}
+.ce.off.ofm.wait {
+  background: color-mix(in srgb, var(--me-tag) 40%, transparent);
+  border-color: var(--me-tag-ink);
+}
+.ofk {
+  display: inline-block;
+  vertical-align: middle;
+}
+.offr .btn {
+  flex: none;
+  white-space: nowrap;
+}

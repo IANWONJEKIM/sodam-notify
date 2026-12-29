@@ -1,0 +1,684 @@
+/* 관리자 탭: 직원·자동화·데이터 연동·기능 관리 */
+/* 관리: 직원 줄의 직급 칸 */
+.srow .srank {
+  width: 130px;
+  flex: 0 1 130px;
+  padding: 7px 10px;
+  font-size: 14px;
+}
+/* ══ 데이터 연동 (관리) ══ */
+.connhow {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  display: grid;
+  gap: 2px;
+}
+.connem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.connem code {
+  font-size: 13px;
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+}
+.connrow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.connhd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.connst .ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+.connst .bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.connin {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.connin .inp {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.connin .btn {
+  min-height: 40px;
+}
+.wfed .card {
+  gap: 10px;
+}
+.wff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.wff > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.wff .req {
+  color: var(--bad);
+}
+.wftrig {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wftk {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.wftk[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.wfact {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wfact-hd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wfact-hd .btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+.wffld {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wffld > .inp:first-child {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.wffld select.inp {
+  width: auto;
+}
+.wffld .wfopt {
+  flex: 1 1 100%;
+}
+.wfreq {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.wfrow .who {
+  min-width: 0;
+}
+.wfdlg .wfform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.wfdlg .err {
+  color: var(--bad);
+  margin: 0;
+  min-height: 1em;
+}
+.wfdlg .plist button {
+  min-height: 48px;
+}
+@media (max-width: 520px) {
+  .wftrig {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 🔗 웹훅 */
+.hkrow.open {
+  background: var(--soft);
+  border-radius: 10px;
+}
+.hkhow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px 10px;
+}
+.hkurl {
+  word-break: break-all;
+  font-size: 12px;
+}
+.hkpre {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.hkbtns {
+  padding: 0 8px 10px;
+}
+/* 관리 화면 칸 (직원 · 채널 · 자동화 · 데이터 연동) */
+/* 관리 → 직원: 등록 한 줄 · 찾기 · 직원마다 한 줄 (원제님 2026-12-02 · 줄이 두꺼워지지 않게) */
+.sfrow .inp {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.sfrow #sf-email {
+  flex: 2 1 160px;
+}
+.sfhd {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.sfhd #sq2 {
+  flex: 1;
+  min-width: 0;
+}
+.srow.s1 {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 0;
+}
+.srow.s1 .who {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.srow.s1 .who .sname {
+  width: 100%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  font-weight: 700;
+  font-size: 15px;
+  border-color: transparent;
+  background: transparent;
+  min-height: 32px;
+}
+.srow.s1 .who .sname:hover,
+.srow.s1 .who .sname:focus {
+  border-color: var(--line);
+  background: var(--bg);
+}
+.srow.s1.gone .who .sname {
+  color: var(--muted);
+}
+.srow.s1 .who b,
+.srow.s1 .who .small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srow.s1 .srank,
+.srow.s1 .steam {
+  width: 96px;
+  flex: 0 0 96px;
+  padding: 7px 8px;
+  font-size: 14px;
+}
+.srow.s1 .btn.sm {
+  flex: none;
+  min-height: 44px;
+}
+.srow.s1 .sadm.on {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.srow.s1 .sadm.on:disabled {
+  opacity: 1;
+}
+.srow.s1.gone .who b {
+  color: var(--muted);
+}
+@media (max-width: 899px) {
+  .srow.s1 .srank,
+  .srow.s1 .steam {
+    width: 60px;
+    flex-basis: 60px;
+    padding: 7px 6px;
+  }
+  .srow.s1 .btn.sm {
+    padding: 0 8px;
+  }
+}
+/* 데이터 연동: 가져오는 방법(시트 | API) · API 키 칸 */
+.connmode {
+  margin: 6px 0;
+}
+.connmode .chip {
+  min-height: 44px;
+}
+.connapi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.connapi .connex {
+  flex: 0 1 180px;
+}
+/* STOCK 상태: 재고 충분 */
+/* 🔔 업무 알림 설정 (관리자 탭 → 자동화) — 종류마다 한 줄 */
+.bzgrp {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.bzrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.bzrow > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+}
+.bzrow select {
+  flex: 0 0 48%;
+  max-width: 260px;
+}
+/* 토스플레이스 API: 최근 14일 시트 vs API (2026-12-05) */
+.tosscmp {
+  display: grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tosscmp .tc {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.tosscmp .th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tosscmp i {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tosscmp .ok {
+  color: var(--ok);
+}
+.tosscmp .bad {
+  color: var(--bad);
+  font-size: 12px;
+}
+.tossfrom {
+  flex: 0 1 170px !important;
+}
+#tossadm h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .tosscmp .tc {
+    grid-template-columns: 36px 1fr 1.2fr 0.9fr;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .tosscmp i {
+    display: none;
+  }
+}
+#tossadm .chip {
+  min-height: 44px;
+  padding: 0 16px;
+}
+#plugadm h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#plugadm .chip {
+  min-height: 44px;
+  padding: 0 16px;
+}
+#plugadm .plugpair {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+#plugadm .connin .btn {
+  min-height: 44px;
+}
+/* 관리자 탭 → 정산 → 정산 매출 출처: 날짜별 시트 vs API (한 줄씩, 얇게) */
+#stsrc h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#stsrc .chips .chip {
+  min-height: 44px;
+}
+/* 데이터 연동 카드 접기·펼치기 (원제님 2026-12-05) — 제목 줄을 누르면 접힘 · 접히면 제목만 */
+.conncard.fold > h3[data-act='cfold'] {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+  user-select: none;
+}
+.conncard.fold > h3[data-act='cfold']::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  margin: 0 4px 4px 2px;
+  transition: transform 0.15s;
+  flex: none;
+}
+.conncard.fold.folded > h3[data-act='cfold']::before {
+  transform: rotate(-45deg);
+  margin-bottom: 0;
+}
+.conncard.fold.folded > :not(h3) {
+  display: none !important;
+}
+.conncard.fold.folded > h3 button {
+  display: none;
+}
+/* 🔗 상품 이름 연결 (관리 → 데이터 연동 · pname.js) — 한 줄: 옛 이름 · 수량 → 지금 이름 [잇기] */
+.pnlist {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.pnrow {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.pnrow .pnold {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pnrow .pnto {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pnrow .pnto select {
+  max-width: 100%;
+}
+.pnrow .btn {
+  margin-left: auto;
+  min-height: 36px;
+}
+@media (max-width: 640px) {
+  .pnrow .btn {
+    min-height: 44px;
+    min-width: 56px;
+  }
+}
+/* 🩺 서버 상태 (검수 A3) — 한 줄씩 얇게 */
+.hlcard summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hlrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.hlname {
+  flex: none;
+}
+.hlinfo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.hldot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.hl-ok {
+  background: #22a06b;
+}
+.hl-err {
+  background: #e5484d;
+}
+.hl-old {
+  background: #a0a4a8;
+}
+/* 관리자 탭 묶음 이름 · 처리할 것 (원제님 2026-12-20) */
+.admgrp {
+  margin: 12px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--side-muted, rgba(255, 255, 255, 0.5));
+}
+.tchipbar .admgrp {
+  display: none;
+}
+.admtodo {
+  gap: 0;
+}
+.admtr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.15s;
+}
+.admtr:hover {
+  background: var(--soft);
+}
+.admtr .admtn {
+  font-weight: 600;
+}
+.admtr .small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admtc {
+  margin-left: auto;
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.admtr.zero .admtc {
+  background: var(--soft);
+  color: var(--muted);
+}
+.admtr.zero .admtn {
+  font-weight: 400;
+  color: var(--muted);
+}
+.admtg svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.admcfg {
+  margin-top: 12px;
+}
+.admcfg > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--muted);
+}
+.admcfg[open] > .card {
+  animation: mvNew 0.22s var(--ease-out);
+}
+@media (max-width: 640px) {
+  .admtr .small {
+    display: none;
+  }
+}
+/* ══ 🔌 기능 켜고 끄기 (featpage.js · 원제님 2026-12-24) ══ 한 줄 = 이름 · 설명 · 스위치 */
+.ftcard {
+  gap: 0;
+  padding: 12px 16px 6px;
+}
+.ftcard h3 {
+  margin: 0 0 4px;
+}
+.ftr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
+.ftn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ftn b {
+  flex: none;
+  font-size: 14px;
+}
+.ftn small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ftr.off .ftn b {
+  color: var(--muted);
+}
+.ftsw {
+  flex: none;
+  width: 56px;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.ftsw i {
+  display: block;
+  position: relative;
+  width: 46px;
+  height: 27px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  transition: background 0.2s var(--ease-out);
+}
+.ftsw i::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--ease-out);
+}
+.ftsw[aria-checked='true'] i {
+  background: var(--accent);
+}
+.ftsw[aria-checked='true'] i::after {
+  transform: translateX(19px);
+}
+.ftsw:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ftask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin: 0 0 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+  animation: mvNew 0.22s var(--ease-out);
+}
+.ftask > span:first-child {
+  flex: 1 1 220px;
+}
+.ftab {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}

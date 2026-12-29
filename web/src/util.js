@@ -81,7 +81,7 @@ function toast(m) {
     document.body.appendChild(t);
   }
   t.textContent = m;
-  /* 아래에서 살짝 올라왔다가 내려가며 사라져요 (style.css .toast.on) */
+  /* 아래에서 살짝 올라왔다가 내려가며 사라져요 (css 의 .toast.on) */
   if (t.hidden || !t.classList.contains('on')) {
     t.hidden = false;
     void t.offsetWidth;
