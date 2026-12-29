@@ -88,12 +88,19 @@ async function saveOrders(store, orders) {
 /* 4 = 할인 포함 매출·할인에 0원 주문도 (2026-12-10) · 값은 sheetparse.js 한 곳 (시트로 가져올 때도 같은 판) */
 export { PV };
 /* 예전 판으로 계산된 날을 1분마다 조금씩 다시 계산 (다 되면 pos/{store}.pv = PV 로 멈춤) */
+/* 다시 계산할 것이 없으면 1시간 동안은 확인하지 않아요 (예전엔 1분마다 읽었음 · 검수 2026-12-29) */
+const REST = 3600e3;
+let pvRest = 0,
+  oldRest = 0;
 export async function pvDue() {
-  let n = 0;
+  let n = 0,
+    work = false;
+  if (Date.now() < pvRest) return 0;
   for (const store of Object.keys(STORE_ID)) {
     const ref = dref('pos/' + store);
     const m = (await ref.get()).data() || {};
     if (!m.bf || m.pv === PV) continue;
+    work = true;
     const s = await db()
       .collection(dataPath('pos/' + store + '/days'))
       .select('pv')
@@ -105,6 +112,7 @@ export async function pvDue() {
     }
     n += await recompute(store, todo.slice(0, 6));
   }
+  if (!work) pvRest = Date.now() + REST;
   return n;
 }
 
@@ -113,9 +121,11 @@ export async function pvDue() {
    OLD_LV: 채우는 방법을 바꾸면 올려요 → 예전 날을 처음(예전 기록 3칸)부터 다시 채움 (lpSrc 도 정확히) */
 const OLD_LV = 2;
 export async function oldListDue() {
+  if (Date.now() < oldRest) return 0;
   const ref = dref('pos/sang');
   const m = (await ref.get()).data() || {};
   /* API 하루 요약을 새 판(PV)으로 다 다시 계산한 뒤에(pvDue) — 그래야 xl(0원 주문 정가)을 같이 가져와요 */
+  if (m.oldLv === OLD_LV && m.pv === PV) oldRest = Date.now() + REST;
   if (!m.bf || m.oldLv === OLD_LV || m.pv !== PV) return 0;
   const s = await db().collection(dataPath('sales')).where('old', '==', true).get();
   const todo = s.docs.filter((d) => d.data().lv !== OLD_LV);

@@ -84,10 +84,13 @@ function saveStatus(e, t, code) {
     );
 }
 
-/* ── 접속 중: 앱을 열어 둔 동안 5분마다 기록 ── */
-var HB = null;
-function beat() {
-  if (!S.u || document.hidden) return;
+/* ── 접속 중: 앱을 열어 둔 동안 7분마다 기록 (10분 안이면 접속 중) ──
+   앱을 잠깐 나갔다 와도 4분 안이면 다시 안 적어요: 한 번 적을 때마다 모든 직원의 앱이 읽어요 (검수 2026-12-29) */
+var HB = null,
+  LAST = 0;
+function beat(min) {
+  if (!S.u || document.hidden || Date.now() - LAST < min * 6e4) return;
+  LAST = Date.now();
   db.collection('users')
     .doc(S.u.uid)
     .update({ on: FV.serverTimestamp() })
@@ -95,16 +98,24 @@ function beat() {
 }
 function startPresence() {
   stopPresence();
-  beat();
-  HB = setInterval(beat, 5 * 6e4);
+  beat(0);
+  HB = setInterval(() => beat(7), 6e4);
 }
 function stopPresence() {
   if (HB) clearInterval(HB);
   HB = null;
 }
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden && HB) beat();
+  if (!document.hidden && HB) beat(4);
 });
+/* 화면에 보이는 직원 정보가 바뀌었는지 (접속 기록 시각은 빼고, 접속 중인지만) */
+function usersSig(users, on) {
+  return JSON.stringify(
+    Object.keys(users)
+      .sort()
+      .map((id) => [id, Object.assign({}, users[id], { on: !!on(id), seen: 0 })]),
+  );
+}
 function isOnline(uid) {
   var u = S.users[uid];
   return !!(u && u.on && Date.now() - ms(u.on) < 10 * 6e4);
@@ -217,6 +228,7 @@ export {
   startPresence,
   stopPresence,
   isOnline,
+  usersSig,
   prefs,
   applyPrefs,
   setPref,

@@ -174,7 +174,8 @@ async function runRem(now) {
       await doc.ref.update({ st: 'done', err: String(e).slice(0, 200) }).catch(() => {});
     }
   }
-  /* '보내는 중'에서 5분 넘게 멈춘 것(서버가 중간에 끊김)은 다시 기다림으로 */
+  /* '보내는 중'에서 5분 넘게 멈춘 것(서버가 중간에 끊김)은 다시 기다림으로 · 5분마다만 확인 */
+  if (new Date(now).getUTCMinutes() % 5 && !EMU) return n;
   for (const g of ['sched', 'rem']) {
     const st = await db
       .collectionGroup(g)

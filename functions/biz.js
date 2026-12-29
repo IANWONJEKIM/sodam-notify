@@ -69,9 +69,11 @@ async function invItems() {
 }
 
 /* 1분마다 불려요: 서울 11시가 지났고 오늘 아직 안 보냈으면 한 번 */
+/* 오늘 것을 이미 끝냈으면 1분마다 다시 읽지 않아요 (이 서버가 켜져 있는 동안 기억) */
+let dayDone = '';
 export async function runBizDaily(ms) {
   const now = seoulNow(ms);
-  if (now.min < DAILY_AT) return 0;
+  if (now.min < DAILY_AT || (dayDone === now.date && !process.env.FUNCTIONS_EMULATOR)) return 0;
   const ch = await cfg();
   const want = BIZ.filter((b) => /매일|매주/.test(b[1]) && ch[b[0]]).map((b) => b[0]);
   const ref = db().doc(dataPath('bizn/day'));
@@ -81,6 +83,7 @@ export async function runBizDaily(ms) {
     t.set(ref, { last: now.date, at: ms });
     return true;
   });
+  dayDone = now.date;
   if (!go || !want.length) return 0;
   const d = { out: [], low: [], exp: {}, vmd: null };
   let vw = want.indexOf('vmdw') >= 0;

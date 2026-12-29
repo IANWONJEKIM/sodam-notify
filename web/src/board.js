@@ -8,7 +8,7 @@
      · 하루 목표 매출 = 월 목표 × (그 요일 평소 매출 ÷ 그 달 영업일 평소 매출 합) × 날씨 보정(12월부터)
      · 지난달은 관리자가 열 때 하루 목표를 fin.dt 에 고정 (규칙이 바뀌어도 기록은 그대로)
    - board/cfg {closed[요일], hol[날짜]} 정기 휴무·임시 공휴일 (관리자) */
-import { listen, unlistenAll } from './listen.js';
+import { listen, unlistenAll, listening } from './listen.js';
 import { onActs } from './acts.js';
 import { S, UN, isAdmin, narrow } from './state.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
@@ -204,6 +204,24 @@ function onSales() {
   soon();
   freezeKPI();
 }
+/* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로)
+   소담이츠·통합을 고를 때부터 받아요 (예전엔 안 봐도 BOARD 를 열면 전부 받았음 · 검수 2026-12-29) */
+function needEats() {
+  if (listening('board:pos/eats/days')) return;
+  listen(
+    'board:pos/eats/days',
+    dcol('pos/eats/days'),
+    function (s) {
+      s.docChanges().forEach(function (c) {
+        if (c.type === 'removed') delete EATS[c.doc.id];
+        else EATS[c.doc.id] = c.doc.data();
+      });
+      LD.eats = true;
+      soon();
+    },
+    noop,
+  );
+}
 function startBoard() {
   if (ON) return;
   ON = true;
@@ -224,20 +242,6 @@ function startBoard() {
   POS = SANG;
   needSales(salesFrom(), onSales);
   if (salesReady(salesFrom())) setTimeout(onSales);
-  /* 소담이츠 하루 매출 = 토스플레이스 API (서버가 pos/eats/days 에 상회와 같은 모양으로) */
-  listen(
-    'board:pos/eats/days',
-    dcol('pos/eats/days'),
-    function (s) {
-      s.docChanges().forEach(function (c) {
-        if (c.type === 'removed') delete EATS[c.doc.id];
-        else EATS[c.doc.id] = c.doc.data();
-      });
-      LD.eats = true;
-      soon();
-    },
-    noop,
-  );
   listen(
     'board:kpi',
     dcol('kpi'),
@@ -372,6 +376,7 @@ function storeOf() {
   return STORE_V.indexOf(B.v) >= 0 ? B.store : 'sang';
 }
 function withStore(k, f) {
+  if (k !== 'sang') needEats();
   var p0 = POS,
     s0 = STO;
   POS = k === 'eats' ? EATS : k === 'all' ? allDays() : SANG;

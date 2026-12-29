@@ -17,7 +17,7 @@ import { needSales, salesDays, salesVer } from './salesdb.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
-import { moveHTML, moveActs, startMove, moveGo } from './move.js';
+import { moveHTML, moveActs, moveGo } from './move.js';
 import { orderHTML, orderActs, startOrder, orderBadge, reqAll, poAll, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
@@ -110,7 +110,6 @@ function startStock() {
   needSales(addD(today(), -30), soon);
   startOrder(UN, soon);
   startRcv(UN);
-  startMove(UN);
 }
 function soon() {
   /* BOARD·VMD 도 재고·이름 바뀜을 써요 */
@@ -224,11 +223,16 @@ function pickHTML(q, act, o) {
     '</div>'
   );
 }
+/* 상품마다 계산한 것은 기억해 둬요: 재고·매출·상품 메모·날짜가 바뀔 때만 다시 (예전엔 그릴 때마다 900개 전부 · 검수 2026-12-29) */
+var RW = {};
+function rowsAll() {
+  var v = salesVer() + '|' + invVer() + '|' + today();
+  if (RW.v !== v || RW.i !== K.items || RW.x !== K.x)
+    RW = { v: v, i: K.items, x: K.x, L: (K.items || []).map((it) => ({ it: it, c: calc(it) })) };
+  return RW.L;
+}
 function listOf() {
-  return invList(
-    (K.items || []).map((it) => ({ it: it, c: calc(it) })),
-    { cat: K.cat, brand: K.brand, q: K.q, f: K.f, sort: K.sort },
-  );
+  return invList(rowsAll(), { cat: K.cat, brand: K.brand, q: K.q, f: K.f, sort: K.sort });
 }
 
 /* ── 그리기 ── */
@@ -632,6 +636,7 @@ function saveX(key, patch) {
     up[k] = o[k] != null ? o[k] : firebase.firestore.FieldValue.delete();
   });
   K.x[xid(key)] = o;
+  K.xv = (K.xv || 0) + 1; /* 저장하자마자 목록 상태도 바뀌게 (rowsAll) */
   var ref = dcol('stockx').doc(xid(key));
   /* 칸이 다 비어도 문서는 남겨요: 통째로 지우기는 관리자만이라 직원의 '판매 재개'가 권한 없음으로 막혔어요 (원제님 2026-12-15) */
   return ref.set(up, { merge: true }).catch(fail);

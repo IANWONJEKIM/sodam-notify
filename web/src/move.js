@@ -5,7 +5,7 @@
    - 로스: 예전 입고/검수 안 로스 그대로 (rcv.js lossView · 기록 loss/{id}) */
 import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
-import { S } from './state.js';
+import { S, UN } from './state.js';
 import { esc, toast, errMsg, today, md, dk } from './util.js';
 import { dcol } from './store.js';
 import { db } from './firebase.js';
@@ -35,7 +35,8 @@ function fail(e) {
 }
 function noop() {}
 
-function startMove(UN) {
+/* 재고 이동 기록은 그 화면을 처음 열 때부터 (예전엔 상품 목록만 봐도 전부 읽었음 · 검수 2026-12-29) */
+function startMove() {
   if (ON) return;
   ON = true;
   UN.push(function () {
@@ -87,6 +88,7 @@ function rows() {
 
 /* ── 화면 ── */
 function moveHTML() {
+  if (M.v === 'mv') startMove();
   var h =
     '<div class="osub">' +
     [
@@ -579,4 +581,4 @@ function moveGo(v) {
   M.f = null;
   rcvGo('chk');
 }
-export { moveHTML, moveActs, startMove, moveGo };
+export { moveHTML, moveActs, moveGo };

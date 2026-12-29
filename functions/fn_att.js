@@ -93,13 +93,15 @@ export const onAttFixDecided = onDocumentUpdated('attfix/{id}', async (ev) => {
   );
   logger.info('출퇴근 수정 결과 알림', { n });
 });
+let missDone = '';
 async function attMissDue(now) {
-  if (kstMin(now) < 600) return 0; /* 오전 10시부터 */
+  if (kstMin(now) < 600 || missDone === kstDay(now)) return 0; /* 오전 10시부터 · 오늘 끝냈으면 다시 안 읽어요 */
   const ref = db.doc(dataPath('people/cfg'));
   const day = kstDay(now),
     y = addDay(day, -1);
   const go = await db.runTransaction(async (tx) => {
     const c = (await tx.get(ref)).data() || {};
+    if (c.lastMiss === day) missDone = day;
     if (c.lastMiss === day || !isOn(c.off, 'att') || !c.attFrom || y < c.attFrom) return false;
     tx.set(ref, { lastMiss: day }, { merge: true });
     return c;

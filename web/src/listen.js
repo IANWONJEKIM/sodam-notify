@@ -2,7 +2,9 @@
    listen(열쇠, 쿼리, 받기, 오류, 옵션) = Firestore onSnapshot 을 켜고 열쇠로 기억 · 같은 열쇠로 다시 부르면 예전 구독을 먼저 꺼요
    unlisten(열쇠) · unlistenAll(앞글자) = 끄기 · 로그아웃·계정 바뀜(state.js off)이면 남은 구독을 전부 꺼요
    열쇠 = '기능:무엇' (예: 'cal:crew', 'conv:msgs', 'pp:okr') — 기능을 끌 땐 unlistenAll('cal:')
-   다른 모듈을 불러오지 않아요 (state.js 가 이걸 불러요) */
+   받기 안에서 부른 render() 는 모아서 한 번만 그려요 (redraw.js fromData)
+   redraw.js(아무것도 안 불러옴) 말고는 다른 모듈을 불러오지 않아요 (state.js 가 이걸 불러요) */
+import { fromData } from './redraw.js';
 var L = {};
 function warn(k) {
   return function (e) {
@@ -11,7 +13,9 @@ function warn(k) {
 }
 export function listen(k, q, next, err, opt) {
   unlisten(k);
-  var un = opt ? q.onSnapshot(opt, next, err || warn(k)) : q.onSnapshot(next, err || warn(k));
+  next = fromData(next);
+  err = fromData(err || warn(k));
+  var un = opt ? q.onSnapshot(opt, next, err) : q.onSnapshot(next, err);
   L[k] = un;
   return un;
 }

@@ -13,10 +13,12 @@ import { autoJoin } from './chmem.js';
 import { readHash, jump } from './msgact.js';
 import { POP } from './pop.js';
 import { listenThreads, threadsFromActs } from './threads.js';
-import { startPresence, stopPresence } from './people.js';
+import { startPresence, stopPresence, isOnline, usersSig } from './people.js';
 import { render } from './redraw.js';
 
+var USIG = '';
 function start() {
+  USIG = '';
   /* 계정을 바꿔 들어와도 앞 사람 목록이 남지 않게 */
   S.channels = [];
   S.dms = [];
@@ -47,6 +49,11 @@ function start() {
       S.users[d.id] = d.data();
     });
     autoJoin();
+    /* 접속 기록(on)만 바뀐 것은 다시 그리지 않아요: 직원이 켜 둔 앱마다 몇 분에 한 번씩 와서 모두의 화면을 통째로 그렸음 (검수 2026-12-29)
+       · 초록 점이 켜지거나 꺼질 때는 그려요 */
+    var sig = usersSig(S.users, isOnline);
+    if (sig === USIG) return;
+    USIG = sig;
     soon();
   });
   /* 기기 저장본 → 서버 확인 순서로 두 번 와요 (서버 것이 같아도 알 수 있게) */
