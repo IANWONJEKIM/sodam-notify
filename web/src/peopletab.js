@@ -21,6 +21,7 @@ import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { DEF } from '../../functions/leaverules.js';
 import { boardGo } from './board.js';
+import { featCfg } from './feat.js';
 import { attHTML, attCfgHTML, attActs, attReset } from './att.js';
 import {
   P,
@@ -293,7 +294,7 @@ function two(id) {
 }
 function peopleActs(a, b, id, v) {
   if (String(a).indexOf('pp') !== 0) return false;
-  if (String(a).indexOf('ppat') === 0) return attActs(a, v, P.cfg || {});
+  if (String(a).indexOf('ppat') === 0) return attActs(a, v, P.cfg || featCfg() || {});
   var g = (x) => document.getElementById(x);
   switch (a) {
     case 'ppv':

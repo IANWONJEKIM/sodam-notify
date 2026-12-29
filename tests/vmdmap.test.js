@@ -26,17 +26,6 @@ describe('구역 (탑뷰)', () => {
     expect(P.setFx(m, 'b', { no: 'b' })).toBe('');
     expect(b.no).toBe('B');
   });
-  it("'A-1' 구역의 2번과 'A' 구역의 1-2번처럼 이름이 같아지면 막음", () => {
-    const m = mk();
-    const r = { x: 0, y: 0, w: 1, h: 1 };
-    expect(P.addBlock(m, 'a', 'f', { ...r, x: 5, y: 4 }, 'n', 'k1', '1-2')).toBe('');
-    expect(P.addBlock(m, 'b', 'f', { ...r, x: 5, y: 4 }, 'n', 'k2', '2')).toBe('');
-    expect(P.setFx(m, 'b', { no: 'A-1' })).toContain('같은 이름의 블록');
-    expect(P.setBlockNo(m, 'k2', '3')).toBe('');
-    expect(P.setFx(m, 'b', { no: 'A-1' })).toBe('');
-    expect(P.setBlockNo(m, 'k2', '2')).toContain('같은 이름의 블록');
-    expect(P.addBlock(m, 'b', 'f', { ...r, x: 5, y: 3 }, 'n', 'k3', '2')).toContain('같은 이름의 블록');
-  });
   it('구조물(진열대 아님): 이름은 비워도·겹쳐도 됨 · 진열대 목록에서 빠짐 · 블록 못 만듦', () => {
     const m = mk();
     expect(P.addFx(m, '1F', { x: 8, y: 0, w: 1, h: 1 }, { no: ' 기둥 ', ob: true }, 'o1')).toBe('');
@@ -46,11 +35,11 @@ describe('구역 (탑뷰)', () => {
     expect(m.fl['1F'].fx.map((f) => P.fxName(f))).toEqual(['A 구역', '7 구역', '기둥', '기둥', '구조물']);
     expect(P.allFx(m).map((q) => q.fx.id)).toEqual(['a', 'b']);
     expect(Object.keys(P.daySnap(m, { m: {} })?.fx || { a: 1, b: 1 })).toEqual(['a', 'b']);
-    expect(P.addBlock(m, 'o1', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toContain('진열대가 아니에요');
+    expect(P.addBlock(m, 'o1', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k')).toContain('진열대가 아니에요');
     /* 구조물 ↔ 진열대: 진열대로 바꾸면 기호를 확인, 블록이 있으면 구조물로 못 바꿈 */
     expect(P.setFx(m, 'o3', { no: 'A', ob: false })).toContain('이미 사용 중인');
     expect(P.setFx(m, 'o3', { no: 'B', ob: false })).toBe('');
-    expect(P.addBlock(m, 'o3', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k', '1')).toBe('');
+    expect(P.addBlock(m, 'o3', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'k')).toBe('');
     expect(P.setFx(m, 'o3', { no: 'B', ob: true })).toContain('블록이 있어서');
     /* 예전에 만든 구역(ob 없음) = 진열대 */
     const n = P.normMap(JSON.parse(JSON.stringify(m)));
@@ -108,22 +97,36 @@ describe('구역 (탑뷰)', () => {
 });
 
 describe('블록 (정면)', () => {
-  it('번호는 직접 입력 · 구역 안에서 하나 · 겹치면 못 만듦', () => {
+  it("번호는 자동 '줄-칸' · 가장 아래·가장 왼쪽 = 1-1 (원제님 2026-12-29)", () => {
+    const m = mk(),
+      no = () => Object.fromEntries(P.allBlocks(m).map((x) => [x.id, x.label]));
+    const add = (id, x, y, w, h, t) => P.addBlock(m, 'b', 'f', { x, y, w, h }, t || 'n', id);
+    /* 위에서부터, 오른쪽부터 만들어도 자리로 매겨요 (판은 6×5칸, 줄 4 = 맨 아래) */
+    expect(add('top', 0, 0, 6, 1, 'led')).toBe('');
+    expect(no()).toEqual({ top: '7-1-1' });
+    add('r', 3, 3, 3, 2);
+    add('l', 0, 4, 3, 1);
+    expect(no()).toEqual({ top: '7-2-1', r: '7-1-2', l: '7-1-1' });
+    add('m', 0, 2, 2, 2); /* 밑변이 가운데 줄 */
+    expect(no()).toEqual({ top: '7-3-1', m: '7-2-1', r: '7-1-2', l: '7-1-1' });
+    expect(add('x', 1, 0, 1, 1)).toBe('다른 것과 겹쳐요');
+    P.delBlock(m, 'l');
+    expect(no()).toEqual({ top: '7-3-1', m: '7-2-1', r: '7-1-1' });
+    expect(P.allBlocks(m)[0].t).toBe('led');
+    /* 같은 이름은 절대 없음 · 예전에 직접 적은 번호도 읽을 때 새로 매김 */
+    expect(new Set(Object.values(no())).size).toBe(3);
+    const old = JSON.parse(JSON.stringify(m));
+    old.fl['1F'].fx[1].faces[0].bl.forEach((b, i) => (b.no = 'Q' + i));
+    expect(P.allBlocks(P.normMap(old)).map((x) => x.label)).toEqual(['7-3-1', '7-1-1', '7-2-1']);
+  });
+  it('DP 기록 속 위치 이름표는 지금 번호로 · 없어진 블록은 그때 이름', () => {
     const m = mk();
-    expect(P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'led', 'b1', '1')).toBe('');
-    expect(P.addBlock(m, 'b', 'f', { x: 0, y: 2, w: 2, h: 1 }, 'n', 'b2', '2')).toBe('');
-    expect(P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b3', '3')).toBe('다른 것과 겹쳐요');
-    const B = P.allBlocks(m);
-    expect(B.map((x) => x.label)).toEqual(['7-1', '7-2']);
-    const at = { x: 4, y: 0, w: 1, h: 1 };
-    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '')).toContain('입력해');
-    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '2')).toContain('이미 사용 중인');
-    expect(P.setBlockNo(m, 'b2', '1')).toContain('이미 사용 중인');
-    expect(P.setBlockNo(m, 'b2', '10')).toBe('');
-    expect(P.addBlock(m, 'b', 'f', at, 'n', 'z', '3')).toBe('');
-    expect(P.blNos(P.findFx(m, 'b').fx)).toEqual(['1', '3', '10']);
-    expect(P.blNos(P.findFx(m, 'b').fx, 'z')).toEqual(['1', '10']);
-    expect(B[0].t).toBe('led');
+    P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 1, h: 1 }, 'n', 'k1');
+    const L = [{ loc: { bl: ['k1', 'zz'], lb: ['A-7', 'A-8'] }, ch: [{ fr: null, to: { bl: ['k1'], lb: ['A-7'] } }] }];
+    P.relabel(L, m);
+    expect(L[0].loc.lb).toEqual(['A-1-1', 'A-8']);
+    expect(L[0].ch[0].to.lb).toEqual(['A-1-1']);
+    expect(() => P.relabel([{ from: { fl: '1F' }, to: null }, {}], m)).not.toThrow();
   });
   it('높이 = 눈높이 줄과 겹치면 눈높이 · 위 · 아래 · 줄이 없으면 없음', () => {
     const fc = { eye: [1, 2] };
@@ -134,7 +137,7 @@ describe('블록 (정면)', () => {
   });
   it('면 크기 줄이면 눈높이 줄도 정리 · 블록 밖이면 못 줄임', () => {
     const m = mk();
-    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 1, h: 1 }, 'n', 'x', '1');
+    P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 1, h: 1 }, 'n', 'x');
     expect(P.setFace(m, 'a', 'f', 6, 3)).not.toBe('');
     P.delBlock(m, 'x');
     expect(P.setFace(m, 'a', 'f', 6, 2)).toBe('');
@@ -147,8 +150,8 @@ describe('배치', () => {
   it('블록마다 브랜드 · 진행률', () => {
     expect(P.byBlock(place)).toEqual({ b1: ['가', '나'], b2: ['가'], b3: ['다'] });
     const m = mk();
-    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1', '1');
-    P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b9', '9');
+    P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1');
+    P.addBlock(m, 'b', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'n', 'b9');
     expect(P.placeStats(m, place)).toEqual({ total: 2, done: 1 });
   });
   it('한 블록 브랜드 통째로 바꾸기 (다른 블록 자리는 그대로)', () => {
@@ -163,9 +166,9 @@ describe('배치', () => {
   });
   it('브랜드 자리 = 진열 · 적재 따로', () => {
     const m = mk();
-    P.addBlock(m, 'a', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1', '1');
-    P.addBlock(m, 'a', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'st', 'b2', '2');
-    expect(P.brandLoc(m, place, '가')).toEqual({ show: ['A-1'], st: ['A-2'] });
+    P.addBlock(m, 'a', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1');
+    P.addBlock(m, 'a', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'st', 'b2');
+    expect(P.brandLoc(m, place, '가')).toEqual({ show: ['A-1-1'], st: ['A-1-2'] });
   });
   it('저장 문서를 같은 모양으로 (빈 칸·이상한 종류)', () => {
     const n = P.normMap({ fl: { '1F': { fx: [{ id: 'q', faces: [{ id: 'f', bl: [{ id: 'z', t: '??' }] }] }] } } });

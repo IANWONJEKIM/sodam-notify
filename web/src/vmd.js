@@ -314,6 +314,7 @@ function top(title, extra, same) {
 }
 function vmdHTML() {
   startVmd();
+  if (V.logs && mapData().map) P.relabel(V.logs, mapData().map); /* 위치 이름표를 지금 블록 번호로 */
   if (V.logs) loadSales(); /* 날짜가 바뀌면 필요한 범위도 바뀌어요 (이미 받은 범위면 아무것도 안 함) */
   var body;
   if (V.f)

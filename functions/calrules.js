@@ -36,6 +36,16 @@ export function byRank(p, q) {
 export function onDayOf(c, v, k) {
   return v === 'x' ? false : v ? true : fixedOn(c, k);
 }
+/* 이 Gmail 의 근무 명단 줄 (원제님 2026-12-29): 퇴사 전인 줄 · 같은 Gmail 이 두 줄이면 그날 근무인 줄 먼저 · a = 그날 배치 */
+export function crewFor(crew, email, k, a) {
+  const L = (crew || []).filter(
+    (c) =>
+      String(c.email || '')
+        .trim()
+        .toLowerCase() === email && !(c.gone && k >= c.gone),
+  );
+  return L.filter((c) => onDayOf(c, (a || {})[c.id], k))[0] || L[0] || null;
+}
 /* 그날 근무자 id 목록 (앱 캘린더·보고용 명단이 같이 씀)
    crew = 근무 명단 · a = 그날 배치 {crewId: 종류|'x'} · offOk = 그날 휴무가 승인된 crewId 목록
    순서: 배치에 있는 사람(적힌 순) → 고정 근무 요일인 사람(명단 순) */

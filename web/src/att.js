@@ -1,7 +1,7 @@
 /* 🕘 출퇴근 (원제님 2026-12-20, 시프티 참고) — 홈 → 👥 PEOPLE → 내 근태 (직원) · 관리자 탭 → 인력 관리 → 근태 (관리자)
    계산은 functions/attrules.js 한 곳 (서버 attPunch·누락 알림과 같음 · 테스트 tests/att.test.js)
    - 그날 내 근무 = 근무 배치 + 근무 종류 시간(cal/cfg.types) → 지각(유예 분 넘게 늦게) · 조퇴(끝보다 일찍) · 누락(지난 근무일에 기록 없음)
-   - GPS 확인(people/cfg.geo {on, lat, lng, r}): 켜면 매장 반경 안에서만 찍혀요 → 서버 attPunch (보안 규칙이 직접 쓰기를 막아요)
+   - GPS 확인(people/cfg.geo {on, lat, lng, r}): 켜면 매장 반경 안에서만 찍혀요 · 출근·퇴근은 늘 서버 attPunch 로 (GPS 를 켜면 보안 규칙이 직접 쓰기도 막아요)
      처음 한 번 위치 확인 동의(이 기기 localStorage sodam_geook) · 좌표는 저장하지 않고 거리(m)만
    - 고치기 요청 attfix/{id} {email, date, in, out('HH:MM'|''), why, st wait|ok|no, by, at, dec, decAt, decMemo}
      → 관리자가 승인하면 그 날 기록(att)을 고쳐요(fix 표시) · 알림은 서버 onAttFix·onAttFixDecided
@@ -14,7 +14,7 @@ import { dref, dcol } from './store.js';
 import { firebase, fns } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { onDayOf } from '../../functions/calrules.js';
+import { onDayOf, crewFor } from '../../functions/calrules.js';
 import { HOLI } from '../../functions/holidays.js';
 import { planOf, judge, missOf, dayMark, DEF, TYPES_DEF, kstMin, hmToMs } from '../../functions/attrules.js';
 
@@ -51,6 +51,25 @@ function minsOf(a) {
     o = msOf(a && a.out);
   return i && o && o > i ? (o - i) / 60000 : 0;
 }
+/* 기기에 없고 서버에서도 아직 못 받은 것: '없음'이 아니라 '모름' (근무가 없다고 잘못 보였어요) → 받은 뒤에 그려요 */
+var META = { includeMetadataChanges: true };
+function unknown(s) {
+  return s.metadata.fromCache && (s.docs ? s.empty : !s.exists);
+}
+/* 근태에서 듣는 것은 모두 이걸로 */
+function hearAtt(k, q, next) {
+  listen(
+    k,
+    q,
+    function (s) {
+      if (unknown(s)) return;
+      next(s);
+      soon();
+    },
+    noop,
+    META,
+  );
+}
 function soon() {
   if (S.tab === 'admin' || (S.view && (S.view.k === 'people' || S.view.k === 'mine'))) render();
 }
@@ -69,71 +88,47 @@ function startAtt(adm) {
     });
   ON = lv;
   A.from = addD(today(), -100);
-  listen(
-    'att:cal/crew',
-    dref('cal/crew'),
-    function (d) {
-      A.crew = (d.exists && d.data().list) || [];
-      soon();
-    },
-    noop,
-  );
-  listen(
-    'att:cal/cfg',
-    dref('cal/cfg'),
-    function (d) {
-      A.types = ((d.exists && d.data()) || {}).types || [];
-      if (!A.types.length) A.types = TYPES_DEF;
-      soon();
-    },
-    noop,
-  );
+  hearAtt('att:cal/crew', dref('cal/crew'), function (d) {
+    A.crew = (d.exists && d.data().list) || [];
+  });
+  hearAtt('att:cal/cfg', dref('cal/cfg'), function (d) {
+    A.types = ((d.exists && d.data()) || {}).types || [];
+    if (!A.types.length) A.types = TYPES_DEF;
+  });
   hear(adm);
 }
 /* 휴무·출퇴근·수정 요청: 관리자는 A.from 부터 (더 예전 달을 보면 넓혀요) */
 function hear(adm) {
   var from = A.from;
-  listen(
+  hearAtt(
     'att:offreq',
     adm ? dcol('offreq').where('date', '>=', from) : dcol('offreq').where('email', '==', S.email),
     function (s) {
       A.off = snap(s).filter((o) => o.st === 'ok');
-      soon();
     },
-    noop,
   );
-  listen(
+  hearAtt(
     'att:att',
     adm ? dcol('att').where('date', '>=', from) : dcol('att').where('email', '==', S.email),
     function (s) {
       A.att = snap(s);
-      soon();
     },
-    noop,
   );
-  listen(
+  hearAtt(
     'att:attfix',
     adm ? dcol('attfix').where('date', '>=', from) : dcol('attfix').where('email', '==', S.email),
     function (s) {
       A.fix = snap(s);
-      soon();
     },
-    noop,
   );
 }
 function watchSh(ym) {
   if (MUN[ym]) return;
   MUN[ym] = 1;
-  listen(
-    'att:shifts:' + ym,
-    dref('shifts/' + ym),
-    function (d) {
-      A.sh = A.sh || {};
-      A.sh[ym] = (d.exists && d.data().d) || {};
-      soon();
-    },
-    noop,
-  );
+  hearAtt('att:shifts:' + ym, dref('shifts/' + ym), function (d) {
+    A.sh = A.sh || {};
+    A.sh[ym] = (d.exists && d.data().d) || {};
+  });
 }
 function ymNow() {
   return A.ym || today().slice(0, 7);
@@ -164,8 +159,10 @@ function ac(pc) {
     from: pc.attFrom || '',
   };
 }
-function crewOf(e) {
-  return (A.crew || []).filter((c) => !c.gone && String(c.email || '').toLowerCase() === e)[0];
+/* 이 Gmail 의 근무 명단 줄 (k 를 안 주면 오늘) */
+function crewOf(e, k) {
+  k = k || today();
+  return crewFor(A.crew, e, k, dayA(k).a);
 }
 function dayA(k) {
   return ((A.sh || {})[k.slice(0, 7)] || {})[k] || {};
@@ -174,10 +171,16 @@ function offOf(c, k) {
   return (A.off || []).filter((o) => o.crew === c.id && o.date === k)[0] || null;
 }
 function planFor(e, k, c0) {
-  var c = crewOf(e);
+  var c = crewOf(e, k);
   if (!c) return null;
   var v = (dayA(k).a || {})[c.id];
   return planOf(c, v, onDayOf(c, v, k), A.types, offOf(c, k), c0);
+}
+/* 근무일인데 종일 휴무가 승인된 날 */
+function offFull(e, k) {
+  var c = crewOf(e, k),
+    o = c && offOf(c, k);
+  return !!(o && !o.kind && onDayOf(c, (dayA(k).a || {})[c.id], k));
 }
 function attOn(e, k) {
   return (A.att || []).filter((a) => a.email === e && a.date === k)[0] || null;
@@ -357,7 +360,7 @@ function msgHTML() {
 function clockHTML(c0, punchOn) {
   var t = today(),
     e = S.email,
-    me = attOn(e, t),
+    me = [attOn(e, t)].filter((x) => x && x.in)[0] || null /* 출근 없이 퇴근만 적힌 날은 출근 전 */,
     y = attOn(e, addD(t, -1)),
     p = planFor(e, t, c0),
     yOpen = !me && y && y.in && !y.out && new Date().getHours() < 6;
@@ -368,7 +371,7 @@ function clockHTML(c0, punchOn) {
       ? '어제 출근 ' + hmOf(msOf(y.in)) + ' · 퇴근 전'
       : '아직 출근 전';
   var btn = A.busy
-    ? '<button class="btn big" disabled>위치 확인 중…</button>'
+    ? '<button class="btn big" disabled>' + (A.busy === 'geo' ? '위치 확인 중…' : '기록 중…') + '</button>'
     : k
       ? '<button class="btn big" data-act="ppatpunch" data-v="' +
         k +
@@ -386,7 +389,13 @@ function clockHTML(c0, punchOn) {
     '<div class="card ppclock"><div class="att-now"><b>' +
     md(t) +
     '</b><span class="small muted">' +
-    (p ? '오늘 ' + planTxt(p) : '오늘은 근무가 아니에요') +
+    (p
+      ? '오늘 ' + planTxt(p)
+      : crewOf(e)
+        ? offFull(e, t)
+          ? '오늘은 휴무예요'
+          : '오늘은 근무가 아니에요'
+        : '근무 명단에 내 계정이 연결되지 않았어요 · 관리자에게 연결을 요청해 주세요') +
     '</span>' +
     (punchOn
       ? '<span class="small">' +
@@ -562,7 +571,7 @@ function weekDays() {
   return L;
 }
 function markOf(e, k, c0) {
-  var c = crewOf(e),
+  var c = crewOf(e, k),
     d = dayOf(e, k, c0),
     o = c ? offOf(c, k) : null;
   d.off = !!(o && !o.kind && onDayOf(c, (dayA(k).a || {})[c.id], k));
@@ -782,7 +791,17 @@ function admHTML(c0) {
         .join('') +
       '</div>'
     : '';
-  return todayHTML(c0) + gridCard(c0) + reqHTML() + mh;
+  /* 근무 명단에 Gmail 이 없으면 근태에서 빠지고 본인 화면엔 근무가 안 보여요 */
+  var t = today(),
+    no = A.crew.filter((c) => !String(c.email || '').trim() && !(c.gone && c.gone <= t) && !(c.ce && c.ce < t));
+  var nh = no.length
+    ? '<p class="small muted">Gmail이 연결되지 않은 근무자 ' +
+      no.length +
+      '명: ' +
+      no.map((c) => esc(c.name)).join(', ') +
+      ' · 근무 → 근무 명단에서 연결하면 근태에 표시돼요.</p>'
+    : '';
+  return todayHTML(c0) + nh + gridCard(c0) + reqHTML() + mh;
 }
 function attHTML(adm, pc) {
   startAtt(isAdmin()); /* 관리자는 처음부터 모두 들어요 (직원 화면을 먼저 열어도) */
@@ -831,23 +850,14 @@ function pcSet(d) {
     .set(Object.assign(d, { by: S.u.uid, at: FV.serverTimestamp() }), { merge: true })
     .catch(fail);
 }
-function direct(k) {
-  var t = today(),
-    id = S.email + '_' + t;
-  if (k === 'in')
-    return dref('att/' + id)
-      .set({ email: S.email, date: t, in: FV.serverTimestamp(), by: S.u.uid })
-      .then(() => toast('출근이 기록됐어요'), fail);
-  var y = attOn(S.email, addD(t, -1));
-  if (!attOn(S.email, t) && y && y.in && !y.out && new Date().getHours() < 6) id = S.email + '_' + addD(t, -1);
-  return dref('att/' + id)
-    .update({ out: FV.serverTimestamp() })
-    .then(() => toast('퇴근이 기록됐어요'), fail);
-}
+/* 출근·퇴근은 늘 서버 attPunch 로 (원제님 2026-12-29): 앱이 직접 쓰면 GPS 설정을 아직 못 받았거나 이미 기록된 날 '권한이 없어요'로 막혔어요 */
 function punch(k, pc) {
-  var c0 = ac(pc);
   A.msg = null;
-  if (!c0.geo.on) return direct(k);
+  if (A.busy) return;
+  if (ac(pc).geo.on) return punchGeo(k);
+  send(k, null);
+}
+function punchGeo(k) {
   if (!geoOk()) {
     A.geoAsk = k;
     render();
@@ -858,30 +868,11 @@ function punch(k, pc) {
     render();
     return;
   }
-  A.busy = k;
+  A.busy = 'geo';
   render();
   navigator.geolocation.getCurrentPosition(
     function (p) {
-      fns
-        .httpsCallable('attPunch')({ k: k, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy })
-        .then(
-          function (r) {
-            var d = r.data || {};
-            A.busy = null;
-            if (d.ok) toast(k === 'in' ? '출근이 기록됐어요' : '퇴근이 기록됐어요');
-            else
-              A.msg =
-                d.why === 'far'
-                  ? { t: '매장에서 ' + d.d + 'm 떨어져 있어요 · ' + d.r + 'm 안에서만 기록돼요', retry: k }
-                  : { t: WHY[d.why] || '기록하지 못했어요', retry: d.why === 'acc' || d.why === 'nopos' ? k : '' };
-            render();
-          },
-          function (e) {
-            A.busy = null;
-            A.msg = { t: '기록하지 못했어요 · ' + errMsg(e), retry: k };
-            render();
-          },
-        );
+      send(k, p.coords);
     },
     function (err) {
       A.busy = null;
@@ -890,6 +881,42 @@ function punch(k, pc) {
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
   );
+}
+function send(k, c) {
+  if (!c) {
+    A.busy = 'save';
+    render();
+  }
+  fns
+    .httpsCallable('attPunch', { timeout: 20000 })(
+      c ? { k: k, lat: c.latitude, lng: c.longitude, acc: c.accuracy } : { k: k },
+    )
+    .then(
+      function (r) {
+        var d = r.data || {};
+        A.busy = null;
+        /* 이 화면은 GPS 가 꺼진 줄 알았는데 서버에선 켜져 있을 때 → 위치를 받아 다시 */
+        if (!c && d.why === 'nopos') return punchGeo(k);
+        if (d.ok) toast(k === 'in' ? '출근이 기록됐어요' : '퇴근이 기록됐어요');
+        else
+          A.msg =
+            d.why === 'far'
+              ? { t: '매장에서 ' + d.d + 'm 떨어져 있어요 · ' + d.r + 'm 안에서만 기록돼요', retry: k }
+              : { t: WHY[d.why] || '기록하지 못했어요', retry: d.why === 'acc' || d.why === 'nopos' ? k : '' };
+        render();
+      },
+      function (e) {
+        var code = String((e && e.code) || '');
+        A.busy = null;
+        A.msg = {
+          t: /internal|unavailable|deadline/.test(code)
+            ? '기록됐는지 확인하지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요'
+            : '기록하지 못했어요 · ' + errMsg(e),
+          retry: k,
+        };
+        render();
+      },
+    );
 }
 function attCsv(pc) {
   var c0 = ac(pc),
@@ -1100,6 +1127,16 @@ document.addEventListener('change', function (ev) {
   o[t.getAttribute('data-attk')] = t.value || '';
   attWrite(t.getAttribute('data-e'), t.getAttribute('data-d'), o).then(() => toast('수정했어요'), fail);
 });
+/* 앱을 켜 둔 채 날이 바뀌면 어제 근무·어제 버튼이 그대로 보였어요 → 돌아오거나 1분마다 날짜가 바뀌었으면 다시 그려요 */
+var DAY = today();
+function dayTurn() {
+  if (document.hidden || DAY === today()) return;
+  DAY = today();
+  A.msg = null;
+  if (S.u) render();
+}
+document.addEventListener('visibilitychange', dayTurn);
+setInterval(dayTurn, 60000);
 /* 알림(#att · #att/adm)으로 들어올 때 · 관리자 탭 '인력 관리'에서 다른 사람 보기를 접어요 */
 function attReset() {
   A.who = null;

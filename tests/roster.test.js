@@ -1,6 +1,6 @@
 /* 📋 보고용 근무자 명단: 앱 캘린더와 같은 근무자가 나오는지 (functions/calrules.js 한 곳) */
 import { describe, it, expect } from 'vitest';
-import { rosterDays, dayIds, workDays, addDay } from '../functions/calrules.js';
+import { crewFor, rosterDays, dayIds, workDays, addDay } from '../functions/calrules.js';
 
 /* 비교용: 공통 파일로 옮기기 전 앱 캘린더(cal.js)의 workers() 계산을 그대로 옮긴 것 */
 function oldWorkers(crew, sh, offs, k) {
@@ -173,5 +173,22 @@ describe('보고용 명단 페이지', () => {
     expect(h).not.toContain('</script><img');
     expect(h).toContain('noindex');
     expect(h.match(/<\/script>/g).length).toBe(1);
+  });
+});
+
+describe('내 근무 명단 줄 (근태)', () => {
+  it('퇴사한 줄은 빼고 · 같은 Gmail 이 두 줄이면 그날 근무인 줄 · 연결 안 됐으면 null', () => {
+    const crew = [
+      { id: 'o', email: 'a@x.com', gone: '2026-12-01', dh: [{ f: '2026-01-01', d: [2] }] },
+      { id: 'p', email: 'a@x.com' },
+      { id: 'q', email: ' A@x.com ', dh: [{ f: '2026-01-01', d: [2] }] }, // 화요일
+      { id: 'n', name: '연결 안 함' },
+    ];
+    expect(crewFor(crew, 'a@x.com', '2026-12-29', {}).id).toBe('q');
+    expect(crewFor(crew, 'a@x.com', '2026-12-30', { p: '종일' }).id).toBe('p');
+    expect(crewFor(crew, 'a@x.com', '2026-12-30', {}).id).toBe('p');
+    expect(crewFor(crew, 'a@x.com', '2026-11-24', {}).id).toBe('o');
+    expect(crewFor(crew, 'b@x.com', '2026-12-29', {})).toBe(null);
+    expect(crewFor(null, 'a@x.com', '2026-12-29')).toBe(null);
   });
 });

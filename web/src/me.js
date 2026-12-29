@@ -7,7 +7,7 @@
    멘션 '처리함' = users/{uid}/priv/mens {from(ms), d{활동 id: ms}} 본인만 · 답글·같은 대화의 글·반응·✓ 로 처리
    읽기를 아끼려고 내 것만 골라 들어요(구독 열쇠 'me:…') · 한 일은 이 화면을 열 때 한 번(10분 동안 그대로) */
 import { onActs } from './acts.js';
-import { S, UN, narrow, chan, dm, dmName, nameOf, joined } from './state.js';
+import { S, UN, chan, dm, dmName, nameOf, joined } from './state.js';
 import { esc, today, addD, ms, msOf, toast, errMsg, WD, pk } from './util.js';
 import { db } from './firebase.js';
 import { dref, dcol } from './store.js';
@@ -564,23 +564,13 @@ function mePage() {
     '</div></div>'
   );
 }
-/* 홈 목록 맨 위: PC = '나' 한 줄 · 휴대폰 = '오늘 할 일 n' 카드 한 줄 */
+/* 홈 목록 맨 위 '마이페이지' 한 줄 + 오늘 할 일 수 (PC·휴대폰 같게, 원제님 2026-12-29) */
 function meSideHTML() {
   startMe();
   var L = dueRows(),
     n = urgent(L),
     on = S.view && ['mine', 'todo', 'people'].indexOf(S.view.k) >= 0;
   if (!mineOpen()) LASTN = sig(L);
-  if (narrow())
-    return (
-      '<button class="mecard" data-act="meopen"><b>' +
-      (n ? '오늘 할 일 <em>' + n + '</em>' : '오늘 할 일을 모두 완료했어요') +
-      '</b><span>' +
-      esc(n ? L[0].t : L.length ? '다음 · ' + L[0].t : '오늘 일정 보기') +
-      '</span>' +
-      ic('chev') +
-      '</button>'
-    );
   return (
     '<button class="si' +
     (on ? ' on' : '') +

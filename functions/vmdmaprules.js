@@ -1,7 +1,7 @@
 /* 🗺 VMD 플라노그램 계산 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
    화면(web/src/vmdmap.js)과 테스트(tests/vmdmap.test.js)가 같이 써요. 다른 파일을 가져오지 않아요.
    - vmd/map {v:1, fl{'1F':{w,h,fx[]}}, log[{t,byN,at}], by, at}
-     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), ob true = 진열대가 아닌 구조물(벽·계산대·계단…, 원제님 2026-12-23: no = 이름 12자·비워도 됨·겹쳐도 됨, 블록 없음 · 지도에 보이기만 하고 DP 기록·자리 분석엔 안 나옴), x,y,w,h, faces[{id 'f', w,h, eye[줄], bl[{id, no 블록 번호(직접 입력, 구역 안에서 하나), x,y,w,h, t 'n'|'led'|'st'}]}]}
+     fx {id, no 구역 기호('A'·'B'·'1'…, 두 층 통틀어 하나 · 카테고리 이름은 안 씀, 자동 번호 없이 편집자가 직접 입력 · 원제님 2026-12-23), ob true = 진열대가 아닌 구조물(벽·계산대·계단…, 원제님 2026-12-23: no = 이름 12자·비워도 됨·겹쳐도 됨, 블록 없음 · 지도에 보이기만 하고 DP 기록·자리 분석엔 안 나옴), x,y,w,h, faces[{id 'f', w,h, eye[줄], bl[{id, no 블록 번호(자동 '줄-칸', 아래 autoNo · 원제님 2026-12-29), x,y,w,h, t 'n'|'led'|'st'}]}]}
      면은 고르지 않아요(원제님 2026-12-23): 구역마다 정면 판 하나(faces 는 늘 한 개, id 'f') · 아일랜드 네 면은 옆으로 이어서 그려요.
      칸 좌표는 0부터, 정면의 줄 0 = 맨 위.
    - vmd/place {m{브랜드: [블록 id]}, by, at} — 지금 배치(배치만 수정 · 처음 배치 · 나중엔 DP 옮기기) */
@@ -56,7 +56,20 @@ function normMap(m) {
       }),
     };
   });
+  allFx(o).forEach((q) => q.fx.faces.forEach(autoNo));
   return o;
+}
+/* 블록 번호 = '줄-칸' 자동 (원제님 2026-12-29): 줄 = 아래에서 몇 번째 높이(블록 밑변이 같으면 같은 줄), 칸 = 그 줄에서 왼쪽부터
+   가장 아래·가장 왼쪽 = 1-1. 블록을 만들거나 삭제하면 다시 매겨요 (배치는 블록 id 로 이어져서 그대로) */
+function autoNo(fc) {
+  var B = fc.bl.map((b) => b.y + b.h),
+    E = B.filter((y, i) => B.indexOf(y) === i).sort((a, b) => b - a);
+  E.forEach(function (y, r) {
+    fc.bl
+      .filter((b) => b.y + b.h === y)
+      .sort((a, b) => a.x - b.x)
+      .forEach((b, c) => (b.no = r + 1 + '-' + (c + 1)));
+  });
 }
 function clamp(v, a) {
   return Math.max(a[0], Math.min(a[1], Math.round(+v || 0)));
@@ -95,10 +108,10 @@ function cleanNo(v) {
     .trim()
     .toUpperCase();
 }
-/* 글자 수: 구역 기호·블록 번호 6자, 구조물 이름 12자 (원제님 2026-12-28, 예전 4자·10자) */
+/* 글자 수: 구역 기호 6자, 구조물 이름 12자 (원제님 2026-12-28, 예전 4자·10자) */
 var NO_MAX = 6,
   OB_MAX = 12;
-/* 기호·번호로 쓸 수 있나 (글자·숫자와 - _ · 기호만으로는 안 됨): '' 또는 까닭 (자동으로 매기지 않음 — 만든 순서대로 붙으면 꼬여서) */
+/* 구역 기호로 쓸 수 있나 (글자·숫자와 - _ · 기호만으로는 안 됨): '' 또는 까닭 (구역 기호는 자동으로 매기지 않음 — 만든 순서대로 붙으면 꼬여서) */
 function noBad(no, what) {
   return !no
     ? what + ' 입력해 주세요'
@@ -124,34 +137,9 @@ function noErr(m, no, except) {
     (allFx(m).some((q) => q.fx.no === no && q.fx.id !== except) ? '이미 사용 중인 구역 기호예요: ' + no : '')
   );
 }
-function blNoErr(fx, no, except) {
-  return (
-    noBad(no, '블록 번호를') ||
-    (blNos(fx, except).indexOf(no) >= 0 ? '이 구역에서 이미 사용 중인 번호예요: ' + fx.no + '-' + no : '')
-  );
-}
-/* 기호에 - 를 쓰면 'A-1' 구역의 2번과 'A' 구역의 1-2번이 같은 이름이 돼서 막아요 · L = 새로 생길 이름들, fxId = 그 구역 */
-function lbErr(m, L, fxId) {
-  var hit = '';
-  allFx(m).forEach(function (q) {
-    if (q.fx.id !== fxId)
-      q.fx.faces.forEach((f) =>
-        f.bl.forEach(function (b) {
-          if (L.indexOf(blLabel(q.fx, b)) >= 0) hit = blLabel(q.fx, b);
-        }),
-      );
-  });
-  return hit ? '다른 구역에 같은 이름의 블록이 있어요: ' + hit : '';
-}
 /* 번호 순서: 1, 2, 10, A … */
 function byNo(a, b) {
   return String(a).localeCompare(String(b), 'ko', { numeric: true });
-}
-/* 그 구역에서 쓰는 블록 번호 */
-function blNos(fx, except) {
-  var o = [];
-  fx.faces.forEach((f) => f.bl.forEach((b) => b.id !== except && o.push(b.no)));
-  return o.sort(byNo);
 }
 function blLabel(fx, bl) {
   return fx.no + '-' + bl.no;
@@ -207,14 +195,7 @@ function setFx(m, id, p) {
   if (p.ob && fxBlocks(fx).length)
     return '블록이 있어서 진열대 체크를 해제할 수 없어요. 정면 편집에서 블록을 먼저 삭제해 주세요';
   var q = noOf(m, p, id);
-  var e =
-    q.e ||
-    lbErr(
-      m,
-      blNos(fx).map((n) => q.no + '-' + n),
-      id,
-    );
-  if (e) return e;
+  if (q.e) return q.e;
   fx.no = q.no;
   fx.ob = !!p.ob;
   return '';
@@ -264,15 +245,15 @@ function toggleEye(m, fxId, faceId, y) {
   fc.eye.sort((a, b) => a - b);
   return '';
 }
-function addBlock(m, fxId, faceId, r, t, id, no) {
+function addBlock(m, fxId, faceId, r, t, id) {
   var f = findFx(m, fxId),
     fc = f && faceOf(f.fx, faceId);
   if (!fc) return '면이 없어요';
   if (f.fx.ob) return '진열대가 아니에요';
-  no = cleanNo(no);
-  var e = fitErr(r, fc.w, fc.h, fc.bl) || blNoErr(f.fx, no) || lbErr(m, [f.fx.no + '-' + no], fxId);
+  var e = fitErr(r, fc.w, fc.h, fc.bl);
   if (e) return e;
-  fc.bl.push({ id: id, no: no, x: r.x, y: r.y, w: r.w, h: r.h, t: BT[t] ? t : 'n' });
+  fc.bl.push({ id: id, no: '', x: r.x, y: r.y, w: r.w, h: r.h, t: BT[t] ? t : 'n' });
+  autoNo(fc);
   return '';
 }
 function setBlock(m, blId, t) {
@@ -281,18 +262,11 @@ function setBlock(m, blId, t) {
   b.bl.t = BT[t] ? t : 'n';
   return '';
 }
-function setBlockNo(m, blId, no) {
-  var b = findBl(m, blId);
-  if (!b) return '블록이 없어요';
-  no = cleanNo(no);
-  var e = blNoErr(b.fx, no, blId) || lbErr(m, [b.fx.no + '-' + no], b.fx.id);
-  if (!e) b.bl.no = no;
-  return e;
-}
 function delBlock(m, blId) {
   var b = findBl(m, blId);
   if (!b) return '블록이 없어요';
   b.face.bl = b.face.bl.filter((x) => x.id !== blId);
+  autoNo(b.face);
   return '';
 }
 function findBl(m, blId) {
@@ -429,6 +403,18 @@ function snapOf(m, ids) {
     h: L.map((x) => x.h).sort((a, b) => HRANK[b] - HRANK[a])[0] || '',
   };
 }
+/* DP 기록 속 위치 이름표를 지금 번호로 (블록을 더하면 번호가 다시 매겨져서 · 원제님 2026-12-29) · 지도에서 없어진 블록은 그때 이름 그대로 */
+function relabel(logs, m) {
+  var B = {};
+  allBlocks(m).forEach((x) => (B[x.id] = x.label));
+  var fix = function (s) {
+    if (s && s.bl && s.lb && s.bl.length === s.lb.length) s.lb = s.bl.map((id, i) => B[id] || s.lb[i]);
+  };
+  (logs || []).forEach(function (l) {
+    [l.loc, l.from, l.to].forEach(fix);
+    (l.ch || []).forEach((c) => [c.fr, c.to].forEach(fix));
+  });
+}
 /* 브랜드의 진열 블록 id · 적재 블록 id (지도에 있는 것만) */
 function brandIds(m, place, br) {
   var B = {},
@@ -563,8 +549,7 @@ export {
   faceOf,
   fxName,
   byNo,
-  blNos,
-  setBlockNo,
+  relabel,
   blLabel,
   heightOf,
   addFx,

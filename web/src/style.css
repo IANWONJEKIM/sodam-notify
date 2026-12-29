@@ -11262,15 +11262,6 @@ button.pgrow:hover {
 .vgside .rchk + p {
   margin-top: 0;
 }
-.vgno {
-  align-items: center;
-  gap: 6px;
-}
-.vgno .inp {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
 /* DP 기록 블록 고르기 */
 .vtfx .chip[disabled] {
   opacity: 0.4;
@@ -11994,39 +11985,6 @@ button.btile {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-}
-/* 휴대폰 홈 맨 위 '오늘 할 일' 카드 한 줄 */
-.mecard {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: calc(100% - 20px);
-  margin: 8px 10px 6px;
-  min-height: 50px;
-  padding: 0 12px 0 14px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-}
-.mecard b {
-  flex: none;
-}
-.mecard em {
-  font-style: normal;
-  margin-left: 2px;
-}
-.mecard span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.8;
-  font-size: 13px;
 }
 .srmore {
   display: flex;

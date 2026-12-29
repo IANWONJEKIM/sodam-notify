@@ -1,6 +1,6 @@
 /* 🕘 출퇴근 (검수 3단계 2026-12-20, index.js 에서 나눔): GPS 출퇴근 · 고치기 요청 알림 · 누락 알림 */
 /* ══ 🕘 출퇴근 (원제님 2026-12-20 · 규칙 attrules.js · 테스트 tests/att.test.js) ══
-   - attPunch: GPS 확인을 켜면 출근·퇴근은 여기로만 (보안 규칙이 직원의 직접 쓰기를 막아요) · 좌표는 저장하지 않고 거리(m)만
+   - attPunch: 출근·퇴근은 GPS 확인을 켰든 껐든 여기로 (원제님 2026-12-29 · GPS 를 켜면 보안 규칙이 직원의 직접 쓰기도 막아요) · 좌표는 저장하지 않고 거리(m)만
    - attfix/{id}: 고치기 요청 → 관리자에게 · 승인·반려 → 요청한 사람에게
    - attMissDue: 매일 10시 한 번, 어제 근무인데 출근·퇴근 기록이 없는 사람에게 알림 */
 import { isOn } from './featrules.js';
@@ -37,7 +37,11 @@ export const attPunch = onCall(async (req) => {
     const a = (await tx.get(ref)).data();
     if (k === 'in') {
       if (a && a.in) return { ok: false, why: 'done' };
-      tx.set(ref, Object.assign({ email: em, date: day, in: FieldValue.serverTimestamp(), by: req.auth.uid }, dist));
+      tx.set(
+        ref,
+        Object.assign({ email: em, date: day, in: FieldValue.serverTimestamp(), by: req.auth.uid }, dist),
+        { merge: true } /* 관리자가 퇴근만 먼저 적어 둔 날도 지우지 않게 */,
+      );
       return { ok: true, d: g.d };
     }
     if (a && a.in) {

@@ -143,12 +143,12 @@ function map() {
   P.addFx(m, '1F', { x: 6, y: 0, w: 2, h: 1 }, { no: 'C' }, 'c');
   P.addFx(m, '1F', { x: 9, y: 0, w: 2, h: 1 }, { no: 'D' }, 'd');
   m.fl['1F'].fx[0].faces[0].eye = [1];
-  P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1', '1');
-  P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2', '2');
-  P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3', '3');
-  P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1', '1');
-  P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1', '1');
-  P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1', '1');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 1, w: 2, h: 1 }, 'led', 'a1');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 3, w: 2, h: 1 }, 'n', 'a2');
+  P.addBlock(m, 'a', 'f', { x: 0, y: 4, w: 2, h: 1 }, 'st', 'a3');
+  P.addBlock(m, 'b', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'b1');
+  P.addBlock(m, 'c', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'c1');
+  P.addBlock(m, 'd', 'f', { x: 0, y: 0, w: 2, h: 1 }, 'n', 'd1');
   return m;
 }
 /* 며칠 치 하루 배치 at(며칠 전) = {브랜드: [구역]} */
@@ -210,7 +210,7 @@ describe('자리별 판매', () => {
     expect(R.fx.c.lv).toBe('lo');
     /* 뷰티는 다른 자리가 없어서 비교 안 함 (카테고리마다 원래 팔리는 양이 다름) */
     expect([R.fx.d.nd, R.fx.d.rel, R.fx.d.lv]).toEqual([5, null, '']);
-    expect(R.brands.가.st).toEqual(['A-3']);
+    expect(R.brands.가.st).toEqual(['A-1-1']);
     expect(R.fx.a.now.sort()).toEqual(['가', '나']);
   });
   it('한 브랜드가 혼자 끌어올린 차이는 우연일 수 있음 → 잘 팔리는 자리라고 안 함', () => {
@@ -399,12 +399,12 @@ describe('위치 기준 DP 기록 (v4)', () => {
       { b: '라', k: 'out', to: c1 },
     ];
     expect(dpEvents(log(-1, ch)).map(dpTxt)).toEqual([
-      '1F A-1에서 뺌',
-      '1F C-1 → 1F A-1',
-      '1F A-1에 추가',
-      '1F A-1 → 1F C-1',
+      '1F A-3-1에서 뺌',
+      '1F C-1-1 → 1F A-3-1',
+      '1F A-3-1에 추가',
+      '1F A-3-1 → 1F C-1-1',
     ]);
-    expect(dpSum(log(-1, ch))).toBe('나 (1F C-1에서 옮김) · 다 추가 · 가 뺌 · 라 → 1F C-1');
+    expect(dpSum(log(-1, ch))).toBe('나 (1F C-1-1에서 옮김) · 다 추가 · 가 뺌 · 라 → 1F C-1-1');
     expect(dpSum(log(-1, [{ b: '가', k: 'stay' }]))).toBe('가 진열 정리');
   });
   it('검색: 브랜드 · 상품(옛 이름·지금 이름) · 위치 · 섞어서 — 띄어쓰기 상관없이', () => {
@@ -429,7 +429,7 @@ describe('위치 기준 DP 기록 (v4)', () => {
     expect(f('모공연구소')).toEqual([]);
     expect(f('포어패트')).toEqual(['포어 패트']);
     expect(f('패드')).toEqual(['포어 패트']);
-    expect(f('a-1 모공')).toEqual([]);
+    expect(f('a-3-1 모공')).toEqual([]);
     expect(f('눈높이')).toEqual([]);
     expect(f('')).toEqual([]);
     expect([f('향수'), f('모공 향수')]).toEqual([null, null]);
