@@ -43,8 +43,9 @@ function keep() {
 }
 /* 저장 대기 보내기 (한 건씩 따로, 실패하면 남겨 둬요) */
 function flush(say) {
-  var me = DU;
-  mine().q.forEach(function (x) {
+  var q = mine().q,
+    me = DU; /* mine() 이 정한 뒤에 */
+  q.forEach(function (x) {
     if (BUSY[x.id]) return;
     BUSY[x.id] = 1;
     dref('walk/' + x.id)

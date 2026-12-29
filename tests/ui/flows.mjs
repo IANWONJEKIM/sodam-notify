@@ -201,6 +201,23 @@ export const FLOWS = [
       await act(a, 'wkdel').click();
       await act(a, 'wkdel').click();
       await b.waitForFunction((x) => !document.querySelector('.wkl').innerText.includes(x), t);
+      /* 인터넷이 끊긴 채 끝낸 기록: 저장 대기 → 다시 연결하고 앱을 새로 열면 올라가요 */
+      const t2 = t.split(' · ')[0] + ' · 반려동물';
+      await a.context().setOffline(true);
+      await act(a, 'wkp', n).click();
+      await act(a, 'wkt', 'pet').click();
+      await act(a, 'wkin').click();
+      await act(a, 'wkexit').click();
+      await act(a, 'wkout', 'unk').click();
+      await has(a, t2).getByText('저장 대기').waitFor();
+      await a.context().setOffline(false);
+      await a.reload();
+      await ready(a);
+      await tab(a, 'vmd');
+      await menu(a, '동선 기록');
+      await has(b, t2).waitFor();
+      await has(a, t2).getByText('모름').waitFor();
+      await act(a, 'wksend').waitFor({ state: 'detached' });
       return bad;
     },
   },
