@@ -274,8 +274,8 @@ function badge(it, c) {
   if (k === 'wait') return '<b class="stb wait">발주대기</b>';
   if (!it.m) return '<span class="stl muted">관리 안 함</span>';
   if (c.st === 'out') return '<b class="stb out">품절</b>';
-  if (c.st === 'min') return '<b class="stb min">재고 부족</b>';
-  return '<span class="stl ok">재고 충분</span>';
+  if (c.st === 'min') return '<b class="stb min">재고부족</b>';
+  return '<b class="stb ok">재고충분</b>';
 }
 function stockHTML() {
   startStock();

@@ -30,6 +30,9 @@ html.kbo {
     --ok: #3cc488;
     --bad: #f06b6f;
     --warn: #f0a93a;
+    --st-in: #7fb0ff;
+    --st-ok: #3cc488;
+    --st-wait: #c09bf7;
     --men: #3a3115;
     --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
     color-scheme: dark;
@@ -5036,12 +5039,28 @@ body.dropping .thread {
   color: var(--warn);
 }
 .stb.in {
-  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
-  color: var(--accent-text);
+  background: color-mix(in srgb, var(--st-in) 14%, transparent);
+  color: var(--st-in);
 }
 .stb.wait {
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--st-wait) 14%, transparent);
+  color: var(--st-wait);
+}
+.stb.ok {
+  background: color-mix(in srgb, var(--st-ok) 14%, transparent);
+  color: var(--st-ok);
+}
+/* 상품 상태 다섯 가지는 같은 너비·가운데 (원제님 2026-12-29) */
+.stb.ok,
+.stb.out,
+.stb.min,
+.stb.in,
+.stb.wait {
+  display: inline-block;
+  min-width: 58px;
+  padding: 3px 8px 2px;
+  line-height: 16px;
+  text-align: center;
 }
 .stl {
   font-size: 12.5px;
@@ -7394,10 +7413,6 @@ details.rhelp[open] {
   margin: 0;
 }
 /* STOCK 상태: 재고 충분 */
-.stl.ok {
-  color: var(--ok);
-  font-weight: 600;
-}
 
 /* 🔔 업무 알림 설정 (관리자 탭 → 자동화) — 종류마다 한 줄 */
 .bzgrp {
@@ -7480,6 +7495,9 @@ details.rhelp[open] {
   --ok: #22a06b;
   --bad: #e5484d;
   --warn: #b7791f;
+  --st-in: #1d5fd6;
+  --st-ok: #17784f;
+  --st-wait: #7c3fc4;
   --men: #fff6d9;
   --shadow: 0 8px 28px rgba(10, 14, 25, 0.12);
   --f:
@@ -7526,6 +7544,9 @@ details.rhelp[open] {
   --ok: #3cc488;
   --bad: #f06b6f;
   --warn: #f0a93a;
+  --st-in: #7fb0ff;
+  --st-ok: #3cc488;
+  --st-wait: #c09bf7;
   --men: #3a3115;
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
