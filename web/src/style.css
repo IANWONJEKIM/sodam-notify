@@ -558,8 +558,7 @@ html.kbm .shell {
   border-radius: 7px;
   text-align: left;
 }
-.mpop button.sel,
-.mpop button:hover {
+.mpop button.sel {
   background: var(--accent-soft);
 }
 .hint {

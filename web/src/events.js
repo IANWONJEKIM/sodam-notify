@@ -36,7 +36,7 @@ import { render, renderOverlay } from './redraw.js';
 import { pjSplit } from './resize.js';
 import { adminAct, openCset, csBack, csetSave } from './admin.js';
 import { ADMIN_KEYS } from './admintab.js';
-import { mpUpdate, mpPick, MP } from './mention.js';
+import { mpUpdate, mpPick, MP, selShow } from './mention.js';
 import {
   findMsg,
   togglePin,
@@ -1250,6 +1250,7 @@ document.addEventListener('keydown', function (ev) {
       ev.preventDefault();
       S.qs.sel = (S.qs.sel + (ev.key === 'ArrowDown' ? 1 : -1) + n) % Math.max(n, 1);
       renderOverlay();
+      selShow(document.getElementById('qs-l'), '.on');
     } else if (ev.key === 'Enter' && !ev.isComposing) {
       ev.preventDefault();
       qsGo(S.qs.sel);

@@ -6,6 +6,23 @@ import { grow } from './ui/compose.js';
 import { slashList, find } from './slash.js';
 
 var MP = { id: null, q: '', sel: 0, list: [] };
+/* 화살표로 고른 줄이 늘 보이게 목록을 따라 움직여요 (원제님 2026-12-29 · 빠른 이동 창도 같이 씀) */
+function selShow(box, sel) {
+  var e = box && box.querySelector(sel);
+  if (!e) return;
+  var a = box.getBoundingClientRect(),
+    b = e.getBoundingClientRect(),
+    gap = 4;
+  if (b.top < a.top + gap) box.scrollTop -= a.top + gap - b.top;
+  else if (b.bottom > a.bottom - gap) box.scrollTop += b.bottom - a.bottom + gap;
+}
+/* 새로 열었거나 글자가 바뀌면 맨 위부터 */
+function selFrom(t, kind, q) {
+  if (MP.id !== t.id || MP.kind !== kind || MP.q !== q) MP.sel = 0;
+  MP.id = t.id;
+  MP.kind = kind;
+  MP.q = q;
+}
 function mpUpdate(t) {
   var pre = t.value.slice(0, t.selectionStart),
     m = pre.match(/@([^\s@]{0,20})$/),
@@ -14,8 +31,7 @@ function mpUpdate(t) {
   /* / 명령어 목록 (입력칸 맨 앞에서만 · slash.js) */
   var cl = slashList(pre);
   if (cl && cl.length) {
-    MP.id = t.id;
-    MP.kind = 'cmd';
+    selFrom(t, 'cmd', pre);
     MP.list = cl.map((c) => c[0]);
     MP.sel = Math.min(MP.sel, MP.list.length - 1);
     pop.innerHTML = cl
@@ -35,17 +51,17 @@ function mpUpdate(t) {
       })
       .join('');
     pop.hidden = false;
+    selShow(pop, '.sel');
     return;
   }
-  MP.kind = '';
   if (!m) {
+    MP.kind = '';
     pop.hidden = true;
     MP.id = null;
     return;
   }
   var q = m[1];
-  MP.id = t.id;
-  MP.q = q;
+  selFrom(t, '', q);
   var cc = S.view.k === 'c' && chan(S.view.id);
   MP.list = Object.keys(S.users)
     .filter(function (u) {
@@ -87,6 +103,7 @@ function mpUpdate(t) {
     })
     .join('');
   pop.hidden = false;
+  selShow(pop, '.sel');
 }
 function mpPick(u) {
   var t = document.getElementById(MP.id);
@@ -120,4 +137,14 @@ function mpPick(u) {
   grow(t);
 }
 
-export { mpUpdate, mpPick, MP };
+/* 마우스를 움직이면 그 줄이 선택돼요 (선택 표시는 늘 하나) · 목록이 저절로 움직일 땐 그대로 */
+document.addEventListener('mousemove', function (ev) {
+  if (!MP.id || (!ev.movementX && !ev.movementY)) return;
+  var b = ev.target.closest && ev.target.closest('.mpop button');
+  if (!b || b.classList.contains('sel')) return;
+  var L = [].slice.call(b.parentNode.children);
+  MP.sel = L.indexOf(b);
+  L.forEach((x) => x.classList.toggle('sel', x === b));
+});
+
+export { mpUpdate, mpPick, MP, selShow };
