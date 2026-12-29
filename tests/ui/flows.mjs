@@ -1,7 +1,7 @@
 /* 화면 검사 ②: 중요한 일을 실제로 눌러 보고, 그 결과가 상대방 화면에도 보이는지까지 확인해요
    run(open, size) → 문제 목록. 중간에 버튼이 없거나 글이 안 보이면 거기서 멈추고 실패로 봐요
    적는 글마다 표시(tag)를 붙여 다른 검사·다시 하기와 섞이지 않게 해요 */
-import { act, look } from './page.mjs';
+import { act, look, ready } from './page.mjs';
 import { PIN } from './site.mjs';
 import { ADMIN, MINA, SUA, JUN } from './who.mjs';
 
@@ -149,6 +149,58 @@ export const FLOWS = [
         (x) => ![...document.querySelectorAll('.vgbr')].some((e) => e.innerText.includes(x)),
         brand,
       );
+      return bad;
+    },
+  },
+  {
+    name: '동선 기록',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]);
+      for (const p of [a, b]) {
+        await tab(p, 'vmd');
+        await menu(p, '동선 기록');
+      }
+      const n = size === 'pc' ? '3' : '4',
+        has = (p, t) => p.locator('.wkrh', { hasText: t }).locator('visible=true').first();
+      await act(a, 'wkp', n).click();
+      await act(a, 'wkt', 'st').click();
+      await act(a, 'wkin').click();
+      const zone = (id) => act(a, 'wkz', id).click();
+      await zone('xa');
+      await a.locator('[data-v="xa"].wkon').waitFor();
+      const bad = await look(a, '1층');
+      /* 앱을 새로 열어도 쓰던 기록이 남아 있어요 */
+      await a.reload();
+      await ready(a);
+      await tab(a, 'vmd');
+      await menu(a, '동선 기록');
+      await act(a, 'wkgo').click();
+      await a.locator('[data-v="xa"].wkon').waitFor();
+      await zone('xc');
+      await act(a, 'wkundo').click();
+      await a.locator('[data-v="xa"].wkon').waitFor();
+      await act(a, 'wkfl').click();
+      await a.waitForTimeout(450); /* 층을 옮긴 직후 0.4초는 두 번 눌림으로 봐요 */
+      await zone('xf');
+      bad.push(...(await look(a, '2층')));
+      await act(a, 'wkfl', '1').click();
+      await act(a, 'wkexit').click();
+      bad.push(...(await look(a, '퇴장 고르기')));
+      await act(a, 'wkout', 'buy').click();
+      /* 상대방 화면에도: 인원·결과·지나온 길 */
+      const t = (n === '4' ? '4명 이상' : '3명') + ' · 유모차';
+      await has(b, t).click();
+      for (const x of ['상품 구매', 'A', '↑ 2층', 'F', '↓ 1층 · 상품'])
+        await b
+          .locator('.wkr.on')
+          .getByText(x, { exact: x.length === 1 ? false : true })
+          .first()
+          .waitFor();
+      bad.push(...(await look(b, '보는 쪽')));
+      await has(a, t).click();
+      await act(a, 'wkdel').click();
+      await act(a, 'wkdel').click();
+      await b.waitForFunction((x) => !document.querySelector('.wkl').innerText.includes(x), t);
       return bad;
     },
   },

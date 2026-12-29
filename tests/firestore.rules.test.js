@@ -759,6 +759,37 @@ describe('VMD', () => {
     await assertFails(deleteDoc(doc(as(P.a), 'vmd', 'cfg')));
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'vmd', 'cfg')));
   });
+  it('고객 동선: 직원이 본인 이름으로만 기록 (다시 보내기 가능), 지우기는 본인·관리자', async () => {
+    const w = (u, o) => ({
+      v: 1,
+      date: '2026-12-29',
+      start: 1,
+      end: 2,
+      party: 2,
+      fr: false,
+      st: false,
+      pet: false,
+      out: 'none',
+      ev: [{ t: 'in', at: 1 }],
+      z: {},
+      by: u.uid,
+      at: 2,
+      ...o,
+    });
+    await assertSucceeds(setDoc(doc(as(P.a), 'walk', 'w1'), w(P.a)));
+    await assertSucceeds(setDoc(doc(as(P.a), 'walk', 'w1'), w(P.a)));
+    await assertFails(setDoc(doc(as(P.a), 'walk', 'w2'), w(P.b)));
+    await assertFails(setDoc(doc(as(P.b), 'walk', 'w1'), w(P.b)));
+    for (const o of [{ party: 0 }, { party: 5 }, { out: 'x' }, { ev: [] }, { end: 0 }, { date: '오늘' }])
+      await assertFails(setDoc(doc(as(P.a), 'walk', 'w3'), w(P.a, o)));
+    await assertSucceeds(getDoc(doc(as(P.b), 'walk', 'w1')));
+    await assertFails(getDoc(doc(as(P.gone), 'walk', 'w1')));
+    await assertFails(setDoc(doc(as(P.gone), 'walk', 'w4'), w(P.gone)));
+    await assertFails(deleteDoc(doc(as(P.b), 'walk', 'w1')));
+    await assertSucceeds(deleteDoc(doc(as(P.a), 'walk', 'w1')));
+    await assertSucceeds(setDoc(doc(as(P.a), 'walk', 'w1'), w(P.a)));
+    await assertSucceeds(deleteDoc(doc(as(P.boss), 'walk', 'w1')));
+  });
   it('하루 배치 기록은 직원 읽기만 (쓰기는 서버만, 관리자도 못 씀)', async () => {
     await assertSucceeds(getDoc(doc(as(P.a), 'vmdday', '2026-12')));
     await assertFails(getDoc(doc(as(P.gone), 'vmdday', '2026-12')));

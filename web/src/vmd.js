@@ -52,6 +52,8 @@ import {
   blockLogs,
   blockTxt,
 } from './vmddp.js';
+import { walkHTML, walkOn } from './walk.js';
+import { on } from './feat.js';
 import { linkBar, linkHTML, linkOpen } from './vmdlink.js';
 import { linkState, oldTxt, itemsAt } from '../../functions/vmdlinkrules.js';
 
@@ -278,12 +280,16 @@ var MENU = [
   ['req', 'box', 'DP 요청'],
   ['log', 'image', 'DP 기록'],
   ['perf', 'chart', '위치 분석'],
+  ['walk', 'users', '동선 기록'],
 ];
+function menuOn() {
+  return MENU.filter((m) => m[0] !== 'walk' || on('walk'));
+}
 function vmdSide() {
   startVmd();
   var on = S.tpane !== 'list' || !narrow(),
     openReq = (V.req || []).filter((r) => r.st !== 'done').length,
-    L = MENU.concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
+    L = menuOn().concat([['set', 'edit', '설정']]); /* 직원 누구나 (원제님 2026-12-20) */
   return L.map(function (m) {
     var n = m[0] === 'req' ? openReq : 0;
     return (
@@ -327,6 +333,14 @@ function vmdHTML() {
       '</div></div>'
     );
   if (V.v === 'map' || V.v === 'mapedit') return mapView();
+  if (V.v === 'walk' && !on('walk')) V.v = 'todo';
+  if (V.v === 'walk')
+    return (
+      (walkOn() ? '' : top('동선 기록', '', true)) +
+      '<div class="stwrap"><div class="stmain ord vgmain">' +
+      walkHTML() +
+      '</div></div>'
+    );
   if (V.v === 'link')
     return (
       top('블록 연결', '', true) +

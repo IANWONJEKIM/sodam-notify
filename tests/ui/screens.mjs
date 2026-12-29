@@ -3,7 +3,7 @@ import { look, ready, closeOver, isOpen } from './page.mjs';
 import { PIN } from './site.mjs';
 
 /* 탭마다 적어도 이만큼은 열려야 해요 (버튼 이름이 바뀌어 아무것도 안 열어 보고 통과하는 일이 없게) */
-export const MIN = { home: 28, act: 1, stock: 20, vmd: 22, board: 70, admin: 24 };
+export const MIN = { home: 28, act: 1, stock: 20, vmd: 24, board: 70, admin: 24 };
 const CHIPS =
   '#app .main :is(.stf,.tabs,.pjtabs,.mt,.ppchips,.seg,.top) button:is([aria-pressed="false"],[aria-selected="false"])';
 
@@ -12,7 +12,7 @@ const CHIPS =
 const OPEN = (
   'thread cvopen cinfo cset convmenu prof pollnew schopen emopick open pjhome calday calmode caladd gcal ' +
   'stsel onew oup ochg orej ropen rlsnew rlsopen ' +
-  'vnew vbrgo vopen vgfx vpfx vgedit vreqdo vlinkgo vlinkof ' +
+  'vnew vbrgo vopen vgfx vpfx vgedit vreqdo vlinkgo vlinkof wkopen ' +
   'bcmp bbro bkset ppokrnew ppopen ppckgo ' +
   'atab ppwho ppevnew ppevopen ppoonew ppooopen evnew wfnew cfold'
 ).split(' ');

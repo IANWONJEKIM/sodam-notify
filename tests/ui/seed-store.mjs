@@ -305,6 +305,33 @@ export function store(put, { A, M, S }) {
     P0 = { ...P1, 예시문구: ['c3'], 예시농장: ['a3'], 예시다원: ['a4', 'b1'], 예시비누: ['d4'], 예시도예: ['c4'] };
   put('vmd/place', { m: P1, ...by });
   put('vmd/cfg', {});
+  // 고객 동선
+  const walk = (id, t, party, out, L) =>
+    put('walk/' + id, {
+      v: 1,
+      date: k(-1),
+      start: now - D + t,
+      end: now - D + t + 400000,
+      party,
+      fr: party === 2,
+      st: false,
+      pet: false,
+      out,
+      ev: [
+        { t: 'in', at: now - D + t },
+        ...L.map(([x, s, z]) => ({ t: x, at: now - D + t + s * 1000, ...(z ? { z } : {}) })),
+      ],
+      z: { xa: { n: 'A', fl: '1F' }, xf: { n: 'F', fl: '2F' } },
+      by: S,
+      at: now - D + t + 400000,
+    });
+  walk('w1', 0, 2, 'buy', [
+    ['z', 20, 'xa'],
+    ['up', 90],
+    ['z', 110, 'xf'],
+    ['dn', 300],
+  ]);
+  walk('w2', 900000, 1, 'none', [['z', 15, 'xa']]);
   const days = {};
   for (let d = 1; d < 62; d++) {
     const day = k(-d),

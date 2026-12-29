@@ -140,6 +140,22 @@ service cloud.firestore {
       allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
+    // 👣 고객 동선 기록(원제님 2026-12-29, web/src/walk.js) — 직원 읽기, 본인 이름으로만 기록(다시 보내기 = 같은 문서), 지우기는 기록한 사람·관리자
+    match /walk/{id} {
+      function walkOk() {
+        let d = request.resource.data;
+        return d.by == request.auth.uid && d.v == 1
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.party is int && d.party >= 1 && d.party <= 4
+          && d.start is number && d.end is number && d.end >= d.start && d.at is number
+          && d.out in ['buy', 'none', 'unk', 'lost']
+          && d.ev is list && d.ev.size() >= 1 && d.ev.size() <= 400 && d.z is map && d.z.size() <= 200;
+      }
+      allow read: if isStaff();
+      allow create: if isStaff() && walkOk();
+      allow update: if isStaff() && resource.data.by == request.auth.uid && walkOk();
+      allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid);
+    }
     // VMD 하루 배치 기록(서버가 밤마다, functions/vmdday.js) — 직원 읽기, 앱에선 못 씀
     match /vmdday/{mon} {
       allow read: if isStaff();
