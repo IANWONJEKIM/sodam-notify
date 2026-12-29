@@ -153,7 +153,8 @@ function popTitle() {
 /* 다시 그려도 같은 화면이면 스크롤 자리를 지켜요 (관리·캘린더 등 .page 칸) */
 var SCK = '';
 /* 가로로 미는 칩 줄 (휴대폰 매장 도구 메뉴 · 필터 · 기간 등) */
-var HX = '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick, #app .gt';
+var HX =
+  '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick, #app .gt, #app .vkpick .pgwrap';
 /* 지금 보고 있는 칸 이름 (도구 탭은 메뉴를 바꿔도 vkey 가 같아서 · 머리 제목 + 고른 메뉴·칩) */
 function curLabel() {
   return Array.prototype.map
@@ -232,6 +233,7 @@ function keepScroll() {
     document.querySelectorAll(HX).forEach(function (p, i) {
       var l = hx[p.className + '#' + i];
       if (l) p.scrollLeft = l;
+      if (l && p.classList.contains('pgwrap')) return; /* 진열대는 밀어 둔 자리 그대로 (블록을 여러 개 고를 때) */
       /* 고른 칩이 칸 밖이면 보이게 */
       var on = p.querySelector('.on, [aria-pressed="true"]');
       if (on && p.scrollWidth > p.clientWidth) {

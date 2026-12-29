@@ -52,6 +52,8 @@ import {
   blockLogs,
   blockTxt,
 } from './vmddp.js';
+import { linkBar, linkHTML, linkOpen } from './vmdlink.js';
+import { linkState, oldTxt, itemsAt } from '../../functions/vmdlinkrules.js';
 
 var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
 var ON = false;
@@ -286,7 +288,7 @@ function vmdSide() {
     var n = m[0] === 'req' ? openReq : 0;
     return (
       '<button class="si' +
-      (on && V.v === m[0] ? ' on' : '') +
+      (on && (V.v === m[0] || (V.v === 'link' && m[0] === 'log')) ? ' on' : '') +
       '" data-act="vsub" data-v="' +
       m[0] +
       '"><span class="hash">' +
@@ -325,6 +327,13 @@ function vmdHTML() {
       '</div></div>'
     );
   if (V.v === 'map' || V.v === 'mapedit') return mapView();
+  if (V.v === 'link')
+    return (
+      top('블록 연결', '', true) +
+      '<div class="stwrap"><div class="stmain ord vgmain">' +
+      (V.logs && invItems() ? linkHTML(linkCtx()) : '<p class="muted stempty">불러오는 중…</p>') +
+      '</div></div>'
+    );
   var R = calc(),
     title = (MENU.concat([['set', '', '설정']]).filter((m) => m[0] === V.v)[0] || MENU[0])[2],
     newBtn = '<button class="btn sm" data-act="vnew">' + ic('plus') + ' DP 기록</button>';
@@ -340,6 +349,32 @@ function vmdHTML() {
     body +
     '</div></div>'
   );
+}
+/* 이전 기록 ↔ 블록 연결 화면이 쓰는 것 (vmdlink.js) · 상품 목록은 바뀐 때만 다시 */
+var LC = { k: '', c: null };
+function linkCtx() {
+  var k = [V.ver, invVer(), vItems().length].join('|');
+  if (LC.k === k) return LC.c;
+  var ids = {},
+    nms = {};
+  vItems().forEach((x) => ((ids[x.id] = 1), (nms[nn(x.n)] = 1)));
+  LC = {
+    k: k,
+    c: {
+      logs: V.logs.slice(),
+      items: DPCTX.items,
+      brands: brandsAll(),
+      live: (x) => !!((x.id && ids[x.id]) || nms[nn(x.n)]),
+    },
+  };
+  return LC.c;
+}
+/* 블록 → 브랜드 → 상품 (DP 기록으로 아는 만큼) */
+var IA = { k: '', o: {} };
+function blItems(id) {
+  var k = V.ver + '|' + mapData().ver;
+  if (IA.k !== k) IA = { k: k, o: itemsAt(V.logs || [], mapData().place) };
+  return IA.o[id] || {};
 }
 /* 매장 지도·플라노그램 편집 (vmdmap.js) */
 function mapView() {
@@ -364,6 +399,7 @@ function mapView() {
           V.f = atBlock(id);
           render();
         },
+        items: blItems,
         /* 이 위치의 지난 DP 기록 (최근 5개) */
         dpLog: function (id) {
           var L = byDate(blockLogs(V.logs || [], id));
@@ -535,7 +571,13 @@ function byDate(L) {
 function moveTxt(l) {
   if (l.v === 4) return dpTxt(l);
   if (l.v === 3) {
-    var f3 = l.fromNew ? '신규 진열' : l.from && l.from.fx ? l.from.fl + ' ' + l.from.name : '',
+    var f3 = l.fromNew
+        ? '신규 진열'
+        : l.from && l.from.fx
+          ? l.from.fl + ' ' + l.from.name
+          : l.lk && l.lk.from0 && l.lk.from0.z
+            ? l.lk.from0.fl + ' ' + l.lk.from0.z + (l.lk.from0.s ? ' · ' + l.lk.from0.s : '')
+            : '',
       t3 = l.out
         ? '진열 제외'
         : l.to && l.to.fx
@@ -935,8 +977,13 @@ function logHTML(R) {
     cur = {},
     hit = {};
   if (q) (invItems() || []).forEach((it) => it.id && (cur[it.id] = it.n));
-  var L = byDate((V.logs || []).filter((l) => (hit[l.id] = dpFind(l, q, nn, cur, l.v === 4 ? '' : moveTxt(l)))));
+  var L = byDate(
+    (V.logs || []).filter(
+      (l) => (hit[l.id] = dpFind(l, q, nn, cur, l.v === 4 ? '' : moveTxt(l) + (l.lk ? ' ' + oldTxt(l) : ''))),
+    ),
+  );
   var h =
+    (invItems() && !q ? linkBar(linkCtx()) : '') +
     '<input class="inp stq" id="v-q" type="search" placeholder="위치·브랜드·상품·메모 검색" autocomplete="off" value="' +
     esc(V.q || '') +
     '"><p class="small muted stcnt">' +
@@ -1329,6 +1376,19 @@ function formHTML() {
       '<div class="row"><button class="btn sm ghost" data-act="vfclose">' +
       ic('back') +
       ' 돌아가기</button></div><div class="ocard rform">';
+  if (f.id && linkState(f) && hasMap())
+    h +=
+      '<div class="row vkrow"><span class="small">' +
+      (linkState(f) === 'todo'
+        ? '아직 블록을 연결하지 않은 기록이에요.'
+        : linkState(f) === 'no'
+          ? '지도에 없는 위치로 저장한 기록이에요.'
+          : '기록에 적힌 위치 · ' + esc(oldTxt(f))) +
+      '</span><span class="sp"></span><button class="btn sm" data-act="vlinkof" data-v="' +
+      f.id +
+      '">' +
+      (linkState(f) === 'todo' ? '블록 연결' : '연결 수정') +
+      '</button></div>';
   h +=
     '<label class="fld">변경 날짜<input class="inp" type="date" id="vf-date" value="' +
     esc(f.date || today()) +
@@ -1387,13 +1447,19 @@ function formHTML() {
     '</div></div>';
   /* 3 옮긴 자리 */
   h +=
-    '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">이동 위치</p><span class="sp"></span><label class="rchk small"><input type="checkbox" id="vf-out"' +
-    (f.out ? ' checked' : '') +
-    '> 진열 제외</label></div>' +
+    '<div class="vstep"><b>3</b><div><div class="row"><p class="lbl" style="margin:0">이동 위치</p><span class="sp"></span>' +
+    (f.lk && !f.lk.no
+      ? ''
+      : '<label class="rchk small"><input type="checkbox" id="vf-out"' +
+        (f.out ? ' checked' : '') +
+        '> 진열 제외</label>') +
+    '</div>' +
     (f.out
       ? '<p class="small muted" style="margin:0">창고로 빼거나 진열을 내렸어요.</p>'
       : f.v3
-        ? blockPick(f) + (f.keep ? '<p class="small muted" style="margin:0">기존 위치도 유지했어요.</p>' : '')
+        ? (f.lk && f.to
+            ? '<p class="small vfrom">' + esc(snapTxt(P.snapOf(mapData().map, f.to.bl))) + '</p>'
+            : blockPick(f)) + (f.keep ? '<p class="small muted" style="margin:0">기존 위치도 유지했어요.</p>' : '')
         : locPick('to', f.to || {})) +
     '</div></div>';
   return h + rsHTML(f, 4) + phHTML(f, 5) + footHTML(f) + '</div>';
@@ -1659,6 +1725,13 @@ function vmdActs(a, b, id, v) {
     mapLeave();
     V.v = 'mapedit';
     V.f = null;
+    render();
+    return true;
+  }
+  if (a === 'vlinkgo' || a === 'vlinkof' || a === 'vlinkback') {
+    if (a === 'vlinkof' && !linkOpen(v, linkCtx())) return true;
+    V.f = null;
+    V.v = a === 'vlinkback' ? 'log' : 'link';
     render();
     return true;
   }

@@ -344,6 +344,32 @@ export function store(put, { A, M, S }) {
     by: M,
     at: now - 20 * D,
   });
+  // 플라노그램 전 기록 (블록 연결 화면)
+  [
+    ['v1', '예시도예', 'C', 'C 2단 좌측', [['예시 접시', 'i9']], 40],
+    ['v2', '예시비누', 'E', 'E 1단', [['예시 비누', '']], 45],
+    ['v3', '예시문구', 'E', 'E 두 번째 단 우측', [['예시 노트', 'i11']], 50],
+    ['v4', '예시농장', '옛 코너', '입구 옆 선반', [['예시 잼', '']], 55],
+  ].forEach(([id, brand, z, s, it, d], i) =>
+    put('dplog/' + id, {
+      v: i % 2 ? 1 : 2,
+      ...(i % 2 ? { zone: '1F', spot: s } : {}),
+      date: k(-d),
+      brand,
+      items: it.map(([n, pid]) => ({ n, b: '', id: pid })),
+      from: null,
+      fromNew: true,
+      to: { fl: '1F', z, s },
+      out: false,
+      rs: ['신상 입고'],
+      why: '',
+      bf: [],
+      af: [],
+      byN: '김민아',
+      by: M,
+      at: now - d * D,
+    }),
+  );
   // OKR
   const wk = (() => {
       const t = new Date(now + 9 * 36e5),

@@ -7,6 +7,7 @@
    다른 규칙 파일(calrules·vmdmaprules)만 써요 (CI 는 functions 패키지를 안 깔아요) */
 import { addDay } from './calrules.js';
 import { allFx, fxName, placeIndex } from './vmdmaprules.js';
+import { trackBrand } from './vmdlinkrules.js';
 
 export const SPAN = 90; /* 자리·브랜드를 볼 때 거슬러 가는 날 수 */
 export const DMIN = 14; /* 자리를 비교하는 최소 기록 일수 */
@@ -367,21 +368,21 @@ function places(R, I, LOGS, days, BD) {
   Object.keys(snaps)
     .sort()
     .forEach((d) => Object.keys(snaps[d].fx || {}).forEach((id) => (NM[id] = snaps[d].fx[id])));
-  /* 하루 배치가 없는 날 = DP 기록 v3 로 (옮긴 다음 날부터 다음 기록 전날까지) */
-  var L3 = {};
-  LOGS.filter((l) => l.v >= 3 && !sameSpot(l))
+  /* 하루 배치가 없는 날 = DP 기록으로 (옮긴 다음 날부터 다음 기록 전날까지 · 블록을 아직 연결하지 않은 예전 기록이 있으면 모르는 날) */
+  var L3 = {},
+    TR = {};
+  LOGS.filter((l) => !sameSpot(l))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)))
-    .forEach((l) => (L3[l.brand] = L3[l.brand] || []).push(l));
+    .forEach(function (l) {
+      (L3[l.brand] = L3[l.brand] || []).push(l);
+      [l.to, l.keep ? l.from : null].concat(l.pl || []).forEach((x) => x && x.fx && (NM[x.fx] = NM[x.fx] || x));
+    });
+  Object.keys(L3).forEach((bn) => (TR[bn] = trackBrand(L3[bn])));
   var fromLog = function (bn, d) {
-    var L = (L3[bn] || []).filter((l) => l.date <= d),
-      l = L[L.length - 1],
-      o = [];
-    if (!l || l.date === d) return [];
-    if (l.v === 4) return l.pl.map((x) => ((NM[x.fx] = NM[x.fx] || x), x.fx));
-    if (l.to && l.to.fx) ((o = [l.to.fx]), (NM[l.to.fx] = NM[l.to.fx] || l.to));
-    if (l.keep && l.from && l.from.fx && o.indexOf(l.from.fx) < 0)
-      (o.push(l.from.fx), (NM[l.from.fx] = NM[l.from.fx] || l.from));
-    return o;
+    var L = TR[bn] || [],
+      i = L.length - 1;
+    while (i >= 0 && L[i].date > d) i--;
+    return i < 0 || L[i].date === d ? [] : L[i].fx || [];
   };
   var whereWas = function (bn, d) {
     var s = snaps[d];

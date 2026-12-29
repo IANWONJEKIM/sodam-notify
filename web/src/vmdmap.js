@@ -381,6 +381,7 @@ function blockHTML() {
   var x = P.findBl(M.map, M.bl);
   if (!x) return '';
   var L = P.byBlock(M.place)[x.bl.id] || [],
+    IT = (CTX.items && CTX.items(x.bl.id)) || {},
     h = P.heightOf(x.face, x.bl),
     head =
       '<div class="vgside"><h3>' +
@@ -404,8 +405,17 @@ function blockHTML() {
     (L.length
       ? '<div class="vgbrs">' +
         L.map(function (b) {
-          var g = CTX.grade && CTX.grade(b);
-          return '<span class="vgbr">' + esc(b) + (g ? ' <small class="muted">판매 ' + g + '</small>' : '') + '</span>';
+          var g = CTX.grade && CTX.grade(b),
+            it = (IT[b] || []).map((q) => q.n);
+          return (
+            '<span class="vgbr' +
+            (it.length ? ' its' : '') +
+            '">' +
+            esc(b) +
+            (g ? ' <small class="muted">판매 ' + g + '</small>' : '') +
+            (it.length ? '<small class="vgit">' + esc(it.join(', ')) + '</small>' : '') +
+            '</span>'
+          );
         }).join('') +
         '</div>'
       : '<p class="small muted">아직 넣은 브랜드가 없어요.</p>') +

@@ -116,6 +116,43 @@ export const FLOWS = [
     },
   },
   {
+    /* PC·휴대폰이 서로 다른 기록을 연결했다가 되돌려 놔요 */
+    name: '블록 연결',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
+        [brand, bl, no] = size === 'pc' ? ['예시도예', 'c1', 'C-'] : ['예시비누', 'e2', 'E-'];
+      await tab(a, 'vmd');
+      await menu(a, 'DP 기록');
+      await act(a, 'vlinkgo').click();
+      const card = a.locator('.vkcard');
+      await card.waitFor();
+      for (let i = 0; i < 4 && !(await card.locator('h3', { hasText: brand }).count()); i++)
+        await act(a, 'vkstep', '1').click();
+      await card.locator('h3', { hasText: brand }).waitFor();
+      const bad = await look(a, '한 건 보기');
+      /* 같은 이름의 구역이 미리 골라져 있어요 → 블록만 */
+      await act(a, 'vkbl', bl).click();
+      await act(a, 'vksave').click();
+      await act(a, 'vktab', 'done').click();
+      const row = a.locator('.vkl .vdlog', { hasText: brand }).locator('visible=true');
+      await row.getByText(no).waitFor();
+      /* 매장 지도의 그 블록에 브랜드·상품이 보여요 */
+      await tab(b, 'vmd');
+      await menu(b, '매장 지도');
+      await act(b, 'vgfx', 'x' + bl[0]).click();
+      await act(b, 'vgbl', bl).click();
+      await b.locator('.vgbr.its', { hasText: brand }).locator('visible=true').first().waitFor();
+      bad.push(...(await look(a, '연결 완료')), ...(await look(b, '지도의 블록')));
+      await row.click();
+      await act(a, 'vkundo').click();
+      await b.waitForFunction(
+        (x) => ![...document.querySelectorAll('.vgbr')].some((e) => e.innerText.includes(x)),
+        brand,
+      );
+      return bad;
+    },
+  },
+  {
     name: '할 일',
     async run(open, size) {
       const a = await open(size, staff(size)),
