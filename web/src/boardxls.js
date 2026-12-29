@@ -17,13 +17,14 @@ import { brandSheet, prodSheet, visitSheet, walkSheet } from './xlsbrand.js';
 import { discSheet } from './xlsdisc.js';
 import { rawDays, rawHours, rawProds, rawWalk } from './xlsraw.js';
 
+/* 고르기·분석 시트 순서 = BOARD 메뉴 순서 (원제님 2026-12-29) · 원본은 그 뒤 */
 var PICK = [
   ['home', '개요'],
   ['sales', '매출'],
-  ['disc', '할인'],
   ['prod', '카테고리'],
   ['brand', '브랜드/상품'],
   ['traffic', '고객 분석'],
+  ['disc', '할인'],
 ];
 function xlsBook(EX, P, o) {
   var Q = prevOf(P),
@@ -58,7 +59,6 @@ function xlsBook(EX, P, o) {
     salesSheet(K, X);
     termSheet(K, X);
   }
-  if (o.disc) discSheet(K, X);
   if (o.prod) catSheet(K, X);
   if (o.brand) {
     brandSheet(K, X);
@@ -66,6 +66,7 @@ function xlsBook(EX, P, o) {
   }
   if (o.traffic) visitSheet(K, X);
   if (W) walkSheet(K, W);
+  if (o.disc) discSheet(K, X);
   if (o.home || o.sales || o.disc || o.traffic) {
     rawDays(K, P, '원본_일별', true);
     K.note('원본_일별', '하루 한 줄 · 할인 포함 매출·할인액·실 결제·취소·방문자·날씨·비고·구매 개수별·금액대별');
