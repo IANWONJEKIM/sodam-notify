@@ -62,6 +62,28 @@ export const FLOWS = [
     },
   },
   {
+    name: '언급 목록',
+    async run(open, size) {
+      const a = await open(size, MINA),
+        bad = [];
+      /* 그 대화에 있는 사람만: 채널 = 모두 · 1:1 DM = 상대 한 명 */
+      for (const [room, want] of [
+        ['매장-운영', ['김하늘', '박준', '이수아', '전체']],
+        ['김하늘', ['김하늘']],
+      ]) {
+        await side(a, room);
+        await a.locator('#ta').pressSequentially('@');
+        await a.locator('#ta-pop button').first().waitFor();
+        const got = await a.locator('#ta-pop button b').allInnerTexts();
+        if (got.join() !== want.join()) bad.push(room + ' 언급 목록이 달라요: ' + got.join());
+        bad.push(...(await look(a, room + ' 언급 목록')));
+        await a.locator('#ta').fill('');
+        if (size === 'phone') await act(a, 'back').click();
+      }
+      return bad;
+    },
+  },
+  {
     name: '휴무 신청·승인',
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),

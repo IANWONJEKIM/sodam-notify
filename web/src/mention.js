@@ -1,6 +1,6 @@
 /* @멘션 고르기 */
 import { esc } from './util.js';
-import { nameOf, chan, roleOf, goneUid, S } from './state.js';
+import { nameOf, chan, dm, roleOf, goneUid, S } from './state.js';
 import { av } from './ui/common.js';
 import { slashList, find } from './slash.js';
 import { grow } from './ui/grow.js';
@@ -22,6 +22,13 @@ function selFrom(t, kind, q) {
   MP.id = t.id;
   MP.kind = kind;
   MP.q = q;
+}
+/* 언급 목록 = 지금 채널·프로젝트·DM에 있는 사람만 (원제님 2026-12-29 · 알림도 그 사람들에게만 가요) */
+function here(u) {
+  var v = S.view || {},
+    c = v.k === 'c' ? chan(v.id) : v.k === 'd' ? dm(v.id) : null;
+  if (!c) return false;
+  return v.k === 'd' ? (c.m || []).indexOf(u) >= 0 : (c.mem || []).indexOf(S.users[u].email) >= 0;
 }
 function mpUpdate(t) {
   var pre = t.value.slice(0, t.selectionStart),
@@ -62,15 +69,9 @@ function mpUpdate(t) {
   }
   var q = m[1];
   selFrom(t, '', q);
-  var cc = S.view.k === 'c' && chan(S.view.id);
   MP.list = Object.keys(S.users)
     .filter(function (u) {
-      return (
-        u !== S.u.uid &&
-        !goneUid(u) &&
-        nameOf(u).indexOf(q) >= 0 &&
-        (!cc || !cc.priv || (cc.mem || []).indexOf(S.users[u].email) >= 0)
-      );
+      return u !== S.u.uid && !goneUid(u) && nameOf(u).indexOf(q) >= 0 && here(u);
     })
     .sort(function (a, b) {
       return nameOf(a).localeCompare(nameOf(b), 'ko');
