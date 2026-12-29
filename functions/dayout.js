@@ -8,7 +8,16 @@ import { logger } from 'firebase-functions/v2';
 import { dataPath, SOURCES } from './sheets.js';
 import { SHEETS } from './settlerules.js';
 import { sheetIdOf } from './sheetparse.js';
-import { DAYOUT_TAB, DAYOUT_HEAD, writeOk, dayoutRows, patchRows, findForm, formWrites } from './dayoutrules.js';
+import {
+  DAYOUT_TAB,
+  DAYOUT_HEAD,
+  writeOk,
+  dayoutRows,
+  patchRows,
+  readFor,
+  findForm,
+  formWrites,
+} from './dayoutrules.js';
 
 const db = () => getFirestore();
 const dref = (p) => db().doc(dataPath(p));
@@ -123,8 +132,8 @@ async function runOnce(c, now, full) {
     const days = [yd, to];
     rows = patchRows(
       c.rows.map((r) => (typeof r === 'string' ? JSON.parse(r) : r)),
-      await readDays('sales', days),
-      await readDays('pos/eats/days', days),
+      await readDays('sales', readFor(days)),
+      await readDays('pos/eats/days', readFor(days)),
       days,
     );
   }

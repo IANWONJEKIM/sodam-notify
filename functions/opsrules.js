@@ -87,11 +87,12 @@ export function orderMarks(items, reqs, pos, nn) {
       .forEach((b) => b && !bc[b] && (bc[b] = it.key));
     if (it.nn && !nm[it.nn]) nm[it.nn] = it.key;
   });
+  var keyOf = (l) => id[l.id] || bc[String(l.b || '').trim()] || nm[nn(l.n)];
+  var live = (l) => +l.q > 0 || +l.got > 0; /* 0개로 변경한 상품은 빼요 */
   var put = function (docs, v) {
     docs.forEach(function (d) {
       (d.lines || []).forEach(function (l) {
-        if (!(+l.q > 0) && !(+l.got > 0)) return; /* 0개로 변경한 상품 */
-        var k = id[l.id] || bc[String(l.b || '').trim()] || nm[nn(l.n)];
+        var k = live(l) && keyOf(l);
         if (k) M[k] = v;
       });
     });
@@ -100,7 +101,20 @@ export function orderMarks(items, reqs, pos, nn) {
     (reqs || []).filter((r) => (r.st === 'open' || r.st === 'checked') && ours(r)),
     'wait',
   );
-  put(posComing(pos), 'in');
+  var come = posComing(pos),
+    odd = {};
+  put(come, 'in');
+  /* 발주서엔 업체가 쓴 상품명이 들어와서 우리 상품과 안 이어지는 줄이 있어요 (원제님 2026-12-29)
+     → 그런 발주서는, 그 발주서로 발주된 요청의 상품(우리 상품 번호)도 입고예정으로 */
+  come.forEach(function (p) {
+    if ((p.lines || []).some((l) => live(l) && !keyOf(l))) odd[p.id] = 1;
+  });
+  put(
+    (reqs || [])
+      .filter((r) => r.st !== 'rejected' && ours(r))
+      .map((r) => ({ lines: (r.lines || []).filter((l) => l.po && odd[l.po]) })),
+    'in',
+  );
   return M;
 }
 /* 거르기: live 판매 중(판매 중단 뺀 전부) · all · out 품절 · min 최소 재고 미만 · exp 유통기한 적힌 것(판매 중단 뺌, 원제님 2026-12-24) · stop 판매 중단 */

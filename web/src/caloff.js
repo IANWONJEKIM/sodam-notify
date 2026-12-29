@@ -1,23 +1,8 @@
 /* 🌙 휴무·연차 신청 양식과 내 일정 추가 (cal.js 에서 나눔) */
 import { esc, today, toast } from './util.js';
-import {
-  isMe,
-  offsOn,
-  crewById,
-  given,
-  halfLbl,
-  C,
-  myCrew,
-  onDay,
-  lvArgs,
-  lvMine,
-  lvLeft,
-  ALARMS,
-  PART,
-  fail,
-} from './calcore.js';
+import { isMe, offsOn, C, myCrew, onDay, lvArgs, lvMine, lvLeft, ALARMS, PART, fail } from './calcore.js';
 import { ic } from './ui/icons.js';
-import { navHTML, gridHTML, toMonthBtn } from './calgrid.js';
+import { navHTML, gridHTML, offNames, toMonthBtn } from './calgrid.js';
 import { S } from './state.js';
 import { lvCheck, lvType, LT } from '../../functions/leaverules.js';
 import { db } from './firebase.js';
@@ -25,28 +10,6 @@ import { dcol } from './store.js';
 import { render } from './redraw.js';
 
 /* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
-/* 그날 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 나도 동료도 똑같이 이름과 종류(나 = 연두색, 맨 위), 메모·연차 구분은 안 보여요 */
-function offNames(k) {
-  return offsOn(k)
-    .filter(function (o) {
-      var c = crewById(o.crew);
-      return !(c && c.gone && c.gone <= k);
-    })
-    .sort((a, b) => isMe(b.crew) - isMe(a.crew))
-    .map(function (o) {
-      return (
-        '<span class="ce off ofo' +
-        (o.st === 'wait' ? ' wait' : '') +
-        (isMe(o.crew) ? ' ofm' : '') +
-        '"><b>' +
-        esc(given(crewById(o.crew) || o)) +
-        '</b> ' +
-        (halfLbl(o) || '휴무') +
-        '</span>'
-      );
-    })
-    .join('');
-}
 function offPickHTML() {
   var me = myCrew(),
     t = today(),

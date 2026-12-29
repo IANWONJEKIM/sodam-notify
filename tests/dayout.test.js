@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   dayoutRows,
   patchRows,
+  readFor,
   writeOk,
   NO_WRITE,
   DAYOUT_HEAD,
@@ -38,6 +39,23 @@ describe('일별 매출 시트', () => {
     expect(p.map((r) => r[0])).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
     expect(p[2]).toEqual(['2026-12-03', 0, 0, 0, 0]);
     expect(p[3]).toEqual(['2026-12-04', 1, 1000, 0, 0]);
+  });
+  it('영업 안 한 12/28 매출·건수는 12/29 줄에 더해요 (다음 날 이후 다시 써도 그대로)', () => {
+    const S = {
+        '2026-12-28': { orders: 2, gross: 1000 },
+        '2026-12-29': { orders: 3, gross: 500 },
+      },
+      E = { '2026-12-28': { orders: 1, sales: 70 }, '2026-12-29': { orders: 1, sales: 30 } },
+      want = [
+        ['2026-12-28', 0, 0, 0, 0],
+        ['2026-12-29', 5, 1500, 2, 100],
+      ];
+    expect(dayoutRows(S, E, '2026-12-29')).toEqual(want);
+    /* 12/30 에 '어제·오늘'만 고쳐 쓸 때도 12/28 을 같이 읽어요 */
+    const days = ['2026-12-29', '2026-12-30'];
+    expect(readFor(days)).toEqual(['2026-12-29', '2026-12-30', '2026-12-28']);
+    expect(patchRows(want, S, E, days)).toEqual([...want, ['2026-12-30', 0, 0, 0, 0]]);
+    expect(readFor(['2026-12-30', '2026-12-31'])).toEqual(['2026-12-30', '2026-12-31']);
   });
   it('읽기만 하는 시트·연동 원본 시트엔 안 써요', () => {
     NO_WRITE.forEach((id) => expect(writeOk(id, [])).toBe(false));

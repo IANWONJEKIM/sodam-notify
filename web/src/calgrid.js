@@ -17,6 +17,8 @@ import {
   RKC,
   given,
   offsOn,
+  halfLbl,
+  crewById,
   halfOf,
   mineOn,
   gcOn,
@@ -55,6 +57,28 @@ function tagsHTML(w, pick) {
       .join('') +
     '</span>'
   );
+}
+/* 그날 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 나도 동료도 똑같이 이름과 종류(나 = 연두색, 맨 위), 메모·연차 구분은 안 보여요 */
+function offNames(k, others) {
+  return offsOn(k)
+    .filter(function (o) {
+      var c = crewById(o.crew);
+      return !(c && c.gone && c.gone <= k) && !(others && isMe(o.crew));
+    })
+    .sort((a, b) => isMe(b.crew) - isMe(a.crew))
+    .map(function (o) {
+      return (
+        '<span class="ce off ofo' +
+        (o.st === 'wait' ? ' wait' : '') +
+        (isMe(o.crew) ? ' ofm' : '') +
+        '"><b>' +
+        esc(given(crewById(o.crew) || o)) +
+        '</b> ' +
+        (halfLbl(o) || '휴무') +
+        '</span>'
+      );
+    })
+    .join('');
 }
 function cellBits(k, V) {
   var b = [],
@@ -95,7 +119,7 @@ function cellBits(k, V) {
       if (w.length) b.push((w.length > 1 || !many ? cnt : '') + tagsHTML(w, C.pick));
     }
   }
-  /* 다른 사람 휴무는 안 보여요: 내 휴무만 (보기 체크와 상관없이) */
+  /* 내 휴무는 늘 보여요 */
   var myo = me && offsOn(k).filter((x) => isMe(x.crew))[0];
   /* '민아 휴무' · '민아 오후 반차' · '민아 Early Off day' (원제님 2026-12-14, 예전엔 모두 '내 휴무') */
   if (myo)
@@ -107,6 +131,8 @@ function cellBits(k, V) {
         (myo.st === 'wait' ? ' (대기)' : '') +
         '</span>',
     );
+  /* 보기 체크 '휴무' = 동료의 휴무·반차·Early Off 도 (원제님 2026-12-29) */
+  if (V.offs) b.push(offNames(k, true));
   if (V.mine) {
     var L = mineOn(k);
     if (L.length)
@@ -207,4 +233,4 @@ function evFormHTML() {
     '</textarea><div class="row"><button class="btn" data-act="evsave">저장</button><button class="btn ghost" data-act="evcancel">취소</button></div></div>'
   );
 }
-export { navHTML, gridHTML, cellBits, tagsHTML, toMonthBtn, tyTag, GL, evFormHTML };
+export { navHTML, gridHTML, cellBits, offNames, tagsHTML, toMonthBtn, tyTag, GL, evFormHTML };

@@ -200,4 +200,17 @@ describe('발주대기·입고예정 (상품 목록 상태)', () => {
     ).toEqual({ a: 'in', b: 'in' });
     expect(mk(null, null)).toEqual({});
   });
+  it('발주서 상품명이 우리 상품과 다르면, 그 발주서로 발주된 요청의 상품을 입고예정으로', () => {
+    const odd = { id: 'p1', st: 'open', lines: [{ id: '', n: '업체가 쓴 이름', b: '자체 바코드', q: 5 }] },
+      r = (o) => [{ st: 'ordered', lines: [ln('a', { po: 'p1' }), ln('b')], ...o }];
+    expect(mk(r(), [po(odd)])).toEqual({ a: 'in' });
+    expect(mk(r({ st: 'checked' }), [po(odd)])).toEqual({ a: 'in', b: 'wait' });
+    /* 모두 이어진 발주서는 발주서에 적힌 상품만 */
+    expect(mk(r(), [po({ id: 'p1', st: 'open', lines: [ln('b')] })])).toEqual({ b: 'in' });
+    /* 입고가 끝났거나 · 거절 · 0개 · 다른 곳 물량이면 아니에요 */
+    expect(mk(r(), [po({ ...odd, st: 'done', tasks: { pos: {} } })])).toEqual({});
+    expect(mk(r({ st: 'rejected' }), [po(odd)])).toEqual({});
+    expect(mk([{ st: 'ordered', lines: [ln('a', { po: 'p1', q: 0 })] }], [po(odd)])).toEqual({});
+    expect(mk(r({ ch: '로컬팝업' }), [po(odd)])).toEqual({});
+  });
 });

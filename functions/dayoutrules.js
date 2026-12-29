@@ -22,6 +22,29 @@ export function writeOk(id, srcIds) {
   return NO_WRITE.indexOf(id) < 0 && (srcIds || []).indexOf(id) < 0;
 }
 const gross = (p) => Math.round(p.gross || (p.sales || 0) + (p.disc || 0));
+/* 영업하지 않은 날에 찍힌 매출은 다른 날 줄에 더해요 {찍힌 날: 더할 날} (원제님 2026-12-29)
+   시트에만 · BOARD 와 매출 기록은 찍힌 날 그대로 */
+export const MOVE = { '2026-12-28': '2026-12-29' };
+/* 이 날들의 줄을 만들 때 읽어야 하는 날 (더해지는 날까지) */
+export function readFor(days) {
+  return days.concat(Object.keys(MOVE).filter((d) => days.indexOf(MOVE[d]) >= 0 && days.indexOf(d) < 0));
+}
+function rowOf(d, sang, eats) {
+  const r = [d, 0, 0, 0, 0];
+  if (MOVE[d]) return r;
+  readFor([d]).forEach((x) => add(r, (sang || {})[x], (eats || {})[x]));
+  return r;
+}
+function add(r, s, e) {
+  if (s) {
+    r[1] += s.orders || 0;
+    r[2] += gross(s);
+  }
+  if (e) {
+    r[3] += e.orders || 0;
+    r[4] += Math.round(e.sales || 0);
+  }
+}
 /* sang·eats: {날짜: 하루 요약} → 시트 줄 (첫 기록 날부터 to 까지 날마다 · 기록 없는 날은 0) */
 export function dayoutRows(sang, eats, to) {
   const ds = Object.keys(sang || {})
@@ -31,9 +54,7 @@ export function dayoutRows(sang, eats, to) {
   if (!ds.length) return [];
   const out = [];
   for (let d = ds[0]; d <= to; d = addDay(d, 1)) {
-    const s = (sang || {})[d],
-      e = (eats || {})[d];
-    out.push([d, s ? s.orders || 0 : 0, s ? gross(s) : 0, e ? e.orders || 0 : 0, e ? Math.round(e.sales || 0) : 0]);
+    out.push(rowOf(d, sang, eats));
     if (out.length > 4000) break;
   }
   return out;
@@ -43,9 +64,7 @@ export function patchRows(rows, sang, eats, days) {
   const M = {};
   (rows || []).forEach((r) => (M[r[0]] = r));
   days.forEach(function (d) {
-    const s = (sang || {})[d],
-      e = (eats || {})[d];
-    M[d] = [d, s ? s.orders || 0 : 0, s ? gross(s) : 0, e ? e.orders || 0 : 0, e ? Math.round(e.sales || 0) : 0];
+    M[d] = rowOf(d, sang, eats);
   });
   return Object.keys(M)
     .sort()

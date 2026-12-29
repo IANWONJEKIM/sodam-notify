@@ -13,9 +13,10 @@ import { LT, lvOn, lvBal } from '../../functions/leaverules.js';
 import { brkRule, brkAssign, brkNext } from '../../functions/brkrules.js';
 import { HOLI } from '../../functions/holidays.js';
 var HOL = HOLI; /* 공휴일 = functions/holidays.js 한 곳 */
-var VIS_DEF = { shift: true, off: true, ev: true, mine: true, gc: true, pj: true, pjAll: false };
+var VIS_DEF = { shift: true, offs: true, ev: true, mine: true, gc: true, pj: true, pjAll: false };
 var VIS_L = [
   ['shift', '근무'],
+  ['offs', '휴무'] /* 모두의 휴무·반차·Early Off (원제님 2026-12-29) */,
   ['ev', '매장 일정'],
   ['mine', '내 일정'],
   ['pj', '프로젝트'],
@@ -60,7 +61,7 @@ function pjScope(V) {
 }
 /* 구글 캘린더를 가져오면 보기 체크에 한 줄 더 */
 function visL() {
-  var L = VIS_L.filter((x) => x[0] !== 'pj' || featOn('proj'));
+  var L = VIS_L.filter((x) => (x[0] !== 'pj' || featOn('proj')) && (x[0] !== 'offs' || featOn('leave')));
   return C.gc && C.gc.list ? L.concat([['gc', '구글 캘린더']]) : L;
 }
 var ALARMS = [
@@ -288,6 +289,7 @@ function loadProj() {
 function vis() {
   var p = ((S.users[S.u.uid] || {}).prefs || {}).cal || {};
   var o = Object.assign({}, VIS_DEF, p);
+  if (!featOn('leave')) o.offs = false;
   if (!featOn('proj')) o.pj = false; /* 프로젝트를 꺼 두면 달력에도 안 그려요 */
   return o;
 }
