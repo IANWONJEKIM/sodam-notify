@@ -5035,6 +5035,14 @@ body.dropping .thread {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
 }
+.stb.in {
+  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+  color: var(--accent-text);
+}
+.stb.wait {
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  color: var(--ink);
+}
 .stl {
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;

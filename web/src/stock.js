@@ -7,7 +7,7 @@
 import { on as featOn } from './feat.js';
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
-import { xid, invCalc, invList, hit } from '../../functions/opsrules.js';
+import { xid, invCalc, invList, hit, orderMarks } from '../../functions/opsrules.js';
 import { fns, firebase } from './firebase.js';
 import { settleHTML, lockBtn } from './settle.js';
 import { topCls, esc, toast, errMsg, dk, pk, addD, today, md, won, nn } from './util.js';
@@ -18,7 +18,7 @@ import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { rcvHTML, rcvActs, startRcv, rcvBadge, rcvGo } from './rcv.js';
 import { moveHTML, moveActs, startMove, moveGo } from './move.js';
-import { orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo } from './order.js';
+import { orderHTML, orderActs, startOrder, orderBadge, reqAll, poAll, cartAdd, cartCount, orderGo } from './order.js';
 
 var K = {}; /* STOCK 상태 (S를 불러올 때 쓰지 않아요: 시작 순서 문제) */
 var ON = false;
@@ -240,7 +240,6 @@ function updLabel() {
   var m = u.match(/^\d{4}-(\d\d)-(\d\d)\s+(\d\d):(\d\d)/);
   return m ? +m[1] + '/' + +m[2] + ' ' + m[3] + ':' + m[4] : u;
 }
-/* 상태: 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
 /* 유통기한 필터에서 상태 칸 = 적힌 유통기한 모두 (나눠 입고되면 날짜가 달라요 · 원제님 2026-12-24) */
 function expTag(c) {
   return c.exps
@@ -258,8 +257,21 @@ function expTag(c) {
     })
     .join('');
 }
+/* 발주대기·입고예정 (원제님 2026-12-29, 계산 = opsrules.orderMarks) · 재고·발주·발주서가 바뀔 때만 다시 계산 */
+var MK = { m: {} };
+function markOf(key) {
+  var i = K.items,
+    r = featOn('order') ? reqAll() : null,
+    p = featOn('rcv') ? poAll() : null;
+  if (MK.i !== i || MK.r !== r || MK.p !== p) MK = { i: i, r: r, p: p, m: orderMarks(i, r, p, nn) };
+  return MK.m[key];
+}
+/* 상태: 입고예정 · 발주대기 · 품절 · 재고 부족(최소 재고 미만) · 재고 충분 (재고 관리를 안 하는 상품은 '관리 안 함') */
 function badge(it, c) {
   if (c.stop) return '<span class="stl stop">판매 중단</span>';
+  var k = markOf(it.key);
+  if (k === 'in') return '<b class="stb in">입고예정</b>';
+  if (k === 'wait') return '<b class="stb wait">발주대기</b>';
   if (!it.m) return '<span class="stl muted">관리 안 함</span>';
   if (c.st === 'out') return '<b class="stb out">품절</b>';
   if (c.st === 'min') return '<b class="stb min">재고 부족</b>';

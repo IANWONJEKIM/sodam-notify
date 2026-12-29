@@ -6,6 +6,7 @@ import {
   hit,
   invList,
   xid,
+  orderMarks,
   lossLines,
   lossQty,
   lossTitle,
@@ -138,5 +139,65 @@ describe('로스 한 건에 상품 여러 개', () => {
     const kv = lossKv({ lines: L });
     expect(kv.length).toBe(22);
     expect(kv[20]).toEqual(['그 밖에', '3품목']);
+  });
+});
+
+describe('발주대기·입고예정 (상품 목록 상태)', () => {
+  const nn = (s) =>
+    String(s || '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  const I = [
+    { key: 'a', id: 'a', n: '컵', nn: '컵', b: '111' },
+    { key: 'b', id: 'b', n: '노 트', nn: '노트', b: '222, 333' },
+  ];
+  const ln = (id, o) => ({ id, n: id === 'a' ? '컵' : '노트', q: 5, ...o });
+  const po = (o) => ({ ch: '소담상회', lines: [ln('a')], ...o });
+  const mk = (r, p) => orderMarks(I, r, p, nn);
+  it('요청(확인 전·확인함) = 발주대기, 발주서 = 입고예정, 둘 다면 입고예정', () => {
+    expect(
+      mk(
+        [
+          { st: 'open', lines: [ln('a')] },
+          { st: 'checked', lines: [ln('b')] },
+        ],
+        [],
+      ),
+    ).toEqual({ a: 'wait', b: 'wait' });
+    expect(
+      mk(
+        [
+          { st: 'ordered', lines: [ln('a')] },
+          { st: 'rejected', lines: [ln('b')] },
+        ],
+        null,
+      ),
+    ).toEqual({});
+    expect(mk([{ st: 'open', lines: [ln('a')] }], [po({ st: 'open' })])).toEqual({ a: 'in' });
+    expect(mk([{ st: 'open', lines: [ln('a', { q: 0, q0: 5 })] }], [])).toEqual({});
+  });
+  it('POS 재고 작업을 마치거나 입고 완료면 풀림', () => {
+    for (const st of ['open', 'checking', 'wait', 'issue', 'done']) expect(mk([], [po({ st })])).toEqual({ a: 'in' });
+    expect(mk([], [po({ st: 'done', tasks: { reg: {} } })])).toEqual({ a: 'in' });
+    expect(mk([], [po({ st: 'done', tasks: { pos: {} } })])).toEqual({});
+    expect(mk([], [po({ st: 'done', tasks: { dp: {} } })])).toEqual({});
+  });
+  it('다른 곳으로 가는 물량은 빼고, 상품 ID 가 없으면 바코드·이름으로', () => {
+    expect(mk([{ st: 'open', ch: '로컬팝업', lines: [ln('b')] }], [po({ st: 'open', ch: '소담이츠' })])).toEqual({});
+    expect(
+      mk(
+        [],
+        [
+          po({
+            st: 'open',
+            lines: [
+              { n: '다른 이름', b: '333', q: 1 },
+              { n: ' 컵 ', q: 1 },
+            ],
+          }),
+        ],
+      ),
+    ).toEqual({ a: 'in', b: 'in' });
+    expect(mk(null, null)).toEqual({});
   });
 });

@@ -1512,6 +1512,9 @@ function orderGo(sub) {
   O.form = null;
   O.poSel = null;
 }
+function reqAll() {
+  return O.req;
+}
 function poAll() {
   return O.po;
 }
@@ -1524,6 +1527,7 @@ export {
   cartAdd,
   cartCount,
   orderGo,
+  reqAll,
   poAll,
   who,
   isOrderer,

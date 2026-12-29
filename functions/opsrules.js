@@ -57,6 +57,52 @@ export function invCalc(it, x, by, today) {
     stop: !!x.stop,
   };
 }
+/* 🚚 발주대기·입고예정 (원제님 2026-12-29): 상품 목록의 상태 글자만 바뀌고 재고 수량·거르기 숫자·11시 알림은 그대로
+   - 'in' 입고예정 = 입고/검수에 올라간 발주서의 상품. 검수가 끝나도 'POS 재고' 작업을 마치기 전까지 (그전엔 POS 수량이 그대로라 다시 발주할 수 있어서)
+   - 'wait' 발주대기 = 아직 발주 전인 발주 요청(확인 전·확인함)의 상품 · 둘 다면 입고예정
+   - 소담상회 것만 (소담이츠·팝업·행사 물량은 매장 재고로 들어오지 않아요)
+   - 상품 맞추기: 상품 ID → 바코드 → 이름(nn = 띄어쓰기 등을 뺀 이름, it.nn 과 같은 함수) */
+function ours(d) {
+  return !d.ch || d.ch === '소담상회';
+}
+export function posComing(pos) {
+  var P = pos || [],
+    done = P.filter((p) => p.st === 'done')
+      .sort((a, b) => (b.at || 0) - (a.at || 0))
+      .slice(0, 80) /* 작업 목록과 같은 기준 (rcv.js workPO) */
+      .filter((p) => !(p.tasks && (p.tasks.dp || p.tasks.pos)));
+  return P.filter((p) => ['open', 'checking', 'wait', 'issue'].indexOf(p.st) >= 0)
+    .concat(done)
+    .filter(ours);
+}
+export function orderMarks(items, reqs, pos, nn) {
+  var id = {},
+    bc = {},
+    nm = {},
+    M = {};
+  (items || []).forEach(function (it) {
+    if (it.id) id[it.id] = it.key;
+    String(it.b || '')
+      .split(/[,\s]+/)
+      .forEach((b) => b && !bc[b] && (bc[b] = it.key));
+    if (it.nn && !nm[it.nn]) nm[it.nn] = it.key;
+  });
+  var put = function (docs, v) {
+    docs.forEach(function (d) {
+      (d.lines || []).forEach(function (l) {
+        if (!(+l.q > 0) && !(+l.got > 0)) return; /* 0개로 변경한 상품 */
+        var k = id[l.id] || bc[String(l.b || '').trim()] || nm[nn(l.n)];
+        if (k) M[k] = v;
+      });
+    });
+  };
+  put(
+    (reqs || []).filter((r) => (r.st === 'open' || r.st === 'checked') && ours(r)),
+    'wait',
+  );
+  put(posComing(pos), 'in');
+  return M;
+}
 /* 거르기: live 판매 중(판매 중단 뺀 전부) · all · out 품절 · min 최소 재고 미만 · exp 유통기한 적힌 것(판매 중단 뺌, 원제님 2026-12-24) · stop 판매 중단 */
 export const FILTER_IDS = ['live', 'all', 'out', 'min', 'exp', 'stop'];
 export function passF(c, f) {
