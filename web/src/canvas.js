@@ -1,28 +1,20 @@
 /* 캔버스: 채널·DM마다 같이 쓰는 문서
    한 줄(블록) = 문서 하나 → 동시에 고쳐도 다른 줄을 덮어쓰지 않아요
    convRef/canvas/{bid} {t, text, ord, done, doneBy, doneAt, by, at} */
-import { listen, unlisten } from './listen.js';
+import { listen } from './listen.js';
 import { onActs } from './acts.js';
 import { FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
 import { convRef, narrow, S } from './state.js';
-import { closeThread } from './conv.js';
 import { render } from './redraw.js';
 import { renderCanvas } from './ui/canvas.js';
-import { grow } from './ui/compose.js';
+import { grow } from './ui/grow.js';
+import { closeThread } from './convcore.js';
 
 var CV_T = ['h1', 'h2', 'p', 'li', 'ck', 'hr'];
 
 function cvCol() {
   return convRef(S.view).collection('canvas');
-}
-function stopCanvas() {
-  unlisten('conv:canvas');
-  S.cv = false;
-  S.cvb = [];
-  S.cvEdit = null;
-  S.cvMenu = null;
-  S.cvDel = null;
 }
 function openCanvas() {
   if (!S.view || (S.view.k !== 'c' && S.view.k !== 'd')) return;
@@ -238,7 +230,6 @@ document.addEventListener('focusout', function (ev) {
 });
 
 onActs('canvas', 10, canvasActs);
-export { stopCanvas };
 document.addEventListener('input', function (ev) {
   if (ev.target && ev.target.id === 'cve') grow(ev.target);
 });

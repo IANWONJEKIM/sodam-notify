@@ -1,5 +1,4 @@
 /* 메시지 목록 · 스레드 그리기 */
-import { grow } from './compose.js';
 import { snapFields, syncEdit } from '../formkeep.js';
 import { filesHTML, lpHTML } from './files.js';
 import { ic } from './icons.js';
@@ -25,8 +24,6 @@ import {
 import { phoneUI } from '../pop.js';
 import { av, fmt } from '../ui/common.js';
 import { compHTML } from '../ui/compose.js';
-import { convTitle } from '../ui/layout.js';
-import { isSaved } from '../msgact.js';
 import { newIn } from '../motion.js';
 import { pollCardHTML } from '../poll.js';
 
@@ -81,6 +78,10 @@ function bizCardHTML(c, rnh) {
   return h + '</div>';
 }
 import { listenMsgs as listenMore, reachLim } from '../conv.js';
+import { convTitle } from './convtitle.js';
+import { grow } from './grow.js';
+import { isSaved } from '../saved.js';
+import { setPart } from '../redraw.js';
 
 function msgHTML(x, prev, rid, root) {
   /* 알림 줄 (그룹 DM 나가기 등) */
@@ -570,4 +571,6 @@ function fitMenu(el) {
   if (mn.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom - 4) mn.classList.add('up');
 }
 
+setPart('msgs', renderMsgs);
+setPart('thread', renderThread);
 export { rxList, menuItems, listHTML, threadHTML, renderMsgs, renderThread, jumpBtn, holdScroll };

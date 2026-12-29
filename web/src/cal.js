@@ -12,7 +12,6 @@ import { on as featOn } from './feat.js';
 import { onActs } from './acts.js';
 import { db, firebase, FV } from './firebase.js';
 import { esc, toast, today, md, addD } from './util.js';
-import { stOf } from './tasks.js';
 import { pjSpan } from './ui/pjviews.js';
 import { S, isAdmin, narrow, chan, sname } from './state.js';
 import { mark } from './motion.js';
@@ -20,7 +19,7 @@ import { dref, dcol } from './store.js';
 import { render, renderOverlay } from './redraw.js';
 import { setPref } from './people.js';
 import { ic } from './ui/icons.js';
-import { jump, findMsg } from './msgact.js';
+import { jump } from './msgact.js';
 import { fixedOn } from '../../functions/calrules.js';
 import { typeOf } from '../../functions/attrules.js';
 import { LT, lvCheck, lvType } from '../../functions/leaverules.js';
@@ -74,10 +73,11 @@ import {
   noop,
 } from './calcore.js';
 import { brkRule } from '../../functions/brkrules.js';
-import { gcalCall, ginCall, rlCall, calVisSheet, gcalHTML } from './calgcal.js';
-import { todoHTML, pjHomeHTML } from './pjhome.js';
-import { adminHTML, aType, tyBad, curDays, calAdmPage, calWaitN } from './work.js';
+import { gcalCall, ginCall, rlCall } from './calgcal.js';
+import { adminHTML, aType, tyBad, curDays } from './work.js';
 import { navHTML, gridHTML, cellBits, toMonthBtn, tyTag, GL } from './calgrid.js';
+import { stOf } from './taskcore.js';
+import { findMsg } from './convcore.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 /* ── 그리기: 캘린더 (가운데) ──
    C.mode: month 달력 · off 휴무 신청 달력 · add 일정 더하기 · admin 관리(관리자) */
@@ -1280,4 +1280,4 @@ document.addEventListener('keydown', function (ev) {
   }
 });
 onActs('cal', 60, calActs);
-export { calHTML, calDayHTML, todoHTML, pjHomeHTML, calVisSheet, gcalHTML, calAdmPage, calWaitN };
+export { calHTML, calDayHTML };

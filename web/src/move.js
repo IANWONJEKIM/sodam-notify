@@ -11,9 +11,9 @@ import { dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { who, isOrderer } from './order.js';
-import { invItems, pickHTML } from './stock.js';
 import { lossView, rcvGo } from './rcv.js';
+import { who, isOrderer } from './opswho.js';
+import { invItems, pickHTML } from './invdb.js';
 
 var M = { v: 'loss', list: null, pre: 'm', cf: '', ct: '', q: '', f: null };
 var ON = false;

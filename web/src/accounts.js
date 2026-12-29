@@ -3,7 +3,6 @@
    - 지금 칸 = localStorage 'sodam_app' (firebase.js 가 시작할 때 읽음) · 바꾸면 페이지를 새로 열어요
    - 이 기기에 로그인해 둔 계정 목록 = localStorage 'sodam_accts' [{app, email, name, photo, at}] (이름·사진 보여 주기용, 비밀 없음) */
 import { APP_NAME } from './firebase.js';
-import { needPinFor, needPinSet } from './pin.js';
 
 var KEY = 'sodam_accts';
 function accounts() {
@@ -86,4 +85,33 @@ function afterLogout() {
   if (L.length) go(L[0].app);
   /* 남은 계정이 없어도 새로 열어요 (앞 사람의 검색 기록·화면 상태가 남지 않게) */ else location.reload();
 }
-export { accounts, remember, forget, others, go, addAccount, afterLogout, sameEmail, openFor, checkUrlUser };
+function ss(k, v) {
+  try {
+    if (v === undefined) return sessionStorage.getItem(k);
+    if (v === null) sessionStorage.removeItem(k);
+    else sessionStorage.setItem(k, v);
+  } catch {}
+  return null;
+}
+/* 계정 바꾸기로 들어갈 때 표시 (accounts.js go) */
+function needPinFor(app) {
+  ss('sodam_pin_for', app);
+}
+/* 새 계정 추가: 구글 로그인 뒤 PIN 정하기 */
+function needPinSet(app) {
+  ss('sodam_pin_set', app);
+}
+export {
+  accounts,
+  remember,
+  forget,
+  others,
+  go,
+  addAccount,
+  afterLogout,
+  sameEmail,
+  openFor,
+  checkUrlUser,
+  ss,
+  needPinSet,
+};

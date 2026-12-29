@@ -2,7 +2,7 @@
    BOARD·OPS·VMD·PEOPLE·상품 이름 연결이 같이 써요 → 같은 숫자를 탭마다 따로 읽지 않아요 (원제님: 숫자 엉킴 막기)
    - needSales(from, cb): 그 날부터 필요해요 · 여러 곳이 부르면 가장 이른 날부터 구독 하나만 · 바뀌면 cb 를 불러요
    - salesDays(): {날짜: 하루 기록} (같은 객체가 계속 바뀌어요 · 계정을 바꾸면 새 객체)
-   - 옛 이름 매출 합치기는 stock.js fixProds 한 가지로만 (BOARD·OPS·VMD 같음) */
+   - 옛 이름 매출 합치기는 invdb.js fixProds 한 가지로만 (BOARD·OPS·VMD 같음) */
 import { firebase } from './firebase.js';
 import { UN } from './state.js';
 import { dcol } from './store.js';

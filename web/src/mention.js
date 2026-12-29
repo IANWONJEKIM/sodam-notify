@@ -2,8 +2,8 @@
 import { esc } from './util.js';
 import { nameOf, chan, roleOf, goneUid, S } from './state.js';
 import { av } from './ui/common.js';
-import { grow } from './ui/compose.js';
 import { slashList, find } from './slash.js';
+import { grow } from './ui/grow.js';
 
 var MP = { id: null, q: '', sel: 0, list: [] };
 /* 화살표로 고른 줄이 늘 보이게 목록을 따라 움직여요 (원제님 2026-12-29 · 빠른 이동 창도 같이 씀) */

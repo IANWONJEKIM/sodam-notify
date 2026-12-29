@@ -5,7 +5,7 @@
    양식 f {loc: true, id, date, fl, fx, bl[블록 id], out{브랜드: {t: null(여기서만 뺌)|{fl, fx, bl}, gone 일부만 골랐지만 나머지도 여기 없음}}, ins[{b, fr[블록 id]}], it{브랜드: [상품]}(없으면 전체), ch·at0(저장한 기록을 열었을 때)} */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
-import { locLb, dpTxt, dpSum } from '../../functions/vmdrules.js';
+import { dpTxt, dpSum } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S } from './state.js';
 import { esc, toast, errMsg, today, dk } from './util.js';
@@ -603,4 +603,4 @@ function dpActs(a, b, id, v) {
   return true;
 }
 onActs('vmddp', 81, dpActs);
-export { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, delLoc, atLoc, blockLogs, blockTxt, locLb };
+export { newLoc, editLoc, atBlock, moveLoc, addIn, dpForm, saveLoc, delLoc, atLoc, blockLogs, blockTxt };

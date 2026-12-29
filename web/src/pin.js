@@ -6,7 +6,7 @@
    - 한계: 같은 기기 브라우저 안의 보호라서, 개발자 도구를 다룰 줄 아는 사람을 완전히 막지는 못해요(가벼운 잠금) */
 import { db, APP_NAME } from './firebase.js';
 import { esc } from './util.js';
-import { others, accounts, go } from './accounts.js';
+import { others, accounts, go, ss } from './accounts.js';
 
 var MAXTRY = 5;
 function ref(uid) {
@@ -33,22 +33,6 @@ function savePin(uid, pin) {
   return hashPin(s, pin).then(function (h) {
     return ref(uid).set({ h: h, s: s, at: Date.now() });
   });
-}
-function ss(k, v) {
-  try {
-    if (v === undefined) return sessionStorage.getItem(k);
-    if (v === null) sessionStorage.removeItem(k);
-    else sessionStorage.setItem(k, v);
-  } catch {}
-  return null;
-}
-/* 계정 바꾸기로 들어갈 때 표시 (accounts.js go) */
-function needPinFor(app) {
-  ss('sodam_pin_for', app);
-}
-/* 새 계정 추가: 구글 로그인 뒤 PIN 정하기 */
-function needPinSet(app) {
-  ss('sodam_pin_set', app);
 }
 function tries(k, v) {
   var key = 'sodam_pin_try_' + APP_NAME;
@@ -349,4 +333,4 @@ function pinEnsure(uid, force) {
     });
   });
 }
-export { pinGate, pinEnsure, needPinFor, needPinSet };
+export { pinGate, pinEnsure };

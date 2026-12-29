@@ -12,11 +12,11 @@ import { dref, dcol } from './store.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
-import { who } from './order.js';
 import { mapData, startMap } from './vmdmap.js';
 import { oldBar, oldPick, oldHTML, oldOn } from './walkold.js';
 import * as P from '../../functions/vmdmaprules.js';
 import * as W from '../../functions/walkrules.js';
+import { who } from './opswho.js';
 
 var LIST = null /* FROM 부터의 기록 */,
   FROM = '' /* 구독한 시작 날짜 */,

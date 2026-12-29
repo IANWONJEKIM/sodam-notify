@@ -10,15 +10,15 @@ import { ppAdmin, okrCfgHTML } from './peopletab.js';
 import { featHTML } from './featpage.js';
 import { startPeople } from './ppcore.js';
 import { on as featOn } from './feat.js';
-import { calAdmPage, calWaitN } from './cal.js';
 import { attWaitN } from './att.js';
 import { badgeN } from './badges.js';
 import { healthBad } from './health.js';
 import { esc, topCls } from './util.js';
 import { stockGo } from './stock.js';
 import { vmdGo } from './vmd.js';
-import { boardGo } from './board.js';
 import { pinBoxHTML, pinWire, pinRead } from './pinbox.js';
+import { boardGo } from './boardcore.js';
+import { calAdmPage, calWaitN } from './work.js';
 
 var PIN_H = '2eb184eee1f370f8fee1534fb1e9a83d26f4e8ff13110c1e9ce2da8e9b695a59'; /* sha256('sodam-admin:' + PIN) */
 var KEY = 'sodam_admin_ok';

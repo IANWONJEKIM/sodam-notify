@@ -13,8 +13,8 @@ import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
-import { who } from './order.js';
 import { mapData } from './vmdmap.js';
+import { who } from './opswho.js';
 
 var CTX = null /* {logs, items(브랜드), live(상품), brands{브랜드: 상품 수}} */,
   K = { tab: 'now', id: '', f: null, more: 0, all: false, q: '' };

@@ -4,14 +4,12 @@ import { listen } from './listen.js';
 import { S, isAdmin, sname, roleOfEmail, nameOf, narrow } from './state.js';
 import { esc, toast, dk, today, addD, md, mdS, WD, msOf } from './util.js';
 import { pav } from './ui/common.js';
-import { stOf } from './tasks.js';
 import { dref, dcol } from './store.js';
 import { db } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import {
   lastCk,
-  on,
   cycOf,
   cfg,
   wkOf,
@@ -42,6 +40,8 @@ import {
   AUTO,
   fail,
 } from './ppcore.js';
+import { stOf } from './taskcore.js';
+import { on } from './feat.js';
 /* ── OKR 대시보드 (원제님 2026-12-18, 플로우 OKR 처럼) ──
    숫자 4칸(전체 목표 · 평균 달성률 · 주의 목표 · 이번 주 체크인) + 목표 카드 · [전체 | 회사 | 팀 | 나의] (P.df, 기기에서만) */
 var DF = [

@@ -2,13 +2,13 @@
 import { on as featOn } from './feat.js';
 import { db } from './firebase.js';
 import { esc, pk, today, md, WD } from './util.js';
-import { stOf, numMap } from './tasks.js';
 import { S, isAdmin, chan, joined, sname, vis as chVis, gone } from './state.js';
 import { popStyle } from './motion.js';
 import { ucount, cntHTML } from './unread.js';
 import { pav } from './ui/common.js';
 import { ic } from './ui/icons.js';
 import { pjCol, startCal, C, pjList, hm24, ALARMS } from './calcore.js';
+import { stOf, numMap } from './taskcore.js';
 /* ── ✅ 할 일 ── */
 /* ── 📋 전체 업무 (원제님 2026-12-17, 플로우처럼): 참여한 프로젝트(완료 뺌) 업무를 한 목록에 ──
    [내 담당 | 전체] · 완료 포함 · 묶기 [프로젝트 | 상태 | 담당자] → 누르면 그 프로젝트의 업무 상세 */

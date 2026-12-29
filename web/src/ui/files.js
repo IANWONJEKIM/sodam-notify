@@ -3,11 +3,10 @@ import { onActs } from '../acts.js';
 import { ic } from './icons.js';
 import { esc, safeUrl, num, toast, errMsg, dayLabel, hm, ms } from '../util.js';
 import { nameOf, convRef, convKey, narrow, S } from '../state.js';
-import { closeThread } from '../conv.js';
 import { render } from '../redraw.js';
 import { calm } from '../motion.js';
 import { sizeLabel, fileTag, localUrl } from '../files.js';
-import { msgRef } from '../messages.js';
+import { closeThread, msgRef } from '../convcore.js';
 
 /* 메시지마다 붙은 파일 목록 (크게 보기에서 앞뒤로 넘길 때 써요) */
 var REG = {};

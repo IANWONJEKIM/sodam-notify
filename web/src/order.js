@@ -8,30 +8,23 @@
    - 알림: 서버 onOreq(새 요청 → 담당) · onOreqUpd(변경·불가·완료 → 요청한 사람) */
 import { held, hold } from './once.js';
 import { listen, unlistenAll } from './listen.js';
-import { S, isAdmin, nameOf } from './state.js';
+import { S } from './state.js';
 import { esc, toast, errMsg, pad, dk, today, md, nn, n0, won } from './util.js';
 import { dcol } from './store.js';
 import { db, FV } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { invItems, findItem, pickHTML } from './stock.js';
+import { isOrderer, who, chPill, CH } from './opswho.js';
+import { invItems, findItem, pickHTML } from './invdb.js';
 
 var O = { v: 'req', f: 'open', form: null }; /* 발주 화면 상태 */
 var ON = false;
-var CH = ['소담상회', '소담이츠', '로컬팝업', '기타 행사'];
 var CART_KEY = 'sodam_cart';
 var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 
 function noop() {}
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
-}
-/* 이름: 앱 계정이 없으면 옮겨 온 이름 */
-function who(u, n) {
-  return u && S.users[u] ? nameOf(u) : n || '알 수 없음';
-}
-function isOrderer() {
-  return isAdmin() || !!(S.me && (S.me.teams || []).indexOf('MD') >= 0);
 }
 
 /* ── 데이터 ── */
@@ -133,10 +126,6 @@ function reqTitle(r) {
 }
 function cls(r) {
   return r.st === 'rejected' ? 'rej' : r.st === 'ordered' ? 'done' : (r.changes || []).length ? 'chg' : 'open';
-}
-function chPill(c) {
-  var i = CH.indexOf(c);
-  return c ? '<span class="chp ch' + (i + 1) + '">' + esc(c) + '</span>' : '';
 }
 function orderHTML() {
   if (O.form) return formHTML();
@@ -1518,20 +1507,6 @@ function reqAll() {
 function poAll() {
   return O.po;
 }
-export {
-  poDel,
-  orderHTML,
-  orderActs,
-  startOrder,
-  orderBadge,
-  cartAdd,
-  cartCount,
-  orderGo,
-  reqAll,
-  poAll,
-  who,
-  isOrderer,
-  chPill,
-};
+export { poDel, orderHTML, orderActs, startOrder, orderBadge, cartAdd, cartCount, orderGo, reqAll, poAll };
 /* 에뮬레이터 시험용: 파일 고르기 창 없이 발주서 읽기 */
 if (typeof window !== 'undefined' && window.__db) window.__poRead = readFiles;

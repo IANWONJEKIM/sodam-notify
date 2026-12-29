@@ -7,7 +7,7 @@ import { fns } from './firebase.js';
 import { esc, toast, today, md, nn, addD } from './util.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { render } from './redraw.js';
-import { invItems, namesAl, startStock } from './stock.js';
+import { invItems, namesAl, startStock } from './invdb.js';
 
 var P = { sales: null, loading: false, busy: '', more: false };
 /* 최근 150일 매출 이름 → {n 이름, q 수량, s 매출, c 카테고리, last 마지막 날}

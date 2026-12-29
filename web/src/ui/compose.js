@@ -1,7 +1,6 @@
 /* ✏️ 입력창 (서식 막대·보내기·예약·투표 버튼) · 글 넣기 도우미 · 칸 늘리기 — 검수 2단계 2026-12-20 ui/common.js 에서 나눔 */
 import { on as featOn } from '../feat.js';
 import { schedBarHTML } from '../sched.js';
-import { hasPend } from '../files.js';
 import { ic } from './icons.js';
 import { esc } from '../util.js';
 import { prefs } from '../people.js';
@@ -142,11 +141,5 @@ function insertAt(ta, text, pos) {
   ta.focus({ preventScroll: true });
   ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
-function grow(e) {
-  e.style.height = 'auto';
-  e.style.height = Math.min(180, e.scrollHeight) + 'px';
-  var b = e.parentNode.querySelector('.send');
-  if (b) b.disabled = !e.value.trim() && !hasPend(e.id);
-}
 
-export { compHTML, grow, applyFmt, insertAt };
+export { compHTML, applyFmt, insertAt };

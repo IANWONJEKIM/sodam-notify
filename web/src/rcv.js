@@ -20,10 +20,11 @@ import { dcol } from './store.js';
 import { db, FV, stor } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { poAll, who, chPill, isOrderer, poDel } from './order.js';
-import { invItems, pickHTML } from './stock.js';
+import { poAll, poDel } from './order.js';
 import { lossLines, lossTitle, lossQty } from '../../functions/opsrules.js';
 import { upStockPhotos, upProg } from './files.js';
+import { who, chPill, isOrderer } from './opswho.js';
+import { invItems, pickHTML } from './invdb.js';
 
 var R = { v: 'chk', isf: 'open' };
 var ON = false;

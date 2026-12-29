@@ -20,12 +20,10 @@ import { db, stor } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { DEF } from '../../functions/leaverules.js';
-import { boardGo } from './board.js';
-import { featCfg } from './feat.js';
+import { featCfg, on } from './feat.js';
 import { attHTML, attCfgHTML, attActs, attReset } from './att.js';
 import {
   P,
-  on,
   cycOf,
   cfg,
   wkOf,
@@ -71,6 +69,7 @@ import {
   kcAll,
 } from './ppoo.js';
 import { personHTML, cardListHTML, leaveAdmHTML } from './pphr.js';
+import { boardGo } from './boardcore.js';
 /* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
    P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
           | 'admin' 관리자 탭 → 인력 관리 (직원 카드 · 근태 · 평가 · 1:1 면담)
@@ -793,7 +792,7 @@ function attGo(adm) {
   S.pane = 'conv';
 }
 onActs('people', 90, peopleActs);
-export { ppPage, homeMenu, homeGo, startPeople, ckDue, attGo, ppAdmin, okrCfgHTML };
+export { ppPage, homeMenu, homeGo, ckDue, attGo, ppAdmin, okrCfgHTML };
 /* OKR 만들기 '단계'를 바꾸면 그 단계 칸(팀·담당·위 목표)이 바로 바뀌게 */
 document.addEventListener('change', function (ev) {
   if (!ev.target || ev.target.id !== 'pf-lv' || !P.f) return;

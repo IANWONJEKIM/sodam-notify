@@ -16,39 +16,17 @@ import { mark } from './motion.js';
 import { cjoin, cleave } from './chmem.js';
 import { browseList } from './ui/layout.js';
 import { login, pinRelogin } from './auth.js';
-import {
-  stopConv,
-  openConv,
-  listenMsgs,
-  markRead,
-  openThread,
-  closeThread,
-  openDM,
-  openGroup,
-  leaveGroup,
-} from './conv.js';
-import { tk, tkRef, openTask, tkUp, tkAdd, tkSt, keepSubs, subAdd, subToggle, subUp, subDel } from './tasks.js';
+import { stopConv, openConv, listenMsgs, markRead, openThread, openDM, openGroup, leaveGroup } from './conv.js';
+import { tkRef, openTask, tkUp, tkAdd, tkSt, keepSubs, subAdd, subToggle, subUp, subDel } from './tasks.js';
 import { send, react, delMsg, saveEdit } from './messages.js';
-import { grow, applyFmt, insertAt } from './ui/compose.js';
-import { renderMsgs, renderThread, jumpBtn } from './ui/messages.js';
-import { renderCmts } from './ui/board.js';
-import { render, renderOverlay } from './redraw.js';
+import { applyFmt, insertAt } from './ui/compose.js';
+import { jumpBtn } from './ui/messages.js';
+import { render, renderOverlay, renderMsgs, renderThread, renderCmts } from './redraw.js';
 import { pjSplit } from './resize.js';
 import { adminAct, openCset, csBack, csetSave } from './admin.js';
 import { ADMIN_KEYS } from './admintab.js';
 import { mpUpdate, mpPick, MP, selShow } from './mention.js';
-import {
-  findMsg,
-  togglePin,
-  toggleSave,
-  savedDone,
-  savedDel,
-  copyLink,
-  copyText,
-  jump,
-  forward,
-  actSeen,
-} from './msgact.js';
+import { togglePin, copyLink, copyText, jump, forward } from './msgact.js';
 import { actSeenAt } from './ui/tabs.js';
 import { loadEmoji, reKey, hexToEmo, remember } from './ui/emoji.js';
 import { ST_PRESET, stOf, saveStatus, saveProfile, setPref, prefs } from './people.js';
@@ -68,6 +46,11 @@ import {
 import { GK } from './ui/layout.js';
 import { load as loadSearch, refreshResults, qsList } from './search.js';
 import { busy, queueSend, hasPend, addFiles, removePend, openPicker } from './files.js';
+import { tk } from './taskcore.js';
+import { grow } from './ui/grow.js';
+import { closeThread, findMsg } from './convcore.js';
+import { toggleSave, savedDone, savedDel } from './saved.js';
+import { actSeen } from './actlog.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
    (휴대폰: 보내기를 눌러도 키보드가 내려가지 않아 바로 이어서 보낼 수 있어요) */

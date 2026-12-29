@@ -5,7 +5,6 @@
    - 메시지: files: [{k:'img'|'file', n 이름, t 종류, s 크기, w, h, p 경로, b 버킷, u 주소}], hasF: true */
 import { stor } from './firebase.js';
 import { uploadBytes } from 'firebase/storage';
-import { send } from './messages.js';
 import { toast, errMsg } from './util.js';
 import { S } from './state.js';
 
@@ -253,6 +252,11 @@ function queueSend(w, text) {
   S.pend[w] = [];
   renderPend(w);
 }
+/* 보내는 일은 messages.js 가 맡겨요 (서로 가져오지 않게) */
+var SEND = function () {};
+function onSend(f) {
+  SEND = f;
+}
 function flushQ() {
   Q = Q.filter(function (q) {
     var wait = q.items.some(function (x) {
@@ -264,7 +268,7 @@ function flushQ() {
         return x.u && !x.gone;
       })
       .map(fileOf);
-    if (fs.length || q.text.trim()) send(q.text, q.w, fs, q.ctx);
+    if (fs.length || q.text.trim()) SEND(q.text, q.w, fs, q.ctx);
     setTimeout(function () {
       renderPend(q.w);
     }, 0);
@@ -462,7 +466,6 @@ function upProg(d, n) {
     el.textContent = '올리는 중 ' + d + '/' + n;
   });
 }
-
 export {
   upStockPhotos,
   upProg,
@@ -478,4 +481,5 @@ export {
   renderAllPend,
   sizeLabel,
   fileTag,
+  onSend,
 };

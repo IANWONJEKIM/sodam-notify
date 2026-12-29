@@ -23,12 +23,12 @@ import { attTodayHTML, attMonth } from './att.js';
 import { P, cfg, cycOf, wkOf, okrProg, loadSales, startPeople } from './ppcore.js';
 import { ppPage, homeMenu, homeGo } from './peopletab.js';
 import { pjList } from './calcore.js';
-import { todoHTML } from './cal.js';
-import { boardGo } from './board.js';
 import { stockGo } from './stock.js';
 import { lvOn, lvType, lvBal } from '../../functions/leaverules.js';
 import { sortDue, dueLbl, openMens, periodFrom } from '../../functions/merules.js';
 import { locLb } from '../../functions/vmdrules.js';
+import { boardGo } from './boardcore.js';
+import { todoHTML } from './pjhome.js';
 
 var M = {},
   SUB = {},

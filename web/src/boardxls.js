@@ -1,30 +1,26 @@
-/* BOARD 엑셀로 내보내기 (2026-12-10 정리: board.js 에서 떼어 냄 — 계산은 board.js 것을 그대로 써서 화면과 엑셀 숫자가 같아요)
+/* BOARD 엑셀로 내보내기 (2026-12-10 정리: board.js 에서 떼어 냄 — 계산은 boardcore.js 것을 그대로 써서 화면과 엑셀 숫자가 같아요)
    고른 기간의 매출 분석·상품·카테고리·브랜드 시트 (ExcelJS CDN) · 상회만 */
+import { esc, toast, pad, pk, nn, md, WD, dk } from './util.js';
+import { render } from './redraw.js';
+import { ic } from './ui/icons.js';
+import { invItems } from './invdb.js';
 import {
   B,
   TODAY,
   won,
   num,
-  POS /* 지금 매장 하루 기록 (board.js 가 바꾸면 여기서도 바로 · 모듈 내보내기는 살아 있는 값) */,
+  POS,
   dtype,
   DTN,
   agg,
-  grossOf,
   period,
   prevOf,
   card,
   brandMap,
-  prodRows,
-  catRows,
-  totS,
-  totQ,
   invZero,
   brandData,
-} from './board.js';
-import { esc, toast, pad, pk, nn, md, WD, dk } from './util.js';
-import { render } from './redraw.js';
-import { ic } from './ui/icons.js';
-import { invItems } from './stock.js';
+} from './boardcore.js';
+import { grossOf, prodRows, catRows, totS, totQ } from '../../functions/boardrules.js';
 var XLS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
   xlsP = null;
 function loadExcel() {

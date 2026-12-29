@@ -11,9 +11,9 @@ import { db } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
-import { who } from './order.js';
 import * as W from '../../functions/walkrules.js';
 import { FLOORS } from '../../functions/vmdmaprules.js';
+import { who } from './opswho.js';
 
 var C = null /* {link, map} — walk.js 가 넘겨요 */,
   K = { on: false, fl: '1F', id: '', fx: null, at: 0, file: null };

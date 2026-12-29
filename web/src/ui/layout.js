@@ -1,10 +1,10 @@
 /* 사이드바 · 가운데 화면 */
-import { calHTML, pjHomeHTML } from '../cal.js';
+import { calHTML } from '../cal.js';
 import { menuPanelHTML } from './sidemenu.js';
-import { urgBarHTML, zzBadge } from './notify.js';
+import { urgBarHTML } from './notify.js';
 import { ic } from './icons.js';
 import { db } from '../firebase.js';
-import { esc, mdS, ms } from '../util.js';
+import { esc, ms } from '../util.js';
 import {
   isAdmin,
   nameOf,
@@ -18,7 +18,6 @@ import {
   vis,
   sname,
   narrow,
-  roleOf,
   roleOfEmail,
   S,
 } from '../state.js';
@@ -31,10 +30,6 @@ import { pjSplit } from '../resize.js';
 import { botHTML, actTabHTML } from '../ui/tabs.js';
 import { infoBtn, infoBox } from '../tabinfo.js';
 import { on as featOn } from '../feat.js';
-import { adminSide } from '../admintab.js';
-import { stockSide } from '../stock.js';
-import { vmdSide } from '../vmd.js';
-import { boardSide } from '../board.js';
 import { mePage, meSideHTML } from '../me.js';
 import { wfEditHTML, wfBtnHTML } from '../wf.js';
 import { meEditHTML, setHTML } from './profile.js';
@@ -42,34 +37,8 @@ import { stBadge, stOf, stUntilLabel } from '../people.js';
 import { side, ordered, isClosed } from '../side.js';
 import { searchHTML } from '../search.js';
 import { adminHTML, newdmHTML, csetHTML } from '../admin.js';
-
-function convTitle(v) {
-  if (!v) return '';
-  if (v.k === 'c') {
-    var c = chan(v.id);
-    return (
-      '<span class="muted">' +
-      (c && c.kind === 'proj' ? '▦' : c && c.priv ? '🔒' : '#') +
-      '</span> ' +
-      esc(c ? c.name : '') +
-      (c && c.kind === 'proj' && (c.start || c.end)
-        ? '<small>' + mdS(c.start) + ' ~ ' + mdS(c.end) + (c.done ? ' · 완료' : '') + '</small>'
-        : '') +
-      (c && c.topic ? '<small>' + esc(c.topic) + '</small>' : '')
-    );
-  }
-  var d = dm(v.id);
-  if (d && d.g) return esc(dmName(d)) + '<small>그룹 DM · ' + (d.m || []).length + '명</small>';
-  return d
-    ? esc(nameOf(dmOther(d))) +
-        zzBadge(dmOther(d)) +
-        (dmOther(d) === S.u.uid
-          ? ' <small>나에게 메모</small>'
-          : roleOf(dmOther(d))
-            ? '<small>' + esc(roleOf(dmOther(d))) + '</small>'
-            : '')
-    : 'DM';
-}
+import { convTitle } from './convtitle.js';
+import { pjHomeHTML } from '../pjhome.js';
 /* 나 (사진·이름·로그아웃) */
 /* 나: 누르면 '나' 메뉴 (상태·프로필·설정·로그아웃) */
 function meHTML() {
@@ -638,37 +607,4 @@ function cinfoHTML(c, panel) {
     '</div></div></div>';
   return h;
 }
-
-/* 매장 도구 탭(STOCK·VMD·BOARD) 왼쪽 메뉴: 홈·활동과 같은 자리 */
-var TOOLN = { stock: 'OPS', vmd: 'VMD', board: 'BOARD', admin: '관리자' };
-function toolList(t) {
-  return t === 'stock' ? stockSide() : t === 'vmd' ? vmdSide() : t === 'admin' ? adminSide() : boardSide();
-}
-/* 휴대폰: 매장 도구 화면 맨 위의 칸 이동 칩 (메뉴 목록을 거치지 않고 바로 내용 · 플로우처럼) */
-function toolChipsHTML(t) {
-  var list = toolList(t);
-  /* ⓘ 는 칩 줄 밖 오른쪽에 붙여 둬요 (칩을 옆으로 밀어도 늘 보이게) */
-  return (
-    '<div class="tchipwrap"><nav class="tchipbar" aria-label="' +
-    TOOLN[t] +
-    ' 메뉴">' +
-    list +
-    '</nav>' +
-    infoBtn(t) +
-    '</div>' +
-    infoBox(t)
-  );
-}
-function toolSideHTML(t) {
-  var ws =
-      '<div class="ws"><img src="sodam-192.png" alt=""><b>' +
-      TOOLN[t] +
-      '</b><span class="sp"></span>' +
-      infoBtn(t) +
-      '</div>' +
-      infoBox(t),
-    foot = narrow() ? botHTML() : '',
-    list = toolList(t);
-  return ws + '<div class="slist">' + list + '</div>' + foot;
-}
-export { convTitle, sideHTML, mainHTML, browseList, GK, toolSideHTML, toolChipsHTML, spHTML };
+export { sideHTML, mainHTML, browseList, GK, spHTML };

@@ -36,14 +36,14 @@
 - 사이트: https://ianwonjekim.github.io/sodam-notify/app/ (GitHub Pages). **저장소는 공개** 상태예요.
 
 ### 파일 지도 (`web/src/`)
-- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키 · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
-- 대화: `conv.js` `messages.js` `msgact.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/rich.js` `ui/files.js`
+- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키 · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
+- 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
 - 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
-- 프로젝트: `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
+- 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calgcal.js` `work.js`(관리자) `att.js`(출퇴근)
 - 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppeval.js` `ppoo.js` `pphr.js`
-- OPS: `stock.js` `order.js` `rcv.js` `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
-- VMD: `vmd.js` `vmdmap.js` `vmddp.js` `vmdlink.js` · BOARD: `board.js` `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
+- OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` `order.js` `rcv.js` `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
+- VMD: `vmd.js` `vmdmap.js` `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
 - 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
 - 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
 
@@ -77,7 +77,7 @@
 - **적던 값**: `formkeep.js` 가 다시 그려도 지켜요 → 저장 뒤에도 남는 추가 칸은 스스로 비우고(`e.value = ''`), 고르기 버튼은 LIVE 에 등록, 입력칸을 innerHTML 로 다시 만들면 snapFields 로 감싸요. 옆으로 미는 칸은 `ui/render.js` 의 HX 에.
 - **기능 관리**: 새 기능은 `functions/featrules.js` 에 한 줄 + 메뉴·버튼은 `on('기능')`, 서버 알림은 `featOn('기능')`. people/cfg.off 를 직접 읽지 않아요. **끈 상태도 화면으로 확인**.
 - **서버 함수**: `fn_*.js` 에 만들고 `index.js` 목록에 한 줄. 이름을 바꾸면 새 함수가 돼요. 1분 작업은 `runJobs` 에 따로 넣고, 그날 끝난 것은 다시 읽지 않아요.
-- 나눈 파일끼리는 공통 파일(`ppcore`·`calcore`)만 가져와요. 상품 찾기 = `stock.js pickHTML`, PIN 칸 = `pinbox.js`, 공휴일 = `holidays.js` 처럼 이미 있는 한 곳을 써요.
+- **파일끼리 서로 물리지 않게**(`tests/imports.test.js` 가 막아요): 나눈 파일끼리는 공통 파일(`*core.js`·`invdb`)만 가져오고, 아래층이 위층 일을 불러야 하면 등록 방식(`redraw.js setPart` 처럼). 상품 찾기 = `invdb.js pickHTML`, PIN 칸 = `pinbox.js`, 공휴일 = `holidays.js` 처럼 이미 있는 한 곳을 써요.
 - Firestore 는 배열 안의 배열을 못 담아요. merge 저장은 지운 칸을 남겨요.
 - 코드에 적힌 예전 이름(STOCK = OPS, traffic = 고객 분석, 자리 = 위치)과 저장되는 값은 그대로 두고 화면 말만 바꿔요.
 
@@ -86,7 +86,7 @@
 - **DM 은 멤버만**(관리자도 못 봄) · 비공개 채널·프로젝트는 멤버만 · 익명 투표에서 누가 뭘 골랐는지는 아무도 못 봄 · 개인 OKR·평가·근태·카드는 본인 + 관리자 · 정산은 PIN 을 푼 사람만.
 - 출근·퇴근·투표는 서버만 써요(앱이 직접 X).
 - 데이터 출처: 매출 = 토스 API · 재고·상품·브랜드 = 포스 플러그인 · 구글 시트는 셀러관리 보드·날씨·방문자만 읽고, 일별 매출만 써요.
-- 토스 주문엔 상품 ID 가 없어서 매출은 **이름**으로만 남아요 → 옛 이름은 `stock.js fixProds` 로 합쳐요.
+- 토스 주문엔 상품 ID 가 없어서 매출은 **이름**으로만 남아요 → 옛 이름은 `invdb.js fixProds` 로 합쳐요.
 - **브랜드는 매장 여러 군데에 있을 수 있어요**: VMD·동선 계산에서 '브랜드 = 위치 하나'로 가정하지 않고, 나눠 셌으면 화면에 'n곳 · 나눠 계산'.
 
 ## 화면 규칙
@@ -104,7 +104,7 @@
 - **배포도 Claude 가**: 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 서버·규칙까지. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
 - **여러 곳에서 작업**: 시작할 때 최신으로 받고, 끝나면 올려요. 예전 코드로 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인.
 - 기능마다 따로 코드 검토를 하고, 큰 검수는 docs 에 찾은 것·고친 것·한계를 남겨요.
-- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 · 4 큰 파일 나누기 · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
+- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
 
 ## 지켜야 할 것
 - 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 **절대 쓰지 않아요**(읽기만).

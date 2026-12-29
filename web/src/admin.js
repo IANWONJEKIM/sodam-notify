@@ -11,9 +11,10 @@ import { db, FV } from './firebase.js';
 import { dref } from './store.js';
 import { esc, toast, errMsg, today, OWNER } from './util.js';
 import { isAdmin, nameOf, userOfEmail, chan, vis, joined, sname, narrow, roleOfEmail, S } from './state.js';
-import { stopConv, openConv, closeThread, GMAX } from './conv.js';
+import { stopConv, openConv, GMAX } from './conv.js';
 import { av, pav } from './ui/common.js';
 import { render } from './redraw.js';
+import { closeThread } from './convcore.js';
 
 /* 팀: 관리자가 글로 적어요 (쉼표로 여러 개) · 저장은 teams 목록 그대로 (발주 담당 = 팀에 MD) */
 function teamOf(s) {

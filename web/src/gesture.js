@@ -5,10 +5,10 @@
 import { S, roProj } from './state.js';
 import { react } from './messages.js';
 import { openThread } from './conv.js';
-import { findMsg } from './msgact.js';
 import { phoneUI } from './pop.js';
 import { backDrag } from './motion.js';
 import { renderOverlay } from './redraw.js';
+import { findMsg } from './convcore.js';
 
 var SKIP = 'button, a, img, video, textarea, input, .pf, .lp, .rx, #eta';
 var TAP = { t: 0, k: '', x: 0, y: 0 };

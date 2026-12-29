@@ -2,7 +2,7 @@
    프로젝트 업무 탭 [목록 | 간트차트 | 캘린더] 과 홈 캘린더 '프로젝트' 가 같이 써요.
    막대 = 시작일~마감일 (한쪽만 있으면 그날 하루) · 같은 업무는 한 주 안에서 같은 줄 */
 import { esc, addD, pk, today, WD, mdS } from '../util.js';
-import { stOf } from '../tasks.js';
+import { stOf } from '../taskcore.js';
 
 /* 업무 기간 [시작, 끝] · 날짜가 하나도 없으면 null */
 function pjSpan(t) {

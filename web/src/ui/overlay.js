@@ -1,12 +1,11 @@
 /* 화면 위에 뜨는 것: 휴대폰 아래 메뉴(길게 누르기) · 전달 창 */
 import { snapFields, picking } from '../formkeep.js';
 import { setOverlay } from '../redraw.js';
-import { calVisSheet, gcalHTML } from '../cal.js';
 import { tpHTML } from '../sched.js';
 import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
 import { nameOf, typingIn, redoLater, S } from '../state.js';
-import { findMsg, isSaved, fwdTargets } from '../msgact.js';
+import { fwdTargets } from '../msgact.js';
 import { menuItems, rxList } from '../ui/messages.js';
 import { fmt, av } from '../ui/common.js';
 import { pickerHTML, gridHTML } from './emoji.js';
@@ -17,6 +16,9 @@ import { wfSheetHTML } from '../wf.js';
 import { pollSheetHTML } from '../poll.js';
 import { phoneUI } from '../pop.js';
 import { calm } from '../motion.js';
+import { findMsg } from '../convcore.js';
+import { isSaved } from '../saved.js';
+import { calVisSheet, gcalHTML } from '../calgcal.js';
 
 /* PC: 채널·DM·섹션 ⋯ 메뉴는 아래에서 올라오지 않고 누른 자리에 펼쳐져요 (원제님 2026-12-08 · 휴대폰은 그대로 아래 메뉴)
    마지막으로 누른 곳(버튼이면 그 버튼 아래, 오른쪽 클릭이면 마우스 자리)을 기억해 둬요 */

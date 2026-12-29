@@ -4,10 +4,11 @@
    표 = functions/featrules.js (TAB_FEATS · ACT_FEAT) */
 import { S, narrow, chan } from './state.js';
 import { on, tabOn } from './feat.js';
-import { stopConv, closeThread } from './conv.js';
+import { stopConv } from './conv.js';
 import { ACT_FEAT, feat } from '../../functions/featrules.js';
 import { toast } from './util.js';
 import { POP } from './pop.js';
+import { closeThread } from './convcore.js';
 
 function goMe() {
   stopConv();

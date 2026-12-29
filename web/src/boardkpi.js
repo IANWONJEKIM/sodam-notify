@@ -1,6 +1,24 @@
 /* BOARD KPI (2026-12-11 정리: board.js 에서 떼어 냄 — 화면은 그대로 BOARD 안)
    목표·수준 계산(직전 3개월 평균 × 수준 · 지난달 달성률로 수준 조정 · 하루 목표 = 월 목표 × 요일 비중 × 날씨) · KPI 화면 · 달성 기록 · KPI 설정 저장
-   숫자·기간 도구는 board.js 것을 그대로 가져다 써요 */
+   숫자·기간 도구는 boardcore.js 것을 그대로 가져다 써요 */
+import { isAdmin } from './state.js';
+import { esc, toast, errMsg, pk, md, WD, dk, addD, mEnd } from './util.js';
+import { dref } from './store.js';
+import * as BR from '../../functions/boardrules.js';
+import {
+  LV,
+  KMIN,
+  lvIdx,
+  prevMon,
+  nextMon,
+  kOpts,
+  kBase,
+  levelStep,
+  monBack,
+  div,
+  datesIn,
+  WX_FROM,
+} from '../../functions/boardrules.js';
 import {
   B,
   TODAY,
@@ -8,16 +26,12 @@ import {
   wonS,
   pct,
   num,
-  div,
   noop,
   cache,
   dtype,
   DTN,
   closedSet,
-  datesIn,
-  mEnd,
   openDays,
-  WX_FROM,
   wxMul,
   wxTag,
   wxNote,
@@ -26,7 +40,6 @@ import {
   periodOf,
   card,
   seg,
-  todayHTML,
   wkStart,
   groups,
   gLabel,
@@ -37,12 +50,9 @@ import {
   KPI,
   SET,
   LD,
-} from './board.js';
-import { isAdmin } from './state.js';
-import { esc, toast, errMsg, pk, md, WD, dk } from './util.js';
-import { dref } from './store.js';
-import * as BR from '../../functions/boardrules.js';
-import { LV, KMIN, lvIdx, prevMon, nextMon, kOpts, kBase, levelStep } from '../../functions/boardrules.js';
+  onKpi,
+  isWE,
+} from './boardcore.js';
 /* ── KPI ── */
 var KDEF = [
   { k: 'salesM', nm: '월 매출', u: '원', dir: 1, month: true },
@@ -706,4 +716,117 @@ function saveKPI(btn) {
     .then(() => (btn.disabled = false));
 }
 
-export { dayTarget, FROZE, freezeKPI, kmon, kpiSetHTML, kpiViewHTML, saveKPI };
+/* 개요 */
+function dayVals(d) {
+  var p = POS[d],
+    s = SH[d] || {};
+  if (!p) return null;
+  return { sales: p.sales, orders: p.orders, conv: s.vis ? div(p.orders, s.vis) : null };
+}
+function wdAvg(w, before) {
+  var b0 = monBack(before.slice(0, 8) + '01', 14) /* 최근 14달만 (검수 A4) */,
+    ds = Object.keys(POS).filter(
+      (d) => d < before && d >= b0 && pk(d).getDay() === w && POS[d].sales > 0 && !(SH[d] && SH[d].note),
+    ),
+    A = { n: ds.length, sales: 0, orders: 0, vis: 0, vo: 0 };
+  ds.forEach(function (d) {
+    var p = POS[d],
+      s = SH[d];
+    A.sales += p.sales;
+    A.orders += p.orders;
+    if (s && s.vis) {
+      A.vis += s.vis;
+      A.vo += p.orders;
+    }
+  });
+  if (!A.n) return null;
+  return { n: A.n, sales: A.sales / A.n, orders: A.orders / A.n, conv: div(A.vo, A.vis) };
+}
+var DK = [
+  { k: 'sales', nm: '매출', u: '원' },
+  { k: 'orders', nm: '구매 건수', u: '건', dg: 1 },
+  { k: 'conv', nm: '구매율', pctv: true },
+];
+function dfmt(x, v) {
+  if (v == null || !isFinite(v)) return '—';
+  if (x.pctv) return pct(v, 2);
+  if (x.u === '원') return wonS(v);
+  return num(v, x.k === 'orders' && v % 1 ? 1 : 0);
+}
+function todayHTML(withT) {
+  var td = TODAY(),
+    d = B.sd || td,
+    w = pk(d).getDay(),
+    lw = addD(d, -7),
+    L = dayVals(lw),
+    A = wdAvg(w, d),
+    V = d > td ? null : dayVals(d),
+    closed = closedSet()[w],
+    first = Object.keys(POS).sort()[0] || td;
+  var dl = d === td ? '오늘' : d === addD(td, -1) ? '어제' : d === addD(td, 1) ? '내일' : '';
+  var cell = function (x, v, tg) {
+    if (v == null) return '<span class="muted">—</span>';
+    return (
+      '<b>' +
+      dfmt(x, v) +
+      '</b>' +
+      (tg
+        ? '<em class="' +
+          (v >= tg ? 'up' : 'down') +
+          '">' +
+          (v >= tg ? '목표 이상' : Math.floor((v / tg) * 100) + '%') +
+          '</em>'
+        : '')
+    );
+  };
+  var rows = DK.map(function (x) {
+    var tg = withT ? dayTarget(d, x.k) : null;
+    return (
+      '<div class="bts' +
+      (withT ? '' : ' not') +
+      '"><span class="nm">' +
+      x.nm +
+      '</span>' +
+      (withT
+        ? '<span class="tk">' + (tg == null ? '<span class="muted">—</span>' : '<b>' + dfmt(x, tg) + '</b>') + '</span>'
+        : '') +
+      '<span>' +
+      cell(x, V ? V[x.k] : null, tg) +
+      '</span><span>' +
+      cell(x, L ? L[x.k] : null, tg) +
+      '</span><span>' +
+      cell(x, A ? A[x.k] : null, tg) +
+      '</span></div>'
+    );
+  }).join('');
+  return card(
+    (dl ? dl + ' ' : '') + md(d),
+    (isWE(d) ? '주말·공휴일' : '평일') +
+      (closed ? ' · 정기 휴무' : '') +
+      (d === td && POS[d] ? ' · 실시간' : '') +
+      /* 날씨는 날짜 줄 오른쪽에 (카드를 얇게 · 원제님 2026-12-04) */
+      (WX && WX[d] && !closed ? ' <span class="bwx">' + wxTag(d) + '</span>' : ''),
+    '<div class="btstrip"><div class="bts hd' +
+      (withT ? '' : ' not') +
+      '"><span></span>' +
+      (withT ? '<span class="tk">목표</span>' : '') +
+      '<span>실적</span><span>지난주 ' +
+      WD[w] +
+      '</span><span>' +
+      WD[w] +
+      ' 평균</span></div>' +
+      rows +
+      '</div>' +
+      (L && SH[lw] && SH[lw].note ? '<p class="small muted">지난주 비고: ' + esc(SH[lw].note) + '</p>' : ''),
+    '<span class="bnav"><button class="btn sm ghost" data-act="bsd" data-v="-1" aria-label="전날"' +
+      (d <= first ? ' disabled' : '') +
+      '>‹</button>' +
+      (d === td ? '' : '<button class="btn sm ghost" data-act="bsd" data-v="0">오늘</button>') +
+      '<button class="btn sm ghost" data-act="bsd" data-v="1" aria-label="다음 날"' +
+      (d >= addD(td, 30) ? ' disabled' : '') +
+      '>›</button></span>',
+  );
+}
+
+onKpi(freezeKPI, () => Object.keys(FROZE).forEach((k) => delete FROZE[k]));
+export { kmon, kpiSetHTML, kpiViewHTML, saveKPI, todayHTML };

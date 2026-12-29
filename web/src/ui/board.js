@@ -3,12 +3,13 @@
 import { ic } from './icons.js';
 import { esc, num, ms, hm, dayLabel, today, md, mdS, ST5, PRI } from '../util.js';
 import { isAdmin, nameOf, chan, memOf, gone, sname, narrow, typingIn, redoLater, roProj, S } from '../state.js';
-import { tk, stOf, progOf, numMap } from '../tasks.js';
 import { ganttHTML, pjMonthHTML, onDayOf } from './pjviews.js';
 import { av, fmt, pav } from '../ui/common.js';
 import { compHTML } from '../ui/compose.js';
 import { filesHTML } from './files.js';
 import { newIn, popStyle } from '../motion.js';
+import { tk, stOf, progOf, numMap } from '../taskcore.js';
+import { setPart } from '../redraw.js';
 
 var STL = {},
   PRL = {};
@@ -676,4 +677,5 @@ function renderCmts() {
   }
 }
 
+setPart('cmts', renderCmts);
 export { boardHTML, taskHTML, renderCmts, tkAfter };

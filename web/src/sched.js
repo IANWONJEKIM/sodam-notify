@@ -10,9 +10,9 @@ import { toast, errMsg, esc } from './util.js';
 import { S } from './state.js';
 import { mentions, send } from './messages.js';
 import { busy, takeFiles, hasPend } from './files.js';
-import { findMsg } from './msgact.js';
 import { render, renderOverlay } from './redraw.js';
-import { grow } from './ui/compose.js';
+import { grow } from './ui/grow.js';
+import { findMsg } from './convcore.js';
 
 function col(n) {
   return db.collection('users').doc(S.u.uid).collection(n);

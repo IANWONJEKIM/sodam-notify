@@ -38,4 +38,18 @@ function render() {
 function renderOverlay() {
   if (O) return O();
 }
-export { render, renderOverlay, fromData, setRenderer, setOverlay };
+/* 메시지 목록·스레드·업무 댓글만 다시: 진짜 그리는 일은 ui/messages.js·ui/board.js 가 맡겨요 */
+var P = {};
+function setPart(k, f) {
+  P[k] = f;
+}
+function renderMsgs() {
+  if (P.msgs) return P.msgs();
+}
+function renderThread() {
+  if (P.thread) return P.thread();
+}
+function renderCmts() {
+  if (P.cmts) return P.cmts();
+}
+export { renderMsgs, renderThread, renderCmts, setPart, render, renderOverlay, fromData, setRenderer, setOverlay };

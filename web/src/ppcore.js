@@ -6,7 +6,7 @@ import { dref, dcol } from './store.js';
 import { needSales, salesDays, salesReady } from './salesdb.js';
 import { firebase } from './firebase.js';
 import { render } from './redraw.js';
-import { on, featCfg } from './feat.js'; /* 기능 켜고 끄기는 feat.js 한 곳 */
+import { featCfg } from './feat.js'; /* 기능 켜고 끄기는 feat.js 한 곳 */
 var FV = firebase.firestore.FieldValue;
 var P = { v: '', cyc: '' };
 var ON = false; /* 구독 열쇠: 늘 pp:… · 상세 화면에서만 ppd:… (stopDetail 이 끔) */
@@ -421,7 +421,6 @@ function cycBar() {
 }
 export {
   P,
-  on,
   cycOf,
   cfg,
   wkOf,

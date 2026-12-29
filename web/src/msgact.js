@@ -1,29 +1,16 @@
 /* 메시지 다루기: 고정 · 나중에 보기 · 전달 · 링크 · 내 활동 기록 */
-import { listen, unlisten } from './listen.js';
 import { openTask } from './tasks.js';
 import { stockGo } from './stock.js';
-import { boardGo } from './board.js';
 import { attGo } from './peopletab.js';
 import { kudoGo } from './me.js';
 import { db, FV } from './firebase.js';
 import { toast, errMsg } from './util.js';
-import { convKey, convRef, chan, dm, dmName, joined, rootMsg, S } from './state.js';
+import { convRef, chan, dm, dmName, joined, S } from './state.js';
 import { openConv, openThread } from './conv.js';
 import { render } from './redraw.js';
 import { on as featOn } from './feat.js';
-
-/* 지금 보고 있는 메시지(또는 스레드 답글) 찾기 */
-function findMsg(id, rid) {
-  if (rid)
-    return S.replies.filter(function (x) {
-      return x.id === rid;
-    })[0];
-  return rootMsg(id);
-}
-function short(t) {
-  t = String(t || '').replace(/\s+/g, ' ');
-  return t.length > 100 ? t.slice(0, 99) + '…' : t;
-}
+import { boardGo } from './boardcore.js';
+import { findMsg } from './convcore.js';
 
 /* ── 고정 (대화방 멤버 누구나) ── */
 function togglePin(id) {
@@ -42,93 +29,6 @@ function togglePin(id) {
         toast(errMsg(e));
       },
     );
-}
-/* 고정 목록: 대화방을 열면 같이 들어요 */
-function listenPins() {
-  stopPins();
-  var v = S.view;
-  S.pins = [];
-  listen(
-    'conv:pins',
-    convRef(v).collection('msgs').orderBy('pinAt', 'desc').limit(50),
-    function (s) {
-      if (S.view !== v && !(S.view && S.view.k === 'pins' && S.view.id === v.id)) return;
-      S.pins = s.docs.map(function (d) {
-        var o = d.data();
-        o.id = d.id;
-        return o;
-      });
-      /* 고정 목록 화면이면 다시 그리고, 대화 화면이면 머리의 📌 개수만 바꿔요 */
-      if (S.view && S.view.k === 'pins') return render();
-      var b = document.querySelector('[data-act="pins"]');
-      if (!b) return;
-      b.hidden = !S.pins.length;
-      b.querySelector('.n').textContent = S.pins.length;
-    },
-    function () {},
-  );
-}
-function stopPins() {
-  unlisten('conv:pins');
-}
-
-/* ── 나중에 보기 (나만 보는 목록) ── */
-function savedKey(v, id, rid) {
-  return convKey(v) + '_' + id + (rid ? '_' + rid : '');
-}
-function isSaved(id, rid) {
-  var k = savedKey(S.view, id, rid);
-  return S.saved.some(function (s) {
-    return s.id === k && !s.done;
-  });
-}
-function toggleSave(id, rid) {
-  var x = findMsg(id, rid);
-  if (!x) return;
-  var k = savedKey(S.view, id, rid),
-    ref = db.collection('users').doc(S.u.uid).collection('saved').doc(k),
-    on = !isSaved(id, rid);
-  (on
-    ? ref.set({
-        k: S.view.k,
-        cid: S.view.id,
-        mid: id,
-        rid: rid || '',
-        uid: x.uid,
-        text: short(x.text),
-        mat: x.at || null,
-        at: FV.serverTimestamp(),
-        done: false,
-      })
-    : ref.delete()
-  ).then(
-    function () {
-      toast(on ? '🔖 나중에 보기에 추가했어요' : '나중에 보기에서 제외했어요');
-    },
-    function (e) {
-      toast(errMsg(e));
-    },
-  );
-}
-function savedDone(key, done) {
-  db.collection('users')
-    .doc(S.u.uid)
-    .collection('saved')
-    .doc(key)
-    .update({ done: done })
-    .catch(function (e) {
-      toast(errMsg(e));
-    });
-}
-function savedDel(key) {
-  db.collection('users')
-    .doc(S.u.uid)
-    .collection('saved')
-    .doc(key)
-    .delete()
-    .catch(function (e) {
-      toast(errMsg(e));
-    });
 }
 
 /* ── 링크 · 글 복사 ── */
@@ -308,84 +208,4 @@ function forward(target, note) {
   render();
 }
 
-/* ── 내 활동: 멘션 · 반응 · 답글을 받는 사람 칸에 남겨요 ── */
-/* 받는 사람이 이 대화를 볼 수 있는지 (규칙과 같은 기준) */
-function canSee(uid) {
-  var v = S.view;
-  if (v.k === 'd') {
-    var d = dm(v.id);
-    return !!d && (d.m || []).indexOf(uid) >= 0;
-  }
-  var c = chan(v.id),
-    u = S.users[uid];
-  return !!c && !!u && (!c.priv || (c.mem || []).indexOf(u.email) >= 0);
-}
-function actRef(to, aid) {
-  return db.collection('users').doc(to).collection('act').doc(aid);
-}
-function actBase(t, mid, rid, text) {
-  return {
-    t: t,
-    from: S.u.uid,
-    k: S.view.k,
-    cid: S.view.id,
-    mid: mid,
-    rid: rid || '',
-    text: short(text).slice(0, 120),
-    at: FV.serverTimestamp(),
-  };
-}
-/* 보낸 메시지의 @멘션 (@전체는 활동에 남기지 않아요: 너무 많아져서) */
-function actMention(men, mid, rid, text) {
-  (men || []).forEach(function (to) {
-    if (to === '*' || to === S.u.uid || !canSee(to)) return;
-    actRef(to, 'men_' + (rid || mid))
-      .set(actBase('men', mid, rid, text))
-      .catch(function () {});
-  });
-}
-/* 스레드 답글 → 원래 글쓴이에게 */
-function actReply(parent, mid, rid, text) {
-  if (!parent || parent.uid === S.u.uid || !canSee(parent.uid)) return;
-  actRef(parent.uid, 'rp_' + rid)
-    .set(actBase('rp', mid, rid, text))
-    .catch(function () {});
-}
-/* 반응 → 글쓴이에게 (반응을 빼면 지워요) */
-function actReact(x, mid, rid, key, on) {
-  if (!x || x.uid === S.u.uid || !canSee(x.uid)) return;
-  var a = actRef(x.uid, 're_' + (rid || mid) + '_' + key + '_' + S.u.uid);
-  if (!on) return a.delete().catch(function () {});
-  var o = actBase('re', mid, rid, x.text);
-  o.emo = key;
-  a.set(o).catch(function () {});
-}
-function actSeen() {
-  db.collection('users')
-    .doc(S.u.uid)
-    .collection('reads')
-    .doc('act')
-    .set({ at: FV.serverTimestamp() })
-    .catch(function () {});
-}
-
-export {
-  findMsg,
-  togglePin,
-  listenPins,
-  stopPins,
-  isSaved,
-  toggleSave,
-  savedDone,
-  savedDel,
-  copyLink,
-  copyText,
-  readHash,
-  jump,
-  fwdTargets,
-  forward,
-  actMention,
-  actReply,
-  actReact,
-  actSeen,
-};
+export { togglePin, copyLink, copyText, readHash, jump, fwdTargets, forward };

@@ -3,11 +3,7 @@
    - STOCK·VMD·BOARD는 워크툴·성과 대시보드를 옮겨 올 매장 도구 화면이에요.
    PC는 맨 왼쪽 좁은 세로 막대, 휴대폰은 아래 탭 막대 */
 import { schedListHTML } from '../sched.js';
-import { stockHTML } from '../stock.js';
-import { vmdHTML } from '../vmd.js';
-import { boardHTML } from '../board.js';
 import { ckDue } from '../peopletab.js';
-import { adminTabHTML } from '../admintab.js';
 import { toolBadges } from '../badges.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
@@ -27,32 +23,6 @@ var TABS = [
   ['vmd', 'VMD', ic('layout')],
   ['board', 'BOARD', ic('chart')],
 ];
-/* 매장 도구 탭 (목록 없이 화면 전체를 써요) */
-var TOOLS = {
-  stock: ['OPS', ic('box'), '상품·발주·입고/검수·정산'],
-  vmd: ['VMD', ic('layout'), '워크툴의 VMD(진열 기록·요청·효과 보기)를 옮겨 올 자리예요.'],
-  board: ['BOARD', ic('chart'), '매출·KPI 성과'],
-  admin: ['관리자', ic('shield'), '관리'],
-};
-function isTool(t) {
-  return !!TOOLS[t || S.tab];
-}
-function toolHTML(t) {
-  if (t === 'stock') return stockHTML();
-  if (t === 'vmd') return vmdHTML();
-  if (t === 'board') return boardHTML();
-  if (t === 'admin') return adminTabHTML();
-  var x = TOOLS[t];
-  return (
-    '<div class="top"><h2>' +
-    x[1] +
-    ' ' +
-    x[0] +
-    '</h2></div><div class="page"><div class="card"><h3>준비 중이에요</h3><p class="muted" style="margin:0">' +
-    x[2] +
-    '</p><p class="small muted" style="margin:0">지금은 쓰던 아티팩트를 그대로 써 주세요. 옮겨 오면 여기서 바로 열려요.</p></div></div>'
-  );
-}
 /* 탭마다 표시: 홈은 DM 안 읽은 수(없으면 채널 안 읽음·새 스레드 답글 점), 활동은 새 활동 수, STOCK·VMD는 확인할 것 수(badges.js) */
 function badges() {
   var home = S.channels.some(function (c) {
@@ -363,4 +333,4 @@ function savedTabHTML() {
   return h + '</div>';
 }
 
-export { railHTML, botHTML, actTabHTML, badges, actSeenAt, isTool, toolHTML };
+export { railHTML, botHTML, actTabHTML, badges, actSeenAt };

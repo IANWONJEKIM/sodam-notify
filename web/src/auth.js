@@ -5,8 +5,8 @@ import { esc, toast, errMsg, OWNER } from './util.js';
 import { off, S } from './state.js';
 import { start } from './data.js';
 import { splash } from './splash.js';
-import { remember, others, sameEmail, go, checkUrlUser, forget } from './accounts.js';
-import { pinGate, needPinSet } from './pin.js';
+import { remember, others, sameEmail, go, checkUrlUser, forget, needPinSet } from './accounts.js';
+import { pinGate } from './pin.js';
 import { disablePush } from './push.js';
 import { APP_NAME } from './firebase.js';
 

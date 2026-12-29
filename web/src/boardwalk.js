@@ -1,10 +1,10 @@
 /* 👣 BOARD → 고객 분석 → 동선 (원제님 2026-12-29) — OPS 동선 기록(walk.js)을 기간으로 모아 봐요 · 계산 functions/walkrules.js walkAgg
    비율은 모두 '팀' 기준, 시간은 중앙값 · 놓친 손님은 빼요 */
-import { card, hbars, tile, pct, seg } from './board.js';
 import { walkSum, walkLast } from './walk.js';
 import { on } from './feat.js';
 import { esc, md } from './util.js';
 import { WMIN, dur } from '../../functions/walkrules.js';
+import { card, hbars, tile, pct, seg } from './boardcore.js';
 
 /* 이 화면(비교하기의 A·B)이 동선을 보고 있나 */
 export function walkPane(B) {

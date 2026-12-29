@@ -31,8 +31,6 @@ import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
-import { who } from './order.js';
-import { invItems, invVer, fixProds, startStock, isStop } from './stock.js';
 import { needSales, salesDays, salesReady, salesVer } from './salesdb.js';
 /* VMD 가 다루는 상품 = 판매 중단(OPS)은 빼고 (원제님 2026-12-10: 판매 중단인데 VMD 가 계속 챙길 필요 없음) */
 function vItems() {
@@ -58,6 +56,8 @@ import { WMIN, walkHints, dur } from '../../functions/walkrules.js';
 import { on } from './feat.js';
 import { linkBar, linkHTML, linkOpen, linkCan } from './vmdlink.js';
 import { linkState, oldTxt, itemsAt } from '../../functions/vmdlinkrules.js';
+import { who } from './opswho.js';
+import { invItems, invVer, fixProds, startStock, isStop } from './invdb.js';
 
 var V = { v: 'todo', pv: 'fx', pspan: '30', snaps: {} };
 var ON = false;

@@ -5,7 +5,8 @@ import { esc, dk, pk, today, md, msOf, ddiff } from './util.js';
 import { dref, dcol } from './store.js';
 import { ic } from './ui/icons.js';
 import { DEF, lvOn, lvBal, lvType } from '../../functions/leaverules.js';
-import { P, staffList, CTYPE, on, stopDetail, snap, soon, noop, hrAdm, DOCK } from './ppcore.js';
+import { P, staffList, CTYPE, stopDetail, snap, soon, noop, hrAdm, DOCK } from './ppcore.js';
+import { on } from './feat.js';
 /* ── 근태: 출퇴근 버튼 · 이번 달 기록 · 지각(기준보다 늦게)·연장(기준보다 30분 넘게) ── */
 /* ── 연차: 입사일로 법정 연차(1년 미만 = 다 채운 달마다 1일, 최대 11 · 1년 이상 = 15일 + 2년마다 1일, 최대 25)
    쓴 날 = 이번 연차 기간(입사 기념일부터)의 승인된 휴무(종일 1 · 반차 0.5) · 관리자 조정 al 더함 ── */

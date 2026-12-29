@@ -5,11 +5,10 @@ import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
 import { vis, joined, narrow, typingIn, redoLater, acting, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
-import { grow } from '../ui/compose.js';
 import { threadHTML, renderMsgs, renderThread, holdScroll } from '../ui/messages.js';
-import { sideHTML, mainHTML, toolSideHTML, toolChipsHTML, spHTML } from '../ui/layout.js';
+import { sideHTML, mainHTML, spHTML } from '../ui/layout.js';
 import { taskHTML, renderCmts, tkAfter } from '../ui/board.js';
-import { railHTML, botHTML, isTool, toolHTML } from '../ui/tabs.js';
+import { railHTML, botHTML } from '../ui/tabs.js';
 import { profHTML } from './profile.js';
 import { applyPrefs } from '../people.js';
 import { keepSf, keepCf } from '../admin.js';
@@ -23,6 +22,8 @@ import { addHandles } from '../resize.js';
 import { beforeRender, screenMotion, dragging, afterDrag, sliding } from '../motion.js';
 import { snapFields, picking, syncEdit } from '../formkeep.js';
 import { featGuard } from '../featgate.js';
+import { toolSideHTML, toolChipsHTML, isTool, toolHTML } from './tools.js';
+import { grow } from './grow.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {

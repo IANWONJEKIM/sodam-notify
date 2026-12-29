@@ -7,12 +7,10 @@ import { phoneUI } from './pop.js';
 import { pjSplit } from './resize.js';
 import { unread } from './unread.js';
 import { listenTasks, stopSubs } from './tasks.js';
-import { renderMsgs, renderThread } from './ui/messages.js';
-import { render } from './redraw.js';
-import { listenPins, stopPins } from './msgact.js';
+import { render, renderMsgs, renderThread } from './redraw.js';
 import { seenThread } from './threads.js';
-import { stopCanvas } from './canvas.js';
 import { clearPend } from './files.js';
+import { closeThread, listenPins, stopPins } from './convcore.js';
 
 function stopConv() {
   unlisten('conv:msgs');
@@ -206,22 +204,6 @@ function openThread(mid) {
     if (t && !phoneUI()) t.focus();
   }, 50);
 }
-function closeThread(silent) {
-  unlisten('conv:thread');
-  unlisten('conv:troot');
-  unlisten('conv:tcm');
-  S.thread = null;
-  S.replies = [];
-  S.task = null;
-  S.prof = null;
-  S.tcm = [];
-  S.fv = false;
-  S.sp = null; /* PC 오른쪽 칸: 고정·멤버·설정·⋯ 메뉴 */
-  S.spPick = false;
-  stopCanvas();
-  if (S.pane === 'thread') S.pane = S.view ? 'conv' : 'list';
-  if (!silent) render();
-}
 function openDM(uid) {
   var id = dmId(S.u.uid, uid),
     ref = db.collection('dms').doc(id);
@@ -296,16 +278,4 @@ function leaveGroup(id) {
       },
     );
 }
-export {
-  reachLim,
-  leaveGroup,
-  stopConv,
-  openConv,
-  listenMsgs,
-  markRead,
-  openThread,
-  closeThread,
-  openDM,
-  openGroup,
-  GMAX,
-};
+export { reachLim, leaveGroup, stopConv, openConv, listenMsgs, markRead, openThread, openDM, openGroup, GMAX };
