@@ -224,7 +224,7 @@ function xlsKit(EX, head) {
     };
     return ws;
   }
-  /* 날짜 × 묶음 표 (M = dayMatrix) · x = 칸의 몇 번째 값(0 실 매출 · 1 수량) · 합계는 수식이라 값을 고쳐도 따라가요 */
+  /* 날짜 × 묶음 표 (M = dayMatrix) · x = 칸의 몇 번째 값(2 매출(할인 포함) · 1 수량) · 합계는 수식이라 값을 고쳐도 따라가요 */
   function grid(name, first, M, x) {
     var n = M.ds.length,
       L = (i) => colName(i),

@@ -22,7 +22,7 @@ function homeSheet(K, X) {
   K.note('개요', '핵심 숫자, 일별 매출과 방문자, 평일·주말 비교, 매출 최고·최저일, 상품 구성');
   K.band(ws, '개요');
   K.tiles(ws, [
-    { k: '매출', v: T.sales, d: dl(T.sales, U.sales) },
+    { k: '매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 포함' },
     { k: '구매 건수', v: T.orders, fmt: '#,##0"건"', d: dl(T.orders, U.orders) },
     {
       k: '방문자',
@@ -63,7 +63,7 @@ function homeSheet(K, X) {
         xd(d),
         wk(d),
         DTN[dtype(d)],
-        p ? p.sales : null,
+        p ? grossOf(p) : null,
         p ? p.orders : null,
         s.vis || null,
         p && s.vis ? p.orders / s.vis : null,
@@ -96,7 +96,9 @@ function homeSheet(K, X) {
     K.cell(ws, ws.__r, 5, a && b != null ? b / a : '—', { fmt: '0.00"배"', h: 'right' });
   });
   ws.__r += 2;
-  var S = T.days.filter((d) => POS[d] && POS[d].sales > 0 && d < TODAY()).sort((a, b) => POS[b].sales - POS[a].sales);
+  var S = T.days
+    .filter((d) => POS[d] && POS[d].sales > 0 && d < TODAY())
+    .sort((a, b) => grossOf(POS[b]) - grossOf(POS[a]));
   K.sec(ws, '매출 최고·최저일', '마감된 날 기준');
   K.table(
     ws,
@@ -107,7 +109,7 @@ function homeSheet(K, X) {
           ['최저', S[S.length - 1]],
         ]
       : S.map((d) => ['최고', d])
-    ).map((x) => [xd(x[1]), wk(x[1]), x[0], POS[x[1]].sales, POS[x[1]].orders]),
+    ).map((x) => [xd(x[1]), wk(x[1]), x[0], grossOf(POS[x[1]]), POS[x[1]].orders]),
   );
   var C0 = compData(false),
     C1 = compData(true),
@@ -151,20 +153,20 @@ function salesSheet(K, X) {
   var ws = K.mk('매출 분석', cw);
   K.band(ws, '매출 분석');
   K.tiles(ws, [
-    { k: '총 매출', v: T.sales, d: dl(T.sales, U.sales) },
-    { k: '할인 포함 매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 전 금액 (매출 + 할인액)' },
+    { k: '총 매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 포함' },
+    { k: '할인액', v: T.disc, d: dl(T.disc, U.disc), inv: 1 },
     {
-      k: '상품 판매가 합계',
+      k: '상품별 매출 합계',
       v: Math.round(totS(T)),
       s:
         Math.abs(totS(T) - T.gross) <= 2
-          ? '= 할인 포함 매출 (상품 시트와 같음)'
-          : '할인 포함과 ' + won(Math.round(Math.abs(totS(T) - T.gross))) + ' 차이 · 검산 확인',
+          ? '= 총 매출'
+          : '총 매출과 ' + won(Math.round(Math.abs(totS(T) - T.gross))) + '원 차이 (예전 기록)',
     },
     {
-      k: '총 수익 (매출의 ' + Math.round(REV_RATE * 100) + '%)',
+      k: '총 수익 (실 결제의 ' + Math.round(REV_RATE * 100) + '%)',
       v: Math.floor(T.sales * REV_RATE),
-      s: '소담상회 매출 기준',
+      s: '소담상회 실 결제 금액 기준',
     },
     { k: '객단가', v: Math.round(T.aov || 0), d: dl(T.aov, U.aov) },
     {
@@ -185,7 +187,7 @@ function salesSheet(K, X) {
       ['요일'],
       ['구분'],
       ['매출', XN.won, 1],
-      ['할인 포함 매출', XN.won, 1],
+      ['할인액', XN.won],
       ['구매 건수', XN.cnt],
       ['객단가', XN.won],
       ['판매 수량', XN.cnt],
@@ -196,10 +198,10 @@ function salesSheet(K, X) {
         xd(d),
         wk(d),
         DTN[dtype(d)],
-        p.sales,
         grossOf(p),
+        p.disc || 0,
         p.orders,
-        p.orders ? Math.round(p.sales / p.orders) : 0,
+        p.orders ? Math.round(grossOf(p) / p.orders) : 0,
         /* 상품 시트와 같은 수량 (0원·전액 할인 주문 포함 · 원제님 2026-12-10 검산) */
         Object.values(p.prods || {}).reduce((a, x) => a + (+x[1] || 0), 0),
       ];
@@ -215,9 +217,9 @@ function salesSheet(K, X) {
       return [
         WD[w] + '요일',
         W.n,
-        Math.round(W.sales / W.n),
+        Math.round(W.gross / W.n),
         Math.round((W.orders / W.n) * 10) / 10,
-        W.orders ? Math.round(W.sales / W.orders) : 0,
+        W.orders ? Math.round(W.gross / W.orders) : 0,
       ];
     }),
   );
@@ -254,8 +256,8 @@ function salesSheet(K, X) {
     });
     ws.__r = r0 + wdO.length + 2;
   }
-  K.sec(ws, '시간대별 매출', '기간 합계 · 오늘 포함', 1, 5);
-  var hT = Object.values(T.hours).reduce((a, x) => a + x[0], 0);
+  K.sec(ws, '시간대별 매출', '기간 합계 · 오늘 포함' + (T.hEst ? ' · 예전 기록 ' + T.hEst + '일은 어림' : ''), 1, 5);
+  var hT = Object.values(T.hours).reduce((a, x) => a + x[2], 0);
   K.table(
     ws,
     [['시간대'], ['매출', XN.won, 1], ['비중', XN.pct], ['구매 건수', XN.cnt], ['객단가', XN.won]],
@@ -263,7 +265,7 @@ function salesSheet(K, X) {
       .sort((a, b) => (a === '?') - (b === '?') || a - b)
       .map((h) => {
         var x = T.hours[h];
-        return [h === '?' ? '시간 모름' : h + '시', x[0], div(x[0], hT), x[1], x[1] ? Math.round(x[0] / x[1]) : 0];
+        return [h === '?' ? '시간 모름' : h + '시', x[2], div(x[2], hT), x[1], x[1] ? Math.round(x[2] / x[1]) : 0];
       }),
   );
   K.sec(ws, '할인·취소', '', 1, 5);
@@ -272,7 +274,7 @@ function salesSheet(K, X) {
     [['구분'], ['금액', XN.won], ['건수', XN.cnt], ['비율', P2], ['수량', XN.cnt]],
     [
       ['할인', T.disc, null, T.discRate, null],
-      ['취소', T.cancelAmt, T.cancelN, T.cancelRate, null],
+      ['취소(결제 금액)', T.cancelAmt, T.cancelN, T.cancelRate, null],
       ['매출 아닌 출고(정가)', T.internal.v, T.internal.n, null, T.internal.q],
     ],
   );
@@ -285,7 +287,7 @@ function salesSheet(K, X) {
   ws.__r = r1;
   var bk = ['1만 미만', '1~3만', '3~5만', '5~10만', '10~20만', '20만 이상'],
     bt = T.aovb.reduce((a, b) => a + b, 0);
-  K.sec(ws, '구매 금액대', '구매 ' + T.orders + '건', 6, 4);
+  K.sec(ws, '구매 금액대', '구매 ' + T.orders + '건 · 실 결제 금액 기준', 6, 4);
   var e2 = K.table(
     ws,
     [['금액대'], ['구매 건수', XN.cnt, 1], ['비중', XN.pct]],
@@ -312,8 +314,8 @@ function termSheet(K, X) {
         ['기간'],
         ['영업일', XN.cnt],
         ['매출', XN.won, 1],
-        ['할인 포함 매출', XN.won],
-        ['할인', XN.won],
+        ['할인액', XN.won],
+        ['할인율', P2],
         ['구매 건수', XN.cnt],
         ['객단가', XN.won],
         ['방문자', XN.cnt],
@@ -322,14 +324,13 @@ function termSheet(K, X) {
       Object.keys(G)
         .sort()
         .map(function (k) {
-          var o = { n: 0, s: 0, g: 0, d: 0, o: 0, v: 0, jv: 0, jo: 0 };
+          var o = { n: 0, g: 0, d: 0, o: 0, v: 0, jv: 0, jo: 0 };
           G[k].forEach(function (d) {
             var p = POS[d],
               v = (SH[d] || {}).vis || 0;
             o.v += v;
             if (!p) return;
             o.n++;
-            o.s += p.sales || 0;
             o.g += grossOf(p);
             o.d += p.disc || 0;
             o.o += p.orders || 0;
@@ -341,11 +342,11 @@ function termSheet(K, X) {
           return [
             k.length === 7 ? k : G[k][0] + ' ~ ' + G[k][G[k].length - 1].slice(5),
             o.n,
-            o.s,
             o.g,
             o.d,
+            div(o.d, o.g),
             o.o,
-            o.o ? Math.round(o.s / o.o) : null,
+            o.o ? Math.round(o.g / o.o) : null,
             o.v || null,
             div(o.jo, o.jv),
           ];
@@ -353,7 +354,7 @@ function termSheet(K, X) {
     );
   });
 }
-/* 카테고리 — 판매 수량 기준 · 판매가 = 정가 × 수량 (원제님 2026-12-08) */
+/* 카테고리 — 판매 수량 기준 · 매출 = 할인 포함(정가 × 수량 · 원제님 2026-12-29) */
 function catSheet(K, X) {
   var T = X.T,
     C1 = catRows(T),
@@ -361,13 +362,11 @@ function catSheet(K, X) {
     tq = totQ(T),
     ts = totS(T),
     uq = totQ(X.U),
-    pay = {},
     M = dayMat(X.P, 'cat');
-  M.rows.forEach((r) => (pay[r.k] = r.t[0]));
   invZero().forEach((it) => it.c && !C1[it.c] && (C1[it.c] = { c: it.c, q: 0, s: 0 }));
   var L = Object.values(C1).sort((a, b) => b.q - a.q || b.s - a.s),
-    ws = K.mk('카테고리', [6, 26, 13, 11, 11, 14, 14, 12]);
-  K.note('카테고리', '카테고리별 판매 수량·판매가·매출과 증감');
+    ws = K.mk('카테고리', [6, 26, 13, 11, 11, 14, 12, 12]);
+  K.note('카테고리', '카테고리별 판매 수량·매출과 증감');
   K.band(ws, '카테고리');
   K.tiles(ws, [
     { k: '판매 수량', v: tq, fmt: '#,##0"개"', d: dl(tq, uq) },
@@ -376,14 +375,9 @@ function catSheet(K, X) {
       v: tq ? L[0].c : '—',
       s: tq ? num(L[0].q) + '개 · ' + ((L[0].q / tq) * 100).toFixed(1) + '%' : '',
     },
-    { k: '판매가 합계', v: Math.round(ts), d: dl(ts, totS(X.U)), s: '정가 × 수량' },
-    { k: '매출', v: T.sales, d: dl(T.sales, X.U.sales), s: '할인이 적용된 금액' },
+    { k: '매출', v: T.gross, d: dl(T.gross, X.U.gross), s: '할인 포함' },
   ]);
-  K.sec(
-    ws,
-    '카테고리',
-    '판매 수량 순 · 증감은 ' + X.Q.lbl + ' 대비 · 판매가 = 정가 × 수량 · 매출 = 할인이 적용된 금액',
-  );
+  K.sec(ws, '카테고리', '판매 수량 순 · 증감은 ' + X.Q.lbl + ' 대비 · 매출 = 할인 포함(정가 × 수량)');
   K.table(
     ws,
     [
@@ -392,7 +386,6 @@ function catSheet(K, X) {
       ['판매 수량', XN.cnt, 1],
       ['수량 비중', XN.pct],
       ['증감', XN.dlt],
-      ['판매가', XN.won],
       ['매출', XN.won],
       ['매출 비중', XN.pct],
     ],
@@ -403,13 +396,12 @@ function catSheet(K, X) {
       tq ? x.q / tq : 0,
       dl(x.q, C0[x.c] ? C0[x.c].q : null),
       Math.round(x.s),
-      Math.round(pay[x.c || '미분류'] || 0),
-      T.sales ? (pay[x.c || '미분류'] || 0) / T.sales : 0,
+      ts ? x.s / ts : 0,
     ]),
     { boldCol: 1, filter: 1 },
   );
-  K.grid('카테고리 일별 매출', '카테고리', M, 0);
-  K.note('카테고리 일별 매출', '가로 날짜 × 세로 카테고리 · 할인이 적용된 매출');
+  K.grid('카테고리 일별 매출', '카테고리', M, 2);
+  K.note('카테고리 일별 매출', '가로 날짜 × 세로 카테고리 · 매출(할인 포함)');
   K.grid('카테고리 일별 수량', '카테고리', M, 1);
   K.note('카테고리 일별 수량', '가로 날짜 × 세로 카테고리 · 판매 수량');
 }

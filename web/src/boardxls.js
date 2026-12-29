@@ -8,16 +8,19 @@ import { invItems } from './invdb.js';
 import { on } from './feat.js';
 import { B, TODAY, LD, POS, agg, period, prevOf, card, withStore, needEats, onSales } from './boardcore.js';
 import { datesIn } from '../../functions/boardrules.js';
+import { discNote } from './boarddisc.js';
 import { needSales, salesReady } from './salesdb.js';
 import { walkSum, walkRows } from './walk.js';
 import { loadExcel, xlsKit } from './xlskit.js';
 import { homeSheet, salesSheet, termSheet, catSheet } from './xlssales.js';
 import { brandSheet, prodSheet, visitSheet, walkSheet } from './xlsbrand.js';
+import { discSheet } from './xlsdisc.js';
 import { rawDays, rawHours, rawProds, rawWalk } from './xlsraw.js';
 
 var PICK = [
   ['home', '개요'],
   ['sales', '매출'],
+  ['disc', '할인'],
   ['prod', '카테고리'],
   ['brand', '브랜드/상품'],
   ['traffic', '고객 분석'],
@@ -55,6 +58,7 @@ function xlsBook(EX, P, o) {
     salesSheet(K, X);
     termSheet(K, X);
   }
+  if (o.disc) discSheet(K, X);
   if (o.prod) catSheet(K, X);
   if (o.brand) {
     brandSheet(K, X);
@@ -62,15 +66,15 @@ function xlsBook(EX, P, o) {
   }
   if (o.traffic) visitSheet(K, X);
   if (W) walkSheet(K, W);
-  if (o.home || o.sales || o.traffic) {
+  if (o.home || o.sales || o.disc || o.traffic) {
     rawDays(K, P, '원본_일별', true);
-    K.note('원본_일별', '하루 한 줄 · 매출·할인·취소·방문자·날씨·비고·구매 개수별·금액대별');
+    K.note('원본_일별', '하루 한 줄 · 할인 포함 매출·할인액·실 결제·취소·방문자·날씨·비고·구매 개수별·금액대별');
   }
   if (o.sales) {
     rawHours(K, P, '원본_시간대');
     K.note('원본_시간대', '날짜 × 시간대마다 한 줄');
   }
-  if (o.prod || o.brand) {
+  if (o.prod || o.brand || o.disc) {
     rawProds(K, P, '원본_상품');
     K.note('원본_상품', '날짜 × 상품마다 한 줄 · 피벗으로 브랜드·카테고리·상품별로 다시 묶을 수 있어요');
   }
@@ -98,9 +102,14 @@ function xlsBook(EX, P, o) {
     [
       [
         '매출',
-        '할인이 적용된 실 매출이에요. 일별 시트와 원본을 더하면 그날 매출과 같아요(원본_상품은 상품마다 반올림해서 1~2원 다를 수 있어요).',
+        '할인 포함 금액이에요(정가 × 수량). 전액 할인으로 나간 상품도 들어가요. 상품마다 반올림해서 합계가 1~2원 다를 수 있어요.',
       ],
-      ['판매가', '정가 × 수량이에요(할인 전). 전액 할인으로 나간 상품도 들어가요.'],
+      [
+        '할인액 · 실 결제',
+        '할인 포함 매출 − 할인액 = 실 결제예요. 할인 시트와 원본 시트에 셋 다 있어요. ' + discNote(P),
+      ],
+      ['시간대 금액', '예전 기록은 시간대별 할인 금액이 없어서 그날 할인율로 나눈 어림값이에요.'],
+      ['구매 금액대 · 최고 결제 금액', '실 결제 금액 기준이에요.'],
       ['판매 수량', '전액 할인으로 나간 상품도 세요.'],
       ['방문자', '매장 전체(소담상회·소담이츠 공용) 입장 수예요.'],
       ['매장', '이츠_ 로 시작하는 시트만 소담이츠, 나머지는 소담상회예요.'],

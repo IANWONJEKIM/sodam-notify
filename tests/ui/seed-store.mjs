@@ -73,15 +73,19 @@ export function store(put, { A, M, S }) {
       ct = {},
       hours = {};
     let sales = 0,
+      disc = 0,
       q = 0;
     for (const x of I) {
       const base = W[x.br] * (x.p > 20000 ? 0.7 : 1.5) * f,
         n = Math.floor(base * (0.4 + rnd() * 1.3) + rnd() * 0.5);
       if (!n) continue;
       const a = x.p * n;
-      prods[x.n] = [a, n, x.c, a];
+      /* 할인은 몇 상품에만 */
+      const pay = d && x.p > 15000 ? Math.round(a * 0.9) : a;
+      prods[x.n] = [pay, n, x.c, a];
       const c = ct[x.c] || (ct[x.c] = [0, 0]);
-      c[0] += a;
+      c[0] += pay;
+      disc += a - pay;
       c[1] += n;
       sales += a;
       q += n;
@@ -90,8 +94,12 @@ export function store(put, { A, M, S }) {
     const hs = d ? [11, 12, 13, 14, 15, 16, 17, 18, 19] : [11, 12, 13, 14],
       w = [0.05, 0.1, 0.14, 0.16, 0.17, 0.15, 0.11, 0.08, 0.04].slice(0, hs.length),
       wt = w.reduce((a, b) => a + b);
-    hs.forEach((h, i) => (hours[h] = [Math.round((sales * w[i]) / wt / 100) * 100, Math.round((orders * w[i]) / wt)]));
-    const disc = Math.round((sales * 0.04) / 100) * 100;
+    hs.forEach((h, i) => {
+      const g = Math.round((sales * w[i]) / wt / 100) * 100;
+      hours[h] = [Math.round((g * (sales - disc)) / sales), Math.round((orders * w[i]) / wt)];
+      /* 오래된 날엔 시간대 할인 포함 금액이 없어요 (어림 안내) */
+      if (d < 40) hours[h].push(g);
+    });
     put('sales/' + day, {
       d: day,
       sales: sales - disc,
@@ -114,7 +122,7 @@ export function store(put, { A, M, S }) {
       ],
       aovb: [2, 6, 8, 9, 5, 2],
       maxOrder: 96000,
-      pv: 4,
+      pv: 5,
     });
     /* 소담이츠 매출은 몇 날만 (엑셀 이츠 시트 · 매장 고르기) */
     if (d && d < 8)
@@ -125,7 +133,7 @@ export function store(put, { A, M, S }) {
         disc: 0,
         orders: 2,
         qty: 2,
-        hours: { 13: [24000, 2] },
+        hours: { 13: [24000, 2, 24000] },
         cats: { 식품: [24000, 2] },
         prods: { '예시 도시락': [24000, 2, '식품', 24000] },
       });

@@ -165,18 +165,18 @@ function sameDayBack(k) {
 }
 
 /* 오늘 하루만 볼 때 '전날 같은 시각까지' (원제님 2026-12-23: 영업 중인 오늘을 전날 하루 전체와 비교하면 늘 ▼ 로 보였음)
-   p = 전날 하루 매출 · hh:mm 지금. 지난 시간대는 전부, 지금 시간대는 지난 분만큼 (매출·건수는 한 시간 단위로만 남아 있어 어림) */
+   p = 전날 하루 매출 · hh:mm 지금 · gross 할인 포함. 지난 시간대는 전부, 지금 시간대는 지난 분만큼 (매출·건수는 한 시간 단위로만 남아 있어 어림) */
 export function cutDay(p, hh, mm) {
-  var o = { sales: 0, orders: 0 },
-    H = (p && p.hours) || {};
+  var o = { gross: 0, orders: 0 },
+    H = dayHours(p);
   Object.keys(H).forEach(function (h) {
     if (h === '?' || +h > hh) return;
     var w = +h < hh ? 1 : mm / 60;
-    o.sales += (H[h][0] || 0) * w;
+    o.gross += H[h][2] * w;
     o.orders += (H[h][1] || 0) * w;
   });
-  o.sales = Math.round(o.sales);
-  o.aov = o.orders ? o.sales / o.orders : null;
+  o.gross = Math.round(o.gross);
+  o.aov = o.orders ? o.gross / o.orders : null;
   return o;
 }
 
@@ -184,6 +184,21 @@ export function cutDay(p, hh, mm) {
 /* 할인 포함 매출(할인 전 금액) · 예전 기록에 gross 가 없으면 매출 + 할인액 */
 export function grossOf(p) {
   return p.gross || (p.sales || 0) + (p.disc || 0);
+}
+/* 시간대 {시: [실 결제, 건수, 할인 포함]} · 할인 포함이 없는 예전 기록은 그날 할인율로 어림 (더하면 그날 할인 포함 매출) */
+export function dayHours(p) {
+  var H = (p && p.hours) || {},
+    r = p && p.sales > 0 ? grossOf(p) / p.sales : 1,
+    o = {};
+  Object.keys(H).forEach(function (h) {
+    var a = H[h];
+    o[h] = [a[0] || 0, a[1] || 0, a[2] != null ? a[2] : Math.round((a[0] || 0) * r)];
+  });
+  return o;
+}
+export function hoursEst(p) {
+  var H = (p && p.hours) || {};
+  return !!p && (!!p.hEst || (grossOf(p) !== p.sales && Object.keys(H).some((h) => H[h][2] == null)));
 }
 export function addMap(a, b) {
   for (var k in b) {
@@ -211,8 +226,10 @@ export function mergeDay(a, b, norm) {
     (k) => (o[k] = (a[k] || 0) + (b[k] || 0)),
   );
   o.gross = grossOf(a) + grossOf(b);
+  o.hEst = hoursEst(a) || hoursEst(b);
   [a, b].forEach(function (p) {
-    ['hours', 'cats', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
+    addMap(o.hours, dayHours(p));
+    ['cats', 'discT'].forEach((k) => addMap(o[k], p[k] || {}));
     addMap(o.prods, norm(p.prods || {}));
     ['n', 'q', 'v'].forEach((k) => (o.internal[k] += (p.internal || {})[k] || 0));
   });
@@ -244,7 +261,8 @@ export function aggDays(dates, pos, sh, td, o) {
     vis: 0,
     visDays: 0,
     cDays: 0,
-    cSales: 0,
+    hEst: 0 /* 시간대 할인 포함 금액이 어림인 날 수 */,
+    cGross: 0,
     cOrders: 0,
     jVis: 0,
     jSales: 0,
@@ -262,7 +280,9 @@ export function aggDays(dates, pos, sh, td, o) {
       T.posDays++;
       ['sales', 'disc', 'orders', 'qty', 'cancelN', 'cancelAmt', 'multi'].forEach((k) => (T[k] += p[k] || 0));
       T.gross += grossOf(p);
-      addMap(T.hours, p.hours || {});
+      var H = dayHours(p);
+      addMap(T.hours, H);
+      if (hoursEst(p)) T.hEst++;
       addMap(T.cats, p.cats || {});
       addMap(T.prods, o.prods(p.prods || {}));
       addMap(T.discT, p.discT || {});
@@ -272,16 +292,16 @@ export function aggDays(dates, pos, sh, td, o) {
       /* 하루 평균에는 마감된 날만 (오늘은 영업 중) */
       if (d < td) {
         T.cDays++;
-        T.cSales += p.sales;
+        T.cGross += grossOf(p);
         T.cOrders += p.orders;
-        var W = T.wd[w] || (T.wd[w] = { n: 0, sales: 0, orders: 0 });
+        var W = T.wd[w] || (T.wd[w] = { n: 0, gross: 0, orders: 0 });
         W.n++;
-        W.sales += p.sales;
+        W.gross += grossOf(p);
         W.orders += p.orders;
-        Object.keys(p.hours || {}).forEach(function (h) {
+        Object.keys(H).forEach(function (h) {
           var c = T.hw[w + '|' + h] || (T.hw[w + '|' + h] = [0, 0]);
-          c[0] += p.hours[h][0];
-          c[1] += p.hours[h][1];
+          c[0] += H[h][2];
+          c[1] += H[h][1];
         });
       }
     }
@@ -298,8 +318,9 @@ export function aggDays(dates, pos, sh, td, o) {
     }
     if (p || s) T.days.push(d);
   });
-  T.aov = div(T.sales, T.orders);
-  T.daily = div(T.cSales, T.cDays);
+  /* 객단가·일매출 = 할인 포함 (원제님 2026-12-29) · 실 결제는 T.sales (KPI·할인 화면) */
+  T.aov = div(T.gross, T.orders);
+  T.daily = div(T.cGross, T.cDays);
   T.conv = div(T.jOrders, T.jVis);
   T.visD = div(T.vis, T.visDays);
   T.discRate = div(T.disc, T.gross);
@@ -336,21 +357,19 @@ export function totQ(T) {
    X·Y = {T 합계(aggDays), n 달력 날 수, open 매출이 있던 날 수}. 날 수가 다르면 더하는 숫자는 하루 평균으로(avg) —
    방문자는 방문 기록이 있는 날, 나머지는 매출이 있던 날로 나눠요. 기록이 없으면 null('비교 없음') */
 var CMPK = {
-  sales: { k: '매출', u: '원', sum: 1, f: (T) => T.sales },
-  gross: { k: '할인 포함 매출', u: '원', sum: 1, f: (T) => T.gross },
+  sales: { k: '매출', u: '원', sum: 1, f: (T) => T.gross },
   orders: { k: '구매 건수', u: '건', sum: 1, f: (T) => T.orders },
   vis: { k: '방문자', u: '명', sum: 1, vis: 1, f: (T) => T.vis },
   conv: { k: '구매율', u: '%', f: (T) => T.conv },
   aov: { k: '객단가', u: '원', f: (T) => T.aov },
   disc: { k: '할인율', u: '%', dir: -1, f: (T) => T.discRate },
   qty: { k: '판매 수량', u: '개', sum: 1, f: totQ },
-  list: { k: '판매가 합계', u: '원', sum: 1, f: totS },
 };
 var CMPM = {
   home: ['sales', 'orders', 'vis', 'conv'],
-  sales: ['sales', 'gross', 'aov', 'disc'],
-  prod: ['qty', 'list'],
-  brand: ['qty', 'list'],
+  sales: ['sales', 'aov', 'disc'],
+  prod: ['qty', 'sales'],
+  brand: ['qty', 'sales'],
   traffic: ['vis', 'orders', 'conv'],
 };
 export function cmpDiff(v, X, Y) {
@@ -402,9 +421,9 @@ export function brAgg(T, BM, nn, unk) {
   return Bx;
 }
 /* 날짜 × 묶음(브랜드·카테고리) 표 (원제님 2026-12-29 '일별 성과표')
-   prods(하루 상품 칸) = 상품 칸 맞추기 · keyOf(상품 이름, 칸) = 묶을 이름 · 칸 = [실 매출(할인 뒤), 수량, 판매가]
-   → {ds 기록 있는 날, rows[{k, t 기간 합계, d{날짜: 칸}}] 매출 큰 순, tot{날짜: 칸}, sum 전체} · rows 를 더하면 tot = 그날 매출
-   상품 줄 없이 매출만 있는 날의 나머지는 rest 줄로 (실제 기록엔 없음) */
+   prods(하루 상품 칸) = 상품 칸 맞추기 · keyOf(상품 이름, 칸) = 묶을 이름 · 칸 = [실 결제, 수량, 할인 포함(정가 × 수량)]
+   → {ds 기록 있는 날, rows[{k, t 기간 합계, d{날짜: 칸}}] 할인 포함 큰 순, tot{날짜: 칸}, sum 전체} · rows 를 더하면 tot = 그날 매출(실 결제·할인 포함 둘 다)
+   상품 합계와 그날 매출이 다르면(가격을 추정한 예전 기록) 차이는 rest 줄로 */
 export function dayMatrix(dates, pos, prods, keyOf, rest) {
   var R = {},
     M = { ds: [], rows: [], tot: {}, sum: [0, 0, 0] };
@@ -429,16 +448,18 @@ export function dayMatrix(dates, pos, prods, keyOf, rest) {
       var a = L[n];
       if (a[0] || a[1] || a[3]) add(keyOf(n, a), d, [a[0], a[1], a[3]]);
     });
-    var left = Math.round((p.sales || 0) - M.tot[d][0]);
-    if (!left) return;
-    if (Math.abs(left) > 5) return add(rest, d, [left, 0, 0]);
+    var left = [Math.round((p.sales || 0) - M.tot[d][0]), 0, Math.round(grossOf(p) - M.tot[d][2])],
+      far = left.map((v) => (Math.abs(v) > 5 ? v : 0)),
+      near = left.map((v, i) => v - far[i]);
+    if (far[0] || far[2]) add(rest, d, far);
+    if (!near[0] && !near[2]) return;
     /* 몇 원은 상품마다 반올림한 차이 → 그날 가장 큰 칸에 더해서 합계가 정확히 그날 매출이 되게 */
     var big = Object.values(R)
       .filter((o) => o.d[d])
-      .sort((x, y) => y.d[d][0] - x.d[d][0])[0];
-    add(big ? big.k : rest, d, [left, 0, 0]);
+      .sort((x, y) => y.d[d][2] - x.d[d][2])[0];
+    add(big ? big.k : rest, d, near);
   });
-  M.rows = Object.values(R).sort((a, b) => b.t[0] - a.t[0] || b.t[1] - a.t[1] || a.k.localeCompare(b.k, 'ko'));
+  M.rows = Object.values(R).sort((a, b) => b.t[2] - a.t[2] || b.t[1] - a.t[1] || a.k.localeCompare(b.k, 'ko'));
   return M;
 }
 

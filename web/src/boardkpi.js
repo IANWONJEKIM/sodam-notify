@@ -18,6 +18,7 @@ import {
   div,
   datesIn,
   WX_FROM,
+  grossOf,
 } from '../../functions/boardrules.js';
 import {
   B,
@@ -320,7 +321,7 @@ function kpiProgHTML() {
     S2 = achSum(datesIn(mon + '-01', td));
   return card(
     +mon.slice(5) + '월 매출 목표',
-    '영업일 ' + done.length + '/' + od.length + '일 · ' + KT.lvl[1] + ' · ' + KT.src.salesM,
+    '실 결제 기준 · 영업일 ' + done.length + '/' + od.length + '일 · ' + KT.lvl[1] + ' · ' + KT.src.salesM,
     '<div class="bkp"><b>' +
       won(T.sales) +
       '원</b><span class="muted"> / ' +
@@ -389,7 +390,7 @@ function kpiSetHTML() {
     rl = ruleLevel(mon);
   h += card(
     +mon.slice(5) + '월 목표 수준',
-    K.lvSrc === 'manual' ? '직접 고름' : '자동',
+    (K.lvSrc === 'manual' ? '직접 선택' : '자동') + ' · 실 결제 기준',
     (adm
       ? seg(
           'bklv',
@@ -413,7 +414,7 @@ function kpiSetHTML() {
   );
   h += card(
     +mon.slice(5) + '월 목표',
-    adm ? '칸을 비우면 자동' : '',
+    '실 결제 기준' + (adm ? ' · 칸을 비우면 자동' : ''),
     '<div class="brows">' +
       KDEF.map(function (def) {
         var R = recommend(def, mon),
@@ -549,7 +550,10 @@ function kpiViewHTML() {
     '</div>';
   h += card(
     '영역별 KPI',
-    (one ? KT.lvl[1] + ' ×' + KT.lvl[2] : '') + (live ? (one ? ' · ' : '') + '오늘까지' : ''),
+    '실 결제 기준' +
+      (one || live ? ' · ' : '') +
+      (one ? KT.lvl[1] + ' ×' + KT.lvl[2] : '') +
+      (live ? (one ? ' · ' : '') + '오늘까지' : ''),
     '<div class="bkpi"><div class="bkr hd"><span>영역</span><span>목표</span><span>실적</span><span>달성률</span></div>' +
       KDEF.map(function (def) {
         var X = kpiRange(def, P),
@@ -598,7 +602,7 @@ function kpiDailyHTML(P) {
   var Sm = achSum(all);
   return card(
     '일별 달성',
-    '일일 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
+    '실 결제 기준 · 일일 목표 매출 달성 ' + Sm.hit + '/' + Sm.hitN + '일',
     '<div class="brows">' +
       ds
         .map(function (d) {
@@ -648,7 +652,7 @@ function achHTML() {
     hitP = done.filter((R) => R.sR >= 1).length;
   return card(
     'KPI 달성 기록',
-    done.length ? '지난 ' + done.length + '개 중 목표 매출 달성 ' + hitP + '개' : '',
+    '실 결제 기준' + (done.length ? ' · 지난 ' + done.length + '개 중 목표 매출 달성 ' + hitP + '개' : ''),
     '<div class="brows">' +
       gs
         .map(function (g) {
@@ -717,13 +721,14 @@ function saveKPI(btn) {
 }
 
 /* 개요 */
-function dayVals(d) {
+/* pay = 실 결제(KPI) · 아니면 할인 포함(개요) */
+function dayVals(d, pay) {
   var p = POS[d],
     s = SH[d] || {};
   if (!p) return null;
-  return { sales: p.sales, orders: p.orders, conv: s.vis ? div(p.orders, s.vis) : null };
+  return { sales: pay ? p.sales : grossOf(p), orders: p.orders, conv: s.vis ? div(p.orders, s.vis) : null };
 }
-function wdAvg(w, before) {
+function wdAvg(w, before, pay) {
   var b0 = monBack(before.slice(0, 8) + '01', 14) /* 최근 14달만 (검수 A4) */,
     ds = Object.keys(POS).filter(
       (d) => d < before && d >= b0 && pk(d).getDay() === w && POS[d].sales > 0 && !(SH[d] && SH[d].note),
@@ -732,7 +737,7 @@ function wdAvg(w, before) {
   ds.forEach(function (d) {
     var p = POS[d],
       s = SH[d];
-    A.sales += p.sales;
+    A.sales += pay ? p.sales : grossOf(p);
     A.orders += p.orders;
     if (s && s.vis) {
       A.vis += s.vis;
@@ -758,9 +763,9 @@ function todayHTML(withT) {
     d = B.sd || td,
     w = pk(d).getDay(),
     lw = addD(d, -7),
-    L = dayVals(lw),
-    A = wdAvg(w, d),
-    V = d > td ? null : dayVals(d),
+    L = dayVals(lw, withT),
+    A = wdAvg(w, d, withT),
+    V = d > td ? null : dayVals(d, withT),
     closed = closedSet()[w],
     first = Object.keys(POS).sort()[0] || td;
   var dl = d === td ? '오늘' : d === addD(td, -1) ? '어제' : d === addD(td, 1) ? '내일' : '';
@@ -801,7 +806,8 @@ function todayHTML(withT) {
   }).join('');
   return card(
     (dl ? dl + ' ' : '') + md(d),
-    (isWE(d) ? '주말·공휴일' : '평일') +
+    (withT ? '실 결제 기준 · ' : '') +
+      (isWE(d) ? '주말·공휴일' : '평일') +
       (closed ? ' · 정기 휴무' : '') +
       (d === td && POS[d] ? ' · 실시간' : '') +
       /* 날씨는 날짜 줄 오른쪽에 (카드를 얇게 · 원제님 2026-12-04) */

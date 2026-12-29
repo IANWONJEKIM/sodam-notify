@@ -616,6 +616,12 @@
 .bdday tbody tr:last-child > * {
   border-bottom: 0;
 }
+.bdday table.fit {
+  width: 100%;
+}
+.bdisc .bmore {
+  margin-top: 8px;
+}
 @media (hover: hover) {
   .bdday tbody tr:hover > * {
     background: var(--soft);
@@ -628,6 +634,17 @@
   }
   .bdday th:first-child {
     max-width: 118px;
+  }
+  /* 할인 표: 네 숫자가 한눈에 */
+  .bdday table.fit {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
+  .bdday .fit :is(th, td) {
+    padding: 0 5px;
+  }
+  .bdday .fit th:first-child {
+    max-width: 88px;
   }
 }
 .bheat {

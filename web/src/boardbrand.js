@@ -1,6 +1,6 @@
 /* 🏷 BOARD 브랜드·고객 분석 (board.js 에서 나눔) */
 import { esc, nn, md, pk, WD } from './util.js';
-import { div, quant as q } from '../../functions/boardrules.js';
+import { div, grossOf, quant as q } from '../../functions/boardrules.js';
 import { invItems } from './invdb.js';
 import {
   B,
@@ -140,7 +140,7 @@ function brandHTML(P) {
             esc(o.cat) +
             ' · ' +
             pct(div(o.q, D.tq), 1) +
-            ' · 판매가 ' +
+            ' · 매출 ' +
             wonS(o.s) +
             '원</span><b>' +
             num(o.q) +
@@ -157,7 +157,7 @@ function brandHTML(P) {
           (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
           '</button>'
         : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 판매가 = 정가 × 수량(정산처럼). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 판매 없는 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 매출 = 할인 포함(정가 × 수량). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 판매 없는 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
       D.nz +
       '곳도 0개로 추가했어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );
@@ -195,7 +195,7 @@ function visStat(T) {
   return {
     wv: wv,
     med: q(
-      norm.map((d) => POS[d].sales),
+      norm.map((d) => grossOf(POS[d])),
       0.5,
     ),
     vmed: q(
@@ -254,9 +254,9 @@ function trafficHTML(P) {
                 num(SH[d].vis) +
                 (vmed && SH[d].vis ? ' ' + delta(SH[d].vis, vmed, 1) : '') +
                 '</span><b>' +
-                (POS[d] ? won(POS[d].sales) : '—') +
+                (POS[d] ? won(grossOf(POS[d])) : '—') +
                 '</b><span class="dl">' +
-                (med && POS[d] ? delta(POS[d].sales, med, 1) : '') +
+                (med && POS[d] ? delta(grossOf(POS[d]), med, 1) : '') +
                 '</span></div>',
             )
             .join('') +
@@ -287,7 +287,7 @@ function trafficHTML(P) {
             '</span><b>' +
             (p && s.vis ? pct(div(p.orders, s.vis)) : '—') +
             '</b><span class="dl muted small">' +
-            (p ? wonS(p.sales) + '원' : '') +
+            (p ? wonS(grossOf(p)) + '원' : '') +
             '</span></div>'
           );
         })

@@ -2,7 +2,7 @@
 import { WD, nn } from './util.js';
 import { invItems } from './invdb.js';
 import { POS, SH, DTN, dtype, num, brandMap, brandData, priceMap, invZero } from './boardcore.js';
-import { prodRows, totQ, div } from '../../functions/boardrules.js';
+import { grossOf, prodRows, totQ, div } from '../../functions/boardrules.js';
 import { WMIN, dur } from '../../functions/walkrules.js';
 import { dayMat } from './boardday.js';
 import { visStat } from './boardbrand.js';
@@ -11,11 +11,9 @@ import { XN, DF, dl, xd, wk } from './xlskit.js';
 /* 브랜드 — 판매 수량 기준 (하루 평균은 뺌) */
 function brandSheet(K, X) {
   var Q = X.Q,
-    M = dayMat(X.P, 'brand'),
-    pay = {};
-  M.rows.forEach((r) => (pay[r.k] = r.t[0]));
+    M = dayMat(X.P, 'brand');
   K.note('브랜드', '판매 증가·감소 브랜드, 브랜드 성과표(판매 없는 브랜드 포함)');
-  var wbd = K.mk('브랜드', [6, 28, 14, 12, 10, 10, 11, 14, 14]);
+  var wbd = K.mk('브랜드', [6, 28, 14, 12, 10, 10, 11, 14]);
   K.band(wbd, '브랜드');
   var D = brandData(X.P),
     byQ = D.byQ;
@@ -62,7 +60,7 @@ function brandSheet(K, X) {
   K.sec(
     wbd,
     '브랜드 성과표',
-    '전체 ' + L.length + '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 판매가 = 정가 × 수량 · 매출 = 할인이 적용된 금액',
+    '전체 ' + L.length + '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 매출 = 할인 포함(정가 × 수량)',
   );
   K.table(
     wbd,
@@ -74,7 +72,6 @@ function brandSheet(K, X) {
       ['수량 비중', XN.pct],
       ['증감', XN.dlt],
       ['판매 상품', XN.cnt],
-      ['판매가', XN.won],
       ['매출', XN.won],
     ],
     L.map((o, i) => [
@@ -86,12 +83,11 @@ function brandSheet(K, X) {
       o.q0 ? dl(o.q, o.q0) : null,
       o.np,
       Math.round(o.s),
-      Math.round(pay[o.k] || 0),
     ]),
     { filter: 1, boldCol: 1 },
   );
-  K.grid('브랜드 일별 매출', '브랜드', M, 0);
-  K.note('브랜드 일별 매출', '가로 날짜 × 세로 브랜드 · 할인이 적용된 매출 (BOARD 일별 성과표)');
+  K.grid('브랜드 일별 매출', '브랜드', M, 2);
+  K.note('브랜드 일별 매출', '가로 날짜 × 세로 브랜드 · 매출(할인 포함 · BOARD 일별 성과표)');
   K.grid('브랜드 일별 수량', '브랜드', M, 1);
   K.note('브랜드 일별 수량', '가로 날짜 × 세로 브랜드 · 판매 수량');
 }
@@ -113,16 +109,13 @@ function prodSheet(K, X) {
     PR.push({ n: it.n, s: 0, q: 0, pay: 0, c: it.c || '', zero: 1 });
   });
   PR.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
-  var ws = K.mk('상품', [6, 40, 14, 20, 12, 10, 12, 14, 14, 12]),
-    sumS = PR.reduce((a, p) => a + p.s, 0),
-    sumS0 = prodRows(X.U).reduce((a, p) => a + p.s, 0);
-  K.note('상품', '상품별 판매 수량·판매가·매출과 지금 재고 (판매 없는 상품 포함)');
+  var ws = K.mk('상품', [6, 40, 14, 20, 12, 10, 12, 14, 12]);
+  K.note('상품', '상품별 판매 수량·매출과 지금 재고 (판매 없는 상품 포함)');
   K.band(ws, '상품');
   K.tiles(ws, [
     { k: '판매 수량', v: tq, fmt: '#,##0"개"', d: dl(tq, totQ(X.U)) },
     { k: '판매된 상품', v: PR.filter((p) => p.q > 0).length, fmt: '#,##0"개"', s: '1개 이상 (전액 할인 포함)' },
-    { k: '판매가 합계', v: Math.round(sumS), d: dl(sumS, sumS0), s: '정가 × 수량' },
-    { k: '매출', v: T.sales, d: dl(T.sales, X.U.sales), s: '할인이 적용된 금액' },
+    { k: '매출', v: T.gross, d: dl(T.gross, X.U.gross), s: '할인 포함' },
   ]);
   K.sec(
     ws,
@@ -139,7 +132,6 @@ function prodSheet(K, X) {
       ['판매 수량', XN.cnt, 1],
       ['수량 비중', XN.pct],
       ['가격(한 개)', XN.won],
-      ['판매가', XN.won],
       ['매출', XN.won],
       ['지금 재고', XN.cnt],
     ],
@@ -155,7 +147,6 @@ function prodSheet(K, X) {
         tq ? x.q / tq : 0,
         x.q > 0 && x.s > 0 ? Math.round(x.s / x.q) : PM[k] || null,
         Math.round(x.s),
-        Math.round(x.pay),
         !it ? '' : it.m ? +it.q || 0 : '관리 안 함',
       ];
     }),
@@ -214,8 +205,8 @@ function visitSheet(K, X) {
       return [
         xd(d),
         wk(d),
-        p ? p.sales : null,
-        p ? dl(p.sales, V.med) : null,
+        p ? grossOf(p) : null,
+        p ? dl(grossOf(p), V.med) : null,
         v,
         v ? dl(v, V.vmed) : null,
         p && v ? p.orders / v : null,
@@ -246,7 +237,7 @@ function visitSheet(K, X) {
         s.vis || null,
         p ? p.orders : null,
         p && s.vis ? p.orders / s.vis : null,
-        p ? p.sales : null,
+        p ? grossOf(p) : null,
         s.note || '',
       ];
     }),

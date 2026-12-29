@@ -426,7 +426,7 @@ export const FLOWS = [
     },
   },
   {
-    name: '일별 성과표·엑셀',
+    name: '일별 성과표·할인·엑셀',
     async run(open, size) {
       const a = await open(size, staff(size));
       await tab(a, 'board');
@@ -445,6 +445,29 @@ export const FLOWS = [
           bad.push('일별 성과표 합계가 달라요 ' + i);
       });
       if (T.tot.length < 20 || !T.tot[0]) bad.push('일별 성과표에 날짜가 모자라요');
+      /* 할인: 네 숫자가 맞고, 날짜별·브랜드별·상품별 표를 더하면 모두 위 숫자와 같아요 */
+      await menu(a, '할인');
+      for (const by of ['day', 'brand', 'prod']) {
+        await act(a, 'bdk', by).click();
+        await a.locator(`[data-sk="bdisc${by}"]`).waitFor();
+        if (await act(a, 'bdkall').count()) await act(a, 'bdkall').click();
+        const D = await a.evaluate(() => {
+          const n = (e) => +e.textContent.replace(/[^0-9.-]/g, '') || 0,
+            rows = (q) => [...document.querySelectorAll(q)].map((r) => [...r.querySelectorAll('td')].map(n));
+          return {
+            top: [...document.querySelectorAll('.bmain .btile .v')].map(n),
+            tot: rows('.bdisc .tot')[0],
+            rows: rows('.bdisc tbody tr'),
+          };
+        });
+        if (!D.tot[1] || D.tot[0] - D.tot[1] !== D.tot[2]) bad.push('할인 숫자가 안 맞아요: ' + D.tot.join());
+        if (D.tot.join() !== [...D.top.slice(0, 3), D.tot[3]].join())
+          bad.push('할인 표와 위 숫자가 달라요: ' + D.top.join());
+        for (const i of [0, 1, 2])
+          if (Math.abs(D.rows.reduce((s, r) => s + r[i], 0) - D.tot[i]) > D.rows.length)
+            bad.push('할인 ' + by + ' 합계가 달라요 ' + i);
+        bad.push(...(await look(a, '할인 ' + by)));
+      }
       await fakeXls(a);
       await act(a, 'bxls').first().click();
       const get = a.waitForEvent('download');
@@ -454,6 +477,8 @@ export const FLOWS = [
       for (const n of [
         '개요',
         '매출 분석',
+        '할인',
+        '할인_상품',
         '카테고리',
         '브랜드',
         '브랜드 일별 매출',
@@ -469,8 +494,8 @@ export const FLOWS = [
           .slice(1)
           .reduce((s, r) => s + (r[by(n)[0].indexOf(h)] || 0), 0);
       if (
-        !col('원본_일별', '매출') ||
-        Math.abs(col('원본_일별', '할인 포함 매출') - col('원본_상품', '판매가(정가×수량)')) > 5
+        !col('원본_일별', '실 결제') ||
+        Math.abs(col('원본_일별', '할인 포함 매출') - col('원본_상품', '할인 포함 매출')) > 5
       )
         bad.push('엑셀 원본의 일별 합계와 상품 합계가 달라요');
       return bad;

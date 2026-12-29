@@ -48,7 +48,7 @@ describe('토스 주문 → 매출 줄', () => {
     expect(D.orders).toBe(1);
     expect(D.gross).toBe(50000);
     expect(D.disc).toBe(2000);
-    expect(D.hours[19]).toEqual([48000, 1]);
+    expect(D.hours[19]).toEqual([48000, 1, 50000]);
     expect(D.cats.FRAGRANCE).toEqual([48000, 2]);
   });
   it('자정 넘은 한국 시간은 다음 날 영업일 (주문 시작 시각 기준)', () => {

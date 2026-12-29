@@ -82,9 +82,9 @@ function cellHour(v) {
 }
 /* 주문 탭: A 주문ID · D 구분(판매/취소/내부출고/0원) · H 할인 전 · I 할인 · J 매출 · K 수량 · L 취소 금액 · O 주문 시각 · P 영업일
    주문상품 탭: A 주문ID · E 상품명 · G 카테고리 · H 수량 · I 정가 금액 · J 상품 할인
-   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리,판매가(정가 합계)]}, xl 판매가 중 할인 포함 매출 밖(0원 주문 등), internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
+   → {날짜: {d, sales 매출, gross 할인 전, disc 할인, orders 구매 건수, qty, cancelN, cancelAmt, hours{시:[매출,건,할인 포함]}, cats{카테고리:[매출,수량]}, prods{상품:[매출,수량,카테고리,판매가(정가 합계)]}, xl 판매가 중 할인 포함 매출 밖(0원 주문 등), internal{n,q,v}, multi, size[1·2·3·4·5개 이상 건수], aovb[금액대 건수: 1만·3만·5만·10만·20만 미만·이상], maxOrder}} */
 /* 하루 요약 모양 판 — 계산 방식을 바꾸면 올려요 (toss.js pvDue 가 API 날을 다시 계산 · BOARD 검산이 판으로 '다시 계산 전'을 알아봐요) */
-export const PV = 4;
+export const PV = 5; /* 5 = 시간대에 할인 포함 금액 (2026-12-29) */
 export function parseSales(orderRows, lineRows) {
   const L = {},
     days = {};
@@ -168,12 +168,15 @@ export function parseSales(orderRows, lineRows) {
       D.gross += n0(r[7]);
       D.disc += n0(r[7]) - s; /* 매출 = 할인 포함 − 할인 이 늘 맞게 */
     } else D.xl += ls.reduce((a, l) => a + l.list, 0);
+    if (k !== '판매' && k !== '0원') return;
+    /* 시간대: 할인 포함 금액엔 0원(전액 할인) 주문도 → 더하면 그날 할인 포함 매출 */
+    let h = cellHour(r[14]);
+    h = h == null ? '?' : h;
+    const hh = D.hours[h] || (D.hours[h] = [0, 0, 0]);
+    hh[2] += n0(r[7]);
     if (k !== '판매' || s <= 0) return;
     D.orders++;
     D.qty += q;
-    let h = cellHour(r[14]);
-    h = h == null ? '?' : h;
-    const hh = D.hours[h] || (D.hours[h] = [0, 0]);
     hh[0] += s;
     hh[1]++;
     if (s > D.maxOrder) D.maxOrder = s;
@@ -190,6 +193,7 @@ export function parseSales(orderRows, lineRows) {
     [D.cats, D.prods, D.hours].forEach((M) =>
       Object.keys(M).forEach((x) => {
         M[x][0] = Math.round(M[x][0]);
+        if (M === D.hours) M[x][2] = Math.round(M[x][2]);
       }),
     );
   });

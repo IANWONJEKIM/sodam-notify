@@ -30,13 +30,13 @@ import {
   delta,
 } from './boardcore.js';
 import { esc, md, pk, addD } from './util.js';
-import { datesIn } from '../../functions/boardrules.js';
+import { datesIn, dayHours, hoursEst, grossOf } from '../../functions/boardrules.js';
 import { todayHTML } from './boardkpi.js';
 import { invItems, isStop } from './invdb.js';
 
 /* 하루만 볼 때: 시간대별 매출 막대 (원제님 2026-12-23 · 큰 막대 하나 대신) */
 function hourCard(d) {
-  var H = (POS[d] || {}).hours || {},
+  var H = dayHours(POS[d]),
     hk = Object.keys(H)
       .filter((x) => x !== '?')
       .map(Number)
@@ -50,10 +50,10 @@ function hourCard(d) {
     m = { l: 40, r: 8, t: 10, b: 20 },
     iw = W - m.l - m.r,
     ih = HT - m.t - m.b,
-    mx = dmax(hk.map((x) => H[x][0])) * 1.08 || 1,
+    mx = dmax(hk.map((x) => H[x][2])) * 1.08 || 1,
     bw = iw / n,
     pw = Math.min(44, bw * 0.72),
-    best = hk.slice().sort((a, b) => H[b][0] - H[a][0])[0],
+    best = hk.slice().sort((a, b) => H[b][2] - H[a][2])[0],
     sel = /^h\d+$/.test(B.sel || '') && H[B.sel.slice(1)] ? +B.sel.slice(1) : null,
     s = sel == null ? best : sel,
     g = '';
@@ -77,9 +77,9 @@ function hourCard(d) {
       '</text>';
   }
   for (var x = hs; x <= he; x++) {
-    var c = H[x] || [0, 0],
+    var c = H[x] || [0, 0, 0],
       x0 = m.l + (x - hs) * bw,
-      h1 = (ih * Math.max(0, c[0])) / mx;
+      h1 = (ih * Math.max(0, c[2])) / mx;
     if (sel === x) g += '<rect x="' + x0 + '" y="' + m.t + '" width="' + bw + '" height="' + ih + '" class="sel"/>';
     g +=
       '<rect class="bar" rx="1.5" x="' +
@@ -126,10 +126,11 @@ function hourCard(d) {
       '<b>' +
       s +
       '시</b> · 매출 ' +
-      won(H[s][0]) +
+      won(H[s][2]) +
       '원 · ' +
       num(H[s][1]) +
       '건' +
+      (hoursEst(POS[d]) ? ' <span class="muted">(어림)</span>' : '') +
       (sel == null ? ' <span class="muted">· 막대를 누르면 그 시간이 보여요</span>' : '') +
       '</p>',
   );
@@ -152,7 +153,7 @@ function dailyChart(days) {
       s = SH[d];
     return {
       d: d,
-      so: p ? p.sales : null,
+      so: p ? grossOf(p) : null,
       vis: (s && s.vis) || null,
       note: (s && s.note) || '',
       tg: null /* 숫자 화면엔 목표를 안 그려요 (원제님 2026-12-08: 목표는 KPI 메뉴에서만) */,
@@ -393,7 +394,7 @@ function homeHTML(P, pbar) {
     todayHTML(false) +
     pbar +
     '<div class="btiles">' +
-    tile('매출', wonS(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
+    tile('매출', wonS(T.gross), '원', delta(T.gross, U.gross, 1), 'main') +
     tile('구매 건수', num(T.orders), '건', delta(T.orders, U.orders, 1)) +
     tile('방문자', visTxt(T), T.visDays ? '명' : '', delta(T.visD, U.visD, 1)) +
     tile('구매율', pct(T.conv, 2), '', delta(T.conv, U.conv, 1, true)) +
@@ -424,8 +425,8 @@ function homeHTML(P, pbar) {
   T.days.forEach(function (d) {
     var p = POS[d];
     if (!p || !(p.sales > 0) || d >= TODAY()) return;
-    if (!best || p.sales > POS[best].sales) best = d;
-    if (!worst || p.sales < POS[worst].sales) worst = d;
+    if (!best || grossOf(p) > grossOf(POS[best])) best = d;
+    if (!worst || grossOf(p) < grossOf(POS[worst])) worst = d;
   });
   if (best)
     h += card(
@@ -444,7 +445,7 @@ function homeHTML(P, pbar) {
               md(x[1]) +
               (SH[x[1]] && SH[x[1]].note ? ' <span class="muted small">' + esc(SH[x[1]].note) + '</span>' : '') +
               '</span><b>' +
-              won(POS[x[1]].sales) +
+              won(grossOf(POS[x[1]])) +
               '원</b></div>',
           )
           .join('') +

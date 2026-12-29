@@ -42,7 +42,7 @@ describe('시트 연동', () => {
     expect(d.internal.n).toBe(1);
     expect(d.prods['사과잼'][0] + d.prods['컵'][0]).toBe(10000);
     expect(d.cats['벨리곰']).toBeTruthy();
-    expect(d.hours[14]).toEqual([10000, 1]);
+    expect(d.hours[14]).toEqual([10000, 1, 12000]);
     expect(d.multi).toBe(1);
     expect(d.size).toEqual([0, 1, 0, 0, 0]);
     expect(d.aovb).toEqual([0, 1, 0, 0, 0, 0]);
@@ -57,6 +57,9 @@ describe('시트 연동', () => {
     const d = parseSales(O, Ls)['2026-12-01'];
     expect(d.sales).toBe(0);
     expect(d.prods['포어 패드']).toEqual([0, 1, 'BEAUTY', 9000]);
+    /* 시간대: 건수는 결제된 주문만, 할인 포함 금액엔 넣어요 → 더하면 그날 할인 포함 매출 */
+    expect(d.hours[13]).toEqual([0, 0, 9000]);
+    expect(d.gross).toBe(9000);
   });
 });
 

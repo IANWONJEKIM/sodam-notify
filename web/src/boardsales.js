@@ -64,19 +64,19 @@ function cmpHTML() {
       if (live && lv !== 'd') {
         var past = g.ds.filter((d) => d <= yd),
           n = past.length;
-        A.cmp = cmpSum(past).s;
-        P = n ? cmpSum(pg.ds.slice(0, n)).s : null;
+        A.cmp = cmpSum(past).g;
+        P = n ? cmpSum(pg.ds.slice(0, n)).g : null;
         note = n ? '어제까지 ' + n + '일' : '';
       } else {
-        A.cmp = A.s;
+        A.cmp = A.g;
         var pc = cmpSum(pg.ds);
-        P = lv === 'd' || pc.n >= A.n * 0.5 ? pc.s : null;
+        P = lv === 'd' || pc.n >= A.n * 0.5 ? pc.g : null;
       }
     }
     return { g: g, live: live, A: A, P: P, note: note };
   });
   var ch = rows.slice().reverse(),
-    mx = dmax(ch.map((r) => r.A.s)) || 1;
+    mx = dmax(ch.map((r) => r.A.g)) || 1;
   return card(
     '기간별 매출',
     '',
@@ -87,16 +87,16 @@ function cmpHTML() {
             '<div class="cb' +
             (r.live ? ' live' : '') +
             '"><span class="v">' +
-            (r.A.s ? wonS(r.A.s) : '') +
+            (r.A.g ? wonS(r.A.g) : '') +
             '</span><i style="height:' +
-            ((r.A.s / mx) * 100).toFixed(1) +
+            ((r.A.g / mx) * 100).toFixed(1) +
             '%"></i><span class="l">' +
             esc(gLabel(lv, r.g.k).replace(/\(.\)/, '')) +
             '</span></div>',
         )
         .join('') +
       '</div>' +
-      '<div class="brows gx"><div class="brow bh"><span class="nm"></span><span class="w"></span><b>실 매출</b><span class="gr">할인 포함</span><span class="dl"></span></div>' +
+      '<div class="brows gx"><div class="brow bh"><span class="nm"></span><span class="w"></span><b>매출</b><span class="dl"></span></div>' +
       rows
         .map(
           (r) =>
@@ -106,17 +106,15 @@ function cmpHTML() {
             gLabel(lv, r.g.k) +
             (r.live ? ' <span class="muted small">진행 중' + (r.note ? ' · ' + r.note : '') + '</span>' : '') +
             '</span><span class="muted small w">' +
-            (r.A.o ? num(r.A.o) + '건 · 객단가 ' + wonS(r.A.s / r.A.o) : '') +
+            (r.A.o ? num(r.A.o) + '건 · 객단가 ' + wonS(r.A.g / r.A.o) : '') +
             '</span><b>' +
-            (r.A.n ? won(r.A.s) : '—') +
-            '</b><span class="gr">' +
-            (r.A.n ? won(r.A.g) : '') +
-            '</span><span class="dl">' +
+            (r.A.n ? won(r.A.g) : '—') +
+            '</b><span class="dl">' +
             (r.A.n && r.P != null ? delta(r.A.cmp, r.P, 1) : '') +
             '</span></div>',
         )
         .join('') +
-      '</div><p class="small muted">할인 포함 = 할인 전 금액(실 매출 + 할인액) · 증감 = 실 매출의 직전 ' +
+      '</div><p class="small muted">증감 = 직전 ' +
       U +
       ' 대비' +
       (lv === 'd' ? '(직전 영업일)' : ' · 진행 중인 기간은 어제까지를 직전 기간 같은 날수와 비교') +
@@ -134,14 +132,14 @@ function salesHTML(P) {
     U = prevSum(P, Q),
     h =
       '<div class="btiles">' +
-      tile('매출', won(T.sales), '원', delta(T.sales, U.sales, 1), 'main') +
-      /* 할인 포함 매출 = 할인 전 금액 (원제님 2026-12-05: 매출 칸을 반으로 나눠서) */
-      tile('할인 포함 매출', won(T.gross), '원', delta(T.gross, U.gross, 1)) +
+      tile('매출', won(T.gross), '원', delta(T.gross, U.gross, 1), 'main') +
+      /* 매출 = 할인 포함 (원제님 2026-12-29) */
+      tile('할인액', won(T.disc), '원', delta(T.disc, U.disc, -1)) +
       tile('객단가', won(T.aov), '원', delta(T.aov, U.aov, 1)) +
       tile('할인율', pct(T.discRate, 2), '', delta(T.discRate, U.discRate, -1, true)) +
       '</div><p class="small muted">' +
       Q.lbl +
-      (liveDay(P) ? ' 같은 시각까지와 비교 (어림) · 할인 포함 매출은 마감 뒤 비교</p>' : '과 비교</p>');
+      (liveDay(P) ? ' 같은 시각까지와 비교 (어림) · 할인액은 마감 뒤 비교</p>' : '과 비교</p>');
   if (P.f === P.t) h += hourCard(P.f);
   h += cmpHTML();
   var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
@@ -152,9 +150,9 @@ function salesHTML(P) {
       hbars(
         wdO.map((w) => ({
           n: WD[w] + ' (' + T.wd[w].n + '일)',
-          v: T.wd[w].sales / T.wd[w].n,
-          lab: wonS(T.wd[w].sales / T.wd[w].n) + '원',
-          sub: '객단가 ' + wonS(div(T.wd[w].sales, T.wd[w].orders)),
+          v: T.wd[w].gross / T.wd[w].n,
+          lab: wonS(T.wd[w].gross / T.wd[w].n) + '원',
+          sub: '객단가 ' + wonS(div(T.wd[w].gross, T.wd[w].orders)),
         })),
       ),
     );
@@ -215,6 +213,7 @@ function salesHTML(P) {
             (hc ? hc[1] : 0) +
             '건'
           : '칸을 누르면 값이 보여요') +
+        (T.hEst ? ' <span class="muted">· 예전 기록 ' + T.hEst + '일은 시간대 금액이 어림이에요</span>' : '') +
         '</p>',
     );
   }
@@ -222,7 +221,7 @@ function salesHTML(P) {
     bt = T.aovb.reduce((a, b) => a + b, 0);
   h += card(
     '구매 금액대',
-    '구매 ' + num(T.orders) + '건',
+    '구매 ' + num(T.orders) + '건 · 실 결제 금액 기준',
     bt
       ? hbars(T.aovb.map((v, i) => ({ n: bk[i], v: v, lab: num(v) + '건', sub: pct(div(v, bt), 0) })))
       : '<p class="muted small">이 기간 기록에는 금액대가 없어요.</p>',
@@ -237,7 +236,7 @@ function salesHTML(P) {
       '원</b><span class="dl">' +
       pct(T.discRate, 2) +
       '</span></div>' +
-      '<div class="brow"><span class="nm">취소</span><span class="muted small w">' +
+      '<div class="brow"><span class="nm">취소</span><span class="muted small w">결제 ' +
       won(T.cancelAmt) +
       '원</span><b>' +
       num(T.cancelN) +
@@ -310,17 +309,14 @@ function ptblHTML(all, max) {
 /* 상품 판매가 합계 = 할인 포함 매출 (0원 주문 포함, 하루 요약 pv 4 · 검산 · 원제님 2026-12-10) */
 
 function sumLine(T) {
-  var s = Math.round(totS(T)),
-    x = s - Math.round(T.gross);
-  return (
-    '<p class="small muted">판매가 합계 ' +
-    won(s) +
-    '원' +
-    (Math.abs(x) <= 2
-      ? ' = 할인 포함 매출 (전액 할인 주문 포함)'
-      : ' · 할인 포함 매출 ' + won(T.gross) + '원과 ' + won(Math.abs(x)) + '원 차이 (BOARD 검산에서 날짜별로 확인)') +
-    '</p>'
-  );
+  var x = Math.round(totS(T)) - Math.round(T.gross);
+  return Math.abs(x) <= 2
+    ? ''
+    : '<p class="small muted">상품 합계가 매출보다 ' +
+        won(Math.abs(x)) +
+        '원 ' +
+        (x > 0 ? '많아요' : '적어요') +
+        '. 예전 기록 일부는 상품 가격을 추정해서 그래요.</p>';
 }
 function searchRes() {
   var P = period(),
@@ -388,7 +384,7 @@ function prodHTML(P) {
           esc(x.c) +
           '</span><span class="muted small w">' +
           pct(div(x.q, tq), 1) +
-          ' · <span class="wpc">판매가 </span>' +
+          ' · <span class="wpc">매출 </span>' +
           wonS(x.s) +
           '원</span><b>' +
           num(x.q) +

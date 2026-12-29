@@ -3,7 +3,7 @@
    매장은 withStore 로 감싸서 부르는 쪽이 정해요(POS = 그 매장의 하루 매출) */
 import { nn, pad } from './util.js';
 import { POS, SH, WX, DTN, dtype, brandMap, dayProds, UNK } from './boardcore.js';
-import { grossOf, datesIn } from '../../functions/boardrules.js';
+import { grossOf, dayHours, datesIn } from '../../functions/boardrules.js';
 import { OUT, steps } from '../../functions/walkrules.js';
 import { XN, DF, xd, wk } from './xlskit.js';
 
@@ -20,9 +20,9 @@ function rawDays(K, P, name, sang) {
   ]
     .concat(
       [
-        '매출',
         '할인 포함 매출',
-        '할인',
+        '할인액',
+        '실 결제',
         '구매 건수',
         '객단가',
         '판매 수량',
@@ -67,11 +67,11 @@ function rawDays(K, P, name, sang) {
         .concat(
           p
             ? [
-                p.sales,
                 grossOf(p),
                 p.disc || 0,
+                p.sales,
                 p.orders,
-                p.orders ? Math.round(p.sales / p.orders) : 0,
+                p.orders ? Math.round(grossOf(p) / p.orders) : 0,
                 Object.values(p.prods || {}).reduce((a, x) => a + (+x[1] || 0), 0),
                 p.cancelN || 0,
                 p.cancelAmt || 0,
@@ -104,10 +104,12 @@ function rawDays(K, P, name, sang) {
 function rawHours(K, P, name) {
   var rows = [];
   datesIn(P.f, P.t).forEach(function (d) {
-    var H = (POS[d] || {}).hours || {};
+    var H = dayHours(POS[d]);
     Object.keys(H)
       .sort((a, b) => (a === '?') - (b === '?') || a - b)
-      .forEach((h) => rows.push([xd(d), wk(d), DTN[dtype(d)], h === '?' ? '모름' : +h, H[h][0], H[h][1]]));
+      .forEach((h) =>
+        rows.push([xd(d), wk(d), DTN[dtype(d)], h === '?' ? '모름' : +h, H[h][2], H[h][2] - H[h][0], H[h][0], H[h][1]]),
+      );
   });
   K.raw(
     name,
@@ -116,7 +118,9 @@ function rawHours(K, P, name) {
       ['요일', 6],
       ['구분', 12],
       ['시간(시)', 9, '0'],
-      ['매출', 13, XN.won],
+      ['할인 포함 매출', 13, XN.won],
+      ['할인액', 11, XN.won],
+      ['실 결제', 13, XN.won],
       ['구매 건수', 10, XN.cnt],
     ],
     rows,
@@ -144,8 +148,8 @@ function rawProds(K, P, name) {
           n,
           a[1],
           Math.round(a[3]),
+          Math.round(a[3]) - Math.round(a[0]),
           Math.round(a[0]),
-          Math.round(a[3] - a[0]),
         ]);
       });
   });
@@ -159,9 +163,9 @@ function rawProds(K, P, name) {
       ['브랜드', 20],
       ['상품', 42],
       ['판매 수량', 10, XN.cnt],
-      ['판매가(정가×수량)', 16, XN.won],
-      ['매출', 12, XN.won],
-      ['할인', 11, XN.won],
+      ['할인 포함 매출', 14, XN.won],
+      ['할인액', 11, XN.won],
+      ['실 결제', 12, XN.won],
     ],
     rows,
     { fix: 1 },

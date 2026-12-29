@@ -47,10 +47,10 @@ describe('공휴일 한 표 · 오늘 비교', () => {
   });
   it('전날 같은 시각까지: 지난 시간은 전부 · 지금 시간대는 지난 분만큼 · 뒤 시간은 뺌', () => {
     const p = { hours: { 11: [10000, 1], 12: [60000, 2], 13: [30000, 3], '?': [999, 9] } };
-    expect(BR.cutDay(p, 12, 30)).toEqual({ sales: 40000, orders: 2, aov: 20000 });
-    expect(BR.cutDay(p, 23, 0)).toMatchObject({ sales: 100000, orders: 6 });
-    expect(BR.cutDay(p, 9, 0)).toEqual({ sales: 0, orders: 0, aov: null });
-    expect(BR.cutDay(undefined, 12, 0)).toEqual({ sales: 0, orders: 0, aov: null });
+    expect(BR.cutDay(p, 12, 30)).toEqual({ gross: 40000, orders: 2, aov: 20000 });
+    expect(BR.cutDay(p, 23, 0)).toMatchObject({ gross: 100000, orders: 6 });
+    expect(BR.cutDay(p, 9, 0)).toEqual({ gross: 0, orders: 0, aov: null });
+    expect(BR.cutDay(undefined, 12, 0)).toEqual({ gross: 0, orders: 0, aov: null });
   });
 });
 
@@ -109,15 +109,18 @@ describe('기간 집계', () => {
     expect(T.orders).toBe(35);
     expect(T.posDays).toBe(3);
     expect(T.cDays).toBe(2);
-    expect(T.daily).toBe(150000);
-    expect(T.aov).toBe(10000);
+    /* 일매출·객단가 = 할인 포함 (원제님 2026-12-29) */
+    expect(T.daily).toBe(151000);
+    expect(T.aov).toBe(353000 / 35);
     /* 할인 포함 매출: gross 가 없으면 매출 + 할인 */
     expect(T.gross).toBe(101000 + 201000 + 51000);
     /* 구매율 = 방문자가 있는 날만 */
     expect(T.conv).toBe(10 / 100);
     expect(T.cancelRate).toBe(3 / 38);
-    expect(T.hours['12']).toEqual([350000, 35]);
-    expect(T.wd[5]).toEqual({ n: 1, sales: 100000, orders: 10 });
+    /* 시간대 할인 포함이 없는 기록은 그날 할인율로 어림 → 합계는 할인 포함 매출 */
+    expect(T.hours['12']).toEqual([350000, 35, 353000]);
+    expect(T.hEst).toBe(3);
+    expect(T.wd[5]).toEqual({ n: 1, gross: 101000, orders: 10 });
   });
   it('상품: 판매가가 없는 예전 기록은 지금 판매가 × 수량 · 0원(전액 할인)도 판매', () => {
     expect(T.prods['사과 잼']).toEqual([15000, 5, '식품', 9000 + 3000 * 2]);
@@ -305,8 +308,27 @@ describe('비교하기 차이 줄', () => {
     const R = BR.cmpDiff('brand', X('2026-12-19'), X('2026-12-18'));
     expect(R.rows.map((r) => [r.k, r.d])).toEqual([
       ['판매 수량', 2],
-      ['판매가 합계', 200],
+      ['매출', 200],
     ]);
+  });
+});
+
+describe('시간대 할인 포함 금액 (원제님 2026-12-29)', () => {
+  const old = { sales: 9000, gross: 10000, hours: { 11: [6000, 2], 12: [3000, 1] } },
+    now = { sales: 9000, gross: 12000, hours: { 11: [6000, 2, 6000], 13: [3000, 1, 6000] } };
+  it('저장된 값이 있으면 그대로 · 없는 예전 기록은 그날 할인율로 어림', () => {
+    expect(BR.dayHours(now)[13]).toEqual([3000, 1, 6000]);
+    expect(BR.dayHours(old)).toEqual({ 11: [6000, 2, 6667], 12: [3000, 1, 3333] });
+    expect([BR.hoursEst(old), BR.hoursEst(now), BR.hoursEst(undefined)]).toEqual([true, false, false]);
+    /* 할인이 없던 날은 어림이 아니에요 */
+    expect(BR.hoursEst({ sales: 100, gross: 100, hours: { 11: [100, 1] } })).toBe(false);
+    expect(BR.dayHours(undefined)).toEqual({});
+  });
+  it('통합(상회 + 이츠)도 시간대 합계 = 할인 포함 매출', () => {
+    const m = BR.mergeDay(old, now, (p) => p);
+    expect(m.hours[11]).toEqual([12000, 4, 12667]);
+    expect(Object.values(m.hours).reduce((a, h) => a + h[2], 0)).toBe(m.gross);
+    expect(BR.hoursEst(m)).toBe(true);
   });
 });
 
@@ -314,11 +336,12 @@ describe('날짜 × 브랜드 표 (일별 성과표 · 원제님 2026-12-29)', (
   const pos = {
     '2026-12-01': {
       sales: 9001 /* 반올림 1원 */,
+      gross: 10000,
       prods: { 컵: [5000, 1, '리빙', 6000], 비누: [4000, 2, '뷰티', 4000] },
     },
-    '2026-12-02': { sales: 0, prods: { 컵: [0, 1, '리빙', 6000], 빈칸: [0, 0, '리빙', 0] } },
+    '2026-12-02': { sales: 0, gross: 6000, prods: { 컵: [0, 1, '리빙', 6000], 빈칸: [0, 0, '리빙', 0] } },
     /* 상품 줄에 없는 매출 700원이 있는 날 */
-    '2026-12-04': { sales: 6700, prods: { 접시: [6000, 1, '리빙', 6000] } },
+    '2026-12-04': { sales: 6700, gross: 6000, prods: { 접시: [6000, 1, '리빙', 6000] } },
   };
   const BM = { 컵: '가', 접시: '가', 비누: '나' };
   const M = BR.dayMatrix(
@@ -342,6 +365,9 @@ describe('날짜 × 브랜드 표 (일별 성과표 · 원제님 2026-12-29)', (
       expect(M.rows.reduce((a, r) => a + (r.d[d] || [0])[0], 0)).toBe(pos[d].sales);
     });
     expect(M.sum[0]).toBe(15701);
+    /* 할인 포함도 똑같이 맞아요 */
+    M.ds.forEach((d) => expect(M.rows.reduce((a, r) => a + (r.d[d] || [0, 0, 0])[2], 0)).toBe(pos[d].gross));
+    expect(M.sum[2]).toBe(22000);
     const T = BR.aggDays(M.ds, pos, {}, '2026-12-20', { prods: (p) => p }),
       A = BR.brAgg(T, BM, (n) => n, '?');
     M.rows.filter((r) => A[r.k]).forEach((r) => expect(r.t.slice(1)).toEqual([A[r.k].q, A[r.k].s]));

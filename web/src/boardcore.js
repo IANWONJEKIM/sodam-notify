@@ -12,7 +12,7 @@ import * as BR from '../../functions/boardrules.js';
 import { WX_FROM, datesIn, monBack, grossOf } from '../../functions/boardrules.js';
 
 var B = {
-  xopt: { home: 1, sales: 1, prod: 1, brand: 1, traffic: 1 } /* 엑셀에 넣을 메뉴 */,
+  xopt: { home: 1, sales: 1, disc: 1, prod: 1, brand: 1, traffic: 1 } /* 엑셀에 넣을 메뉴 */,
   v: 'home',
   store: 'sang' /* 매출·상품·카테고리: 소담상회 sang · 소담이츠 eats · 통합 all (원제님 2026-12-05) */,
   pre: 'today' /* 처음엔 오늘 (원제님 2026-12-23, 예전 최근 4주) */,
@@ -24,6 +24,7 @@ var B = {
   prs: 'qd',
   brc: '',
   cv: '' /* 고객 분석: '' 방문·전환 | 'walk' 동선 */,
+  dk: 'day' /* 할인 표: day 날짜별 | brand 브랜드별 | prod 상품별 */,
   cw: '' /* 동선: '' 전체 | 'new' 새 기록 | 'old' 이전 기록 */,
   sd2: '' /* 비교하기 오른쪽(B) 화면이면 '-b' (입력칸 id 뒤에 붙음) */,
 };
@@ -642,7 +643,7 @@ function prevSum(P, Q) {
   if (!liveDay(P)) return U;
   var n = new Date(),
     c = BR.cutDay(POS[Q.f], n.getHours(), n.getMinutes());
-  return { sales: c.sales, orders: c.orders, aov: c.aov, conv: U.conv, discRate: U.discRate, gross: null, visD: null };
+  return { gross: c.gross, orders: c.orders, aov: c.aov, conv: U.conv, discRate: U.discRate, disc: null, visD: null };
 }
 function visTxt(T) {
   return T.visDays ? num(T.vis) : '—';
@@ -669,8 +670,8 @@ function delta(cur, prev, dir, isPct) {
 var BSORT = [
   ['qd', '판매량 높은 순'],
   ['qa', '판매량 낮은 순'],
-  ['sd', '판매가 높은 순'],
-  ['sa', '판매가 낮은 순'],
+  ['sd', '매출 높은 순'],
+  ['sa', '매출 낮은 순'],
 ];
 function sortRows(L, k, name) {
   return L.sort(function (a, b) {

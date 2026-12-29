@@ -58,6 +58,7 @@ import { startPeople } from './ppcore.js';
 import { chkHTML, homeHTML } from './boardhome.js';
 import { salesHTML, prodHTML, searchRes } from './boardsales.js';
 import { brandHTML, custHTML } from './boardbrand.js';
+import { discHTML } from './boarddisc.js';
 /* 누른 버튼·바꾼 칸이 어느 쪽인지 */
 function paneOf(el) {
   return cmpOn() && el && el.closest && el.closest('[data-pane="b"]') ? 'b' : 'a';
@@ -77,6 +78,7 @@ function storeOf() {
 var MENU = [
   ['home', 'home', '개요'],
   ['sales', 'chart', '매출'],
+  ['disc', 'tag', '할인'] /* 원제님 2026-12-29 */,
   ['prod', 'box', '카테고리'] /* 예전 상품·카테고리 → 카테고리만 (원제님 2026-12-16) */,
   ['brand', 'layout', '브랜드/상품'],
   ['traffic', 'users', '고객 분석'] /* 예전 방문·전환 · 안에 [방문·전환 | 동선] (원제님 2026-12-29) */,
@@ -376,24 +378,27 @@ function boardBody(sto) {
             esc(P.t) +
             '" aria-label="종료일"></div>'
           : '<span class="small muted">' + (P.f === P.t ? md(P.f) : md(P.f) + ' ~ ' + md(P.t)) + '</span>') +
+        (B.v === 'disc' ? '' : '<span class="small muted">매출 = 할인 포함</span>') +
         '</div>' +
         (sto === 'sang' && !cmpOn() ? xlsPanel(P) : '');
     body =
       B.v === 'sales'
         ? pbar + salesHTML(P)
-        : B.v === 'prod'
-          ? pbar + prodHTML(P)
-          : B.v === 'brand'
-            ? pbar + brandHTML(P)
-            : B.v === 'traffic'
-              ? pbar + custHTML(P)
-              : B.v === 'chk'
-                ? chkHTML()
-                : B.v === 'kpi'
-                  ? B.kset && isAdmin()
-                    ? kpiSetHTML()
-                    : kpiViewHTML()
-                  : homeHTML(P, pbar);
+        : B.v === 'disc'
+          ? pbar + discHTML(P)
+          : B.v === 'prod'
+            ? pbar + prodHTML(P)
+            : B.v === 'brand'
+              ? pbar + brandHTML(P)
+              : B.v === 'traffic'
+                ? pbar + custHTML(P)
+                : B.v === 'chk'
+                  ? chkHTML()
+                  : B.v === 'kpi'
+                    ? B.kset && isAdmin()
+                      ? kpiSetHTML()
+                      : kpiViewHTML()
+                    : homeHTML(P, pbar);
   }
   return body;
 }
@@ -451,6 +456,14 @@ function paneActs(a, b, id, v) {
   if (a === 'bdaysel') return ((B.sel = B.sel === v ? null : v), render(), true);
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
+  if (a === 'bdk') {
+    B.dk = v;
+    B.dkAll = false;
+    render();
+    play(document.querySelector('#app .bdisc'), 'mv-fade');
+    return true;
+  }
+  if (a === 'bdkall') return ((B.dkAll = !B.dkAll), render(), true);
   if (a === 'bbrall') return ((B.brAll = !B.brAll), render(), true);
   if (a === 'bsd') {
     var td = TODAY();
