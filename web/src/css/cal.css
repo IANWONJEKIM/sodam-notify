@@ -1389,3 +1389,26 @@
   color: var(--muted);
   font-weight: 500;
 }
+/* 🚫 신청할 수 없는 날 · 📝 관리자 휴무 등록 (원제님 2026-12-29) */
+.mc.pk-no {
+  background: var(--bg);
+}
+.mc.pk-no .mn {
+  opacity: 0.45;
+}
+.ce.pkno {
+  background: none;
+  color: var(--muted);
+}
+.ofa {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ofa .inp,
+.ofabtn {
+  min-height: 44px;
+}
+.ofa p {
+  margin: 0;
+}

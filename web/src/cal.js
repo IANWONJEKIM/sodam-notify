@@ -34,7 +34,6 @@ import {
   crewDaysIn,
   crewAll,
   workers,
-  lvMine,
   crewById,
   halfLbl,
   onDay,
@@ -58,7 +57,7 @@ import { gcalCall, ginCall, rlCall } from './calgcal.js';
 import { adminHTML, aType, tyBad, curDays } from './work.js';
 import { navHTML, gridHTML, cellBits } from './calgrid.js';
 import { findMsg } from './convcore.js';
-import { offPickHTML, addHTML, offSend } from './caloff.js';
+import { offPickHTML, addHTML, offSend, offWhy, offKindSet } from './caloff.js';
 /* 근무자 계산은 서버(보고용 명단·구독 주소)와 같은 파일 한 곳에서 */
 /* ── 그리기: 캘린더 (가운데) ──
    C.mode: month 달력 · off 휴무 신청 달력 · add 일정 더하기 · admin 관리(관리자) */
@@ -217,6 +216,8 @@ function calActs(a, b, id, v) {
   }
   if (a === 'offpick') {
     C.offPick = C.offPick || {};
+    var no = !C.offPick[v] && offWhy(v);
+    if (no) return (toast(no), true);
     if (C.offPick[v]) delete C.offPick[v];
     else C.offPick[v] = true;
     var keepMemo = (document.getElementById('off-memo') || {}).value || '';
@@ -787,10 +788,10 @@ document.addEventListener('focusout', function (ev) {
 /* 입력: 근무 명단·근무 종류·휴무 규칙 칸은 나오면 저장 · 할 일은 Enter */
 document.addEventListener('change', function (ev) {
   var t = ev.target;
-  /* 휴무 종류를 바꾸면 연차·월차 칸을 다시 (반차 0.5 · Early Off 는 안 셈) */
-  if (t.id === 'off-kind' && lvMine(S.email)) {
+  /* 휴무 종류를 바꾸면 신청할 수 있는 날과 연차·월차 칸을 다시 (반차 0.5 · Early Off 는 안 셈) */
+  if (t.id === 'off-kind') {
     var km = (document.getElementById('off-memo') || {}).value || '';
-    C.offKind = t.value || '';
+    offKindSet(t.value);
     render();
     var kmm = document.getElementById('off-memo');
     if (kmm) kmm.value = km;

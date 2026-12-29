@@ -4,6 +4,7 @@
 import { crewFor } from './calrules.js';
 import { featOn } from './feats.js';
 import { offWord, offBack } from './leaverules.js';
+import { offBlock } from './offrules.js';
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
@@ -15,6 +16,19 @@ function offDay(k) {
   const p = String(k || '').split('-');
   const d = new Date(+p[0], +p[1] - 1, +p[2]);
   return +p[1] + '/' + +p[2] + ' (' + '일월화수목금토'[d.getDay()] + ')';
+}
+/* 나보다 먼저 저장된 신청과만 비교해요 (저장 시각이 같으면 문서 이름 순) */
+async function blocked(snap, o, crew) {
+  const k = String(o.date || '');
+  const [L, sh] = await Promise.all([
+    db.collection(dataPath('offreq')).where('date', '==', k).get(),
+    db.doc(dataPath('shifts/' + k.slice(0, 7))).get(),
+  ]);
+  const key = (d) => d.createTime.toDate().toISOString() + String(d.createTime.nanoseconds).padStart(9, '0') + d.id,
+    me = key(snap),
+    offs = L.docs.filter((d) => d.id !== snap.id && key(d) < me).map((d) => d.data()),
+    a = (((sh.data() || {}).d || {})[k] || {}).a || {};
+  return offBlock({ k, kind: o.kind || '', me: o.crew, crew, a, offs });
 }
 export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
   const o = ev.data && ev.data.data();
@@ -37,6 +51,12 @@ export const onOffReq = onDocumentCreated('offreq/{id}', async (ev) => {
     await ev.data.ref.update({ crew: mine.id, name: mine.name || o.name || '' });
     o.crew = mine.id;
     o.name = mine.name || o.name;
+  }
+  /* 신청 제한 (원제님 2026-12-29): 앱도 막지만 둘이 동시에 신청하면 둘 다 들어올 수 있어요 → 먼저 저장된 신청만 남겨요 */
+  const why = await blocked(ev.data, o, crew);
+  if (why) {
+    await ev.data.ref.update({ st: 'no', dec: 'server', decAt: Date.now(), decMemo: why });
+    return;
   }
   if (!(await featOn('leave'))) return;
   const to = (await adminUids()).filter((u) => u !== o.by);

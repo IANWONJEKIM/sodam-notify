@@ -32,6 +32,7 @@ import {
   types,
 } from './calcore.js';
 import { rosterLinkHTML } from './calgcal.js';
+import { offAddHTML } from './offadd.js';
 import { toMonthBtn, navHTML, gridHTML, tagsHTML, tyTag, GL, evFormHTML } from './calgrid.js';
 /* ── 관리(관리자): 근무 배치 · 휴게조 · 매장 일정 · 휴무 승인 · 근무 명단 ── */
 var ATABS = [
@@ -474,6 +475,7 @@ function offSideHTML() {
   var h = '<aside class="offside"><p class="lbl">휴무 신청 · 승인 대기 ' + wait.length + '</p>';
   h += wait.length ? wait.map(row).join('') : '<p class="small muted">없어요</p>';
   if (wait.length > 1) h += '<button class="btn ghost" data-act="offokall">모두 승인</button>';
+  h += offAddHTML();
   if (ok.length)
     h +=
       '<details class="tddone"><summary class="lbl">승인된 휴무 (오늘부터) ' +

@@ -1,21 +1,40 @@
 /* 🌙 휴무·연차 신청 양식과 내 일정 추가 (cal.js 에서 나눔) */
 import { esc, today, toast } from './util.js';
-import { isMe, offsOn, C, myCrew, onDay, lvArgs, lvMine, lvLeft, ALARMS, PART, fail } from './calcore.js';
+import {
+  isMe,
+  offsOn,
+  C,
+  myCrew,
+  onDay,
+  lvArgs,
+  lvMine,
+  lvLeft,
+  ALARMS,
+  PART,
+  OFF_KINDS,
+  dayData,
+  crewAll,
+  fail,
+} from './calcore.js';
 import { ic } from './ui/icons.js';
 import { navHTML, gridHTML, offNames, toMonthBtn } from './calgrid.js';
 import { S } from './state.js';
 import { lvCheck, lvType, LT } from '../../functions/leaverules.js';
+import { offBlock } from '../../functions/offrules.js';
 import { db } from './firebase.js';
 import { dcol } from './store.js';
 import { render } from './redraw.js';
 
-/* 📌 신청 기준 (원제님 2026-12-29) · 안내만 하고 신청을 막지는 않아요 · 접은 상태는 내 설정(users.prefs.offg)에 남아요
+/* 📌 신청 기준 (원제님 2026-12-29) · 실제로 막는 계산은 functions/offrules.js 한 곳 · 접은 상태는 내 설정(users.prefs.offg)에 남아요
    시각은 관리자 → 근무 종류의 반차·Early Off 시각과 같아야 해요 → 바뀌면 여기도 */
 var RULES = [
-  ['휴무 · 월차 · 반차', '동료의 휴무 · 월차 · 반차와 겹치지 않게 신청해요. 월차와 반차는 주말에도 신청할 수 있어요.'],
+  [
+    '휴무 · 월차 · 반차',
+    '동료의 휴무 · 월차 · 반차와 겹치는 날은 신청할 수 없어요. 월차와 반차는 주말에도 신청할 수 있어요.',
+  ],
   [
     'Early Off',
-    '동료의 Early Off와 겹치지 않게 신청해요. 근무 인원이 평일 5명 이상, 주말 6명 이상인 날에 신청할 수 있어요.',
+    '동료의 Early Off와 겹치는 날은 신청할 수 없어요. 근무 인원이 평일 5명 이상, 주말 · 공휴일 6명 이상인 날에 신청할 수 있어요.',
   ],
   ['월차', '1개월 만근 시 1개가 생성돼요. 반차를 사용하면 0.5개가 차감돼요.'],
 ];
@@ -44,6 +63,20 @@ function guideHTML() {
     '</tbody></table></div></section>'
   );
 }
+/* 그날 지금 고른 종류로 신청할 수 없으면 이유 (원제님 2026-12-29) */
+function offWhy(k) {
+  var me = myCrew(k) || myCrew();
+  return me
+    ? offBlock({ k: k, kind: C.offKind || '', me: me.id, crew: crewAll(), a: dayData(k).a, offs: C.off || [] })
+    : '';
+}
+/* 종류를 바꾸면 그 종류로 신청할 수 없는 날은 선택에서 빠져요 */
+function offKindSet(v) {
+  C.offKind = v || '';
+  var out = Object.keys(C.offPick || {}).filter(offWhy);
+  out.forEach((k) => delete C.offPick[k]);
+  if (out.length) toast('신청할 수 없는 ' + out.length + '일은 선택에서 제외했어요');
+}
 /* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
 function offPickHTML() {
   var me = myCrew(),
@@ -63,7 +96,7 @@ function offPickHTML() {
     );
   h += '<div class="calbar">' + navHTML() + '</div>';
   h +=
-    '<p class="small muted calme">휴무 희망일을 모두 눌러 선택한 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 휴무자 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
+    '<p class="small muted calme">휴무 희망일을 모두 눌러 선택한 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 휴무자 · <span class="ce off wait ofk">점선</span> 승인 대기 · <b>불가</b> = 누르면 이유가 보여요</p>';
   h +=
     '<div class="page calpage"><div class="calmain">' +
     guideHTML() +
@@ -76,15 +109,17 @@ function offPickHTML() {
           body: offNames(k),
         };
       if (k < t) return { dis: true, cls: ' pk-past' };
-      var on = !!pick[k];
+      var on = !!pick[k],
+        no = !on && !!offWhy(k);
       return {
         act: 'offpick',
-        cls: on ? ' pk-on' : '',
+        cls: on ? ' pk-on' : no ? ' pk-no' : '',
         pressed: on,
         /* 내가 근무인 날을 흐리게 (원제님 2026-12-23: 근무일을 보고 고르게) */
         body:
           (on ? '<span class="pkck">' + ic('check') + '</span>' : '') +
           (onDay((myCrew(k) || me).id, k) ? '<span class="ce sh pkwk">근무</span>' : '') +
+          (no ? '<span class="ce pkno">불가</span>' : '') +
           offNames(k),
       };
     }) +
@@ -92,19 +127,11 @@ function offPickHTML() {
   h += '<div class="offfoot">' + offLtHTML(Object.keys(pick).sort());
   h +=
     '<div class="offbar"><select class="inp offkind" id="off-kind" aria-label="휴무 종류">' +
-    [
-      ['', '연차/월차'],
-      ['off', '휴무'] /* 연차·월차를 쓰지 않는 휴무 (원제님 2026-12-14) · 저장은 종일(kind 없음) + lt 없음 */,
-      ['am', '오전 반차'],
-      ['pm', '오후 반차'],
-      ['early', 'Early Off'],
-    ]
-      .map(function (x) {
-        return (
-          '<option value="' + x[0] + '"' + ((C.offKind || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'
-        );
-      })
-      .join('') +
+    OFF_KINDS.map(function (x) {
+      return (
+        '<option value="' + x[0] + '"' + ((C.offKind || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'
+      );
+    }).join('') +
     '</select><input class="inp" id="off-memo" maxlength="60" placeholder="메모" aria-label="메모 (선택)"><button class="btn" data-act="offsend"' +
     (n ? '' : ' disabled') +
     '>' +
@@ -190,6 +217,9 @@ function offSend() {
     plain = kind === 'off';
   if (!PART[kind]) kind = '';
   if (!me || !days.length) return;
+  /* 고르는 사이에 동료가 먼저 신청했을 수 있어 다시 확인 (서버도 한 번 더 확인해요) */
+  offKindSet(plain ? 'off' : kind);
+  if (Object.keys(C.offPick).length !== days.length) return render();
   /* 연차·월차: 고른 칸 · 모자라면 막아요 (원제님 2026-12-14) */
   var lt = '';
   if (lvMine(S.email) && kind !== 'early' && !plain) {
@@ -240,4 +270,4 @@ function offSend() {
   );
 }
 
-export { offPickHTML, addHTML, offSend };
+export { offPickHTML, addHTML, offSend, offWhy, offKindSet };

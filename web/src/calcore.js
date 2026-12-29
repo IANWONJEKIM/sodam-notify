@@ -12,6 +12,7 @@ import { TYPES_DEF, renameShifts } from '../../functions/attrules.js';
 import { LT, lvOn, lvBal } from '../../functions/leaverules.js';
 import { brkRule, brkAssign, brkNext } from '../../functions/brkrules.js';
 import { HOLI } from '../../functions/holidays.js';
+import { weDay } from '../../functions/offrules.js';
 var HOL = HOLI; /* 공휴일 = functions/holidays.js 한 곳 */
 var VIS_DEF = { shift: true, offs: true, ev: true, mine: true, gc: true, pj: true, pjAll: false };
 var VIS_L = [
@@ -435,8 +436,7 @@ function brkOf(k) {
 }
 /* 주말·공휴일 */
 function weOf(k) {
-  var d = pk(k).getDay();
-  return d === 0 || d === 6 || !!HOL[k];
+  return weDay(k);
 }
 function brkSave(patch, msg) {
   return dref('cal/cfg')
@@ -445,6 +445,14 @@ function brkSave(patch, msg) {
 }
 /* 근무에서 안 빠지는 휴무: 'am' 오전 반차 · 'pm' 오후 반차 · 'early' Early Off(근무 종류에 적힌 시각에 퇴근) · '' 종일 */
 var PART = { am: '오전 반차', pm: '오후 반차', early: 'Early Off' };
+/* 신청·등록할 때 고르는 종류 · 'off' = 연차·월차를 쓰지 않는 휴무 (원제님 2026-12-14) · 저장은 종일(kind 없음) + lt 없음 */
+var OFF_KINDS = [
+  ['', '연차/월차'],
+  ['off', '휴무'],
+  ['am', '오전 반차'],
+  ['pm', '오후 반차'],
+  ['early', 'Early Off'],
+];
 function halfOf(o) {
   return o && PART[o.kind] ? o.kind : '';
 }
@@ -646,6 +654,7 @@ export {
   lvLeft,
   ALARMS,
   halfMap,
+  OFF_KINDS,
   crewOn,
   crewById,
   halfLbl,

@@ -101,6 +101,7 @@ export const ACT_FEAT = {
   calday: 'cal',
   offpick: 'leave',
   offsend: 'leave',
+  ofaopen: 'leave',
   brkcyc: 'brk',
   fixset: 'brk',
   ppatpunch: 'att',

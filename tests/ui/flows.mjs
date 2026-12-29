@@ -99,7 +99,8 @@ export const FLOWS = [
       await guide.waitFor();
       await act(a, 'calym', '1').click(); /* 월말이어도 고를 날이 있게 다음 달에서 */
       await a.locator('#off-kind').selectOption('off');
-      const day = a.locator('[data-act="offpick"]').nth(12),
+      /* PC·휴대폰 검사가 같은 날을 고르면 겹쳐서 신청이 막혀요 → 날을 나눠요 */
+      const day = a.locator('[data-act="offpick"]').nth(size === 'pc' ? 12 : 16),
         k = await day.getAttribute('data-v');
       await day.click();
       await a.locator('#off-memo').fill(t);
@@ -114,6 +115,52 @@ export const FLOWS = [
       await cell.getByText('(대기)').waitFor({ state: 'detached' });
       await cell.getByText('휴무').first().waitFor();
       return [...(await look(a, '신청한 쪽')), ...(await look(b, '승인한 쪽'))];
+    },
+  },
+  {
+    name: '휴무 제한·관리자 등록',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, SUA), open(size, ADMIN)]);
+      await side(a, '캘린더');
+      await act(a, 'calmode', 'off').click();
+      await act(a, 'calym', '1').click();
+      const day = a.locator('[data-act="offpick"]').nth(size === 'pc' ? 22 : 24),
+        k = await day.getAttribute('data-v');
+      /* 근무 인원(4명)이 모자라 Early Off 는 모두 불가 · 휴무로 바꾸면 다시 신청할 수 있어요 */
+      const cell = a.locator(`[data-act="offpick"][data-v="${k}"]`);
+      await a.locator('#off-kind').selectOption('early');
+      await cell.getByText('불가').waitFor();
+      await cell.click();
+      await a
+        .getByText(/근무 인원이 \d명이에요/)
+        .first()
+        .waitFor();
+      await a.locator('#off-kind').selectOption('off');
+      await cell.getByText('불가').waitFor({ state: 'detached' });
+      await cell.click();
+      /* 고르는 사이에 관리자가 동료 휴무를 등록 → 신청하면 빠지고 '불가' */
+      await admin(b, '근무');
+      const add = async (who) => {
+        await act(b, 'ofaopen').click();
+        await b.locator('#ofa-who').selectOption({ label: who });
+        await b.locator('#ofa-day').fill(k);
+        await b.locator('#ofa-kind').selectOption('off');
+        await act(b, 'ofasave').click();
+      };
+      const mate = size === 'pc' ? '박준' : '김민아';
+      await add(mate);
+      await b.getByText('휴무를 등록했어요').first().waitFor();
+      await cell.getByText('휴무').first().waitFor();
+      await act(a, 'offsend').click();
+      await cell.getByText('불가').waitFor();
+      const bad = await look(a, '막힌 날');
+      await cell.click();
+      await a.getByText(`${mate} 님 휴무와 겹쳐요`).first().waitFor();
+      /* 관리자는 겹치는 날도 등록할 수 있어요 */
+      await add('이수아');
+      await b.getByText(`휴무를 등록했어요 · ${mate} 님 휴무와 겹쳐요`).first().waitFor();
+      await a.locator(`.mc.pk-had`, { hasText: '수아' }).first().waitFor();
+      return [...bad, ...(await look(b, '등록한 쪽'))];
     },
   },
   {
