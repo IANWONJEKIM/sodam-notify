@@ -1,7 +1,6 @@
 /* 전체 다시 그리기 · 쓰던 글 지키기 */
 import { setRenderer, renderOverlay } from '../redraw.js';
 import './overlay.js'; // 떠 있는 창 그리기 (renderOverlay 신호를 맡아요)
-import { calDayHTML } from '../cal.js';
 import { ic } from './icons.js';
 import { vis, joined, narrow, typingIn, redoLater, acting, chan, dm, dmName, S } from '../state.js';
 import { unread, UC } from '../unread.js';
@@ -24,6 +23,7 @@ import { snapFields, picking, syncEdit } from '../formkeep.js';
 import { featGuard } from '../featgate.js';
 import { toolSideHTML, toolChipsHTML, isTool, toolHTML } from './tools.js';
 import { grow } from './grow.js';
+import { calDayHTML } from '../calday.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {

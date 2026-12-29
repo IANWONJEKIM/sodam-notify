@@ -36,14 +36,14 @@
 - 사이트: https://ianwonjekim.github.io/sodam-notify/app/ (GitHub Pages). **저장소는 공개** 상태예요.
 
 ### 파일 지도 (`web/src/`)
-- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키 · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
+- 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore` `evmsg` 메시지 · `evside` 사람·왼쪽 목록 · `evdrag` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `style.css` · `tabinfo.js` ⓘ 설명
 - 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
 - 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
 - 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
-- 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calgcal.js` `work.js`(관리자) `att.js`(출퇴근)
-- 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppeval.js` `ppoo.js` `pphr.js`
-- OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` `order.js` `rcv.js` `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
-- VMD: `vmd.js` `vmdmap.js` `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
+- 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)
+- 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppokrdt.js` 상세 · `ppokred.js` 양식·체크인 · `ppeval.js` `ppoo.js` `pphr.js`
+- OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
+- VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치 분석 · `vmdform.js` `vmdlog.js` DP 기록 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
 - 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
 - 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
 
@@ -104,7 +104,7 @@
 - **배포도 Claude 가**: 원제님 허락 + 테스트 통과 뒤 푸시, 필요하면 서버·규칙까지. 함수 삭제를 묻거나 비밀값이 필요하면 멈추고 원제님께(비밀값은 늘 원제님이 직접).
 - **여러 곳에서 작업**: 시작할 때 최신으로 받고, 끝나면 올려요. 예전 코드로 서버를 배포하면 되돌아가니 배포 전에 origin/main 과 같은지 꼭 확인.
 - 기능마다 따로 코드 검토를 하고, 큰 검수는 docs 에 찾은 것·고친 것·한계를 남겨요.
-- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
+- 코드 정리 5단계(2026-12-29~): 1 화면 자동 검사 ✅ · 2 안내 문서 정리 ✅ · 3 얽힌 파일 풀기 ✅ · 4 큰 파일 나누기 ✅ · 5 style.css 나누기. `settle.html` 은 빼고, 한 단계씩 확인받고 진행해요.
 
 ## 지켜야 할 것
 - 셀러관리 보드 시트(1xTOONXaAHew5cVgk6V5j_ABLiTWB3dbVhu60cwvEbkU)와 상품 DB의 '상품 리스트(토스 포스 양식)' 탭에는 **절대 쓰지 않아요**(읽기만).

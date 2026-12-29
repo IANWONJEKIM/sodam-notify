@@ -634,6 +634,67 @@ function brProds() {
 function isWE(d) {
   return BR.isWE(d, SET.hol);
 }
+/* 비교할 값: 오늘 하루면 전날 같은 시각까지 (시간대 기록이 매출·건수뿐이라 나머지는 비교하지 않아요) */
+function prevSum(P, Q) {
+  var U = agg(Q.f, Q.t);
+  if (!liveDay(P)) return U;
+  var n = new Date(),
+    c = BR.cutDay(POS[Q.f], n.getHours(), n.getMinutes());
+  return { sales: c.sales, orders: c.orders, aov: c.aov, conv: U.conv, discRate: U.discRate, gross: null, visD: null };
+}
+function visTxt(T) {
+  return T.visDays ? num(T.vis) : '—';
+}
+/* ── 그리기 도구 ── */
+function delta(cur, prev, dir, isPct) {
+  if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) || (!isPct && !prev))
+    return '<span class="bd flat">비교 없음</span>';
+  var ch = isPct ? cur - prev : (cur - prev) / Math.abs(prev),
+    good = dir * ch > 0,
+    /* 오르내림은 화살표로만 (예전 '▼-40%' 처럼 부호가 겹쳤음) */
+    txt = isPct ? Math.abs(ch * 100).toFixed(2) + '%p' : Math.abs(ch * 100).toFixed(1) + '%';
+  return (
+    '<span class="bd ' +
+    (Math.abs(ch) < 1e-9 ? 'flat' : good ? 'up' : 'down') +
+    '">' +
+    (ch > 0 ? '▲' : ch < 0 ? '▼' : '') +
+    txt +
+    '</span>'
+  );
+}
+
+/* 정렬(원제님 2026-12-01): 매출 높은·낮은 순, 판매량(수량) 높은·낮은 순 — 브랜드·카테고리·상품 공통 */
+var BSORT = [
+  ['qd', '판매량 높은 순'],
+  ['qa', '판매량 낮은 순'],
+  ['sd', '판매가 높은 순'],
+  ['sa', '판매가 낮은 순'],
+];
+function sortRows(L, k, name) {
+  return L.sort(function (a, b) {
+    var r =
+      k === 'sa'
+        ? a.s - b.s || a.q - b.q
+        : k === 'qd'
+          ? b.q - a.q || b.s - a.s
+          : k === 'qa'
+            ? a.q - b.q || a.s - b.s
+            : b.s - a.s || b.q - a.q;
+    return r || String(name(a)).localeCompare(String(name(b)), 'ko');
+  });
+}
+function sortSel(id, cur) {
+  return (
+    '<select class="inp" id="' +
+    id +
+    B.sd2 +
+    '" aria-label="정렬">' +
+    BSORT.map(
+      (x) => '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + x[1] + '</option>',
+    ).join('') +
+    '</select>'
+  );
+}
 export {
   cmpOn,
   SET,
@@ -695,3 +756,4 @@ export {
   onKpi,
   isWE,
 };
+export { prevSum, visTxt, delta, sortRows, sortSel };

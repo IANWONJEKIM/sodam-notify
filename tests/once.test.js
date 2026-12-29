@@ -19,16 +19,18 @@ describe('저장 한 번만 (once.js)', () => {
   });
   it('새 기록을 만드는 저장은 모두 감싸져 있어요', () => {
     const want = {
-      rcv: ['iss', 'loss', 'rdp'],
-      order: ['oreq', 'po'],
+      rcvform: ['iss', 'loss'],
+      rcv: ['rdp'],
+      order: ['oreq'],
+      orderxls: ['po'],
       move: ['mv'],
-      vmd: ['dplog'],
+      vmdform: ['dplog'],
       vmddp: ['dplog'],
       vmdlink: ['dplink'],
       walkold: ['wolink', 'wkold'],
       hooks: ['hook'],
       wf: ['wf'],
-      ppokr: ['okr', 'okrck'],
+      ppokred: ['okr', 'okrck'],
       ppeval: ['evc'],
       peopletab: ['oo'],
       att: ['attfix'],

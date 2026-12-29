@@ -1,0 +1,244 @@
+/* 🌙 휴무·연차 신청 양식과 내 일정 추가 (cal.js 에서 나눔) */
+import { esc, today, toast } from './util.js';
+import {
+  isMe,
+  offsOn,
+  crewById,
+  given,
+  halfLbl,
+  C,
+  myCrew,
+  onDay,
+  lvArgs,
+  lvMine,
+  lvLeft,
+  ALARMS,
+  PART,
+  fail,
+} from './calcore.js';
+import { ic } from './ui/icons.js';
+import { navHTML, gridHTML, toMonthBtn } from './calgrid.js';
+import { S } from './state.js';
+import { lvCheck, lvType, LT } from '../../functions/leaverules.js';
+import { db } from './firebase.js';
+import { dcol } from './store.js';
+import { render } from './redraw.js';
+
+/* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
+/* 그날 휴무·반차·Early Off (원제님 2026-12-24: 겹치지 않게 보고 신청) · 나도 동료도 똑같이 이름과 종류(나 = 연두색, 맨 위), 메모·연차 구분은 안 보여요 */
+function offNames(k) {
+  return offsOn(k)
+    .filter(function (o) {
+      var c = crewById(o.crew);
+      return !(c && c.gone && c.gone <= k);
+    })
+    .sort((a, b) => isMe(b.crew) - isMe(a.crew))
+    .map(function (o) {
+      return (
+        '<span class="ce off ofo' +
+        (o.st === 'wait' ? ' wait' : '') +
+        (isMe(o.crew) ? ' ofm' : '') +
+        '"><b>' +
+        esc(given(crewById(o.crew) || o)) +
+        '</b> ' +
+        (halfLbl(o) || '휴무') +
+        '</span>'
+      );
+    })
+    .join('');
+}
+function offPickHTML() {
+  var me = myCrew(),
+    t = today(),
+    pick = C.offPick || (C.offPick = {}),
+    n = Object.keys(pick).length;
+  var h =
+    '<div class="top"><button class="back" data-act="calmode" data-v="month" aria-label="캘린더로">' +
+    ic('back') +
+    '</button><h2>휴무 신청</h2>' +
+    toMonthBtn() +
+    '</div>';
+  if (!me)
+    return (
+      h +
+      '<div class="page"><p class="muted">근무 명단에 내 Gmail이 연결되지 않았어요. 관리자에게 연결을 요청해 주세요.</p></div>'
+    );
+  h += '<div class="calbar">' + navHTML() + '</div>';
+  h +=
+    '<p class="small muted calme">휴무 희망일을 모두 눌러 선택한 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 휴무자 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
+  h +=
+    '<div class="page calpage"><div class="calmain">' +
+    gridHTML(function (k) {
+      var mine = offsOn(k).filter((o) => isMe(o.crew))[0];
+      if (mine)
+        return {
+          dis: true,
+          cls: ' pk-had',
+          body: offNames(k),
+        };
+      if (k < t) return { dis: true, cls: ' pk-past' };
+      var on = !!pick[k];
+      return {
+        act: 'offpick',
+        cls: on ? ' pk-on' : '',
+        pressed: on,
+        /* 내가 근무인 날을 흐리게 (원제님 2026-12-23: 근무일을 보고 고르게) */
+        body:
+          (on ? '<span class="pkck">' + ic('check') + '</span>' : '') +
+          (onDay((myCrew(k) || me).id, k) ? '<span class="ce sh pkwk">근무</span>' : '') +
+          offNames(k),
+      };
+    }) +
+    '</div></div>';
+  h += '<div class="offfoot">' + offLtHTML(Object.keys(pick).sort());
+  h +=
+    '<div class="offbar"><select class="inp offkind" id="off-kind" aria-label="휴무 종류">' +
+    [
+      ['', '연차/월차'],
+      ['off', '휴무'] /* 연차·월차를 쓰지 않는 휴무 (원제님 2026-12-14) · 저장은 종일(kind 없음) + lt 없음 */,
+      ['am', '오전 반차'],
+      ['pm', '오후 반차'],
+      ['early', 'Early Off'],
+    ]
+      .map(function (x) {
+        return (
+          '<option value="' + x[0] + '"' + ((C.offKind || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'
+        );
+      })
+      .join('') +
+    '</select><input class="inp" id="off-memo" maxlength="60" placeholder="메모" aria-label="메모 (선택)"><button class="btn" data-act="offsend"' +
+    (n ? '' : ' disabled') +
+    '>' +
+    /* 휴대폰에서 메모 칸이 잘리지 않게 짧게 (검수 C12) */
+    (n ? n + '일 신청' : '신청') +
+    '</button></div></div>';
+  return h;
+}
+/* 연차·월차·무급 고르기 (원제님 2026-12-14 · 관리 켜진 사람만 · Early Off 는 안 셈)
+   모자라면 그 칸은 못 눌러요 · 고른 게 막히면 다음 칸으로 */
+function offLtPick(days) {
+  var a = lvArgs(S.email),
+    kind = C.offKind || '',
+    ok = {};
+  ['ann', 'mon', 'free'].forEach(function (lt) {
+    ok[lt] = !lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, kind, lt);
+  });
+  var t = lvType(a.cfg, a.lv),
+    cur = C.offLt && ok[C.offLt] ? C.offLt : ok[t] ? t : 'free';
+  return { ok: ok, cur: cur, t: t };
+}
+function offLtHTML(days) {
+  if (!lvMine(S.email) || C.offKind === 'early' || C.offKind === 'off') return '';
+  var d0 = days[0] || today(),
+    b = lvLeft(S.email, d0),
+    p = offLtPick(days),
+    a = lvArgs(S.email),
+    why = '';
+  if (!p.ok[p.t]) why = lvCheck(a.cfg, a.lv, a.hire, C.off, S.email, days, C.offKind || '', p.t);
+  var chip = function (lt, txt) {
+    return (
+      '<button class="chip" data-act="offlt" data-v="' +
+      lt +
+      '" aria-pressed="' +
+      (p.cur === lt) +
+      '"' +
+      (p.ok[lt] ? '' : ' disabled') +
+      '>' +
+      txt +
+      '</button>'
+    );
+  };
+  return (
+    '<div class="offlv">' +
+    (p.t === 'ann'
+      ? chip('ann', '연차 <b>' + Math.max(0, b.ann.left) + '</b>일')
+      : chip('mon', +b.mon.ym.slice(5) + '월 월차 <b>' + Math.max(0, b.mon.left) + '</b>일')) +
+    chip('free', '무급') +
+    (why && days.length && p.cur === 'free'
+      ? '<span class="small muted offwhy">' + esc(why) + ' → 무급으로 신청돼요</span>'
+      : '') +
+    '</div>'
+  );
+}
+
+/* ── 내 일정 더하기: 날짜 · 시간 · 내용 · 알림 ── */
+function addHTML() {
+  var f = C.addF || {};
+  return (
+    '<div class="top"><button class="back" data-act="calmode" data-v="month" aria-label="캘린더로">' +
+    ic('back') +
+    '</button><h2>일정 추가</h2>' +
+    toMonthBtn() +
+    '</div><div class="page"><div class="card addcard">' +
+    '<label class="fld">내용<input class="inp" id="my-title" maxlength="80" placeholder="예: 치과" value="' +
+    esc(f.title || '') +
+    '"></label><div class="row2"><label class="fld">시작일<input class="inp" type="date" id="my-s" value="' +
+    esc(f.s || today()) +
+    '"></label><label class="fld">종료일 (선택)<input class="inp" type="date" id="my-e" value="' +
+    esc(f.e || '') +
+    '"></label></div><div class="row2"><label class="fld">시간 (선택)<input class="inp" type="time" id="my-t1" value="' +
+    esc(f.t1 || '') +
+    '"></label><label class="fld">알림<select class="inp" id="my-rem">' +
+    ALARMS.map((a) => '<option value="' + a[0] + '">' + a[1] + '</option>').join('') +
+    '</select></label></div><p class="small muted" style="margin:0">내 일정은 나만 보여요.</p><div class="row"><button class="btn" data-act="myadd">저장</button><button class="btn ghost" data-act="calmode" data-v="month">취소</button></div></div></div>'
+  );
+}
+function offSend() {
+  var me = myCrew(),
+    days = Object.keys(C.offPick || {}).sort(),
+    memo = ((document.getElementById('off-memo') || {}).value || '').trim().slice(0, 60),
+    kind = (document.getElementById('off-kind') || {}).value || '',
+    plain = kind === 'off';
+  if (!PART[kind]) kind = '';
+  if (!me || !days.length) return;
+  /* 연차·월차: 고른 칸 · 모자라면 막아요 (원제님 2026-12-14) */
+  var lt = '';
+  if (lvMine(S.email) && kind !== 'early' && !plain) {
+    C.offKind = kind;
+    lt = offLtPick(days).cur;
+    var la = lvArgs(S.email),
+      why = lvCheck(la.cfg, la.lv, la.hire, C.off, S.email, days, kind, lt);
+    if (why) return toast(why);
+  }
+  var bt = db.batch();
+  days.forEach(function (k) {
+    var o = {
+      email: S.email,
+      crew: (myCrew(k) || me).id,
+      name: me.name,
+      date: k,
+      memo: memo,
+      st: 'wait',
+      at: Date.now(),
+      by: S.u.uid,
+    };
+    if (kind) o.kind = kind;
+    if (lt) o.lt = lt;
+    bt.set(dcol('offreq').doc(), o);
+  });
+  /* 두 번 눌러도 한 번만 (원제님 2026-12-11 검수 C4): 고른 날을 먼저 비우고, 실패하면 되돌려요 */
+  var kept = C.offPick;
+  C.offPick = {};
+  bt.commit().then(
+    function () {
+      toast(
+        days.length +
+          '일 ' +
+          (PART[kind] || '휴무') +
+          (lt ? ' (' + LT[lt] + ')' : '') +
+          ' 신청했어요 · 관리자 승인 대기',
+      );
+      C.offKind = '';
+      C.offLt = '';
+      C.mode = 'month';
+      render();
+    },
+    function (e) {
+      C.offPick = kept;
+      render();
+      fail(e);
+    },
+  );
+}
+
+export { offPickHTML, addHTML, offSend };

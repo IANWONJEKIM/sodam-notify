@@ -21,7 +21,7 @@ import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { DEF } from '../../functions/leaverules.js';
 import { featCfg, on } from './feat.js';
-import { attHTML, attCfgHTML, attActs, attReset } from './att.js';
+import { attHTML, attActs, attReset } from './att.js';
 import {
   P,
   cycOf,
@@ -40,19 +40,7 @@ import {
   okrProg,
   noop,
 } from './ppcore.js';
-import {
-  okrFormHTML,
-  ckFormHTML,
-  okrDetailHTML,
-  myOkrHTML,
-  treeHTML,
-  ckBoardHTML,
-  newKr,
-  readForm,
-  okrSave,
-  ckSave,
-  okrLog,
-} from './ppokr.js';
+import { myOkrHTML, treeHTML, ckBoardHTML, newKr } from './ppokr.js';
 import { evalHTML, EVDEF, evSave, scoresOf } from './ppeval.js';
 import {
   ooHTML,
@@ -70,6 +58,9 @@ import {
 } from './ppoo.js';
 import { personHTML, cardListHTML, leaveAdmHTML } from './pphr.js';
 import { boardGo } from './boardcore.js';
+import { okrDetailHTML } from './ppokrdt.js';
+import { okrFormHTML, ckFormHTML, readForm, okrSave, ckSave, okrLog } from './ppokred.js';
+import { attCfgHTML } from './attadm.js';
 /* ── 메뉴 (원제님 2026-12-08: PEOPLE 탭을 셋으로 나눔) ──
    P.mode = 'board' BOARD → OKR (내 OKR · 회사·팀 · 체크인 현황)
           | 'admin' 관리자 탭 → 인력 관리 (직원 카드 · 근태 · 평가 · 1:1 면담)
