@@ -550,6 +550,86 @@
   letter-spacing: -0.03em;
 }
 /* 요일 × 시간 */
+/* 엑셀에 넣을 메뉴: 휴대폰에서도 다 보이게 */
+.stf.bxp {
+  flex-wrap: wrap;
+}
+/* 일별 성과표: 브랜드 칸(왼쪽)과 날짜·합계 줄(위)은 밀어도 그대로 */
+.bdday {
+  max-height: 72vh;
+  max-height: 72dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overscroll-behavior-x: contain;
+}
+.bdday table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.bdday th,
+.bdday td {
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  text-align: right;
+  white-space: nowrap;
+}
+.bdday th {
+  font-weight: 600;
+}
+.bdday th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  border-right: 1px solid var(--line);
+}
+.bdday thead :is(th, td) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--soft);
+}
+.bdday thead .tot :is(th, td) {
+  top: 32px;
+  font-weight: 700;
+}
+.bdday thead th:first-child {
+  z-index: 3;
+}
+.bdday th small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.bdday th.we,
+.bdday th.we small {
+  color: var(--warn);
+}
+.bdday tbody tr:last-child > * {
+  border-bottom: 0;
+}
+@media (hover: hover) {
+  .bdday tbody tr:hover > * {
+    background: var(--soft);
+  }
+}
+@container (max-width: 480px) {
+  .bdday th,
+  .bdday td {
+    padding: 0 8px;
+  }
+  .bdday th:first-child {
+    max-width: 118px;
+  }
+}
 .bheat {
   display: grid;
   grid-template-columns: 22px repeat(var(--hc), minmax(0, 1fr));

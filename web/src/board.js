@@ -474,7 +474,14 @@ function paneActs(a, b, id, v) {
     return true;
   }
   if (a === 'bksave') return (saveKPI(b), true);
-  if (a === 'bxls') return ((B.xo = !B.xo), render(), true);
+  if (a === 'bxls') {
+    B.xo = !B.xo;
+    render();
+    /* 아래쪽을 보다가 눌러도 고르는 칸이 보이게 */
+    var xt = document.getElementById('bxls-t');
+    if (xt) xt.closest('.bcard').scrollIntoView({ block: 'center' });
+    return true;
+  }
   if (a === 'bxcus') {
     if (v && !B.xcus) {
       var P0 = period();

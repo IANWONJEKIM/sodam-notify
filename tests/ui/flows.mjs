@@ -1,6 +1,7 @@
 /* 화면 검사 ②: 중요한 일을 실제로 눌러 보고, 그 결과가 상대방 화면에도 보이는지까지 확인해요
    run(open, size) → 문제 목록. 중간에 버튼이 없거나 글이 안 보이면 거기서 멈추고 실패로 봐요
    적는 글마다 표시(tag)를 붙여 다른 검사·다시 하기와 섞이지 않게 해요 */
+import fs from 'node:fs';
 import { act, look, ready } from './page.mjs';
 import { PIN } from './site.mjs';
 import { ADMIN, MINA, SUA, JUN } from './who.mjs';
@@ -40,6 +41,22 @@ async function upload(page, name, rows) {
   await (
     await pick
   ).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(rows.map((r) => r.join(',')).join('\n')) });
+}
+/* 엑셀 만드는 도구도 바깥에서 받아요 → 시트 이름과 원본 줄만 적어 두는 작은 것으로 바꿔요 */
+async function fakeXls(page) {
+  await page.route('https://cdnjs.cloudflare.com/**', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `(() => {
+        const any = () => new Proxy(function () {}, { get: (t, k) => (k in t ? t[k] : (t[k] = k === 'letter' ? 'A' : any())), set: (t, k, v) => ((t[k] = v), true), apply: () => any() });
+        window.ExcelJS = { Workbook: class {
+          constructor() { this.L = []; this.xlsx = { writeBuffer: async () => new TextEncoder().encode(JSON.stringify(this.L)) }; }
+          addWorksheet(n) { const o = { n, rows: [] }, w = any(); this.L.push(o); w.addRow = (r) => o.rows.push(r); w.addRows = (r) => o.rows.push(...r); return w; }
+        } };
+      })()`,
+    }),
+  );
 }
 
 export const FLOWS = [
@@ -405,6 +422,57 @@ export const FLOWS = [
       await act(b, 'bcw', 'old').click();
       await main(b).getByText('예시코너').first().waitFor();
       bad.push(...(await look(b, '이전 기록')));
+      return bad;
+    },
+  },
+  {
+    name: '일별 성과표·엑셀',
+    async run(open, size) {
+      const a = await open(size, staff(size));
+      await tab(a, 'board');
+      await menu(a, '브랜드/상품');
+      await act(a, 'bpre', '28').click();
+      await a.locator('.bdday tbody tr').first().waitFor();
+      /* 칸을 더하면 줄·날짜 합계와 같아요 */
+      const T = await a.evaluate(() => {
+        const n = (e) => +e.textContent.replace(/,/g, '') || 0,
+          rows = (q) => [...document.querySelectorAll(q)].map((r) => [...r.querySelectorAll('td')].map(n));
+        return { tot: rows('.bdday .tot')[0], rows: rows('.bdday tbody tr') };
+      });
+      const bad = await look(a, '일별 성과표');
+      T.tot.forEach((v, i) => {
+        if (Math.abs(T.rows.reduce((s, r) => s + r[i], 0) - v) > T.rows.length)
+          bad.push('일별 성과표 합계가 달라요 ' + i);
+      });
+      if (T.tot.length < 20 || !T.tot[0]) bad.push('일별 성과표에 날짜가 모자라요');
+      await fakeXls(a);
+      await act(a, 'bxls').first().click();
+      const get = a.waitForEvent('download');
+      await act(a, 'bxgo').click();
+      const L = JSON.parse(fs.readFileSync(await (await get).path(), 'utf8')),
+        by = (n) => (L.find((x) => x.n === n) || { rows: [] }).rows;
+      for (const n of [
+        '개요',
+        '매출 분석',
+        '카테고리',
+        '브랜드',
+        '브랜드 일별 매출',
+        '상품',
+        '방문·전환',
+        '동선',
+        '원본_동선',
+        '이츠_일별',
+      ])
+        if (!L.some((x) => x.n === n)) bad.push('엑셀에 시트가 없어요: ' + n);
+      const col = (n, h) =>
+        by(n)
+          .slice(1)
+          .reduce((s, r) => s + (r[by(n)[0].indexOf(h)] || 0), 0);
+      if (
+        !col('원본_일별', '매출') ||
+        Math.abs(col('원본_일별', '할인 포함 매출') - col('원본_상품', '판매가(정가×수량)')) > 5
+      )
+        bad.push('엑셀 원본의 일별 합계와 상품 합계가 달라요');
       return bad;
     },
   },

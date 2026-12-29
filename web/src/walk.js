@@ -148,6 +148,10 @@ function walkSum(f, t, how) {
   SUM[q].left = O.ready ? 0 : O.left;
   return SUM[q];
 }
+/* 기간 안의 기록 그대로 (엑셀 · walkSum 이 불러온 뒤에) */
+function walkRows(f, t) {
+  return (LIST || []).filter((w) => w.date >= f && w.date <= t).sort((a, b) => a.start - b.start);
+}
 /* 가장 최근 기록 날짜 (불러온 것 중) */
 function walkLast() {
   return (LIST || []).reduce((a, w) => (w.date > a ? w.date : a), '');
@@ -532,4 +536,4 @@ function acts(a, b, id, v) {
   return true;
 }
 onActs('walk', 81, acts);
-export { walkHTML, walkOn, walkSum, walkLast, base as walkBase };
+export { walkHTML, walkOn, walkSum, walkRows, walkLast, base as walkBase };

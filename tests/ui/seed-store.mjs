@@ -116,6 +116,19 @@ export function store(put, { A, M, S }) {
       maxOrder: 96000,
       pv: 4,
     });
+    /* 소담이츠 매출은 몇 날만 (엑셀 이츠 시트 · 매장 고르기) */
+    if (d && d < 8)
+      put('pos/eats/days/' + day, {
+        d: day,
+        sales: 24000,
+        gross: 24000,
+        disc: 0,
+        orders: 2,
+        qty: 2,
+        hours: { 13: [24000, 2] },
+        cats: { 식품: [24000, 2] },
+        prods: { '예시 도시락': [24000, 2, '식품', 24000] },
+      });
     if (d)
       V.push([
         day,

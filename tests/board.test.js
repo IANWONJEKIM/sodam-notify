@@ -309,3 +309,41 @@ describe('비교하기 차이 줄', () => {
     ]);
   });
 });
+
+describe('날짜 × 브랜드 표 (일별 성과표 · 원제님 2026-12-29)', () => {
+  const pos = {
+    '2026-12-01': {
+      sales: 9001 /* 반올림 1원 */,
+      prods: { 컵: [5000, 1, '리빙', 6000], 비누: [4000, 2, '뷰티', 4000] },
+    },
+    '2026-12-02': { sales: 0, prods: { 컵: [0, 1, '리빙', 6000], 빈칸: [0, 0, '리빙', 0] } },
+    /* 상품 줄에 없는 매출 700원이 있는 날 */
+    '2026-12-04': { sales: 6700, prods: { 접시: [6000, 1, '리빙', 6000] } },
+  };
+  const BM = { 컵: '가', 접시: '가', 비누: '나' };
+  const M = BR.dayMatrix(
+    BR.datesIn('2026-12-01', '2026-12-04'),
+    pos,
+    (p) => p,
+    (n) => BM[n] || '?',
+    '나머지',
+  );
+  it('기록이 있는 날만 · 같은 브랜드는 하루에 하나로', () => {
+    expect(M.ds).toEqual(['2026-12-01', '2026-12-02', '2026-12-04']);
+    expect(M.rows.map((r) => r.k)).toEqual(['가', '나', '나머지']);
+    expect(M.rows[0].t).toEqual([11001, 3, 18000]);
+    /* 전액 할인으로 나간 날 = 0원 칸 · 안 팔린 날 = 칸 없음 */
+    expect(M.rows[0].d['2026-12-02']).toEqual([0, 1, 6000]);
+    expect(M.rows[1].d['2026-12-02']).toBeUndefined();
+  });
+  it('날짜별 합계 = 그날 매출 · 전체 = 기간 매출 · 브랜드 합계는 brAgg 와 같음', () => {
+    M.ds.forEach((d) => {
+      expect(M.tot[d][0]).toBe(pos[d].sales);
+      expect(M.rows.reduce((a, r) => a + (r.d[d] || [0])[0], 0)).toBe(pos[d].sales);
+    });
+    expect(M.sum[0]).toBe(15701);
+    const T = BR.aggDays(M.ds, pos, {}, '2026-12-20', { prods: (p) => p }),
+      A = BR.brAgg(T, BM, (n) => n, '?');
+    M.rows.filter((r) => A[r.k]).forEach((r) => expect(r.t.slice(1)).toEqual([A[r.k].q, A[r.k].s]));
+  });
+});

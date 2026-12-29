@@ -12,7 +12,7 @@ import * as BR from '../../functions/boardrules.js';
 import { WX_FROM, datesIn, monBack, grossOf } from '../../functions/boardrules.js';
 
 var B = {
-  xopt: { sales: 1, prod: 1, brand: 1 },
+  xopt: { home: 1, sales: 1, prod: 1, brand: 1, traffic: 1 } /* 엑셀에 넣을 메뉴 */,
   v: 'home',
   store: 'sang' /* 매출·상품·카테고리: 소담상회 sang · 소담이츠 eats · 통합 all (원제님 2026-12-05) */,
   pre: 'today' /* 처음엔 오늘 (원제님 2026-12-23, 예전 최근 4주) */,
@@ -351,7 +351,7 @@ function agg(f, t, only) {
   return cache('A|' + f + '|' + t + '|' + (only || ''), () =>
     BR.aggDays(datesIn(f, t), POS, SH, TODAY(), {
       only: only ? (d) => dtype(d) === only : null,
-      prods: (p) => normProds(fixProds(p)) /* 옛 이름 매출은 지금 이름으로 (invdb.js nameMap) */,
+      prods: dayProds /* 옛 이름 매출은 지금 이름으로 (invdb.js nameMap) */,
     }),
   );
 }
@@ -552,6 +552,10 @@ function normProds(p) {
   return BR.normProds(p, priceMap(), nn);
 }
 
+/* 하루 상품 칸: 옛 이름은 지금 이름으로 · 판매가 채움 (집계 agg 와 같은 방식) */
+function dayProds(p) {
+  return normProds(fixProds(p));
+}
 /* 안 팔린 상품을 0으로 채울 목록 = 소담상회 재고 목록 (이츠만 볼 땐 빼요 · 이츠 상품 목록이 따로 없어서) */
 function invZero() {
   /* BOARD = 숫자 히스토리라 판매 중단 상품도 그대로 (원제님 2026-12-10: OPS·VMD 는 지금 매장 현황, BOARD 는 전부) */
@@ -618,8 +622,6 @@ function brandData(P) {
   };
 }
 
-/* ── 엑셀로 내보내기 (예전 대시보드와 같은 내용) ──
-   고른 기간의 매출 분석 · 상품·카테고리 · 브랜드를 시트 하나씩. ExcelJS(CDN)로 만들고 그래프 대신 칸 안 막대·색 지도 */
 function brProds() {
   var o = {};
   (invItems() || []).forEach(function (it) {
@@ -756,4 +758,4 @@ export {
   onKpi,
   isWE,
 };
-export { prevSum, visTxt, delta, sortRows, sortSel };
+export { UNK, dayProds, needEats, prevSum, visTxt, delta, sortRows, sortSel };

@@ -1,492 +1,151 @@
-/* BOARD 엑셀로 내보내기 (2026-12-10 정리: board.js 에서 떼어 냄 — 계산은 boardcore.js 것을 그대로 써서 화면과 엑셀 숫자가 같아요)
-   고른 기간의 매출 분석·상품·카테고리·브랜드 시트 (ExcelJS CDN) · 상회만 */
-import { esc, toast, pad, pk, nn, md, WD, dk } from './util.js';
+/* BOARD 엑셀로 내보내기 — 고르는 칸 · 받기 · 시트 모으기 (원제님 2026-12-29: 개요~고객 분석 전부 + 원본)
+   시트 = xlssales.js(개요·매출·카테고리) · xlsbrand.js(브랜드/상품·고객 분석) · xlsraw.js(원본) · 그리는 도구 = xlskit.js
+   화면과 같은 계산을 써서 숫자가 같아요 · 분석 시트는 소담상회, 소담이츠는 원본만 */
+import { esc, toast, pad, md, dk } from './util.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { invItems } from './invdb.js';
-import {
-  B,
-  TODAY,
-  won,
-  num,
-  POS,
-  dtype,
-  DTN,
-  agg,
-  period,
-  prevOf,
-  card,
-  brandMap,
-  invZero,
-  brandData,
-} from './boardcore.js';
-import { grossOf, prodRows, catRows, totS, totQ } from '../../functions/boardrules.js';
-var XLS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
-  xlsP = null;
-function loadExcel() {
-  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
-  if (xlsP) return xlsP;
-  xlsP = new Promise(function (res, rej) {
-    var sc = document.createElement('script');
-    sc.src = XLS_URL;
-    sc.onload = () => (window.ExcelJS ? res(window.ExcelJS) : rej(new Error('exceljs')));
-    sc.onerror = function () {
-      xlsP = null;
-      rej(new Error('exceljs'));
-    };
-    document.head.appendChild(sc);
-  });
-  return xlsP;
-}
-var REV_RATE = 0.1; /* 총 수익 = 매출의 10% (예전 대시보드와 같게) */
-var XC = {
-    acc: 'FF1E3A8A',
-    accs: 'FFE9EEFB',
-    ink: 'FF0F1420',
-    mut: 'FF667085',
-    line: 'FFE5E7EC',
-    soft: 'FFF2F4F7',
-    bar: 'FF8FA8F5',
-    ok: 'FF22A06B',
-    bad: 'FFE5484D',
-    wh: 'FFFFFFFF',
-    sub: 'FFC9D4F5',
-  },
-  XF = '맑은 고딕',
-  XN = { won: '#,##0', pct: '0.0%', cnt: '#,##0', dlt: '▲ 0.0%;▼ 0.0%;0.0%', dlp: '▲ 0.00"%p";▼ 0.00"%p";0.00"%p"' };
-/* 상품 DB 브랜드 → 상품 이름들 (판매 없는 브랜드도 성과표에 0원으로) */
-function xlsBook(EX, P, opt) {
-  var wb = new EX.Workbook();
-  wb.creator = '소담상회 BOARD';
-  wb.created = new Date();
-  var T = agg(P.f, P.t),
-    Q = prevOf(P),
-    U = agg(Q.f, Q.t),
+import { on } from './feat.js';
+import { B, TODAY, LD, POS, agg, period, prevOf, card, withStore, needEats, onSales } from './boardcore.js';
+import { datesIn } from '../../functions/boardrules.js';
+import { needSales, salesReady } from './salesdb.js';
+import { walkSum, walkRows } from './walk.js';
+import { loadExcel, xlsKit } from './xlskit.js';
+import { homeSheet, salesSheet, termSheet, catSheet } from './xlssales.js';
+import { brandSheet, prodSheet, visitSheet, walkSheet } from './xlsbrand.js';
+import { rawDays, rawHours, rawProds, rawWalk } from './xlsraw.js';
+
+var PICK = [
+  ['home', '개요'],
+  ['sales', '매출'],
+  ['prod', '카테고리'],
+  ['brand', '브랜드/상품'],
+  ['traffic', '고객 분석'],
+];
+function xlsBook(EX, P, o) {
+  var Q = prevOf(P),
+    X = { P: P, Q: Q, T: agg(P.f, P.t), U: agg(Q.f, Q.t) },
     now = new Date(),
-    stamp = dk(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
-    per = md(P.f) + ' ~ ' + md(P.t) + ' (' + P.lbl + ')',
-    cmp = '비교: ' + Q.lbl + ' (' + md(Q.f) + ' ~ ' + md(Q.t) + ')';
-  function mk(name, cols) {
-    var ws = wb.addWorksheet(name, {
-      views: [{ showGridLines: false }],
-      properties: { tabColor: { argb: XC.acc } },
-      pageSetup: {
-        paperSize: 9,
-        orientation: 'portrait',
-        fitToPage: true,
-        fitToWidth: 1,
-        fitToHeight: 0,
-        margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
-      },
+    head =
+      '기간 ' +
+      md(P.f) +
+      ' ~ ' +
+      md(P.t) +
+      ' (' +
+      P.lbl +
+      ')   ·   비교: ' +
+      Q.lbl +
+      ' (' +
+      md(Q.f) +
+      ' ~ ' +
+      md(Q.t) +
+      ')   ·   만든 시각 ' +
+      dk(now) +
+      ' ' +
+      pad(now.getHours()) +
+      ':' +
+      pad(now.getMinutes()),
+    K = xlsKit(EX, head),
+    /* 안내 시트가 맨 앞에 오게 먼저 만들고 내용은 마지막에 */
+    ws = K.mk('안내', [24, 90]),
+    W = o.traffic && on('walk') ? walkSum(P.f, P.t) : null,
+    hasEats = withStore('eats', () => datesIn(P.f, P.t).some((d) => POS[d]));
+  if (o.home) homeSheet(K, X);
+  if (o.sales) {
+    salesSheet(K, X);
+    termSheet(K, X);
+  }
+  if (o.prod) catSheet(K, X);
+  if (o.brand) {
+    brandSheet(K, X);
+    prodSheet(K, X);
+  }
+  if (o.traffic) visitSheet(K, X);
+  if (W) walkSheet(K, W);
+  if (o.home || o.sales || o.traffic) {
+    rawDays(K, P, '원본_일별', true);
+    K.note('원본_일별', '하루 한 줄 · 매출·할인·취소·방문자·날씨·비고·구매 개수별·금액대별');
+  }
+  if (o.sales) {
+    rawHours(K, P, '원본_시간대');
+    K.note('원본_시간대', '날짜 × 시간대마다 한 줄');
+  }
+  if (o.prod || o.brand) {
+    rawProds(K, P, '원본_상품');
+    K.note('원본_상품', '날짜 × 상품마다 한 줄 · 피벗으로 브랜드·카테고리·상품별로 다시 묶을 수 있어요');
+  }
+  if (W) rawWalk(K, walkRows(P.f, P.t));
+  if (hasEats)
+    withStore('eats', function () {
+      if (o.sales) {
+        rawDays(K, P, '이츠_일별');
+        rawHours(K, P, '이츠_시간대');
+        K.note('이츠_일별', '소담이츠 하루 한 줄');
+        K.note('이츠_시간대', '소담이츠 날짜 × 시간대마다 한 줄');
+      }
+      if (o.prod) {
+        rawProds(K, P, '이츠_상품');
+        K.note('이츠_상품', '소담이츠 날짜 × 상품마다 한 줄');
+      }
     });
-    cols.forEach((w, i) => (ws.getColumn(i + 1).width = w));
-    ws.__r = 1;
-    ws.__n = cols.length;
-    return ws;
-  }
-  function cell(ws, r, c, v, o) {
-    o = o || {};
-    var x = ws.getCell(r, c);
-    if (v !== undefined) x.value = v;
-    x.font = { name: XF, size: o.sz || 10, bold: !!o.b, color: { argb: o.col || XC.ink } };
-    x.alignment = {
-      vertical: 'middle',
-      horizontal: o.h || (typeof v === 'number' ? 'right' : 'left'),
-      wrapText: !!o.wrap,
-      indent: o.ind || 0,
-    };
-    if (o.fmt) x.numFmt = o.fmt;
-    if ((o.fmt === XN.dlt || o.fmt === XN.dlp) && typeof v === 'number' && v && !o.col)
-      x.font.color = { argb: v > 0 !== !!o.inv ? XC.ok : XC.bad };
-    if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } };
-    if (o.bd) x.border = o.bd;
-    return x;
-  }
-  function band(ws, title) {
-    var n = ws.__n;
-    ws.mergeCells(1, 1, 1, n);
-    cell(ws, 1, 1, '소담상회 성과 리포트 · ' + title, { sz: 15, b: true, col: XC.wh, fill: XC.acc, ind: 1 });
-    ws.getRow(1).height = 34;
-    ws.mergeCells(2, 1, 2, n);
-    cell(ws, 2, 1, '기간 ' + per + '   ·   ' + cmp + '   ·   만든 시각 ' + stamp, {
-      sz: 9,
-      col: XC.mut,
-      fill: XC.accs,
-      ind: 1,
-    });
-    ws.getRow(2).height = 20;
-    ws.__r = 4;
-  }
-  function tiles(ws, L) {
-    var r = ws.__r,
-      c = 1;
-    L.forEach(function (t, i) {
-      var main = i === 0,
-        f = main ? XC.acc : XC.soft,
-        fc = main ? XC.wh : XC.ink;
-      ws.mergeCells(r, c, r, c + 1);
-      ws.mergeCells(r + 1, c, r + 1, c + 1);
-      ws.mergeCells(r + 2, c, r + 2, c + 1);
-      cell(ws, r, c, t.k, { sz: 9, b: true, col: main ? XC.sub : XC.mut, fill: f, ind: 1 });
-      cell(ws, r + 1, c, t.v, { sz: 16, b: true, col: fc, fill: f, fmt: t.fmt || XN.won, h: 'left', ind: 1 });
-      var d = cell(ws, r + 2, c, t.d == null ? t.s || '' : t.d, {
-        sz: 9,
-        col: main || t.d == null ? (main ? XC.sub : XC.mut) : undefined,
-        fill: f,
-        fmt: t.df || XN.dlt,
-        h: 'left',
-        ind: 1,
-        inv: t.inv,
-      });
-      if (t.d != null && !main) d.font.bold = true;
-      c += 2;
-    });
-    ws.getRow(r + 1).height = 26;
-    ws.__r = r + 4;
-  }
-  function sec(ws, t, sub, c0, n) {
-    var r = ws.__r;
-    c0 = c0 || 1;
-    n = n || ws.__n;
-    ws.mergeCells(r, c0, r, c0 + n - 1);
-    var x = cell(ws, r, c0, t, { sz: 11.5, b: true });
-    x.border = { bottom: { style: 'medium', color: { argb: XC.acc } } };
-    if (sub)
-      x.value = {
-        richText: [
-          { text: t, font: { name: XF, size: 11.5, bold: true, color: { argb: XC.ink } } },
-          { text: '   ' + sub, font: { name: XF, size: 9, color: { argb: XC.mut } } },
-        ],
-      };
-    ws.getRow(r).height = 22;
-    ws.__r = r + 1;
-  }
-  /* 표: H = [[머리글, 숫자 서식, 칸 안 막대]] */
-  function table(ws, H, rows, o) {
-    o = o || {};
-    var r = ws.__r,
-      c0 = o.c0 || 1,
-      thin = { style: 'thin', color: { argb: XC.line } };
-    H.forEach((h, j) =>
-      cell(ws, r, c0 + j, h[0], {
-        sz: 9,
-        b: true,
-        col: XC.mut,
-        fill: XC.soft,
-        h: h[1] ? 'right' : 'left',
-        bd: { bottom: { style: 'thin', color: { argb: XC.ink } } },
-      }),
-    );
-    ws.getRow(r).height = 20;
-    rows.forEach((R, i) =>
-      R.forEach((v, j) =>
-        cell(ws, r + 1 + i, c0 + j, v == null ? '' : v, {
-          fmt: H[j][1] || undefined,
-          bd: { bottom: thin },
-          b: o.boldCol === j,
-          col: o.mutCol === j ? XC.mut : undefined,
-        }),
-      ),
-    );
-    if (rows.length)
-      H.forEach(function (h, j) {
-        if (!h[2]) return;
-        var col = ws.getColumn(c0 + j).letter;
-        ws.addConditionalFormatting({
-          ref: col + (r + 1) + ':' + col + (r + rows.length),
-          rules: [
-            {
-              type: 'dataBar',
-              minLength: 0,
-              maxLength: 100,
-              gradient: false,
-              cfvo: [{ type: 'num', value: 0 }, { type: 'max' }],
-              color: { argb: XC.bar },
-            },
-          ],
-        });
-      });
-    if (!rows.length) {
-      ws.mergeCells(r + 1, c0, r + 1, c0 + H.length - 1);
-      cell(ws, r + 1, c0, '해당하는 데이터가 없어요', { col: XC.mut });
-    }
-    if (o.filter && rows.length)
-      ws.autoFilter = { from: { row: r, column: c0 }, to: { row: r + rows.length, column: c0 + H.length - 1 } };
-    var end = r + 1 + Math.max(1, rows.length);
-    if (!o.keep) ws.__r = end + 1;
-    return end;
-  }
-  var dl = (a, b) => (a == null || b == null || !b ? null : (a - b) / Math.abs(b));
-  /* 매출 분석 */
-  if (opt.sales) {
-    var hk0 = Object.keys(T.hours)
-        .filter((x) => x !== '?')
-        .map(Number),
-      nc = Math.max(10, hk0.length ? Math.max.apply(null, hk0) - Math.min.apply(null, hk0) + 2 : 10),
-      cw = [20];
-    for (var ci = 1; ci < nc; ci++) cw.push(ci < 10 ? 12 : 9);
-    var ws = mk('매출 분석', cw);
-    band(ws, '매출 분석');
-    tiles(ws, [
-      { k: '총 매출', v: T.sales, d: dl(T.sales, U.sales) },
-      { k: '할인 포함 매출', v: T.gross, d: dl(T.gross, U.gross), s: '할인 전 금액 (매출 + 할인액)' },
-      {
-        k: '상품 판매가 합계',
-        v: Math.round(totS(T)),
-        s:
-          Math.abs(totS(T) - T.gross) <= 2
-            ? '= 할인 포함 매출 (상품 시트와 같음)'
-            : '할인 포함과 ' + won(Math.round(Math.abs(totS(T) - T.gross))) + ' 차이 · 검산 확인',
-      },
-      {
-        k: '총 수익 (매출의 ' + Math.round(REV_RATE * 100) + '%)',
-        v: Math.floor(T.sales * REV_RATE),
-        s: '소담상회 매출 기준',
-      },
-      { k: '객단가', v: Math.round(T.aov || 0), d: dl(T.aov, U.aov) },
-      {
-        k: '할인율',
-        v: T.discRate || 0,
-        fmt: '0.00%',
-        d: T.discRate != null && U.discRate != null ? (T.discRate - U.discRate) * 100 : null,
-        df: XN.dlp,
-        inv: 1,
-      },
-    ]);
-    var dd = T.days.filter((d) => POS[d]);
-    sec(ws, '일별 매출', '구매 건수 · 객단가 · 판매 수량은 상품 시트와 같은 기준(전액 할인 포함)');
-    table(
-      ws,
+  K.band(ws, '안내');
+  K.sec(ws, '시트');
+  K.table(ws, [['시트'], ['내용']], K.list, { boldCol: 0 });
+  K.sec(ws, '숫자 기준');
+  K.table(
+    ws,
+    [['이름'], ['기준']],
+    [
       [
-        ['날짜'],
-        ['요일'],
-        ['구분'],
-        ['매출', XN.won, 1],
-        ['할인 포함 매출', XN.won, 1],
-        ['구매 건수', XN.cnt],
-        ['객단가', XN.won],
-        ['판매 수량', XN.cnt],
+        '매출',
+        '할인이 적용된 실 매출이에요. 일별 시트와 원본을 더하면 그날 매출과 같아요(원본_상품은 상품마다 반올림해서 1~2원 다를 수 있어요).',
       ],
-      dd.map(function (d) {
-        var p = POS[d];
-        return [
-          d,
-          WD[pk(d).getDay()],
-          DTN[dtype(d)],
-          p.sales,
-          grossOf(p),
-          p.orders,
-          p.orders ? Math.round(p.sales / p.orders) : 0,
-          /* 상품 시트와 같은 수량 (0원·전액 할인 주문 포함 · 원제님 2026-12-10 검산) */
-          Object.values(p.prods || {}).reduce((a, x) => a + (+x[1] || 0), 0),
-        ];
-      }),
-    );
-    var wdO = [1, 2, 3, 4, 5, 6, 0].filter((w) => T.wd[w]);
-    sec(ws, '요일별 일평균 매출', '마감된 영업일 기준 (오늘 제외)');
-    table(
-      ws,
-      [['요일'], ['영업일', XN.cnt], ['일평균 매출', XN.won, 1], ['일평균 구매', XN.cnt], ['객단가', XN.won]],
-      wdO.map(function (w) {
-        var W = T.wd[w];
-        return [
-          WD[w] + '요일',
-          W.n,
-          Math.round(W.sales / W.n),
-          Math.round((W.orders / W.n) * 10) / 10,
-          W.orders ? Math.round(W.sales / W.orders) : 0,
-        ];
-      }),
-    );
-    var hk = hk0.sort((a, b) => a - b);
-    if (hk.length && wdO.length) {
-      var hs = hk[0],
-        nh = hk[hk.length - 1] - hs + 1;
-      sec(ws, '요일 × 시간대 매출 지도', '그 요일 일평균 · 진할수록 매출이 커요', 1, Math.min(ws.__n, nh + 1));
-      var r0 = ws.__r;
-      cell(ws, r0, 1, '', { fill: XC.soft });
-      for (var x = 0; x < nh; x++)
-        cell(ws, r0, x + 2, hs + x + '시', { sz: 9, b: true, col: XC.mut, fill: XC.soft, h: 'center' });
-      wdO.forEach(function (w, i) {
-        cell(ws, r0 + 1 + i, 1, WD[w], { b: true, h: 'center', fill: XC.soft });
-        for (var x2 = 0; x2 < nh; x2++) {
-          var cc = T.hw[w + '|' + (hs + x2)];
-          cell(ws, r0 + 1 + i, x2 + 2, cc ? Math.round(cc[0] / T.wd[w].n) : 0, {
-            sz: 9,
-            fmt: '#,##0;;""',
-            h: 'center',
-            bd: { top: { style: 'thin', color: { argb: XC.wh } }, left: { style: 'thin', color: { argb: XC.wh } } },
-          });
-        }
-      });
-      ws.addConditionalFormatting({
-        ref: ws.getColumn(2).letter + (r0 + 1) + ':' + ws.getColumn(nh + 1).letter + (r0 + wdO.length),
-        rules: [
-          {
-            type: 'colorScale',
-            cfvo: [{ type: 'min' }, { type: 'max' }],
-            color: [{ argb: 'FFF2F4F7' }, { argb: 'FF3B5FD0' }],
-          },
-        ],
-      });
-      ws.__r = r0 + wdO.length + 2;
-    }
-    var dt = Object.keys(T.discT)
-        .map((k) => [k, Math.round(T.discT[k]), T.disc ? T.discT[k] / T.disc : 0])
-        .sort((a, b) => b[1] - a[1]),
-      r1 = ws.__r;
-    sec(ws, '할인 종류', '할인율 ' + ((T.discRate || 0) * 100).toFixed(2) + '% · 할인액 ' + won(T.disc) + '원', 1, 4);
-    table(ws, [['할인'], ['할인액', XN.won, 1], ['비중', XN.pct]], dt, { keep: 1 });
-    ws.__r = r1;
-    var bk = ['1만 미만', '1~3만', '3~5만', '5~10만', '10~20만', '20만 이상'],
-      bt = T.aovb.reduce((a, b) => a + b, 0);
-    sec(ws, '구매 금액대', '구매 ' + T.orders + '건', 6, 4);
-    var e2 = table(
-      ws,
-      [['금액대'], ['구매 건수', XN.cnt, 1], ['비중', XN.pct]],
-      T.aovb.map((v, i) => [bk[i], v, bt ? v / bt : 0]),
-      { c0: 6, keep: 1 },
-    );
-    ws.__r = Math.max(ws.__r, e2 + 2);
+      ['판매가', '정가 × 수량이에요(할인 전). 전액 할인으로 나간 상품도 들어가요.'],
+      ['판매 수량', '전액 할인으로 나간 상품도 세요.'],
+      ['방문자', '매장 전체(소담상회·소담이츠 공용) 입장 수예요.'],
+      ['매장', '이츠_ 로 시작하는 시트만 소담이츠, 나머지는 소담상회예요.'],
+      ['브랜드', '상품 DB의 제조사예요. 상품 DB에서 못 찾은 상품은 "상품 DB에 없음"으로 묶여요.'],
+    ],
+    { boldCol: 0 },
+  );
+  return K.wb;
+}
+/* 직접 정한 기간이면 '바로 앞 같은 날 수'와 비교 (화면에서 고른 기간의 비교 방식이 섞이지 않게) */
+function withPre(f) {
+  var pre = B.pre;
+  if (B.xcus) B.pre = 'cus';
+  try {
+    return f();
+  } finally {
+    B.pre = pre;
   }
-  var BM = brandMap();
-  /* 상품·카테고리 — 판매 수량 기준 · 금액은 판매가(정가 × 수량, 정산처럼) (원제님 2026-12-08) */
-  if (opt.prod) {
-    var wp = mk('상품·카테고리', [6, 34, 14, 18, 12, 10, 14, 10]);
-    band(wp, '상품·카테고리');
-    var tq = totQ(T),
-      uq = totQ(U),
-      C1 = catRows(T),
-      C0 = catRows(U),
-      cats = Object.values(C1)
-        .filter((x) => x.q > 0 || x.s > 0)
-        .sort((a, b) => b.q - a.q || b.s - a.s),
-      PR = prodRows(T),
-      seen = {};
-    PR.forEach((p) => (seen[nn(p.n)] = 1));
-    invZero().forEach(function (it) {
-      var k = it.nn || nn(it.n);
-      if (seen[k]) return;
-      seen[k] = 1;
-      PR.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
-    });
-    PR.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
-    var sumS = PR.reduce((a, p) => a + p.s, 0),
-      sumS0 = prodRows(U).reduce((a, p) => a + p.s, 0);
-    tiles(wp, [
-      { k: '판매 수량', v: tq, fmt: '#,##0"개"', d: dl(tq, uq) },
-      {
-        k: '판매된 상품',
-        v: PR.filter((p) => p.q > 0).length,
-        fmt: '#,##0"개"',
-        s: '1개 이상 (전액 할인 포함)',
-      },
-      {
-        k: '판매량 1위 카테고리',
-        v: cats[0] ? cats[0].c : '—',
-        s: cats[0] ? num(cats[0].q) + '개 · ' + ((cats[0].q / (tq || 1)) * 100).toFixed(1) + '%' : '',
-      },
-      { k: '판매가 합계', v: Math.round(sumS), d: dl(sumS, sumS0), s: '정가 × 수량' },
-    ]);
-    sec(wp, '카테고리', '판매 수량 순 · 증감은 ' + Q.lbl + ' 대비 · 판매가 = 정가 × 수량');
-    table(
-      wp,
-      [['#'], ['카테고리'], ['판매 수량', XN.cnt, 1], ['수량 비중', XN.pct], ['증감', XN.dlt], ['판매가', XN.won]],
-      cats.map((x, i) => [i + 1, x.c, x.q, tq ? x.q / tq : 0, dl(x.q, C0[x.c] ? C0[x.c].q : null), Math.round(x.s)]),
-      { boldCol: 1 },
-    );
-    sec(
-      wp,
-      '상품별 판매',
-      '전체 ' + PR.length + '개 · 판매 수량 순 · 판매 없는 상품(0개) 포함 · 머리글의 ▼로 정렬·필터할 수 있어요',
-    );
-    table(
-      wp,
-      [['#'], ['상품'], ['카테고리'], ['브랜드'], ['판매 수량', XN.cnt, 1], ['수량 비중', XN.pct], ['판매가', XN.won]],
-      PR.map((x, i) => [i + 1, x.n, x.c, BM[nn(x.n)] || '', x.q, tq ? x.q / tq : 0, Math.round(x.s)]),
-      { filter: 1, mutCol: 2 },
-    );
+}
+/* 엑셀에 넣을 데이터가 다 왔나 → 아직인 것의 이름들 */
+function waiting(P, o) {
+  var f = withPre(() => [P.f, prevOf(P).f].sort()[0]),
+    L = [];
+  needSales(f, onSales);
+  if (!salesReady(f)) L.push('매출');
+  if (!LD.sh) L.push('방문자·날씨');
+  if (!(invItems() || []).length) L.push('상품');
+  if (o.sales || o.prod) {
+    needEats();
+    if (!LD.eats) L.push('소담이츠');
   }
-  /* 브랜드 — 판매 수량 기준 (하루 평균은 뺌) */
-  if (opt.brand && (invItems() || []).length) {
-    var wbd = mk('브랜드', [6, 28, 14, 12, 10, 10, 11, 14]);
-    band(wbd, '브랜드');
-    var D = brandData(P),
-      byQ = D.byQ;
-    tiles(wbd, [
-      {
-        k: '판매된 브랜드',
-        v: byQ.length,
-        fmt: '#,##0"곳"',
-        s: D.cmpOk ? Q.lbl + ' ' + D.prevN + '곳' : '비교할 이전 데이터 없음',
-      },
-      {
-        k: '판매량 1위',
-        v: byQ[0] ? byQ[0].k : '—',
-        s: byQ[0] ? num(byQ[0].q) + '개 · ' + ((byQ[0].q / D.tq) * 100).toFixed(1) + '%' : '',
-      },
-      { k: '상위 10개 브랜드 비중', v: D.top10 / D.tq, fmt: '0%', s: '판매 수량 집중도' },
-      {
-        k: '새로 팔린 브랜드',
-        v: D.cmpOk ? D.nw : '—',
-        fmt: '#,##0"곳"',
-        s: D.cmpOk ? Q.lbl + '엔 판매 없음' : '비교할 이전 데이터 없음',
-      },
-    ]);
-    if (D.cmpOk) {
-      var r2 = wbd.__r;
-      sec(wbd, '판매 증가 브랜드', Q.lbl + ' 대비 · 수량', 1, 4);
-      var e3 = table(
-        wbd,
-        [['#'], ['브랜드'], ['늘어난 수량', XN.cnt, 1], ['증감', XN.dlt]],
-        D.up.map((x, i) => [i + 1, x.o.k, x.v, dl(x.o.q, x.o.q0)]),
-        { keep: 1 },
-      );
-      wbd.__r = r2;
-      sec(wbd, '판매 감소 브랜드', Q.lbl + ' 대비 · 수량', 5, 4);
-      var e4 = table(
-        wbd,
-        [['#'], ['브랜드'], ['줄어든 수량', XN.cnt, 1], ['증감', XN.dlt]],
-        D.dn.map((x, i) => [i + 1, x.o.k, -x.v, dl(x.o.q, x.o.q0)]),
-        { c0: 5, keep: 1 },
-      );
-      wbd.__r = Math.max(e3, e4) + 2;
-    }
-    var L = D.all.slice().sort((a, b) => b.q - a.q || b.s - a.s || a.k.localeCompare(b.k, 'ko'));
-    sec(wbd, '브랜드 성과표', '전체 ' + L.length + '곳 · 판매 수량 순 · 판매 없는 브랜드 포함 · 판매가 = 정가 × 수량');
-    table(
-      wbd,
-      [
-        ['#'],
-        ['브랜드 (상품 DB 제조사)'],
-        ['카테고리'],
-        ['판매 수량', XN.cnt, 1],
-        ['수량 비중', XN.pct],
-        ['증감', XN.dlt],
-        ['판매 상품', XN.cnt],
-        ['판매가', XN.won],
-      ],
-      L.map((o, i) => [
-        i + 1,
-        o.k + (o.zero ? ' · 판매 없음' : ''),
-        o.cat || '',
-        o.q,
-        o.q / D.tq,
-        o.q0 ? dl(o.q, o.q0) : null,
-        o.np,
-        Math.round(o.s),
-      ]),
-      { filter: 1, boldCol: 1 },
-    );
-    var rows = [];
-    D.sold
-      .slice()
-      .sort((a, b) => b.q - a.q || b.s - a.s)
-      .forEach((o) => o.ps.forEach((p) => (p.q > 0 || p.s > 0) && rows.push([o.k, p.n, p.q, Math.round(p.s)])));
-    sec(wbd, '브랜드별 상품', '브랜드 판매 수량 순 · 그 안에서 상품 수량 순', 1, 4);
-    table(wbd, [['브랜드'], ['상품'], ['판매 수량', XN.cnt, 1], ['판매가', XN.won]], rows);
-  }
-  return wb;
+  if (o.traffic && on('walk') && !walkSum(P.f, P.t)) L.push('동선');
+  return L;
+}
+/* 8초까지 기다려요 · 매출이 안 오면 만들지 않고, 나머지가 안 오면 빼고 만들며 알려요 */
+function untilReady(P, o) {
+  var end = Date.now() + 8000;
+  return new Promise(function (res, rej) {
+    (function go() {
+      var L = waiting(P, o);
+      if (!L.length || (Date.now() > end && L[0] !== '매출')) return res(L);
+      if (Date.now() > end) return rej(new Error('sales'));
+      setTimeout(go, 200);
+    })();
+  });
 }
 function xlsName(P) {
   var f = (k) => k.slice(2).replace(/-/g, '');
@@ -502,7 +161,7 @@ function xlsPeriod() {
 }
 function xlsExport(btn) {
   var o = B.xopt;
-  if (!o.sales && !o.prod && !o.brand) return toast('넣을 시트를 하나 이상 선택해 주세요');
+  if (!PICK.some((x) => o[x[0]])) return toast('넣을 내용을 하나 이상 선택해 주세요');
   var P = xlsPeriod();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(P.f) || !/^\d{4}-\d{2}-\d{2}$/.test(P.t))
     return toast('시작일과 종료일을 선택해 주세요');
@@ -511,8 +170,12 @@ function xlsExport(btn) {
     btn.disabled = true;
     btn.textContent = '만드는 중…';
   }
-  loadExcel()
-    .then((EX) => xlsBook(EX, P, o).xlsx.writeBuffer())
+  var miss = [];
+  Promise.all([loadExcel(), untilReady(P, o)])
+    .then(function (r) {
+      miss = r[1];
+      return withPre(() => xlsBook(r[0], P, o)).xlsx.writeBuffer();
+    })
     .then(
       function (buf) {
         var url = URL.createObjectURL(
@@ -525,11 +188,14 @@ function xlsExport(btn) {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        toast('엑셀을 내려받았어요');
+        toast(
+          miss.length ? '내려받았지만 ' + miss.join('·') + ' 데이터는 불러오지 못해 빠졌어요' : '엑셀을 내려받았어요',
+        );
         B.xo = false;
         render();
       },
-      function () {
+      function (e) {
+        console.error(e);
         if (btn) {
           btn.disabled = false;
           btn.textContent = '다운로드';
@@ -544,7 +210,7 @@ function xlsPanel(P) {
     X = xlsPeriod(),
     td = TODAY();
   return card(
-    '엑셀로 내보내기',
+    '<span id="bxls-t">엑셀로 내보내기</span>',
     md(X.f) + ' ~ ' + md(X.t),
     /* 기간: 위에서 고른 기간 그대로 · 직접 정하기(시작일~끝나는 날) */
     '<div class="stf"><button class="chip" data-act="bxcus" data-v="" aria-pressed="' +
@@ -565,25 +231,19 @@ function xlsPanel(P) {
           esc(X.t) +
           '" aria-label="종료일"></div>'
         : '') +
-      '<div class="stf">' +
-      [
-        ['sales', '매출 분석'],
-        ['prod', '상품·카테고리'],
-        ['brand', '브랜드'],
-      ]
-        .map(
-          (x) =>
-            '<button class="chip" data-act="bxpick" data-v="' +
-            x[0] +
-            '" aria-pressed="' +
-            !!o[x[0]] +
-            '">' +
-            (o[x[0]] ? '✓ ' : '') +
-            x[1] +
-            '</button>',
-        )
-        .join('') +
-      '</div><p class="small muted">선택한 것마다 시트 하나씩 들어가요. 그래프는 칸 안의 막대와 색 지도로 보여 줘요.</p>' +
+      '<div class="stf bxp">' +
+      PICK.map(
+        (x) =>
+          '<button class="chip" data-act="bxpick" data-v="' +
+          x[0] +
+          '" aria-pressed="' +
+          !!o[x[0]] +
+          '">' +
+          (o[x[0]] ? '✓ ' : '') +
+          x[1] +
+          '</button>',
+      ).join('') +
+      '</div><p class="small muted">보기 좋은 분석 시트와 함께, 복사·피벗하기 좋은 원본 시트(하루·시간대·상품마다 한 줄)도 들어가요. 첫 시트에 시트마다 내용이 있어요.</p>' +
       '<div class="obtns"><button class="btn" data-act="bxgo">' +
       ic('download') +
       ' 다운로드</button><button class="btn ghost" data-act="bxls">닫기</button></div>',

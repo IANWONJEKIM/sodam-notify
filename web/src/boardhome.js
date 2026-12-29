@@ -455,12 +455,10 @@ function homeHTML(P, pbar) {
 }
 /* 상품 구성 (원제님 2026-12-10): 지금 재고 목록 기준 카테고리별 브랜드 수·상품 수 · 판매 중단 제외
    한 브랜드가 여러 카테고리에 있으면 카테고리마다 한 번씩 세요 (그래서 카테고리 합 ≥ 전체) */
-function compHTML() {
+function compData(all) {
   var A0 = invItems() || [],
-    L = B.cmpAll ? A0 : A0.filter((it) => !isStop(it)),
-    nStop = A0.length - A0.filter((it) => !isStop(it)).length;
-  if (!A0.length) return '';
-  var C = {},
+    L = all ? A0 : A0.filter((it) => !isStop(it)),
+    C = {},
     allB = {};
   L.forEach(function (it) {
     var c = it.c || '카테고리 없음',
@@ -471,9 +469,20 @@ function compHTML() {
       allB[it.br] = 1;
     }
   });
-  var rows = Object.keys(C)
-    .map((c) => ({ c: c, n: C[c].n, b: Object.keys(C[c].b).length }))
-    .sort((a, b) => b.n - a.n || a.c.localeCompare(b.c, 'ko'));
+  return {
+    n: L.length,
+    b: Object.keys(allB).length,
+    stop: A0.filter(isStop).length,
+    rows: Object.keys(C)
+      .map((c) => ({ c: c, n: C[c].n, b: Object.keys(C[c].b).length }))
+      .sort((a, b) => b.n - a.n || a.c.localeCompare(b.c, 'ko')),
+  };
+}
+function compHTML() {
+  if (!(invItems() || []).length) return '';
+  var X = compData(B.cmpAll),
+    nStop = X.stop,
+    rows = X.rows;
   var row = (nm, br, n, cls) =>
     '<div class="bcmp' +
     (cls ? ' ' + cls : '') +
@@ -488,7 +497,7 @@ function compHTML() {
     '상품 구성',
     '지금 재고 목록' + (B.cmpAll ? ' · 판매 중단 ' + num(nStop) + '개 포함' : ' · 판매 중단 ' + num(nStop) + '개 제외'),
     row('', '브랜드', '상품', 'hd') +
-      row('<b>전체</b>', '<b>' + num(Object.keys(allB).length) + '</b>곳', '<b>' + num(L.length) + '</b>개', 'tot') +
+      row('<b>전체</b>', '<b>' + num(X.b) + '</b>곳', '<b>' + num(X.n) + '</b>개', 'tot') +
       rows.map((r) => row(esc(r.c), num(r.b) + '곳', num(r.n) + '개')).join('') +
       '<p class="small muted">한 브랜드가 여러 카테고리에 있으면 카테고리마다 세요.</p>',
     seg('bcmpall', B.cmpAll ? '1' : '', [
@@ -542,4 +551,4 @@ function splitHTML(P) {
   );
 }
 
-export { chkHTML, homeHTML, hourCard };
+export { chkHTML, homeHTML, hourCard, compData };

@@ -27,6 +27,7 @@ import {
 import { ptblHTML, searchRes } from './boardsales.js';
 import { on as featOn } from './feat.js';
 import { walkBoard, walkPane } from './boardwalk.js';
+import { dayHTML } from './boardday.js';
 
 function brandHTML(P) {
   if (!(invItems() || []).length) return '<p class="muted stempty">상품 DB에서 브랜드 정보를 불러오는 중…</p>';
@@ -160,7 +161,7 @@ function brandHTML(P) {
       D.nz +
       '곳도 0개로 추가했어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
   );
-  return h;
+  return h + dayHTML(P, D.nz);
 }
 
 /* 고객 분석: [방문·전환 | 동선] */
@@ -177,6 +178,33 @@ function custHTML(P) {
     '</div>'
   );
 }
+/* 방문 숫자 (화면·엑셀이 같이 써요): wv 요일별 {n 날 수, v 방문자, o 구매} · 평소 = 최근 4주 보통 날 중앙값 · ev 비고가 있는 날 */
+function visStat(T) {
+  var wv = {};
+  T.days.forEach(function (d) {
+    if (!SH[d] || !SH[d].vis) return;
+    var w = pk(d).getDay(),
+      x = wv[w] || (wv[w] = { n: 0, v: 0, o: 0 });
+    x.n++;
+    x.v += SH[d].vis;
+    if (POS[d]) x.o += POS[d].orders;
+  });
+  var norm = Object.keys(POS)
+    .filter((d) => d < TODAY() && POS[d].sales > 0 && !(SH[d] && SH[d].note))
+    .slice(-28);
+  return {
+    wv: wv,
+    med: q(
+      norm.map((d) => POS[d].sales),
+      0.5,
+    ),
+    vmed: q(
+      norm.filter((d) => SH[d] && SH[d].vis).map((d) => SH[d].vis),
+      0.5,
+    ),
+    ev: T.days.filter((d) => SH[d] && SH[d].note),
+  };
+}
 /* 방문·전환 */
 function trafficHTML(P) {
   var T = agg(P.f, P.t),
@@ -191,15 +219,11 @@ function trafficHTML(P) {
       ) +
       tile('구매율', pct(T.conv, 2), '', '<span class="bd flat">소담상회 구매 ÷ 방문자</span>') +
       '</div>';
-  var rows = T.days.filter((d) => SH[d] && SH[d].vis),
-    wv = {};
-  rows.forEach(function (d) {
-    var w = pk(d).getDay(),
-      x = wv[w] || (wv[w] = { n: 0, v: 0, o: 0 });
-    x.n++;
-    x.v += SH[d].vis;
-    if (POS[d]) x.o += POS[d].orders;
-  });
+  var X = visStat(T),
+    wv = X.wv,
+    med = X.med,
+    vmed = X.vmed,
+    ev = X.ev;
   h += card(
     '요일별 일평균 방문자',
     '',
@@ -214,18 +238,6 @@ function trafficHTML(P) {
         })),
     ),
   );
-  var norm = Object.keys(POS)
-      .filter((d) => d < TODAY() && POS[d].sales > 0 && !(SH[d] && SH[d].note))
-      .slice(-28),
-    med = q(
-      norm.map((d) => POS[d].sales),
-      0.5,
-    ),
-    vmed = q(
-      norm.filter((d) => SH[d] && SH[d].vis).map((d) => SH[d].vis),
-      0.5,
-    ),
-    ev = T.days.filter((d) => SH[d] && SH[d].note);
   h += card(
     '행사·날씨가 있던 날',
     '평소(최근 4주 보통 날 중앙값) 대비',
@@ -290,4 +302,4 @@ function trafficHTML(P) {
   return h;
 }
 
-export { brandHTML, custHTML };
+export { brandHTML, custHTML, visStat };

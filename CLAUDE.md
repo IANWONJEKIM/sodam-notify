@@ -43,7 +43,7 @@
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `offadd.js` 관리자 휴무 등록 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)
 - 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppokrdt.js` 상세 · `ppokred.js` 양식·체크인 · `ppeval.js` `ppoo.js` `pphr.js`
 - OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) `orderlink.js`(발주서 상품 연결) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
-- VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치·성과 분석 · `vmdform.js` `vmdlog.js` DP 기록 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardwalk.js` `boardxls.js` `salesdb.js`
+- VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치·성과 분석 · `vmdform.js` `vmdlog.js` DP 기록 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmddp.js` `vmdlink.js` · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardday.js` 일별 성과표 `boardwalk.js` `salesdb.js` · 엑셀 `boardxls.js`(고르기·받기) `xlskit.js`(도구) `xlssales.js` `xlsbrand.js` `xlsraw.js`(원본)
 - 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
 - 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
 

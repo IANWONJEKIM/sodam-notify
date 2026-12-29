@@ -401,6 +401,46 @@ export function brAgg(T, BM, nn, unk) {
   });
   return Bx;
 }
+/* 날짜 × 묶음(브랜드·카테고리) 표 (원제님 2026-12-29 '일별 성과표')
+   prods(하루 상품 칸) = 상품 칸 맞추기 · keyOf(상품 이름, 칸) = 묶을 이름 · 칸 = [실 매출(할인 뒤), 수량, 판매가]
+   → {ds 기록 있는 날, rows[{k, t 기간 합계, d{날짜: 칸}}] 매출 큰 순, tot{날짜: 칸}, sum 전체} · rows 를 더하면 tot = 그날 매출
+   상품 줄 없이 매출만 있는 날의 나머지는 rest 줄로 (실제 기록엔 없음) */
+export function dayMatrix(dates, pos, prods, keyOf, rest) {
+  var R = {},
+    M = { ds: [], rows: [], tot: {}, sum: [0, 0, 0] };
+  function add(k, d, c) {
+    var o = R[k] || (R[k] = { k: k, t: [0, 0, 0], d: {} }),
+      x = o.d[d] || (o.d[d] = [0, 0, 0]),
+      y = M.tot[d];
+    for (var i = 0; i < 3; i++) {
+      x[i] += c[i];
+      o.t[i] += c[i];
+      y[i] += c[i];
+      M.sum[i] += c[i];
+    }
+  }
+  dates.forEach(function (d) {
+    var p = pos[d];
+    if (!p) return;
+    M.ds.push(d);
+    M.tot[d] = [0, 0, 0];
+    var L = prods(p.prods || {});
+    Object.keys(L).forEach(function (n) {
+      var a = L[n];
+      if (a[0] || a[1] || a[3]) add(keyOf(n, a), d, [a[0], a[1], a[3]]);
+    });
+    var left = Math.round((p.sales || 0) - M.tot[d][0]);
+    if (!left) return;
+    if (Math.abs(left) > 5) return add(rest, d, [left, 0, 0]);
+    /* 몇 원은 상품마다 반올림한 차이 → 그날 가장 큰 칸에 더해서 합계가 정확히 그날 매출이 되게 */
+    var big = Object.values(R)
+      .filter((o) => o.d[d])
+      .sort((x, y) => y.d[d][0] - x.d[d][0])[0];
+    add(big ? big.k : rest, d, [left, 0, 0]);
+  });
+  M.rows = Object.values(R).sort((a, b) => b.t[0] - a.t[0] || b.t[1] - a.t[1] || a.k.localeCompare(b.k, 'ko'));
+  return M;
+}
 
 /* ── 날씨: 비(영업시간 1mm·3시간 이상) > 추위(체감최고 2° 이하) > 보통 · 하루 목표 보정은 12월부터 ── */
 export const WX_FROM = '2026-12';
