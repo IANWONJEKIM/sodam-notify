@@ -28,16 +28,18 @@ export async function openApp(browser, size, who) {
   await ready(page);
   return page;
 }
-/* 앱이 다 켜질 때까지: 채널·DM 목록까지 떠야 '준비됨' (그 전에 세면 메뉴가 모자라요) */
+/* 앱이 다 켜질 때까지: 채널이 뜨고, 왼쪽 목록 줄 수가 더 늘지 않아야 '준비됨' (DM 은 없는 직원도 있어요) */
 export async function ready(page) {
-  await page.waitForFunction(
-    () => {
-      const s = document.querySelector('.shell .side');
-      return s && s.textContent.includes('매장-운영') && s.textContent.includes('김');
-    },
-    null,
-    { timeout: 20000 },
-  );
+  const rows = () => page.locator('.shell .side .si').count();
+  await page.waitForFunction(() => document.querySelector('.shell .side')?.textContent.includes('매장-운영'), null, {
+    timeout: 20000,
+  });
+  for (let n = -1, same = 0; same < 4;) {
+    const now = await rows();
+    same = now === n ? same + 1 : 0;
+    n = now;
+    await page.waitForTimeout(150);
+  }
   await look(page, '');
 }
 /* data-act 버튼 (보이는 것 중 첫 번째) */
