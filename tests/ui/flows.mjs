@@ -90,6 +90,13 @@ export const FLOWS = [
         t = tag();
       await side(a, '캘린더');
       await act(a, 'calmode', 'off').click();
+      /* 신청 기준이 보이고, 접으면 접힌 채로 남아요 */
+      const guide = a.locator('.offgb');
+      await guide.getByText('오전 10:30').first().waitFor();
+      await act(a, 'offguide').click();
+      await guide.waitFor({ state: 'hidden' });
+      await act(a, 'offguide').click();
+      await guide.waitFor();
       await act(a, 'calym', '1').click(); /* 월말이어도 고를 날이 있게 다음 달에서 */
       await a.locator('#off-kind').selectOption('off');
       const day = a.locator('[data-act="offpick"]').nth(12),

@@ -226,6 +226,10 @@ function calActs(a, b, id, v) {
     if (mm) mm.value = keepMemo;
     return true;
   }
+  if (a === 'offguide') {
+    setPref('offg', b.getAttribute('aria-expanded') === 'true' ? 'off' : 'on');
+    return true;
+  }
   if (a === 'offsend') return (offSend(), true);
   if (a === 'offlt') {
     var keepMemo2 = (document.getElementById('off-memo') || {}).value || '';

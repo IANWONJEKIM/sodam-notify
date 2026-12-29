@@ -9,6 +9,41 @@ import { db } from './firebase.js';
 import { dcol } from './store.js';
 import { render } from './redraw.js';
 
+/* 📌 신청 기준 (원제님 2026-12-29) · 안내만 하고 신청을 막지는 않아요 · 접은 상태는 내 설정(users.prefs.offg)에 남아요
+   시각은 관리자 → 근무 종류의 반차·Early Off 시각과 같아야 해요 → 바뀌면 여기도 */
+var RULES = [
+  ['휴무 · 월차 · 반차', '동료의 휴무 · 월차 · 반차와 겹치지 않게 신청해요. 월차와 반차는 주말에도 신청할 수 있어요.'],
+  [
+    'Early Off',
+    '동료의 Early Off와 겹치지 않게 신청해요. 근무 인원이 평일 5명 이상, 주말 6명 이상인 날에 신청할 수 있어요.',
+  ],
+  ['월차', '1개월 만근 시 1개가 생성돼요. 반차를 사용하면 0.5개가 차감돼요.'],
+];
+var TIMES = [
+  ['오전 반차', '오후 3:30', '오후 8:00', 30],
+  ['오후 반차', '오전 10:30', '오후 3:30', 60],
+  ['Early Off', '오전 10:30', '오후 6:00', 90],
+];
+function guideHTML() {
+  var open = ((S.users[S.u.uid] || {}).prefs || {}).offg !== 'off';
+  return (
+    '<section class="offg"><button class="offgh" data-act="offguide" aria-expanded="' +
+    open +
+    '"><b>신청 기준</b><span class="small muted">' +
+    (open ? '접기' : '펼치기') +
+    '</span>' +
+    ic('chev') +
+    '</button><div class="offgb"' +
+    (open ? '' : ' hidden') +
+    '><dl>' +
+    RULES.map((r) => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') +
+    '</dl><table><thead><tr><th>종류</th><th>출근</th><th>퇴근</th><th>휴게</th></tr></thead><tbody>' +
+    TIMES.map(
+      (t) => '<tr><th>' + t[0] + '</th><td>' + t[1] + '</td><td>' + t[2] + '</td><td>' + t[3] + '분</td></tr>',
+    ).join('') +
+    '</tbody></table></div></section>'
+  );
+}
 /* ── 휴무 신청: 날짜 여러 개 고르고 한 번에 신청 ── */
 function offPickHTML() {
   var me = myCrew(),
@@ -31,6 +66,7 @@ function offPickHTML() {
     '<p class="small muted calme">휴무 희망일을 모두 눌러 선택한 뒤 <b>신청</b>을 눌러요. 관리자가 승인하면 알림이 와요. 이름 = 그날 휴무자 · <span class="ce off wait ofk">점선</span> 승인 대기</p>';
   h +=
     '<div class="page calpage"><div class="calmain">' +
+    guideHTML() +
     gridHTML(function (k) {
       var mine = offsOn(k).filter((o) => isMe(o.crew))[0];
       if (mine)

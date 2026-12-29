@@ -1319,3 +1319,73 @@
   flex: none;
   white-space: nowrap;
 }
+/* 📌 휴무 신청 기준 (원제님 2026-12-29) */
+.offg {
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.offgh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.offgh b {
+  flex: 1;
+}
+.offgh svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s;
+}
+.offgh[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.offgb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 0 14px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.offgb[hidden] {
+  display: none;
+}
+.offgb dl {
+  flex: 1 1 340px;
+  margin: 0;
+}
+.offgb dt {
+  font-weight: 700;
+}
+.offgb dd {
+  margin: 0 0 6px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.offgb table {
+  flex: 1 1 280px;
+  align-self: flex-start;
+  border-collapse: collapse;
+}
+.offgb :is(th, td) {
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.offgb thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
