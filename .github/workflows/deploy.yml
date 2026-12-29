@@ -1,4 +1,4 @@
-# main에 올리면: 보안 규칙 테스트 → 새 앱 빌드 → GitHub Pages 배포
+# main에 올리면: 보안 규칙 테스트 → 새 앱 빌드 + (동시에) 화면 자동 검사 → 둘 다 통과해야 GitHub Pages 배포
 # 사이트 구성: 맨 위 = 새 앱으로 넘기는 index.html · 예전 알림 끄는 firebase-messaging-sw.js · config.js, /app/ = 새 앱(빌드 결과)
 name: 배포
 
@@ -42,8 +42,12 @@ jobs:
         with:
           path: _site
 
+  # 가짜 데이터로 앱을 열어 보고 중요한 동작을 눌러 봐요
+  ui:
+    uses: ./.github/workflows/ui.yml
+
   deploy:
-    needs: build
+    needs: [build, ui]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

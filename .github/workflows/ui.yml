@@ -1,0 +1,44 @@
+# 화면 자동 검사 (원제님 2026-12-29): 가짜 데이터로 앱을 PC·휴대폰 크기로 열어 보고 중요한 동작을 눌러 봐요 (tests/ui/run.mjs)
+# 배포할 때 deploy.yml 이 불러 쓰고(통과해야 배포), 작업 가지(claude/…)에 올려도 미리 돌아요 (배포는 안 함)
+name: 화면 검사
+on:
+  workflow_call:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: ${{ matrix.size }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: PC, id: pc }
+          - { size: 휴대폰, id: phone }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4 # Firebase 에뮬레이터에 필요
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:ui
+        env:
+          UI_ONLY: ${{ matrix.size }}
+      - name: 이상한 화면 사진 올리기 (가짜 데이터만 들어 있어요)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.id }}
+          path: dist/ui-shots
+          if-no-files-found: ignore
+          retention-days: 7

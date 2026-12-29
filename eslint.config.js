@@ -30,6 +30,16 @@ export default [
     },
   },
   {
+    // 화면 검사: node 로 돌지만 page.evaluate 안은 브라우저
+    files: ['tests/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: { 'no-empty': 'off' },
+  },
+  {
     files: ['tests/**/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.node } },
   },

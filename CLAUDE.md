@@ -22,6 +22,8 @@
 - ☁️ 서버·규칙 배포는 GitHub 에서(원제님 2026-12-23, 어느 기기·클라우드 세션이든): main 에 올린 뒤 `gh api -X POST repos/ianwonjekim/sodam-notify/actions/workflows/server.yml/dispatches -f ref=main -f 'inputs[what]=서버|규칙|둘 다' -f 'inputs[mode]=연습|진짜 배포'` (또는 GitHub → Actions → '서버·규칙 배포' → Run workflow). 연습 = 확인만. 규칙 테스트 → 게시된 규칙과 비교(기록에 남음) → 배포, 함수를 지워야 하면 멈춤. 열쇠 파일 없음 = 구글이 main 의 server.yml 에만 배포 계정 github-deploy 를 빌려줌(설정 `tools/setup-deploy.sh`, 권한이 모자라면 여기에 더해 원제님이 클라우드 셸에서 다시 실행 · 파일 이름을 바꾸면 연결이 끊겨요).
 - 노트북에서 할 때: 서버 배포 = `npm run deploy:fn` · 규칙 게시 = `npm run deploy:rules` (sodam 폴더에서, 원제님이 "올리고 배포"라고 하면 Claude 가 · 아래 '일하는 방식'). Firebase CLI는 이 프로젝트 안에만 깔려 있어 그냥 `firebase …`는 안 돼요 → 원제님께 명령을 줄 땐 늘 `npm run …` 또는 `npx firebase …`(예: `npx firebase functions:secrets:set 이름`).
 - `npm run test:rules` · `npm run lint` · `npm run build` · `npm run format`
+- `npm run test:ui` — 🖥 화면 자동 검사(원제님 2026-12-29, 1단계 · `tests/ui/`, 약 3분): 에뮬레이터 + 가짜 데이터로 앱을 PC·휴대폰 크기, 관리자·직원으로 열어 메뉴·칩·양식·상세를 돌아보고(오류·옆 넘침·잘림·undefined·끝나지 않는 '불러오는 중'), 메시지·휴무 신청·발주·로스·할 일·업무는 실제로 눌러 상대방 화면까지 확인. 배포 때 통과해야 배포(ui.yml), claude/… 가지에 올려도 미리 돌아요. 일부만 = `UI_ONLY='board PC' npm run test:ui` · 실패한 화면 사진 = dist/ui-shots(GitHub 는 실행 기록의 screens-…) · 가짜 데이터만 넣기 = `npm run seed:ui`.
+  - **새 화면·양식을 만들면** 여는 버튼 이름을 `tests/ui/screens.mjs` OPEN 에 한 줄, 새 데이터는 seed-*.mjs 에(지어낸 이름만), 중요한 저장이면 `flows.mjs` 에 한 가지. 검사를 통과시키려고 줄이거나 끄지 않기. 못 보는 것 = 서버 함수(출근·투표·알림 발송)·토스·메일·포스·정산 화면.
 - `npm run seed` — (에뮬레이터 켠 상태) 에뮬레이터 데이터를 비우고 시험 직원(김민아·이수아·박준)을 넣어요. 앱 개발자 도구에서 `__as('mina@sodam.test')`로 계정을 바로 바꿔요(에뮬레이터 전용).
   - 주의: 에뮬레이터가 켜진 채로 `npx vitest`를 돌리면 테스트가 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.
 - Functions 에뮬레이터는 2단계에서 `functions/` 폴더를 만들 때 켜져요(포트 5001 예약).

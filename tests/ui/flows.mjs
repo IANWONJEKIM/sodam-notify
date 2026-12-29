@@ -1,0 +1,156 @@
+/* 화면 검사 ②: 중요한 일을 실제로 눌러 보고, 그 결과가 상대방 화면에도 보이는지까지 확인해요
+   run(open, size) → 문제 목록. 중간에 버튼이 없거나 글이 안 보이면 거기서 멈추고 실패로 봐요
+   적는 글마다 표시(tag)를 붙여 다른 검사·다시 하기와 섞이지 않게 해요 */
+import { act, look } from './page.mjs';
+import { PIN } from './site.mjs';
+import { ADMIN, MINA, SUA, JUN } from './who.mjs';
+
+const tag = () => '검사' + Math.random().toString(36).slice(2, 8);
+const main = (page) => page.locator('#app .main');
+/* 글이 보일 때까지 (안 보이면 멈춤) */
+const see = (page, text) => page.locator('#app').getByText(text).locator('visible=true').first().waitFor();
+const tab = (page, t) => act(page, 'tabgo', t).click();
+const side = (page, name) =>
+  page.locator('#app .side .slist .si', { hasText: name }).locator('visible=true').first().click();
+/* 도구 탭의 메뉴 (PC 왼쪽 목록 · 휴대폰 위 칩) */
+const menu = (page, name) =>
+  page.locator('#app :is(.side .slist, .tchipbar) .si', { hasText: name }).locator('visible=true').first().click();
+/* 같은 일을 PC·휴대폰 검사가 동시에 해도 서로 안 겹치게 직원을 나눠요 */
+const staff = (size) => (size === 'pc' ? MINA : JUN);
+
+async function admin(page, name) {
+  await tab(page, 'admin');
+  await page.locator('#adm-pin').locator('visible=true').pressSequentially(PIN);
+  await page.waitForFunction(() => !document.querySelector('#adm-pin'));
+  await menu(page, name);
+}
+
+export const FLOWS = [
+  {
+    name: '메시지·답글',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open('pc', SUA)]),
+        t = tag();
+      await Promise.all([side(a, '매장-운영'), side(b, '매장-운영')]);
+      await a.locator('#ta').fill(t + ' 안녕하세요');
+      await act(a, 'send', 'ta').click();
+      await see(a, t + ' 안녕하세요');
+      await see(b, t + ' 안녕하세요');
+      /* 답글: 답글이 이미 달린 메시지의 스레드를 열어요 */
+      for (const p of [a, b]) await p.locator('.trl[data-id="m3"]').locator('visible=true').click();
+      await b.locator('#tta').fill(t + ' 답글이에요');
+      await act(b, 'send', 'tta').click();
+      await see(a, t + ' 답글이에요');
+      return [...(await look(a, '보낸 뒤')), ...(await look(b, '받은 쪽'))];
+    },
+  },
+  {
+    name: '휴무 신청·승인',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
+        t = tag();
+      await side(a, '캘린더');
+      await act(a, 'calmode', 'off').click();
+      await act(a, 'calym', '1').click(); /* 월말이어도 고를 날이 있게 다음 달에서 */
+      await a.locator('#off-kind').selectOption('off');
+      const day = a.locator('[data-act="offpick"]').nth(12),
+        k = await day.getAttribute('data-v');
+      await day.click();
+      await a.locator('#off-memo').fill(t);
+      await act(a, 'offsend').click();
+      /* 신청하면 달력으로 돌아가서 그날 칸에 '(대기)'로 보여요 */
+      const cell = a.locator(`#app .main [data-act="calday"][data-v="${k}"]`);
+      await cell.getByText('(대기)').waitFor();
+      await admin(b, '근무');
+      const row = b.locator('.offr', { hasText: t }).locator('visible=true');
+      await row.locator('[data-act="offok"]').click();
+      /* 승인되면 신청한 사람 달력에서 '(대기)'가 사라지고 휴무로 남아요 */
+      await cell.getByText('(대기)').waitFor({ state: 'detached' });
+      await cell.getByText('휴무').first().waitFor();
+      return [...(await look(a, '신청한 쪽')), ...(await look(b, '승인한 쪽'))];
+    },
+  },
+  {
+    name: '발주 요청·확인',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, SUA), open(size, MINA)]),
+        t = tag();
+      await tab(a, 'stock');
+      await menu(a, '발주');
+      await act(a, 'onew').click();
+      await a.locator('#o-pq').fill('머그컵');
+      await act(a, 'opick').click();
+      await a.locator('[data-cq="0"]').fill('7');
+      await a.locator('#o-memo').fill(t);
+      await act(a, 'osend').click();
+      await see(a, t);
+      /* 발주 담당(MD 팀)이 내용 확인 → 요청한 사람 화면에도 */
+      await tab(b, 'stock');
+      await menu(b, '발주');
+      await see(b, t);
+      const card = (p) => p.locator('.ocard', { hasText: t }).locator('visible=true').first();
+      await card(b).locator('[data-act="ochk"]').click();
+      await card(b).locator('[data-act="ochk"][aria-pressed="true"]').waitFor();
+      await card(a).getByText('내용 확인').first().waitFor();
+      return [...(await look(a, '요청한 쪽')), ...(await look(b, '확인한 쪽'))];
+    },
+  },
+  {
+    name: '로스 등록·처리',
+    async run(open, size) {
+      const a = await open(size, staff(size)),
+        t = tag();
+      await tab(a, 'stock');
+      await menu(a, '로스');
+      await act(a, 'rlsnew').click();
+      await a.locator('#r-pq').fill('접시');
+      await act(a, 'rppick').click();
+      await act(a, 'rftype1', '불량/파손').click();
+      await a.locator('#rf-why').fill(t);
+      await act(a, 'rfsave').click();
+      await see(a, t);
+      const card = a.locator('.ocard', { hasText: t }).locator('visible=true').first();
+      await card.locator('[data-act="rlsstep"][data-v$="|vc"]').click();
+      await card.getByText('1/4').waitFor();
+      return look(a, '등록한 뒤');
+    },
+  },
+  {
+    name: '할 일',
+    async run(open, size) {
+      const a = await open(size, staff(size)),
+        t = tag();
+      await side(a, '마이페이지');
+      await main(a).getByText('To Do List', { exact: true }).locator('visible=true').first().click();
+      await a.locator('#td-new').fill(t);
+      await a.locator('#td-new').press('Enter');
+      const row = a.locator('.tdr', { hasText: t }).locator('visible=true');
+      await row.locator('[data-act="tdck"]').click();
+      await a.waitForFunction(
+        (x) => ![...document.querySelectorAll('.tdr:not(.done)')].some((e) => e.innerText.includes(x)),
+        t,
+      );
+      return look(a, '완료한 뒤');
+    },
+  },
+  {
+    name: '프로젝트 업무',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
+        t = tag();
+      for (const p of [a, b]) {
+        await side(p, '프로젝트');
+        await main(p).getByText('연말 행사 준비').locator('visible=true').first().click();
+      }
+      /* 휴대폰은 안 읽은 대화가 있으면 대화 칸이 먼저 열려요 → 업무 칸으로 */
+      if (size === 'phone') for (const p of [a, b]) await act(p, 'tab', 'task').click();
+      await act(a, 'tknew').click();
+      await a.locator('#tk-title').fill(t);
+      await a.locator('#tk-memo').fill('검사용 내용');
+      await act(a, 'tkadd').click();
+      await see(a, t);
+      await see(b, t);
+      return [...(await look(a, '만든 쪽')), ...(await look(b, '보는 쪽'))];
+    },
+  },
+];
