@@ -113,7 +113,9 @@ function moveHTML() {
 }
 function listHTML() {
   var h =
-    '<div class="row"><p class="small muted rhelp" style="margin:0">매장·창고 간 이동한 재고를 기록해요. 재고 수량은 변경되지 않아요.</p><span class="sp"></span><button class="btn sm ghost" data-act="mvxls"' +
+    '<div class="row"><p class="small muted rhelp" style="margin:0">매장·창고 간 이동한 재고를 기록해요. 재고 수량은 변경되지 않아요.</p><span class="sp"></span><button class="btn sm ghost" data-act="mvslip">' +
+    ic('download') +
+    ' 명세서 양식</button><button class="btn sm ghost" data-act="mvxls"' +
     (M.list && M.list.length ? '' : ' disabled') +
     '>' +
     ic('download') +
@@ -314,6 +316,15 @@ function preName() {
   var r = range();
   if (M.pre === 'all') return '전체';
   return (r[0] === '0000-00-00' ? '처음' : r[0]) + '~' + (r[1] === '9999-99-99' ? '끝' : r[1]);
+}
+/* 물품 이동 명세서 양식(A4 한 장에 8장, 손으로 작성) = web/public/move-slip.pdf · 고치기 = tools/move-slip.mjs */
+function slipPdf() {
+  var a = document.createElement('a');
+  a.href = 'move-slip.pdf';
+  a.download = '물품 이동 명세서.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 function exportXls() {
   var L = rows();
@@ -549,6 +560,7 @@ function moveActs(a, b, id, v) {
     return true;
   }
   if (a === 'mvsave') return (save(b), true);
+  if (a === 'mvslip') return (slipPdf(), true);
   if (a === 'mvxls') return (exportXls(), true);
   return false;
 }
