@@ -7,6 +7,7 @@ import {
   num,
   wonS,
   card,
+  foldCard,
   pct,
   tile,
   hbars,
@@ -28,6 +29,7 @@ import { ptblHTML, searchRes } from './boardsales.js';
 import { on as featOn } from './feat.js';
 import { walkBoard, walkPane } from './boardwalk.js';
 import { dayHTML } from './boardday.js';
+import { prodCard } from './boardprod.js';
 
 function brandHTML(P) {
   if (!(invItems() || []).length) return '<p class="muted stempty">상품 DB에서 브랜드 정보를 불러오는 중…</p>';
@@ -94,6 +96,15 @@ function brandHTML(P) {
     h +=
       card('판매 증가 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.up, '')) +
       card('판매 감소 브랜드', Q.lbl + ' 대비 · 판매 수량', mv(D.dn, 'neg'));
+  return (
+    h +
+    foldCard('brand', '브랜드 성과표', md(P.f) + ' ~ ' + md(P.t) + ' · 판매 수량', () => brandTbl(D)) +
+    dayHTML(P, D.nz) +
+    prodCard(P, D)
+  );
+}
+/* 브랜드 성과표 (D = brandData) */
+function brandTbl(D) {
   var MP = D.MP,
     TL = D.all,
     cats = {};
@@ -104,64 +115,63 @@ function brandHTML(P) {
       (o) => o.k,
     ),
     lim = B.brAll ? F.length : 30;
-  h += card(
-    '브랜드 성과표',
-    md(P.f) + ' ~ ' + md(P.t) + ' · 판매 수량',
+  return (
     '<div class="bsel2"><select class="inp" id="b-brc' +
-      B.sd2 +
-      '" aria-label="카테고리"><option value="">전체 카테고리</option>' +
-      Object.keys(cats)
-        .sort()
-        .map((c) => '<option' + (c === B.brc ? ' selected' : '') + '>' + esc(c) + '</option>')
-        .join('') +
-      '</select>' +
-      sortSel('b-brs', B.brs) +
-      '</div>' +
-      '<div class="brows">' +
-      F.slice(0, lim)
-        .map(function (o, i) {
-          var op = B.bro === o.k,
-            all = op ? o.ps.filter((p) => p.q > 0 || p.s > 0) : [],
-            got = {};
-          all.forEach((p) => (got[nn(p.n)] = 1));
-          if (op) (MP[o.k] || []).forEach((n) => !got[nn(n)] && all.push({ n: n, s: 0, q: 0, zero: 1 }));
-          return (
-            '<button class="brow tap' +
-            (op ? ' open' : '') +
-            (o.zero ? ' off' : '') +
-            '" data-act="bbro" data-v="' +
-            esc(o.k) +
-            '"><span class="rk">' +
-            (i + 1) +
-            '</span><span class="nm">' +
-            esc(o.k) +
-            (o.zero ? ' <span class="pill warn">판매 없음</span>' : '') +
-            '</span><span class="muted small w">' +
-            esc(o.cat) +
-            ' · ' +
-            pct(div(o.q, D.tq), 1) +
-            ' · 매출 ' +
-            wonS(o.s) +
-            '원</span><b>' +
-            num(o.q) +
-            '개</b><span class="dl">' +
-            (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (cmpOk && !o.zero ? '새로' : '—') + '</span>') +
-            '</span></button>' +
-            (op ? ptblHTML(all, 50) : '')
-          );
-        })
-        .join('') +
-      '</div>' +
-      (F.length > 30
-        ? '<button class="btn sm ghost bmore" data-act="bbrall">' +
-          (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
-          '</button>'
-        : '') +
-      '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 매출 = 할인 포함(정가 × 수량). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 판매 없는 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
-      D.nz +
-      '곳도 0개로 추가했어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>',
+    B.sd2 +
+    '" aria-label="카테고리"><option value="">전체 카테고리</option>' +
+    Object.keys(cats)
+      .sort()
+      .map((c) => '<option' + (c === B.brc ? ' selected' : '') + '>' + esc(c) + '</option>')
+      .join('') +
+    '</select>' +
+    sortSel('b-brs', B.brs) +
+    '</div>' +
+    '<div class="brows">' +
+    F.slice(0, lim)
+      .map(function (o, i) {
+        var op = B.bro === o.k,
+          all = op ? o.ps.filter((p) => p.q > 0 || p.s > 0) : [],
+          got = {};
+        all.forEach((p) => (got[nn(p.n)] = 1));
+        if (op) (MP[o.k] || []).forEach((n) => !got[nn(n)] && all.push({ n: n, s: 0, q: 0, zero: 1 }));
+        return (
+          '<button class="brow tap' +
+          (op ? ' open' : '') +
+          (o.zero ? ' off' : '') +
+          '" data-act="bbro" data-v="' +
+          esc(o.k) +
+          '" aria-expanded="' +
+          op +
+          '"><span class="rk">' +
+          (i + 1) +
+          '</span><span class="nm">' +
+          esc(o.k) +
+          (o.zero ? ' <span class="pill warn">판매 없음</span>' : '') +
+          '</span><span class="muted small w">' +
+          esc(o.cat) +
+          ' · ' +
+          pct(div(o.q, D.tq), 1) +
+          ' · 매출 ' +
+          wonS(o.s) +
+          '원</span><b>' +
+          num(o.q) +
+          '개</b><span class="dl">' +
+          (o.q0 ? delta(o.q, o.q0, 1) : '<span class="bd flat">' + (D.cmpOk && !o.zero ? '새로' : '—') + '</span>') +
+          '</span></button>' +
+          (op ? ptblHTML(all, 50) : '')
+        );
+      })
+      .join('') +
+    '</div>' +
+    (F.length > 30
+      ? '<button class="btn sm ghost bmore" data-act="bbrall">' +
+        (B.brAll ? '30곳만 보기' : '전체 ' + F.length + '곳 보기') +
+        '</button>'
+      : '') +
+    '<p class="small muted">브랜드 = 상품 DB 제조사. 숫자는 판매 수량(전액 할인도 판매로 셈), 매출 = 할인 포함(정가 × 수량). 줄을 누르면 상품별 표(가격 = 한 개 정가 · 판매량 · 총판매액 · 지금 재고, 판매 없는 상품 포함)가 펼쳐져요. 상품 DB에 있지만 이 기간 판매가 없는 브랜드 ' +
+    D.nz +
+    '곳도 0개로 추가했어요. ‘판매량 낮은 순’으로 보면 맨 위에 모여요.</p>'
   );
-  return h + dayHTML(P, D.nz);
 }
 
 /* 고객 분석: [방문·전환 | 동선] */

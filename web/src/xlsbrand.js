@@ -1,8 +1,8 @@
 /* BOARD 엑셀 — 브랜드/상품 · 고객 분석(방문·전환, 동선) 시트 (boardxls.js 에서 나눔) · K = xlskit.js 도구 · X = {P, T, Q, U} */
 import { WD, nn } from './util.js';
 import { invItems } from './invdb.js';
-import { POS, SH, DTN, dtype, num, brandMap, brandData, priceMap, invZero } from './boardcore.js';
-import { grossOf, prodRows, totQ, div } from '../../functions/boardrules.js';
+import { POS, SH, DTN, dtype, num, brandMap, brandData, priceMap, allProds } from './boardcore.js';
+import { grossOf, totQ, div } from '../../functions/boardrules.js';
 import { WMIN, dur } from '../../functions/walkrules.js';
 import { dayMat } from './boardday.js';
 import { visStat } from './boardbrand.js';
@@ -87,7 +87,7 @@ function brandSheet(K, X) {
     { filter: 1, boldCol: 1 },
   );
   K.grid('브랜드 일별 매출', '브랜드', M, 2);
-  K.note('브랜드 일별 매출', '가로 날짜 × 세로 브랜드 · 매출(할인 포함 · BOARD 일별 성과표)');
+  K.note('브랜드 일별 매출', '가로 날짜 × 세로 브랜드 · 매출(할인 포함 · BOARD 브랜드 일별 성과표)');
   K.grid('브랜드 일별 수량', '브랜드', M, 1);
   K.note('브랜드 일별 수량', '가로 날짜 × 세로 브랜드 · 판매 수량');
 }
@@ -98,16 +98,8 @@ function prodSheet(K, X) {
     PM = priceMap(),
     INV = {},
     tq = totQ(T),
-    seen = {},
-    PR = prodRows(T);
+    PR = allProds(T);
   (invItems() || []).forEach((it) => (INV[it.nn || nn(it.n)] = it));
-  PR.forEach((p) => (seen[nn(p.n)] = 1));
-  invZero().forEach(function (it) {
-    var k = it.nn || nn(it.n);
-    if (seen[k]) return;
-    seen[k] = 1;
-    PR.push({ n: it.n, s: 0, q: 0, pay: 0, c: it.c || '', zero: 1 });
-  });
   PR.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   var ws = K.mk('상품', [6, 40, 14, 20, 12, 10, 12, 14, 12]);
   K.note('상품', '상품별 판매 수량·매출과 지금 재고 (판매 없는 상품 포함)');

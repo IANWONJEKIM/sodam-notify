@@ -3,6 +3,7 @@
    값을 바꾸는 것은 이 파일 안에서만: 비교하기는 setBB·setCMPS */
 import { dk, n0, esc, md, pk, nn } from './util.js';
 import { S, UN } from './state.js';
+import { ic } from './ui/icons.js';
 import { render } from './redraw.js';
 import { invVer, startStock, fixProds, invItems, nameBrand } from './invdb.js';
 import { dref, dcol } from './store.js';
@@ -23,6 +24,11 @@ var B = {
   brs: 'qd',
   prs: 'qd',
   brc: '',
+  fold: {} /* 브랜드/상품에서 펼친 표: brand · day · prod (처음엔 접힘) */,
+  ppc: '' /* 상품 성과표: 카테고리 · 정렬(pps) · 보이는 줄 수(ppn) · 펼친 상품(bpo) */,
+  pps: 'qd',
+  ppn: 0,
+  bpo: null,
   cv: '' /* 고객 분석: '' 방문·전환 | 'walk' 동선 */,
   cw: '' /* 동선: '' 전체 | 'new' 새 기록 | 'old' 이전 기록 */,
   sd2: '' /* 비교하기 오른쪽(B) 화면이면 '-b' (입력칸 id 뒤에 붙음) */,
@@ -425,6 +431,27 @@ function card(title, sub, body, extra) {
     '</section>'
   );
 }
+/* 접었다 펴는 카드 (원제님 2026-12-30) · 접혀 있으면 body() 를 부르지 않아요(긴 표를 그리지 않게) */
+function foldCard(k, title, sub, body) {
+  var op = !!B.fold[k];
+  return (
+    '<section class="bcard bfold"><button class="bfh" data-act="bfold" data-v="' +
+    k +
+    '" aria-expanded="' +
+    op +
+    '"><b>' +
+    title +
+    ' <small>' +
+    sub +
+    '</small></b><span class="small muted">' +
+    (op ? '접기' : '펼치기') +
+    '</span>' +
+    ic('chev') +
+    '</button>' +
+    (op ? '<div class="bfb">' + body() + '</div>' : '') +
+    '</section>'
+  );
+}
 function hbars(items, opt) {
   opt = opt || {};
   if (!items.length) return '<p class="muted small">' + (opt.empty || '데이터가 없어요.') + '</p>';
@@ -560,6 +587,20 @@ function dayProds(p) {
 function invZero() {
   /* BOARD = 숫자 히스토리라 판매 중단 상품도 그대로 (원제님 2026-12-10: OPS·VMD 는 지금 매장 현황, BOARD 는 전부) */
   return STO === 'eats' ? [] : invItems() || [];
+}
+
+/* 상품 줄 + 이 기간 안 팔린 상품(0개, zero) · 상품 찾기·상품 성과표·엑셀이 같이 써요 */
+function allProds(T) {
+  var seen = {},
+    L = BR.prodRows(T);
+  L.forEach((p) => (seen[nn(p.n)] = 1));
+  invZero().forEach(function (it) {
+    var k = it.nn || nn(it.n);
+    if (seen[k]) return;
+    seen[k] = 1;
+    L.push({ n: it.n, s: 0, q: 0, pay: 0, c: it.c || '', br: it.br || '', zero: 1 });
+  });
+  return L;
 }
 
 /* 브랜드 — 판매 수량 기준 (원제님 2026-12-08: 전액 할인도 판매 · 금액은 판매가 = 정가 × 수량 · 하루 평균은 뺌) */
@@ -758,4 +799,4 @@ export {
   onKpi,
   isWE,
 };
-export { UNK, dayProds, needEats, prevSum, visTxt, delta, sortRows, sortSel };
+export { foldCard, allProds, UNK, dayProds, needEats, prevSum, visTxt, delta, sortRows, sortSel };

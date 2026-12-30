@@ -28,11 +28,12 @@ import {
   period,
   brandMap,
   invZero,
+  allProds,
   STO,
   sortRows,
   sortSel,
 } from './boardcore.js';
-import { div, totS, prodRows, catRows, totQ } from '../../functions/boardrules.js';
+import { div, totS, catRows, totQ } from '../../functions/boardrules.js';
 import { hourCard } from './boardhome.js';
 import { invItems } from './invdb.js';
 
@@ -332,15 +333,7 @@ function searchRes() {
             .toLowerCase()
             .indexOf(t) >= 0,
       );
-  var seen = {},
-    L = prodRows(T).filter((p) => hit(p.n + ' ' + (BM[nn(p.n)] || '')));
-  L.forEach((p) => (seen[nn(p.n)] = 1));
-  invZero().forEach(function (it) {
-    var k = it.nn || nn(it.n);
-    if (seen[k] || !hit(it.n + ' ' + (it.br || ''))) return;
-    seen[k] = 1;
-    L.push({ n: it.n, s: 0, q: 0, c: it.c || '', zero: 1 });
-  });
+  var L = allProds(T).filter((p) => hit(p.n + ' ' + (p.br || BM[nn(p.n)] || '')));
   L.sort((a, b) => b.q - a.q || b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   if (!L.length) return '<p class="small muted">일치하는 브랜드·상품이 없어요. 이름 일부만 넣어 보세요.</p>';
   var sold = L.filter((p) => !p.zero).length;

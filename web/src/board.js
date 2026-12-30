@@ -155,7 +155,7 @@ function boardHTML() {
 function cmpOpen() {
   var P = period(),
     Q = B.pre === 'all' ? null : prevOf(P);
-  setBB(Object.assign({}, BA, { sd2: '-b', sel: null, hsel: null, bro: null, psq: '', xo: false }));
+  setBB(Object.assign({}, BA, { sd2: '-b', sel: null, hsel: null, bro: null, bpo: null, psq: '', xo: false }));
   if (!Q) BB.pre = 'month';
   else if (B.pre === 'today') BB.pre = 'yday';
   else Object.assign(BB, { pre: 'cus', cf: Q.f, ct: Q.t });
@@ -457,6 +457,9 @@ function paneActs(a, b, id, v) {
   if (a === 'bheat') return ((B.hsel = B.hsel === v ? null : v), render(), true);
   if (a === 'bbro') return ((B.bro = B.bro === v ? null : v), render(), true);
   if (a === 'bdkall') return ((B.dkAll = !B.dkAll), render(), true);
+  if (a === 'bfold') return ((B.fold = Object.assign({}, B.fold, { [v]: !B.fold[v] })), render(), true);
+  if (a === 'bpo') return ((B.bpo = B.bpo === v ? null : v), render(), true);
+  if (a === 'bppn') return ((B.ppn = +v), render(), true);
   if (a === 'bbrall') return ((B.brAll = !B.brAll), render(), true);
   if (a === 'bsd') {
     var td = TODAY();
@@ -579,6 +582,8 @@ function onChange(t) {
   if (id === 'b-brc') B.brc = t.value;
   else if (id === 'b-brs') B.brs = t.value;
   else if (id === 'b-prs') B.prs = t.value;
+  else if (id === 'b-ppc') B.ppc = t.value;
+  else if (id === 'b-pps') B.pps = t.value;
   else return;
   render();
 }

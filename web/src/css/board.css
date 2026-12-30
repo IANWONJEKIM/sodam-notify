@@ -39,6 +39,65 @@
 .bcard p {
   margin: 0;
 }
+/* 접었다 펴는 카드 (foldCard) */
+.bfold {
+  padding: 0;
+  gap: 0;
+}
+.bfh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bfh b {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+.bfh small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bfh .muted {
+  flex: none;
+}
+/* 휴대폰: 제목이 한 줄에 들어가게 화살표만 */
+@container (max-width: 480px) {
+  .bfh .muted {
+    display: none;
+  }
+}
+.bfh svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s;
+}
+.bfh[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.bfb {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 14px 12px;
+}
+.bprows .bpwho {
+  padding: 6px 8px 0 30px;
+  background: var(--soft);
+}
 .btiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

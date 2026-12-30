@@ -426,12 +426,41 @@ export const FLOWS = [
     },
   },
   {
-    name: '일별 성과표·할인·엑셀',
+    name: '성과표·할인·엑셀',
     async run(open, size) {
+      const bad = [];
       const a = await open(size, staff(size));
       await tab(a, 'board');
       await menu(a, '브랜드/상품');
       await act(a, 'bpre', '28').click();
+      /* 성과표 세 개는 접혀 있다가 누르면 펼쳐져요 · 다시 누르면 접혀요 */
+      if (await a.locator('.bfb').count()) bad.push('성과표가 처음부터 펼쳐져 있어요');
+      const sumQ = () =>
+        a.evaluate(() =>
+          [...document.querySelectorAll('.bfb .brow > b')].reduce(
+            (s, e) => s + +e.textContent.replace(/[^0-9]/g, ''),
+            0,
+          ),
+        );
+      await act(a, 'bfold', 'brand').click();
+      await act(a, 'bbro').first().waitFor();
+      if (await act(a, 'bbrall').count()) await act(a, 'bbrall').click();
+      const qb = await sumQ();
+      await act(a, 'bbro').first().click();
+      await a.locator('.bfb .bptbl').waitFor();
+      bad.push(...(await look(a, '브랜드 성과표')));
+      await act(a, 'bfold', 'brand').click();
+      await act(a, 'bfold', 'prod').click();
+      await act(a, 'bpo').first().waitFor();
+      while (await act(a, 'bppn').filter({ hasText: '더 보기' }).count()) await act(a, 'bppn').click();
+      const qp = await sumQ();
+      if (!qb || qb !== qp) bad.push('브랜드 합계와 상품 합계가 달라요: ' + qb + ' / ' + qp);
+      await act(a, 'bpo').first().click();
+      await a.locator('.bfb .bptbl').waitFor();
+      bad.push(...(await look(a, '상품 성과표')));
+      await act(a, 'bfold', 'prod').click();
+      await a.waitForFunction(() => !document.querySelector('.bfb'));
+      await act(a, 'bfold', 'day').click();
       await a.locator('.bdday tbody tr').first().waitFor();
       /* 칸을 더하면 줄·날짜 합계와 같아요 */
       const T = await a.evaluate(() => {
@@ -439,7 +468,7 @@ export const FLOWS = [
           rows = (q) => [...document.querySelectorAll(q)].map((r) => [...r.querySelectorAll('td')].map(n));
         return { tot: rows('.bdday .tot')[0], rows: rows('.bdday tbody tr') };
       });
-      const bad = await look(a, '일별 성과표');
+      bad.push(...(await look(a, '일별 성과표')));
       T.tot.forEach((v, i) => {
         if (Math.abs(T.rows.reduce((s, r) => s + r[i], 0) - v) > T.rows.length)
           bad.push('일별 성과표 합계가 달라요 ' + i);
