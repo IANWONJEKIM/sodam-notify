@@ -45,6 +45,13 @@ service firebase.storage {
       allow read, delete: if (isStaff() && em() == email) || isAdminS();
       allow create: if ((isStaff() && em() == email) || isAdminS()) && request.resource.size < 10 * 1024 * 1024;
     }
+    // 📘 매뉴얼 사진·PDF: manual/{페이지}/{파일} · 직원 모두 보고, 관리자만 올리고 지워요 (20MB 아래) (2026-12-30)
+    match /manual/{pid}/{fid} {
+      allow read: if isStaff();
+      allow create, update: if isAdminS() && request.resource.size < 20 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow delete: if isAdminS();
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

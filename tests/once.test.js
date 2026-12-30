@@ -35,6 +35,8 @@ describe('저장 한 번만 (once.js)', () => {
       peopletab: ['oo'],
       att: ['attfix'],
       offadd: ['offadd'],
+      manualed: ['mansave'],
+      manualimp: ['manimp'],
     };
     for (const f in want) {
       const s = readFileSync('web/src/' + f + '.js', 'utf8');

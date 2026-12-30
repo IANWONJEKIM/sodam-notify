@@ -99,6 +99,17 @@ describe('사진·파일 (Storage)', () => {
     await assertFails(uploadBytes(ref(st(P.b), 'hr/' + P.a.email + '/d2.pdf'), bytes(), img));
     await assertSucceeds(uploadBytes(ref(st(P.boss), 'hr/' + P.a.email + '/d3.pdf'), bytes(), img));
   });
+  it('매뉴얼 사진·PDF: 직원 모두 보고, 관리자만 올리고 지워요', async () => {
+    const pdf = { contentType: 'application/pdf' };
+    await assertSucceeds(uploadBytes(ref(st(P.boss), 'manual/p1/a.jpg'), bytes(), img));
+    await assertSucceeds(uploadBytes(ref(st(P.boss), 'manual/p1/b.pdf'), bytes(), pdf));
+    await assertFails(uploadBytes(ref(st(P.boss), 'manual/p1/c.html'), bytes(), { contentType: 'text/html' }));
+    await assertFails(uploadBytes(ref(st(P.b), 'manual/p1/d.jpg'), bytes(), img));
+    await assertSucceeds(getBytes(ref(st(P.b), 'manual/p1/a.jpg')));
+    await assertFails(getBytes(ref(st(P.stranger), 'manual/p1/a.jpg')));
+    await assertFails(deleteObject(ref(st(P.b), 'manual/p1/a.jpg')));
+    await assertSucceeds(deleteObject(ref(st(P.boss), 'manual/p1/a.jpg')));
+  });
   it('50MB 넘는 파일과 정해지지 않은 곳은 안 돼요 (50MB 아래는 돼요)', async () => {
     await assertSucceeds(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/mid'), bytes(11 * 1024 * 1024), img));
     await assertFails(uploadBytes(ref(st(P.a), 'chat/c/pub/uA/big'), bytes(50 * 1024 * 1024 + 1), img));

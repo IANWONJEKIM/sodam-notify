@@ -101,6 +101,59 @@ export const FLOWS = [
     },
   },
   {
+    name: '매뉴얼 추가·검색·수정',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, ADMIN), open(size, staff(size))]),
+        t = tag();
+      await side(a, '매뉴얼');
+      await act(a, 'mnnew').click();
+      await a.locator('#mne-t').fill(t + ' 페이지');
+      await a
+        .locator('.mned textarea')
+        .first()
+        .fill(t + ' 첫 글');
+      await act(a, 'mnbadd', '').click();
+      const kind = a.locator('.mned select[data-mnf="k"]').nth(1);
+      await kind.selectOption('ul');
+      await a.locator('.mned textarea').nth(1).fill('하나\n둘');
+      await act(a, 'mnsave').click();
+      await see(a, t + ' 첫 글');
+      /* 직원 화면: 검색해서 열면 보이고, 수정 버튼은 없어요 */
+      const bad = [];
+      await side(b, '매뉴얼');
+      await b.locator('#mn-q').fill(t + ' 첫');
+      await b.locator('.mnhit', { hasText: t }).click();
+      await b
+        .locator('.mnpg')
+        .getByText(t + ' 첫 글')
+        .waitFor();
+      if ((await b.locator('.mnpg li').count()) !== 2) bad.push('목록 두 줄이 아니에요');
+      if (await b.locator('[data-act="mnedit"], [data-act="mnnew"], [data-act="mnimp"]').count())
+        bad.push('직원에게 수정 버튼이 보여요');
+      /* 고치면 직원 화면에도 바로 */
+      await act(a, 'mnedit').click();
+      await a
+        .locator('.mned textarea')
+        .first()
+        .fill(t + ' 고친 글');
+      await act(a, 'mnsave').click();
+      await b
+        .locator('.mnpg')
+        .getByText(t + ' 고친 글')
+        .waitFor();
+      bad.push(...(await look(a, '저장한 뒤')), ...(await look(b, '직원 화면')));
+      /* 삭제는 두 번 눌러요 */
+      await act(a, 'mnedit').click();
+      await act(a, 'mndel').click();
+      await act(a, 'mndel').click();
+      await b
+        .locator('.mnpg')
+        .getByText(t + ' 고친 글')
+        .waitFor({ state: 'detached' });
+      return bad;
+    },
+  },
+  {
     name: '휴무 신청·승인',
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),

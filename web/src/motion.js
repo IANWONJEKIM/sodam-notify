@@ -71,9 +71,12 @@ var INNER = {
   vfclose: 2,
   mvclose: 2,
   rfclose: 2,
+  mnback: 1,
+  mncancel: 2,
+  mnimpx: 1,
 };
 /* 적는 양식의 '돌아가기' (적은 것이 있으면 밀어서 닫지 않아요) */
-var FORMS = ['oclose', 'vfclose', 'mvclose', 'rfclose'];
+var FORMS = ['oclose', 'vfclose', 'mvclose', 'rfclose', 'mncancel'];
 var TYPED = ''; /* 지금 화면에서 글을 적었으면 그 화면 이름 */
 document.addEventListener(
   'input',
@@ -127,11 +130,11 @@ function mainKey(tool) {
   var v = S.view;
   return S.tab + ':' + (v ? [v.k, v.id || '', v.tab || '', v.t || ''].join('/') : '');
 }
-/* 같은 칸 안에서도 한 단계 들어가는 화면: 프로젝트 페이지 → 프로젝트 → 채널 정보 → 설정 */
+/* 같은 칸 안에서도 한 단계 들어가는 화면: 프로젝트 페이지 → 프로젝트 → 채널 정보 → 설정 (sub = 매뉴얼 하위 페이지) */
 function viewDepth(tool) {
   var v = S.view;
   if (tool || !v) return 0;
-  return v.k === 'cset' ? 4 : v.k === 'cinfo' ? 3 : v.tab ? 2 : 1;
+  return v.k === 'cset' ? 4 : v.k === 'cinfo' ? 3 : v.tab || v.sub ? 2 : 1;
 }
 function paneEl(sh, pane) {
   for (var i = 0; sh && i < sh.children.length; i++)

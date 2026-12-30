@@ -15,6 +15,7 @@
 | 프로젝트·업무 | `docs/guide/project.md` |
 | 캘린더·휴무·연차·근무 배치·휴게조·출퇴근 | `docs/guide/calendar.md` |
 | 마이페이지·평가·면담·칭찬·직원 카드·OKR | `docs/guide/people.md` |
+| 매뉴얼(매장 매뉴얼·앱 사용설명서) | `docs/guide/manual.md` |
 | OPS 상품·발주·입고·로스/이동 | `docs/guide/ops.md` |
 | VMD·매장 지도·DP 기록·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
 | BOARD 매출·고객 분석·KPI | `docs/guide/board.md` |
@@ -40,6 +41,7 @@
 - 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
 - 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
 - 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
+- 매뉴얼: `manualcore.js`(공통) `manual.js` 목차·페이지 · `manualed.js` 수정 · `manualimp.js` 가져오기
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `offadd.js` 관리자 휴무 등록 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)
 - 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppokrdt.js` 상세 · `ppokred.js` 양식·체크인 · `ppeval.js` `ppoo.js` `pphr.js`
 - OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) `orderlink.js`(발주서 상품 연결) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
@@ -73,7 +75,7 @@
 - **파일끼리 물리지 않게** ✔ · 새 파일은 위 '파일 지도'에 ✔ · 디자인은 `css/` 기능 파일에 ✔.
 - **같은 일은 한 곳에서**: 새로 만들기 전에 이미 있는 것을 찾아 쓰고, 옮기거나 바꾼 뒤 안 쓰게 된 코드는 바로 지워요.
 - **계산은 규칙 파일 + 테스트, 중요한 저장은 화면 검사(`flows.mjs`)** 를 같은 작업에서 같이 만들어요.
-- **기능이 바뀌면 같이**: guide 문서 한 줄 · ⓘ 설명(`tabinfo.js`) · 사용설명서(원제님께 고칠 곳 알리기) · 화면 말 확인.
+- **기능이 바뀌면 같이**: guide 문서 한 줄 · ⓘ 설명(`tabinfo.js`) · 앱 사용설명서(앱 안 매뉴얼 · 고칠 페이지만 담은 가져오기 파일 만들기) · 화면 말 확인.
 - **배포 전**: lint · 테스트 · 화면 검사 통과 + PC·휴대폰 화면 직접 확인. 검사를 끄거나 줄여서 통과시키지 않아요.
 
 ## 코드 규칙 (새 코드는 꼭 이렇게)

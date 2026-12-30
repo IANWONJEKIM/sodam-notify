@@ -1,0 +1,485 @@
+/* 📘 매뉴얼: 목차 · 페이지 내용 · 수정 · 가져오기 (이름 앞글자 mn) */
+.mnbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.mntoc {
+  overflow-y: auto;
+  padding: 14px 14px calc(30px + var(--sab));
+  flex: 1;
+  min-height: 0;
+}
+.mntoc .inp {
+  width: 100%;
+}
+.mntoc h4,
+.mnh4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 18px 4px 6px;
+}
+.mnnote {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 14px 4px 8px;
+}
+.mngr {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.mnrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font-size: 15px;
+}
+.mnrow:first-child {
+  border-top: 0;
+}
+.mnrow > span {
+  flex: 1;
+  min-width: 0;
+}
+.mnrow .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.mnrow.sub {
+  padding-left: 34px;
+  font-size: 14.5px;
+}
+.mnrow small {
+  font-size: 13px;
+}
+.mnrow small.warn {
+  color: var(--warn);
+}
+.mnhit b {
+  display: block;
+  font-weight: 600;
+}
+.mnhit small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.45;
+  margin-top: 1px;
+}
+.mnimp {
+  cursor: pointer;
+}
+.mnimp input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+/* PC: 왼쪽 목차 + 오른쪽 내용 */
+@media (min-width: 900px) {
+  .mnbox .mntoc {
+    flex: none;
+    width: 262px;
+    border-right: 1px solid var(--line);
+    padding: 14px 10px 30px;
+  }
+  .mntoc .mngr {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .mntoc .mnrow {
+    border: 0;
+    border-radius: 8px;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .mntoc .mnrow.sub {
+    padding-left: 24px;
+  }
+  .mntoc .mnrow.h {
+    padding-left: 32px;
+    font-size: 13px;
+    min-height: 30px;
+    color: var(--muted);
+  }
+  .mntoc .mnrow:hover {
+    background: var(--soft);
+  }
+  .mntoc .mnrow.on {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+}
+/* 페이지 내용 */
+.mnpg {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 26px 34px 60px;
+}
+.mnin {
+  max-width: 700px;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.mnin h1 {
+  font-size: 25px;
+  line-height: 1.35;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+.mnby {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+.mnin h2 {
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 700;
+  margin: 28px 0 8px;
+}
+.mnin h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  margin: 20px 0 6px;
+}
+.mnin p {
+  margin: 8px 0;
+}
+.mnin .mnby + h2 {
+  margin-top: 0;
+}
+.mnin ul,
+.mnin ol {
+  margin: 6px 0;
+  padding-left: 24px;
+}
+.mnin ul {
+  list-style: disc;
+}
+.mnin ol {
+  list-style: decimal;
+}
+.mnin li {
+  margin: 3px 0;
+}
+.mnin hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
+}
+.mnin blockquote {
+  margin: 10px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--line);
+}
+.mnin a:not(.mnfl) {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mnlk {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mncl {
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--accent-soft);
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.mncl > :last-child {
+  margin-bottom: 0;
+}
+.mntg {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.mntg > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.mntg > summary::-webkit-details-marker {
+  display: none;
+}
+.mntg > summary .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 0.18s ease-out;
+}
+.mntg[open] > summary .ic {
+  transform: rotate(90deg);
+}
+.mntgb {
+  padding: 0 16px 10px 36px;
+}
+.mntb {
+  overflow-x: auto;
+  margin: 10px 0;
+}
+.mntb table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mntb th,
+.mntb td {
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 72px;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+.mntb th {
+  background: var(--soft);
+  font-weight: 700;
+}
+/* 사진: 붙어 있으면 나란히 · 세로 사진은 너무 커지지 않게 */
+.mnims {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+}
+.mnims figure {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.mnims button {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--soft);
+  max-width: 100%;
+}
+.mnims img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 420px;
+}
+.mnims figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.mnfl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-height: 52px;
+  margin: 10px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.mnfl b {
+  display: block;
+  font-weight: 600;
+}
+.mnfl small {
+  color: var(--muted);
+}
+.mnsubs {
+  margin-top: 24px;
+}
+/* 검색에서 온 자리 */
+@keyframes mnHl {
+  0%,
+  60% {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+}
+.mnhl {
+  border-radius: 6px;
+  animation: mnHl 1.6s ease-out;
+}
+/* 수정 */
+.mned {
+  gap: 10px;
+}
+.mnmeta {
+  display: flex;
+  gap: 8px;
+}
+.mnmeta #mne-ic {
+  width: 56px;
+  text-align: center;
+  flex: none;
+}
+.mnmeta #mne-t {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.mnpos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.mnpos label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mnpos select {
+  width: 100%;
+  margin-top: 3px;
+  color: var(--ink);
+}
+.mnhelp {
+  margin: 0;
+}
+.mnb {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--surface);
+}
+.mnb[data-d='1'] {
+  margin-left: 16px;
+}
+.mnb[data-d='2'] {
+  margin-left: 32px;
+}
+.mnb[data-d='3'],
+.mnb[data-d='4'] {
+  margin-left: 48px;
+}
+.mnbh {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mnbh select {
+  min-width: 0;
+  flex: 0 1 112px;
+  padding: 6px 4px;
+  font-size: 13.5px;
+}
+.mnbh select + select {
+  flex-basis: 80px;
+  margin-right: auto;
+}
+.mnib {
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.mnib:hover:not([disabled]) {
+  background: var(--soft);
+  color: var(--ink);
+}
+.mnib[disabled] {
+  opacity: 0.3;
+}
+.mnb textarea {
+  width: 100%;
+  margin-top: 6px;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.6;
+}
+.mnfp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.mnfp img {
+  height: 72px;
+  max-width: 60%;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.mndel {
+  margin-top: 18px;
+  color: var(--bad) !important;
+}
+@media (max-width: 899px) {
+  .mnpg {
+    padding: 18px 18px calc(40px + var(--sab));
+  }
+  .mnin h1 {
+    font-size: 22px;
+  }
+  .mntgb {
+    padding: 0 14px 10px 18px;
+  }
+  .mnpc {
+    display: none !important;
+  }
+  .mnib {
+    width: 40px;
+    height: 44px;
+  }
+  .mnbh {
+    gap: 0;
+  }
+  .mnbh select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .mnb {
+    padding: 6px;
+  }
+  .mnb[data-d='1'],
+  .mnb[data-d='2'],
+  .mnb[data-d='3'],
+  .mnb[data-d='4'] {
+    margin-left: 0;
+    border-left: 4px solid var(--accent);
+  }
+}
+/* 목록 상자가 화면 높이에 눌려 잘리지 않게 */
+.mned > * {
+  flex: none;
+}

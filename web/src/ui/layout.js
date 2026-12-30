@@ -39,6 +39,7 @@ import { searchHTML } from '../search.js';
 import { adminHTML, newdmHTML, csetHTML } from '../admin.js';
 import { convTitle } from './convtitle.js';
 import { pjHomeHTML } from '../pjhome.js';
+import { manSideHTML, manualHTML } from '../manual.js';
 /* 나 (사진·이름·로그아웃) */
 /* 나: 누르면 '나' 메뉴 (상태·프로필·설정·로그아웃) */
 function meHTML() {
@@ -100,7 +101,8 @@ function sideHTML() {
           (S.view && S.view.k === 'cal' ? ' on' : '') +
           '" data-act="cal"><span class="hash">📅</span><span class="nm">캘린더</span></button>'
         : '') +
-      pjSideHTML();
+      pjSideHTML() +
+      manSideHTML();
   GK = {};
   /* 보일 수 있는 것들: 들어간 채널·프로젝트, 글이 있는 DM */
   var V = S.channels.filter(function (c) {
@@ -320,6 +322,7 @@ function mainHTML() {
   if (v.k === 'set') return setHTML();
   if (v.k === 'cal') return calHTML();
   if (v.k === 'pjs') return pjHomeHTML();
+  if (v.k === 'man') return manualHTML();
   if (v.k === 'mine' || v.k === 'todo' || v.k === 'people') return mePage();
   var c = v.k === 'c' ? chan(v.id) : null,
     d0 = v.k === 'd' ? dm(v.id) : null,

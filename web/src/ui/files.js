@@ -10,6 +10,10 @@ import { closeThread, msgRef } from '../convcore.js';
 
 /* 메시지마다 붙은 파일 목록 (크게 보기에서 앞뒤로 넘길 때 써요) */
 var REG = {};
+/* 다른 화면의 사진 묶음도 크게 보기로 (매뉴얼) → 버튼은 data-act="lb" data-id=key data-v=몇 번째 */
+function regPics(key, list) {
+  REG[key] = list;
+}
 
 function filesHTML(files, key) {
   if (!files || !files.length) return '';
@@ -625,4 +629,4 @@ function filesActs(a, b, id, v) {
 }
 
 onActs('files', 20, filesActs);
-export { lpHTML, filesHTML, filesPanelHTML };
+export { regPics, lpHTML, filesHTML, filesPanelHTML };

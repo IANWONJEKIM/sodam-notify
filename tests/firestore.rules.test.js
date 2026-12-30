@@ -717,6 +717,18 @@ describe('STOCK 입고', () => {
     await assertSucceeds(setDoc(doc(as(P.c), 'dpreq', 'd2'), { poId: 'p1', st: 'done' }));
     await assertFails(deleteDoc(doc(as(P.b), 'dpreq', 'd2')));
   });
+  it('매뉴얼은 직원 모두 읽고, 관리자만 써요', async () => {
+    const p = (x) => doc(as(x), 'manual', 'm1');
+    await assertSucceeds(setDoc(p(P.boss), { g: 'shop', t: '근무', b: [] }));
+    await assertSucceeds(getDoc(p(P.b)));
+    await assertSucceeds(getDocs(collection(as(P.b), 'manual')));
+    await assertFails(updateDoc(p(P.b), { t: '바꿈' }));
+    await assertFails(setDoc(doc(as(P.b), 'manual', 'm2'), { t: 'x' }));
+    await assertFails(deleteDoc(p(P.b)));
+    await assertFails(getDoc(p(P.gone)));
+    await assertFails(getDoc(p(P.stranger)));
+    await assertSucceeds(deleteDoc(p(P.owner)));
+  });
   it('재고 이동은 직원 누구나 기록·고치기, 기록한 사람은 못 바꾸고, 지우기는 기록한 사람·담당', async () => {
     const mv = (p, x = {}) => ({
       date: '2026-12-09',

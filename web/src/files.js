@@ -480,6 +480,7 @@ export {
   hasPend,
   renderAllPend,
   sizeLabel,
+  shrink,
   fileTag,
   onSend,
 };

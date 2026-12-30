@@ -24,7 +24,7 @@ function featGuard() {
   var v = S.view;
   if (S.cv && !on('canvas')) closeThread(true);
   if (!v) return;
-  if (v.k === 'cal' && !on('cal')) return goMe();
+  if ((v.k === 'cal' && !on('cal')) || (v.k === 'man' && !on('manual'))) return goMe();
   if (v.k === 'wfed' && !on('wf')) {
     S.view = null;
     return;

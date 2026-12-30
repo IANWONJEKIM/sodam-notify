@@ -14,6 +14,7 @@ const OPEN = (
   'stsel onew oup ochg orej ropen rlsnew rlsopen ' +
   'vnew vbrgo vopen vgfx vpfx vpbr vgedit vreqdo vuopen vropen wkopen wogo ' +
   'bcmp bfold bkset ppokrnew ppopen ppckgo ' +
+  'mnopen mnedit mnnew ' +
   'atab ppwho ppevnew ppevopen ppoonew ppooopen ofaopen evnew wfnew cfold'
 ).split(' ');
 /* 문제가 이만큼 나오면 더 보지 않고 알려요 (넓게 고장 났을 때 오래 걸리지 않게) */

@@ -361,6 +361,11 @@ service cloud.firestore {
     match /roster/{key} {
       allow read, write: if false;
     }
+    // 📘 매뉴얼 (2026-12-30): 직원 모두 읽고, 수정은 관리자만
+    match /manual/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
     // DP 요청 (입고 → VMD): 직원 누구나
     match /dpreq/{id} {
       allow read, create, update: if isStaff();
