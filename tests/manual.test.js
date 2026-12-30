@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
 import * as R from '../functions/manualrules.js';
+import { feat } from '../functions/featrules.js';
 
 const P = [
   { id: 'a', g: 'shop', ord: 10, t: '시작하기', b: [{ t: 'p', x: '**유니폼**을 착용해요' }] },
@@ -99,5 +101,24 @@ describe('매뉴얼 (manualrules)', () => {
     expect(R.impBad({ ...ok, files: {} })).toBeTruthy();
     expect(R.impBad({ ...ok, pages: [{ ...ok.pages[0], id: '../x' }] })).toBeTruthy();
     expect(R.impBad(null)).toBeTruthy();
+  });
+  it('A to Z 는 고른 가이드만 펼쳐요', () => {
+    const Z = [
+        { id: 'z1', g: 'az', ord: 1, t: '가' },
+        { id: 'z1a', g: 'az', up: 'z1', ord: 1, t: '나' },
+        { id: 'z2', g: 'az', ord: 2, t: '다' },
+        { id: 'z2a', g: 'az', up: 'z2', ord: 1, t: '라' },
+      ],
+      ids = (id) => R.shown(R.flat(Z, 'az'), 'az', id).map((x) => x[0].id);
+    expect(ids('')).toEqual(['z1', 'z2']);
+    expect(ids('z1')).toEqual(['z1', 'z1a', 'z2']);
+    expect(ids('z2a')).toEqual(['z1', 'z2', 'z2a']);
+    expect(R.shown(R.flat(P, 'shop'), 'shop', '').length).toBe(R.flat(P, 'shop').length);
+  });
+  it('앱 화면 링크: 이동할 곳이 모두 있고, 검색 글에는 이름만 남아요', () => {
+    const src = fs.readFileSync('web/src/manualgo.js', 'utf8');
+    for (const k of Object.keys(R.SCREENS)) expect(src, k).toMatch(new RegExp('\\b' + k + ": |'" + k + "'"));
+    for (const f of Object.values(R.SCREENS)) if (f) expect(feat(f), f).toBeTruthy();
+    expect(R.plain('[OPS → 발주](a:order)에서 요청')).toBe('OPS → 발주에서 요청');
   });
 });

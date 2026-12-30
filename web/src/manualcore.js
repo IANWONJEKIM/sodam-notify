@@ -10,10 +10,11 @@ import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { regPics } from './ui/files.js';
 import { sizeLabel } from './files.js';
-import { tree } from '../../functions/manualrules.js';
+import { on as featOn } from './feat.js';
+import { tree, SCREENS } from '../../functions/manualrules.js';
 
-/* P 페이지들 · ok 다 읽음 · err 못 읽음 · open 펼친 칸 {'페이지:블록': true} · ed 수정 중 · imp 가져오는 중 */
-var M = { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '' };
+/* P 페이지들 · ok 다 읽음 · err 못 읽음 · open 펼친 칸 {'페이지:블록': true} · ed 수정 중 · imp 가져오는 중 · back 링크로 앱 화면에 가기 전에 보던 페이지 */
+var M = { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' };
 function startManual() {
   if (listening('manual:pages')) return;
   if (M.err) M.err = false;
@@ -33,21 +34,28 @@ function startManual() {
   );
   UN.push(function () {
     unlistenAll('manual:');
-    Object.assign(M, { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '' });
+    Object.assign(M, { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' });
   });
 }
 function page(id) {
   return M.P.filter((p) => p.id === id)[0] || null;
 }
-/* 글 안: **굵게** · [글](주소) · [글](m:페이지) · 그냥 적은 주소 */
+/* 글 안: **굵게** · [글](주소) · [글](m:페이지) · [글](a:앱 화면) · 그냥 적은 주소 */
 function inline(s) {
   var keep = [];
   var put = (h) => '\uE000' + (keep.push(h) - 1) + '\uE000';
   var h = esc(String(s == null ? '' : s).replace(/\uE000/g, ''));
-  h = h.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|m:[\w-]+)\)/g, function (_, t, u) {
+  h = h.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|[ma]:[\w-]+)\)/g, function (_, t, u) {
     if (/https?:/.test(t)) t = put(t);
     if (u.indexOf('m:') === 0)
       return put('<button class="mnlk" data-act="mnopen" data-id="' + u.slice(2) + '">') + t + put('</button>');
+    if (u.indexOf('a:') === 0) {
+      /* 없는 화면·꺼 둔 기능이면 글자만 */
+      var k = u.slice(2),
+        f = Object.prototype.hasOwnProperty.call(SCREENS, k) ? SCREENS[k] : null;
+      if (f == null || (f && !featOn(f))) return t;
+      return put('<button class="mnlk" data-act="mngo" data-v="' + k + '">') + t + put('</button>');
+    }
     return put('<a href="' + u + '" target="_blank" rel="noopener">') + t + put('</a>');
   });
   h = h.replace(/https?:\/\/[^\s<\uE000]+[^\s<\uE000.,;:!?)\]'"]/g, (u) =>

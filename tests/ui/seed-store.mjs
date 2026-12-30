@@ -575,7 +575,9 @@ export function store(put, { A, M, S }) {
     t: 'OPS',
     b: [
       { t: 'h3', x: '발주 요청' },
-      { t: 'p', x: '발주에서 요청을 보내요' },
+      { t: 'p', x: '[OPS → 발주](a:order)에서 요청을 보내요' },
     ],
   });
+  man('mn4', { g: 'az', ord: 10, t: '예시 A to Z', b: [{ t: 'p', x: '예시 기본 지식이에요' }] });
+  man('mn5', { g: 'az', up: 'mn4', ord: 10, t: '예시 첫걸음', b: [{ t: 'p', x: '예시 첫걸음 글이에요' }] });
 }

@@ -1,5 +1,5 @@
 /* 📘 매뉴얼 (원제님 2026-12-30 '앱 내에 노션같은 페이지') — 홈 목록 프로젝트 아래
-   안 = [매장 매뉴얼] · [소담 앱 사용설명서]. 전 직원이 읽고, 수정은 관리자만
+   안 = [매장 매뉴얼] · [소담 앱 사용설명서] · [A to Z](고른 것만 펼침). 전 직원이 읽고, 수정은 관리자만
    PC = 왼쪽 목차(검색·소제목) + 오른쪽 내용 · 휴대폰 = 목차 → 내용 한 화면씩
    보고 있는 페이지 = S.view {k:'man', t: 페이지id} (t 로 두면 PC 에서 페이지를 바꿔도 목차 자리가 그대로예요)
    수정 = manualed.js · 가져오기 = manualimp.js (서로 부르지 않고 여기서 골라 그려요) */
@@ -14,8 +14,9 @@ import { calm } from './motion.js';
 import { M, startManual, page, blocksHTML } from './manualcore.js';
 import { editHTML, editNew, editOpen } from './manualed.js';
 import { impHTML } from './manualimp.js';
-import { GROUPS, flat, kids, find, holders, plain } from '../../functions/manualrules.js';
+import { GROUPS, FOLD, flat, shown, kids, find, holders, plain } from '../../functions/manualrules.js';
 
+var OPN = ''; /* 접는 묶음에서 펼쳐 둔 페이지 (바뀐 때만 움직이게) */
 var GO = null; /* 그린 뒤 갈 자리 {id, i} */
 function manSideHTML() {
   if (!featOn('manual')) return '';
@@ -70,8 +71,15 @@ function tocBody() {
   }
   var id = curId();
   return GROUPS.map(function (g) {
-    var L = flat(M.P, g[0]);
+    var L = shown(flat(M.P, g[0]), g[0], id);
     if (!L.length) return '';
+    var mv = '';
+    if (FOLD.indexOf(g[0]) >= 0) {
+      var o = L.filter((x) => x[1])[0];
+      o = o ? o[0].up : '';
+      if (o && o !== OPN) mv = ' mv-open';
+      OPN = o;
+    }
     return (
       '<h4>' +
       g[1] +
@@ -82,7 +90,7 @@ function tocBody() {
         return (
           '<button class="mnrow' +
           (on ? ' on' : '') +
-          (x[1] ? ' sub' : '') +
+          (x[1] ? ' sub' + mv : '') +
           '" data-act="mnopen" data-id="' +
           esc(p.id) +
           '"' +
@@ -227,7 +235,8 @@ function manActs(a, b, id, v) {
     stopConv();
     S.calDay = false;
     /* 수정하던 것이 있으면 그 화면 그대로 */
-    S.view = { k: 'man', t: M.ed ? M.ed.id : '' };
+    S.view = { k: 'man', t: M.ed ? M.ed.id : M.back || '' };
+    M.back = '';
     S.pane = 'conv';
     if (M.err) M.ok = false;
     render();

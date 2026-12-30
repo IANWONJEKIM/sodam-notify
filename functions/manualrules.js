@@ -1,12 +1,55 @@
 /* 📘 매뉴얼 계산 한 곳 (원제님 2026-12-30) — 앱(web/src/manual*.js)과 테스트(tests/manual.test.js)가 같이 써요
    페이지 = manual/{id} {g 묶음, up 상위 페이지, ord 순서, ic 이모지, t 제목, b [블록], by, at, ed 앱에서 수정함, imp 가져온 내용 표시}
    블록 = {t 종류, x 글, d 안쪽 단계(0~4)} + 표 {r: [{c: [칸…]}]} · 사진 {u, p, w, h} · 파일 {u, p, n, z}
-   접는 칸(tg)·강조(cl)는 바로 아래의 더 안쪽 블록들을 담아요. 글 안은 **굵게** · [글](주소) · [글](m:페이지id)
+   접는 칸(tg)·강조(cl)는 바로 아래의 더 안쪽 블록들을 담아요. 글 안은 **굵게** · [글](주소) · [글](m:페이지id) · [글](a:앱 화면)
    다른 모듈을 불러오지 않아요. */
 export const GROUPS = [
   ['shop', '매장 매뉴얼'],
   ['app', '소담 앱 사용설명서'],
+  ['az', 'A to Z 가이드'],
 ];
+/* 고른 페이지가 아니면 하위 페이지를 접어 두는 묶음 (원제님 2026-12-30: A to Z) */
+export const FOLD = ['az'];
+/* 글 안에서 바로 갈 수 있는 앱 화면 [글](a:열쇠) → 그 화면의 기능(꺼 두면 링크 없이 글자만 · '' = 늘 있음)
+   이동은 web/src/manualgo.js */
+export const SCREENS = {
+  me: '',
+  todo: '',
+  att: 'att',
+  eval: 'eval',
+  oo: 'oo',
+  kudo: 'kudo',
+  card: 'card',
+  set: '',
+  cal: 'cal',
+  off: 'leave',
+  proj: 'proj',
+  stock: 'inv',
+  order: 'order',
+  po: 'order',
+  rcv: 'rcv',
+  job: 'rcv',
+  iss: 'rcv',
+  loss: 'mv',
+  mv: 'mv',
+  walk: 'walk',
+  settle: 'settle',
+  hint: 'vmd',
+  map: 'vmd',
+  req: 'vmd',
+  log: 'vmd',
+  perf: 'vmd',
+  res: 'vmd',
+  vset: 'vmd',
+  home: 'board',
+  sales: 'board',
+  prod: 'board',
+  brand: 'board',
+  traffic: 'board',
+  disc: 'board',
+  kpi: 'kpi',
+  okr: 'okr',
+};
 export const KINDS = [
   ['p', '글'],
   ['h2', '제목'],
@@ -51,7 +94,7 @@ export function holders(L, i) {
 /* 꾸밈 기호를 뺀 글 */
 export function plain(s) {
   return String(s == null ? '' : s)
-    .replace(/\[([^\]\n]+)\]\((?:https?:\/\/|m:)[^)\s]+\)/g, '$1')
+    .replace(/\[([^\]\n]+)\]\((?:https?:\/\/|[ma]:)[^)\s]+\)/g, '$1')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1');
 }
 export function blockText(b) {
@@ -80,6 +123,14 @@ export function flat(P, g) {
     });
   go('', 0);
   return out;
+}
+/* 목차에서 접어 둘 페이지를 뺀 것 · 고른 페이지(id)가 있는 가지만 펼쳐요 */
+export function shown(L, g, id) {
+  if (!FOLD.includes(g)) return L;
+  const by = new Map(L.map((x) => [x[0].id, x[0]])),
+    open = new Set();
+  for (let p = by.get(id); p && !open.has(p.id); p = by.get(p.up)) open.add(p.id);
+  return L.filter((x) => !x[1] || open.has(x[0].up));
 }
 /* 'after 페이지 바로 다음' 자리의 순서 값 (after '' = 맨 앞) */
 export function ordAfter(L, after) {

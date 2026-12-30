@@ -154,6 +154,32 @@ export const FLOWS = [
     },
   },
   {
+    name: '매뉴얼 링크로 이동·돌아오기·A to Z 접기',
+    async run(open, size) {
+      const a = await open(size, staff(size)),
+        bad = [],
+        row = (id) => a.locator(`.mntoc .mnrow[data-id="${id}"]`);
+      await side(a, '매뉴얼');
+      await row('mn4').waitFor();
+      if (await row('mn5').count()) bad.push('A to Z 하위 페이지가 처음부터 펼쳐져 있어요');
+      await row('mn4').click();
+      if (size === 'phone') {
+        await a.locator('.mnpg [data-id="mn5"]').waitFor();
+        await act(a, 'mnback').click();
+      } else await row('mn5').waitFor();
+      await row('mn3').click();
+      await act(a, 'mngo', 'order').click();
+      await a.locator('.mnpg').waitFor({ state: 'detached' });
+      await a.getByText('발주 요청').first().waitFor();
+      bad.push(...(await look(a, '링크로 간 화면')));
+      /* 매뉴얼을 다시 열면 보던 페이지 */
+      await act(a, 'tabgo', 'home').click();
+      await side(a, '매뉴얼');
+      await a.locator('.mnpg').getByText('에서 요청을 보내요').waitFor();
+      return bad;
+    },
+  },
+  {
     name: '휴무 신청·승인',
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
