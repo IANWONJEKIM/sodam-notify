@@ -26,7 +26,7 @@ describe('저장 한 번만 (once.js)', () => {
       move: ['mv'],
       vmdform: ['dplog'],
       vmddp: ['dplog'],
-      vmdlink: ['dplink'],
+      vmdreg: ['vreg'],
       walkold: ['wolink', 'wkold'],
       hooks: ['hook'],
       wf: ['wf'],

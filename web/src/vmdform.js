@@ -1,12 +1,10 @@
 /* 📝 VMD DP 기록 양식 (vmd.js 에서 나눔) — 블록·브랜드·상품 선택 · 사진 · 저장 */
-import { nn, esc, safeUrl, today, md, toast, errMsg } from './util.js';
-import { invVer } from './invdb.js';
-import { V, vItems, brandsAll, cfg, byDate, slim, brandRes, hasMap, calc, fail } from './vmdcore.js';
+import { esc, safeUrl, today, md, toast, errMsg } from './util.js';
+import { V, vItems, cfg, byDate, slim, brandRes, hasMap, calc, fail } from './vmdcore.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { mapData } from './vmdmap.js';
 import { ic } from './ui/icons.js';
 import { atLoc, dpForm, saveLoc } from './vmddp.js';
-import { linkCan } from './vmdlink.js';
 import { linkState, oldTxt } from '../../functions/vmdlinkrules.js';
 import { locOf, rsLb } from '../../functions/vmdrules.js';
 import { render } from './redraw.js';
@@ -29,25 +27,6 @@ var DPRS = [
   '기타',
 ];
 var MAXPH = 3;
-/* 이전 기록 ↔ 블록 연결 화면이 쓰는 것 (vmdlink.js) · 상품 목록은 바뀐 때만 다시 */
-var LC = { k: '', c: null };
-function linkCtx() {
-  var k = [V.ver, invVer(), vItems().length].join('|');
-  if (LC.k === k) return LC.c;
-  var ids = {},
-    nms = {};
-  vItems().forEach((x) => ((ids[x.id] = 1), (nms[nn(x.n)] = 1)));
-  LC = {
-    k: k,
-    c: {
-      logs: V.logs.slice(),
-      items: DPCTX.items,
-      brands: brandsAll(),
-      live: (x) => !!((x.id && ids[x.id]) || nms[nn(x.n)]),
-    },
-  };
-  return LC.c;
-}
 function snapTxt(s) {
   if (!s) return '';
   return (
@@ -220,19 +199,13 @@ function formHTML() {
       '<div class="row"><button class="btn sm ghost" data-act="vfclose">' +
       ic('back') +
       ' 돌아가기</button></div><div class="ocard rform">';
-  if (f.id && linkState(f) && hasMap() && linkCan(f.id, linkCtx()))
+  if (f.id && linkState(f) && hasMap())
     h +=
-      '<div class="row vkrow"><span class="small">' +
-      (linkState(f) === 'todo'
-        ? '아직 블록을 연결하지 않은 기록이에요.'
-        : linkState(f) === 'no'
-          ? '지도에 없는 위치로 저장한 기록이에요.'
-          : '기록된 위치 · ' + esc(oldTxt(f))) +
-      '</span><span class="sp"></span><button class="btn sm" data-act="vlinkof" data-v="' +
-      f.id +
-      '">' +
-      (linkState(f) === 'todo' ? '블록 연결' : '연결 수정') +
-      '</button></div>';
+      '<p class="small muted" style="margin:0">' +
+      (linkState(f) === 'done'
+        ? '기록된 위치 · ' + esc(oldTxt(f))
+        : '플라노그램 전 기록이에요. 매장 지도에서 상품을 블록에 등록하면 위치가 자동으로 연결돼요.') +
+      '</p>';
   h +=
     '<label class="fld">변경 날짜<input class="inp" type="date" id="vf-date" value="' +
     esc(f.date || today()) +
@@ -533,4 +506,4 @@ function saveF3(btn) {
   );
 }
 
-export { linkCtx, formHTML, setBrand, keepF, pickPh, saveF };
+export { formHTML, setBrand, keepF, pickPh, saveF };

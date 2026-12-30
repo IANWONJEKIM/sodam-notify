@@ -34,7 +34,7 @@ function viewHTML() {
       '</b></div>' +
       (fc.bl.length
         ? frontGrid(fx, fc, false) +
-          '<p class="small muted">블록을 누르면 진열 중인 브랜드를 보고 배치를 수정해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
+          '<p class="small muted">블록을 누르면 진열 중인 상품을 보고 등록해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
         : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
       '</div>'
     );
@@ -47,6 +47,7 @@ function viewHTML() {
     fitOn() +
     '">한눈에 보기</button>' +
     (CTX.modes || '') +
+    (CTX.todo || '') +
     '<span class="sp"></span><span class="small' +
     (st.total && st.done < st.total ? '' : ' muted') +
     '">배치 등록 블록 <b>' +
@@ -145,6 +146,8 @@ function blockHTML() {
         ? '<p class="small muted">적재 블록이에요. 진열 위치에는 포함되지 않고, 브랜드 정보에 적재 위치로 보여요.</p>'
         : '');
   if (M.pick) return head + pickHTML() + '</div>';
+  var rg = x.bl.t !== 'st' && CTX.reg ? CTX.reg(x.bl.id) : '';
+  if (rg) return head + rg + '</div>';
   return (
     head +
     '<p class="lbl">진열 브랜드 ' +
@@ -172,9 +175,14 @@ function blockHTML() {
     (x.bl.t !== 'st' && CTX.dpTo
       ? '<button class="btn" data-act="vgdp" data-v="' + x.bl.id + '">' + ic('plus') + ' DP 기록</button>'
       : '') +
-    '<button class="btn ghost" data-act="vgpick">' +
-    ic('edit') +
-    ' 배치 수정</button></div><p class="small muted">진열을 변경했으면 DP 기록으로 등록해요. 변경 전후를 비교할 수 있어요. 배치 수정은 잘못 등록한 정보를 정정할 때 사용해요. 둘 다 그날 밤 배치 기록에 남아요.</p>' +
+    (x.bl.t !== 'st' && CTX.reg
+      ? '<button class="btn ghost" data-act="vropen" data-v="' + x.bl.id + '">' + ic('edit') + ' 상품 등록</button>'
+      : '<button class="btn ghost" data-act="vgpick">' + ic('edit') + ' 배치 수정</button>') +
+    '</div><p class="small muted">' +
+    (x.bl.t === 'st'
+      ? '배치 수정에서 적재한 브랜드를 선택해요.'
+      : '상품 등록은 지금 진열된 상품을 처음 등록하거나 정정할 때, DP 기록은 진열을 변경했을 때 사용해요.') +
+    ' 그날 밤 배치 기록에 남아요.</p>' +
     (CTX.dpLog ? CTX.dpLog(x.bl.id) : '') +
     '</div>'
   );

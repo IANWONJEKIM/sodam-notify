@@ -277,40 +277,54 @@ export const FLOWS = [
     },
   },
   {
-    /* PC·휴대폰이 서로 다른 기록을 연결했다가 되돌려 놔요 */
-    name: '블록 연결',
+    /* PC·휴대폰이 서로 다른 구역에 등록했다가 되돌려 놔요 */
+    name: '블록에 상품 등록',
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
-        [brand, bl, no] = size === 'pc' ? ['예시도예', 'c1', 'C-'] : ['예시비누', 'e2', 'E-'];
-      await tab(a, 'vmd');
-      await menu(a, 'DP 기록');
-      await act(a, 'vlinkgo').click();
-      const card = a.locator('.vkcard');
-      await card.waitFor();
-      for (let i = 0; i < 4 && !(await card.locator('h3', { hasText: brand }).count()); i++)
-        await act(a, 'vkstep', '1').click();
-      await card.locator('h3', { hasText: brand }).waitFor();
-      const bad = await look(a, '한 건 보기');
-      if (await card.locator('input[type=checkbox]').count()) bad.push('체크박스가 남아 있어요');
-      /* 같은 이름의 구역이 미리 골라져 있어요 → 블록만 */
-      await act(a, 'vkbl', bl).click();
-      await act(a, 'vksave').click();
-      await act(a, 'vktab', 'done').click();
-      const row = a.locator('.vkl .vdlog', { hasText: brand }).locator('visible=true');
-      await row.getByText(no).waitFor();
-      /* 매장 지도의 그 블록에 브랜드·상품이 보여요 */
-      await tab(b, 'vmd');
-      await menu(b, '매장 지도');
-      await act(b, 'vgfx', 'x' + bl[0]).click();
-      await act(b, 'vgbl', bl).click();
-      await b.locator('.vgbr.its', { hasText: brand }).locator('visible=true').first().waitFor();
-      bad.push(...(await look(a, '연결 완료')), ...(await look(b, '지도의 블록')));
-      await row.click();
-      await act(a, 'vkundo').click();
-      await b.waitForFunction(
-        (x) => ![...document.querySelectorAll('.vgbr')].some((e) => e.innerText.includes(x)),
-        brand,
-      );
+        [n, bl] = size === 'pc' ? ['예시 립밤', 'c1'] : ['예시 비누', 'e2'],
+        row = (t) => a.locator('.vri', { hasText: t }).locator('visible=true').first(),
+        bad = [];
+      const go = async (p) => {
+        await tab(p, 'vmd');
+        await menu(p, '매장 지도');
+        await act(p, 'vgfx', 'x' + bl[0]).click();
+        await act(p, 'vgbl', bl).click();
+      };
+      await go(a);
+      await act(a, 'vropen', bl).click();
+      /* 예전 기록에 이 구역으로 적힌 상품이 먼저 보여요 */
+      await a.getByText('이 구역으로 기록된 상품').locator('visible=true').waitFor();
+      await row(n).click();
+      bad.push(...(await look(a, '상품 선택')));
+      await a.locator('#vr-q').fill('예시문구');
+      await act(a, 'vrall').click();
+      bad.push(...(await look(a, '브랜드 검색')));
+      await act(a, 'vrall').click();
+      await a.locator('#vr-q').fill('');
+      if ((await row(n).getAttribute('aria-pressed')) !== 'true') bad.push('검색한 뒤 선택이 풀렸어요');
+      await act(a, 'vrsave').click();
+      await a.locator('#vr-q').waitFor({ state: 'detached' });
+      /* 다음 블록은 작업자가 골라요: 휴대폰은 정면으로 */
+      if (size !== 'pc') await a.locator('.vgg.front').locator('visible=true').waitFor();
+      await go(b);
+      await b.locator('.vgbr.its', { hasText: n }).locator('visible=true').first().waitFor();
+      bad.push(...(await look(b, '지도의 블록')));
+      if (size !== 'pc') await act(a, 'vgbl', bl).click();
+      await act(a, 'vropen', bl).click();
+      await row(n).click();
+      await act(a, 'vrsave').click();
+      await b.waitForFunction((x) => ![...document.querySelectorAll('.vgbr')].some((e) => e.innerText.includes(x)), n);
+      /* 미등록 상품 → 진열 안 함 → 해제 */
+      for (let i = 0; i < 2 && !(await act(a, 'vuopen').count()); i++)
+        await a.locator('[data-act="vgup"],[data-act="vgbl"][data-v=""]').locator('visible=true').first().click();
+      await act(a, 'vuopen').click();
+      const left = a.locator('.vur', { hasText: n }).locator('visible=true').first();
+      await left.locator('[data-act="vuno"]').click();
+      await act(a, 'vutab', 'no').click();
+      bad.push(...(await look(a, '진열 안 함')));
+      await left.locator('[data-act="vuyes"]').click();
+      await act(a, 'vutab', 'todo').click();
+      await left.waitFor();
       return bad;
     },
   },

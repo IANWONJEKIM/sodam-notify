@@ -1,8 +1,8 @@
-/* 🔗 이전 DP 기록 ↔ 플라노그램 블록 (원제님 2026-12-29) — 화면 web/src/vmdlink.js · 테스트 tests/vmdlink.test.js
-   플라노그램이 생기기 전 기록(v1·v2)은 위치가 글('로컬렉 3단 좌측')이라 지도와 이어지지 않아요 → 담당자가 하나씩 보며 블록을 골라요.
-   연결한 기록은 v3 모양(to = 블록 사본)이 되고, 원래 값은 lk 에 남아서 언제든 해제할 수 있어요.
-   lk {by, at, v0 원래 버전, to0·from0 원래 위치 글, it0 원래 상품, b0 원래 브랜드, here 지금도 여기 있음, pl[이 기록 때문에 배치에 넣은 블록 id]}
-   lk {by, at, no: true} = 지금 지도에 없는 위치 (기록은 v1·v2 그대로) */
+/* 🔗 상품 ↔ 플라노그램 블록 (원제님 2026-12-30 구역 순서로 등록) — 화면 web/src/vmdreg.js · 테스트 tests/vmdlink.test.js
+   매장 지도에서 블록을 누르고 그 자리에 있는 상품을 골라요 → vmd/items {m{상품 열쇠: {b 브랜드, n, id, bl[블록 id], at, by, no 진열 안 함}}}
+   그 상품의 마지막 DP 기록이 플라노그램 전 기록(v1·v2, 위치가 글 '로컬렉 3단 좌측')이면 기록에도 위치를 이어 줘요: v3 모양(to = 블록 사본) + lk
+   lk {by, at, v0 원래 버전, to0·from0 원래 위치 글, it0 원래 상품, b0 원래 브랜드, im{상품: [구역 id]} 상품마다 있는 구역, nx[진열 안 하는 상품]}
+   예전 방식(2026-12-29 기록을 하나씩 연결)으로 저장한 lk 는 im 이 없어요: to 가 모든 상품의 위치 · here 지금도 여기 있음 · auto 앱이 정함 · no 지도에 없는 위치 */
 import { findBl, snapOf } from './vmdmaprules.js';
 
 const nn = (s) =>
@@ -63,39 +63,6 @@ export function stillHere(logs) {
     });
   return o;
 }
-/* 할 일 목록 {now 지금 진열, old 지난 기록(블록을 연결하지 않기로 · 원제님 2026-12-29), done 연결함·없는 위치} — 같은 자리끼리 이어서 나오게 */
-export function linkQueue(logs, live) {
-  var H = stillHere(logs),
-    Q = { now: [], old: [], done: [], here: H };
-  /* 판매 중단 상품은 지금 진열로 안 봐요 (live(상품) = 매장이 챙기는 상품) */
-  if (live) Object.keys(H).forEach((id) => (H[id] = H[id].filter(live)));
-  /* 상품을 안 적은 기록은 그 브랜드의 마지막 기록일 때만 지금 진열 */
-  var last = {};
-  logs
-    .slice()
-    .sort(newer)
-    .forEach((l) => (l.v === 4 ? (l.ch || []).map((c) => c.b) : [l.brand]).forEach((b) => (last[b] = last[b] || l.id)));
-  logs.forEach(function (l) {
-    var s = linkState(l),
-      now = (l.items || []).length ? H[l.id].length : l.brand && last[l.brand] === l.id;
-    if (s === 'todo') Q[now ? 'now' : 'old'].push(l);
-    else if (s) Q.done.push(l);
-  });
-  var by = (a, b) => {
-    var x = oldLoc(a),
-      y = oldLoc(b);
-    return (
-      String(x.fl).localeCompare(y.fl) ||
-      String(x.z).localeCompare(y.z, 'ko') ||
-      placeKey(x).localeCompare(placeKey(y), 'ko', { numeric: true }) ||
-      newer(a, b)
-    );
-  };
-  Q.now.sort(by);
-  Q.old.sort(by);
-  Q.done.sort((a, b) => (b.lk.at || 0) - (a.lk.at || 0));
-  return Q;
-}
 /* 먼저 골라 둘 곳: 같은 자리로 적힌 기록을 이미 연결했으면 그 블록 · 아니면 같은 구역 이름에서 가장 많이 고른 구역 · 이름이 같은 구역
    {fl, fx, bl[], why 'same'|'zone'|''} */
 export function suggest(logs, l, map) {
@@ -122,108 +89,52 @@ export function suggest(logs, l, map) {
   return q ? { fl: q.fl, fx: q.fx.id, bl: [], why: 'zone' } : { fl: me.fl || '1F', fx: '', bl: [], why: '' };
 }
 
-/* ── 저장할 값 ── */
-/* 이 기록이 배치에 넣었던 블록을 뺌 — 같은 브랜드의 다른 연결 기록이 넣은 블록은 남겨요 */
-function ownedBy(brand, l, others) {
-  var o = {};
-  others.forEach(function (x) {
-    if (x.id !== l.id && x.brand === brand && x.lk) (x.lk.pl || []).forEach((id) => (o[id] = 1));
-  });
-  return o;
+/* ── 상품이 있는 블록 ──
+   DP 기록과 등록한 것(vmd/items)을 시간 순서로 따라가요. 연결 기록은 연결한 때의 소식으로 봐요. 자동 표시(lk.auto)면 그 뒤에 다른 기록으로 옮긴 상품은 빼요
+   → {브랜드: {상품 열쇠: {x 상품, bl{블록 id: 1}, no 진열 안 함}}} */
+const ik = (x) => x.id || nn(x.n);
+export function itemKey(b, x) {
+  return x.id || b + '|' + nn(x.n);
 }
-function dropMine(place, l, others) {
-  var M = Object.assign({}, (place && place.m) || {}),
-    mine = (l.lk && l.lk.pl) || [],
-    keep = ownedBy(l.brand, l, others);
-  if (!mine.length) return M;
-  var L = (M[l.brand] || []).filter((id) => mine.indexOf(id) < 0 || keep[id]);
-  if (L.length) M[l.brand] = L;
-  else delete M[l.brand];
-  return M;
-}
-/* 블록 연결 → {rec 기록에 덮을 값, m 새 배치}. l = 저장된 기록, p {bl[], items, here 지도에도 표시, auto 앱이 정함, brand 브랜드 없는 기록이면 고른 것}, others = 다른 기록들 */
-export function linkSave(map, place, l, p, others, by, at) {
-  var to = snapOf(map, p.bl);
-  if (!to) return null;
-  var lk0 = l.lk && !l.lk.no ? l.lk : null,
-    b = p.brand || l.brand,
-    M = dropMine(place, l, others),
-    had = M[b] || [],
-    own = ownedBy(b, l, others),
-    add = p.here ? to.bl.filter((id) => had.indexOf(id) < 0) : [],
-    /* 다른 연결 기록이 넣은 블록이면 함께 가짐 (한쪽을 해제해도 남게) · 사람이 직접 넣은 블록은 해제해도 그대로 */
-    pl = p.here ? to.bl.filter((id) => add.indexOf(id) >= 0 || own[id]) : [];
-  if (add.length) M[b] = had.concat(add);
-  /* 이전 위치도 같은 글로 연결한 기록이 있으면 이어 줌 */
-  var f0 = lk0 ? lk0.from0 : l.from || null,
-    k = f0 && f0.s ? placeKey(f0) : '',
-    fr = k && others.filter((x) => linkState(x) === 'done' && placeKey(oldLoc(x)) === k)[0];
-  return {
-    m: M,
-    rec: {
-      v: 3,
-      brand: b,
-      to: to,
-      from: fr ? fr.to : null,
-      keep: false,
-      items: p.items,
-      lk: {
-        by: by,
-        at: at,
-        v0: lk0 ? lk0.v0 : l.v || 1,
-        to0: oldLoc(l),
-        from0: f0,
-        it0: lk0 ? lk0.it0 : l.items || [],
-        b0: lk0 ? lk0.b0 : l.brand || '',
-        here: !!p.here,
-        ...(p.auto ? { auto: true } : {}),
-        pl: pl,
-      },
-      updatedAt: at,
-    },
-  };
-}
-/* 연결 해제 → 원래 기록으로 · 이 기록이 넣은 배치도 뺌. 원래 lk 칸은 지워야 해요(del) */
-export function linkUndo(place, l, others, at) {
-  if (!l.lk) return null;
-  if (l.lk.no) return { m: null, rec: { updatedAt: at } };
-  return {
-    m: dropMine(place, l, others),
-    rec: { v: l.lk.v0, brand: l.lk.b0, to: l.lk.to0, from: l.lk.from0 || null, items: l.lk.it0 || [], updatedAt: at },
-  };
-}
-
-/* ── 블록 → 브랜드 → 상품 ── DP 기록으로 아는 만큼 (배치에 있는 브랜드만)
-   연결 기록은 지도에 표시한 것만, 연결한 때의 소식으로 봐요. 자동 표시(lk.auto)면 그 뒤에 다른 기록으로 옮긴 상품은 빼요 → {블록 id: {브랜드: [상품]}} */
-export function itemsAt(logs, place) {
-  var PM = (place && place.m) || {},
-    H = stillHere(logs.filter((l) => l.v !== 4)),
-    key = (x) => x.id || nn(x.n),
-    at = {} /* 브랜드 → 상품 열쇠 → {x 상품, bl{블록 id}} */,
+function locs(logs, reg) {
+  var H = stillHere(logs.filter((l) => l.v !== 4)),
+    at = {},
+    RM = (reg && reg.m) || {},
     ev = logs
-      .filter((l) => l.v === 4 || (l.v === 3 && !l.out && (!l.lk || l.lk.here)))
+      /* 등록으로 이어진 기록(im)은 vmd/items 가 알아요 */
+      .filter((l) => l.v === 4 || (l.v === 3 && !l.out && (!l.lk || (l.lk.here && !l.lk.im))))
       .map((l) => ({ l: l, t: l.lk ? l.lk.at : l.at || 0 }))
+      .concat(Object.keys(RM).map((k) => ({ r: RM[k], t: RM[k].at || 0 })))
       .sort((a, b) => a.t - b.t),
     put = function (b, L, add, del, only) {
       var B = (at[b] = at[b] || {});
       (L || []).forEach(function (x) {
-        var k = x.id || nn(x.n),
+        var k = ik(x),
           o = B[k] || (B[k] = { x: x, bl: {} });
         o.x = x;
+        o.no = false;
         if (only) o.bl = {};
         (del || []).forEach((id) => delete o.bl[id]);
         (add || []).forEach((id) => (o.bl[id] = 1));
       });
     };
   ev.forEach(function (e) {
+    if (e.r) {
+      var x = { n: e.r.n, b: '', id: e.r.id || '' };
+      /* 브랜드 이름이 바뀌었거나 상품 번호 없이 적힌 예전 기록과 두 번 세지 않게 */
+      Object.keys(at).forEach((b) => delete at[b][keyIn(at[b], x, b === e.r.b)]);
+      put(e.r.b, [x], e.r.bl, null, true);
+      at[e.r.b][ik(x)].no = !!e.r.no;
+      return;
+    }
     var l = e.l,
       bl = (s) => (s && s.bl) || [];
     if (l.lk) {
-      var was = (l.lk.it0 || []).map(key),
-        on = (H[l.id] || []).map(key);
+      var was = (l.lk.it0 || []).map(ik),
+        on = (H[l.id] || []).map(ik);
       return put(
         l.brand,
-        (l.items || []).filter((x) => !l.lk.auto || was.indexOf(key(x)) < 0 || on.indexOf(key(x)) >= 0),
+        (l.items || []).filter((x) => !l.lk.auto || was.indexOf(ik(x)) < 0 || on.indexOf(ik(x)) >= 0),
         bl(l.to),
       );
     }
@@ -233,7 +144,32 @@ export function itemsAt(logs, place) {
       else put(c.b, c.items, bl(l.loc), c.k === 'in' ? bl(c.fr) : null);
     });
   });
-  var o = {};
+  return at;
+}
+/* 그 브랜드 칸에서 이 상품의 열쇠 (번호가 같거나, 같은 브랜드에서 어느 한쪽에 번호가 없고 이름이 같은 것) */
+function keyIn(B, x, same) {
+  if (x.id && B[x.id]) return x.id;
+  if (!same) return '';
+  if (B[nn(x.n)] || x.id) return B[nn(x.n)] ? nn(x.n) : '';
+  return Object.keys(B).filter((k) => nn(B[k].x.n) === nn(x.n))[0] || '';
+}
+/* 상품 하나의 {bl[블록 id], no} — 배치에 그 브랜드가 있는 블록만 */
+function whereIs(A, place, b, x) {
+  var PM = (place && place.m) || {},
+    o = { bl: [], no: false };
+  Object.keys(A).forEach(function (br) {
+    var q = A[br][keyIn(A[br], x, br === b)];
+    if (!q) return;
+    if (q.no) o.no = true;
+    Object.keys(q.bl).forEach((id) => (PM[br] || []).indexOf(id) >= 0 && o.bl.indexOf(id) < 0 && o.bl.push(id));
+  });
+  return o;
+}
+/* 블록 → 브랜드 → 상품 (배치에 있는 브랜드만) → {블록 id: {브랜드: [상품]}} */
+export function itemsAt(logs, place, reg) {
+  var PM = (place && place.m) || {},
+    at = locs(logs, reg),
+    o = {};
   Object.keys(at).forEach(function (b) {
     var on = {};
     (PM[b] || []).forEach((id) => (on[id] = 1));
@@ -246,6 +182,167 @@ export function itemsAt(logs, place) {
     });
   });
   return o;
+}
+/* 상품마다 마지막으로 적힌 기록 → 찾는 함수 (브랜드, 상품) → 기록|null · 상품을 안 적은 기록은 (브랜드, null) = 그 브랜드의 마지막 기록일 때만 */
+export function lastRec(logs) {
+  var I = {},
+    BR = {},
+    n = 0,
+    set = (k, l) => I[k] || (I[k] = { l: l, i: n });
+  logs
+    .slice()
+    .sort(newer)
+    .forEach(function (l) {
+      n++;
+      (l.v === 4 ? l.ch || [] : [{ b: l.brand, items: l.items }]).forEach(function (c) {
+        if (c.b && !BR[c.b]) BR[c.b] = l;
+        (c.items || []).forEach(function (x) {
+          if (x.id) set(x.id, l);
+          set((c.b || '') + '|' + nn(x.n), l);
+        });
+      });
+    });
+  return function (b, x) {
+    if (!x) return BR[b] && BR[b].v !== 4 && !(BR[b].items || []).length ? BR[b] : null;
+    var f = [I[x.id], I[b + '|' + nn(x.n)]].filter(Boolean).sort((p, q) => p.i - q.i)[0];
+    return f ? f.l : null;
+  };
+}
+/* 상품마다 지금 상태 [{x(매장 상품), bl[블록 id], no 진열 안 함, l 마지막 기록이 플라노그램 전 기록이면 그 기록}] */
+export function regList(items, logs, place, reg) {
+  var A = locs(logs, reg),
+    last = lastRec(logs),
+    RM = (reg && reg.m) || {};
+  return items.map(function (x) {
+    var w = whereIs(A, place, x.br, x),
+      l = last(x.br, x);
+    return {
+      x: x,
+      bl: w.bl,
+      no: !w.bl.length && (w.no || !!(l && l.lk && l.lk.no && !RM[itemKey(x.br, x)])),
+      l: l && linkable(l) ? l : null,
+    };
+  });
+}
+
+/* ── 저장할 값 ── */
+/* 이 상품들을 바꾸면 같이 고칠 기록 (플라노그램 전 기록만) */
+export function recsOf(logs, L) {
+  var last = lastRec(logs),
+    o = {};
+  L.forEach((c) => [last(c.b, c.x), last(c.b, null)].forEach((l) => l && linkable(l) && (o[l.id] = 1)));
+  return Object.keys(o);
+}
+/* 블록 하나의 상품 바꾸기 → {m 새 배치, reg 새 vmd/items m, recs{기록 id: 덮을 값(off 면 lk 를 지움)}}
+   p {bl 블록 id, add[{b, x}], del[{b, x}], drop[브랜드] 상품 없이 브랜드만 있던 것, no[{b, x}] 진열 안 함, back[{b, x}] 다시 미등록} · 바뀐 것만 더하고 빼서 두 사람이 같이 해도 덮지 않아요 */
+export function regSave(map, place, reg, logs, p, by, at) {
+  var M = {},
+    R = Object.assign({}, (reg && reg.m) || {}),
+    A = locs(logs, reg),
+    PM = (place && place.m) || {},
+    all = (p.add || []).concat(p.del || [], p.no || [], p.back || []);
+  Object.keys(PM).forEach((b) => (M[b] = PM[b].slice()));
+  var put = function (c, bl, no) {
+      R[itemKey(c.b, c.x)] = Object.assign(
+        { b: c.b, n: c.x.n, id: c.x.id || '', bl: bl, at: at, by: by },
+        no ? { no: true } : {},
+      );
+    },
+    cur = (c) => whereIs(A, place, c.b, c.x).bl.filter((id) => findBl(map, id)),
+    on = (b, id) => (M[b] = M[b] || []).indexOf(id) < 0 && M[b].push(id);
+  (p.add || []).forEach(function (c) {
+    var L = cur(c);
+    if (L.indexOf(p.bl) < 0) L.push(p.bl);
+    put(c, L);
+    L.forEach((id) => on(c.b, id));
+  });
+  (p.del || []).forEach((c) =>
+    put(
+      c,
+      cur(c).filter((id) => id !== p.bl),
+    ),
+  );
+  (p.no || []).forEach((c) => put(c, [], true));
+  (p.back || []).forEach((c) => put(c, []));
+  /* 이어 줄 기록: 예전 방식으로 연결한 기록이면 그 안의 다른 상품 위치도 같이 옮겨 적어요 */
+  var last = lastRec(logs),
+    ids = recsOf(logs, all),
+    L = logs.filter((l) => ids.indexOf(l.id) >= 0);
+  L.forEach(function (l) {
+    if (l.lk && !l.lk.im && !l.lk.no)
+      (l.items || []).forEach(function (x) {
+        var k = itemKey(l.brand, x);
+        if (R[k] || last(l.brand, x) !== l) return;
+        var w = whereIs(A, place, l.brand, x).bl;
+        if (w.length) put({ b: l.brand, x: x }, w);
+      });
+  });
+  /* 블록에서 상품이 모두 빠진 브랜드는 배치에서도 뺌 */
+  var gone = {};
+  (p.drop || []).forEach((b) => (gone[b] = [p.bl]));
+  (p.del || []).concat(p.no || []).forEach((c) => (gone[c.b] = (gone[c.b] || []).concat(p.bl ? [p.bl] : cur(c))));
+  var now = itemsAt(logs, { m: M }, { m: R });
+  Object.keys(gone).forEach(function (b) {
+    M[b] = (M[b] || []).filter((id) => gone[b].indexOf(id) < 0 || (now[id] || {})[b]);
+    if (!M[b].length) delete M[b];
+  });
+  var A2 = locs(logs, { m: R }),
+    recs = {};
+  L.forEach((l) => (recs[l.id] = relink(map, { m: M }, A2, last, logs, l, by, at)));
+  return { m: M, reg: R, recs: recs };
+}
+/* 플라노그램 전 기록에 상품들의 위치를 적기 · 위치를 아는 상품이 없으면 원래 기록으로 */
+function relink(map, place, A, last, logs, l, by, at) {
+  var lk0 = l.lk && !l.lk.no ? l.lk : null,
+    b = l.brand,
+    im = {},
+    nx = [],
+    ids = [],
+    add = function (k, L) {
+      var S = snapOf(map, L);
+      if (!S) return;
+      S.bl.forEach(function (id) {
+        var f = findBl(map, id).fx.id;
+        im[k] = im[k] || [];
+        if (im[k].indexOf(f) < 0) im[k].push(f);
+        if (ids.indexOf(id) < 0) ids.push(id);
+      });
+    };
+  if ((l.items || []).length)
+    l.items.forEach(function (x) {
+      if (last(b, x) !== l) return; /* 그 뒤에 옮긴 상품은 이때 어디였는지 몰라요 */
+      var w = whereIs(A, place, b, x);
+      if (w.no) nx.push(ik(x));
+      else add(ik(x), w.bl);
+    });
+  else add('*', (place.m || {})[b] || []);
+  var f0 = lk0 ? lk0.from0 : l.from || null,
+    k = f0 && f0.s ? placeKey(f0) : '',
+    fr = k && logs.filter((x) => x.id !== l.id && linkState(x) === 'done' && x.to && x.to.bl && placeKey(oldLoc(x)) === k)[0],
+    to = snapOf(map, ids),
+    v0 = lk0 ? lk0.v0 : l.v || 1,
+    to0 = lk0 ? lk0.to0 : l.to || null;
+  if (!to && !nx.length) return lk0 ? { v: v0, to: to0, from: f0, updatedAt: at, off: true } : { updatedAt: at, off: true };
+  return {
+    v: to ? 3 : v0,
+    to: to || to0,
+    from: to ? (fr ? fr.to : null) : f0,
+    keep: false,
+    lk: {
+      by: by,
+      at: at,
+      v0: v0,
+      to0: lk0 ? to0 : oldLoc(l),
+      from0: f0,
+      it0: lk0 ? lk0.it0 : l.items || [],
+      b0: lk0 ? lk0.b0 : b || '',
+      here: true,
+      auto: true,
+      im: im,
+      nx: nx,
+    },
+    updatedAt: at,
+  };
 }
 
 /* ── 날마다 브랜드가 있던 구역 (vmdrules 가 하루 배치가 없는 날에 써요) ──
@@ -265,8 +362,13 @@ export function trackBrand(evs) {
       it.forEach(function (x) {
         var k = x.id || nn(x.n),
           o = at[k],
-          fx = {};
-        if (l.out) return void delete at[k];
+          fx = {},
+          im = l.lk && l.lk.im; /* 상품마다 등록한 기록 */
+        if (l.out || (im && l.lk.nx.indexOf(k) >= 0)) return void delete at[k];
+        if (im) {
+          (im[k] || []).forEach((id) => (fx[id] = 1));
+          return void (at[k] = { fx: fx, un: !im[k] });
+        }
         if (o) Object.keys(o.fx).forEach((id) => o.fx[id] === 2 && (fx[id] = 2));
         if (l.v === 3 && l.to && l.to.fx) fx[l.to.fx] = l.lk && l.lk.here && !l.lk.auto ? 2 : 1;
         if (l.v === 3 && l.keep && l.from && l.from.fx) fx[l.from.fx] = fx[l.from.fx] || 1;

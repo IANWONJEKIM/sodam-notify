@@ -1,7 +1,7 @@
-/* 이전 DP 기록 ↔ 블록 연결 (functions/vmdlinkrules.js) */
+/* 상품 ↔ 블록 등록 · 플라노그램 전 DP 기록 잇기 (functions/vmdlinkrules.js) */
 import { describe, it, expect } from 'vitest';
 import * as L from '../functions/vmdlinkrules.js';
-import { normMap } from '../functions/vmdmaprules.js';
+import { normMap, snapOf } from '../functions/vmdmaprules.js';
 
 const fx = (id, no, x) => ({
   id,
@@ -41,35 +41,30 @@ const rec = (id, date, brand, s, items, o) => ({
   out: false,
   ...o,
 });
-const link = (place, l, bl, others, o) =>
-  L.linkSave(map, place, l, { bl, items: l.items, here: true, ...o }, others || [], 'u', 9e12);
-const after = (l, r) => ({ ...l, ...r.rec });
-
-describe('목록', () => {
-  const A = rec('1', '2026-11-01', '가', '1단', ['컵', '접시']),
-    B = rec('2', '2026-11-05', '가', '2단', ['컵']),
-    C = rec('3', '2026-11-03', '가', '3단', ['접시'], { out: true }),
-    D = rec('4', '2026-11-02', '나', '1단', ['컵']);
-  it('현재 진열 = 그 뒤 다른 기록에 안 나온 상품이 있는 기록 (브랜드가 여러 곳이어도 상품마다)', () => {
-    const Q = L.linkQueue([A, B, C, D]);
-    expect(Q.now.map((l) => l.id)).toEqual(['4', '2']);
-    expect(Q.old.map((l) => l.id)).toEqual(['1']);
-    expect(Q.here[2].map((x) => x.n)).toEqual(['컵']);
-  });
-  it('판매 중단 상품뿐이면 지난 기록', () => {
-    expect(L.linkQueue([D], () => false).old.length).toBe(1);
-  });
-  it('상품을 안 적은 기록은 그 브랜드의 마지막 기록일 때만 현재 진열', () => {
-    const E = rec('5', '2026-11-01', '다', '1단', []),
-      F = rec('6', '2026-11-09', '다', '2단', []);
-    const Q = L.linkQueue([E, F]);
-    expect([Q.now.map((l) => l.id), Q.old.map((l) => l.id)]).toEqual([['6'], ['5']]);
-  });
-  it('위치 기준 새 기록에 나온 상품은 지난 기록', () => {
-    const v4 = { id: '9', v: 4, date: '2026-12-28', at: 1, ch: [{ b: '나', k: 'in', items: D.items, pl: [] }] };
-    expect(L.linkQueue([D, v4]).old.map((l) => l.id)).toEqual(['4']);
-  });
+/* 예전 방식(기록을 하나씩 연결)으로 저장된 모양 */
+const old = (l, bl, at, o) => ({
+  ...l,
+  v: 3,
+  to: snapOf(map, bl),
+  keep: false,
+  lk: { by: 'u', at, v0: l.v, to0: l.to, from0: null, it0: l.items, b0: l.brand, here: true, pl: bl, ...o },
 });
+const c = (b, n, id) => ({ b, x: { n, b: '', id: id === undefined ? 'p' + n : id } });
+/* 저장하고 난 뒤의 모든 데이터 */
+const save = (D, p, at) => {
+  const r = L.regSave(map, { m: D.m }, { m: D.reg }, D.logs, p, 'u', at);
+  return {
+    m: r.m,
+    reg: r.reg,
+    logs: D.logs.map((l) => {
+      const q = r.recs[l.id] && { ...l, ...r.recs[l.id] };
+      if (!q) return l;
+      if (q.off) (delete q.lk, delete q.off);
+      return q;
+    }),
+  };
+};
+const at = (D, bl) => (L.itemsAt(D.logs, { m: D.m }, { m: D.reg })[bl] || {})['가']?.map((x) => x.n);
 
 describe('추천', () => {
   it('같은 자리를 다르게 적은 글을 하나로', () => {
@@ -80,7 +75,7 @@ describe('추천', () => {
   });
   it('같은 글 → 그 블록 · 같은 구역 이름 → 가장 많이 고른 구역 · 이름이 같은 구역', () => {
     const A = rec('1', '2026-11-01', '가', '1단', ['컵']),
-      done = after(A, link({ m: {} }, A, ['a0', 'a1']));
+      done = old(A, ['a0', 'a1'], 9e12);
     expect(L.suggest([done], rec('2', '2026-11-02', '나', '1단', []), map)).toMatchObject({
       fx: 'a',
       bl: ['a0', 'a1'],
@@ -92,63 +87,128 @@ describe('추천', () => {
   });
 });
 
-describe('저장·해제', () => {
-  const A = rec('1', '2026-11-01', '가', '1단', ['컵']);
-  it('기록은 블록 사본으로, 배치엔 더하기만 · 해제하면 모두 원래대로', () => {
-    const place = { m: { 가: ['b0'], 나: ['a0'] } },
-      r = link(place, A, ['a0']);
-    expect(r.rec).toMatchObject({ v: 3, to: { fx: 'a', bl: ['a0'], lb: ['A-1-1'] } });
-    expect(r.m).toEqual({ 가: ['b0', 'a0'], 나: ['a0'] });
-    const u = L.linkUndo({ m: r.m }, after(A, r), [], 1);
-    expect(u.m).toEqual(place.m);
-    expect(u.rec).toMatchObject({ v: 2, brand: '가', to: A.to, items: A.items });
+describe('블록에 상품 등록', () => {
+  const A = rec('1', '2026-11-01', '가', '1단', ['컵', '접시']),
+    D0 = { m: {}, reg: {}, logs: [A] };
+  it('기록 하나의 상품을 서로 다른 구역에 등록 → 지도·기록에 상품마다 따로', () => {
+    const D1 = save(D0, { bl: 'a0', add: [c('가', '컵')] }, 100);
+    expect([D1.m, at(D1, 'a0')]).toEqual([{ 가: ['a0'] }, ['컵']]);
+    expect(D1.logs[0]).toMatchObject({
+      v: 3,
+      to: { fx: 'a', bl: ['a0'] },
+      lk: { v0: 2, to0: A.to, im: { p컵: ['a'] } },
+    });
+    const D2 = save(D1, { bl: 'b1', add: [c('가', '접시')] }, 200);
+    expect([at(D2, 'a0'), at(D2, 'b1')]).toEqual([['컵'], ['접시']]);
+    expect(D2.logs[0].lk.im).toEqual({ p컵: ['a'], p접시: ['b'] });
+    expect(D2.logs[0].lk.to0).toEqual(A.to);
+    /* 위치 분석: 접시를 등록하기 전엔 모르는 상품이 있어서 안 셈 */
+    expect([D1, D2].map((D) => L.trackBrand(D.logs)[0].fx)).toEqual([null, ['a', 'b']]);
   });
-  it('직접 넣은 배치는 해제해도 그대로 · 지금은 없으면 배치에 안 넣음', () => {
-    const place = { m: { 가: ['a0'] } },
-      r = link(place, A, ['a0']);
-    expect(L.linkUndo({ m: r.m }, after(A, r), [], 1).m).toEqual(place.m);
-    expect(link({ m: {} }, A, ['a0'], [], { here: false }).m).toEqual({});
+  it('같은 상품을 여러 블록에 · 하나만 빼면 나머지는 그대로 · 모두 빼면 원래 기록으로', () => {
+    let D = save(D0, { bl: 'a0', add: [c('가', '컵')] }, 100);
+    D = save(D, { bl: 'b0', add: [c('가', '컵')] }, 200);
+    expect([D.m.가, D.logs[0].lk.im.p컵]).toEqual([
+      ['a0', 'b0'],
+      ['a', 'b'],
+    ]);
+    D = save(D, { bl: 'a0', del: [c('가', '컵')] }, 300);
+    expect([D.m, at(D, 'a0'), at(D, 'b0')]).toEqual([{ 가: ['b0'] }, undefined, ['컵']]);
+    D = save(D, { bl: 'b0', del: [c('가', '컵')] }, 400);
+    expect([D.m, D.logs[0].v, D.logs[0].to, D.logs[0].lk]).toEqual([{}, 2, A.to, undefined]);
   });
-  it('두 기록이 같은 블록이면 하나를 해제해도 남음', () => {
-    const B = rec('2', '2026-11-02', '가', '1단', ['접시']),
-      r1 = link({ m: {} }, A, ['a0']),
-      A1 = after(A, r1),
-      r2 = link({ m: r1.m }, B, ['a0'], [A1]),
-      B1 = after(B, r2);
-    const u = L.linkUndo({ m: r2.m }, A1, [B1], 1);
-    expect(u.m).toEqual({ 가: ['a0'] });
-    expect(L.linkUndo({ m: u.m }, B1, [], 1).m).toEqual({});
+  it('다른 상품이 남아 있으면 브랜드는 배치에 남음 · 상품 없이 브랜드만 있던 것은 따로 뺌', () => {
+    let D = save({ ...D0, m: { 나: ['a0'] } }, { bl: 'a0', add: [c('가', '컵'), c('가', '접시')] }, 100);
+    D = save(D, { bl: 'a0', del: [c('가', '컵')] }, 200);
+    expect(D.m).toEqual({ 가: ['a0'], 나: ['a0'] });
+    expect(save(D, { bl: 'a0', drop: ['나'] }, 300).m).toEqual({ 가: ['a0'] });
   });
-  it('다시 고르면 앞서 넣은 블록은 빠지고 원래 글은 그대로 남음', () => {
-    const r = link({ m: {} }, A, ['a0']),
-      r2 = link({ m: r.m }, after(A, r), ['b1']);
-    expect(r2.m).toEqual({ 가: ['b1'] });
-    expect(r2.rec.lk).toMatchObject({ v0: 2, to0: A.to });
+  it('마지막 기록에만 이어요 · 기록이 없거나 위치 기준 기록이면 지도만', () => {
+    const B = rec('2', '2026-11-05', '가', '2단', ['컵']),
+      v4 = {
+        id: '9',
+        v: 4,
+        date: '2026-12-28',
+        at: 5,
+        loc: { bl: ['a0'] },
+        ch: [{ b: '가', k: 'in', items: [c('가', '접시').x] }],
+      };
+    expect(L.recsOf([A, B], [c('가', '컵')])).toEqual(['2']);
+    expect(L.recsOf([A, B, v4], [c('가', '접시')])).toEqual([]);
+    const D = save({ m: {}, reg: {}, logs: [] }, { bl: 'a0', add: [c('가', '꽃병')] }, 100);
+    expect(at(D, 'a0')).toEqual(['꽃병']);
   });
-  it('적재 블록·없어진 블록만 고르면 저장 안 함 · 브랜드 없는 기록은 고른 브랜드로', () => {
-    expect(link({ m: {} }, A, ['a3'])).toBeNull();
-    const N = rec('5', '2026-11-01', '', '1단', []),
-      r = link({ m: {} }, N, ['a0'], [], { brand: '다' });
-    expect([r.rec.brand, r.m]).toEqual(['다', { 다: ['a0'] }]);
-    expect(L.linkUndo({ m: r.m }, after(N, r), [], 1)).toMatchObject({ m: {}, rec: { brand: '' } });
+  it('상품 번호 없이 적힌 기록·상품을 안 적은 기록도 이어요', () => {
+    const N = rec('3', '2026-11-05', '가', '2단', []),
+      M = { ...A, items: [{ n: '컵', b: '', id: '' }] };
+    expect(save({ m: {}, reg: {}, logs: [M] }, { bl: 'a0', add: [c('가', '컵')] }, 100).logs[0].lk.im).toEqual({
+      컵: ['a'],
+    });
+    const D = save({ m: {}, reg: {}, logs: [N] }, { bl: 'b0', add: [c('가', '컵')] }, 100);
+    expect([D.logs[0].lk.im, L.trackBrand(D.logs)[0].fx]).toEqual([{ '*': ['b'] }, ['b']]);
+  });
+  it('예전 방식으로 연결한 기록: 하나만 정정해도 다른 상품 위치는 그대로', () => {
+    let D = { m: { 가: ['a0', 'a1'] }, reg: {}, logs: [old(A, ['a0', 'a1'], 50, { auto: true })] };
+    D = save(D, { bl: 'a0', del: [c('가', '컵')] }, 100);
+    expect([at(D, 'a0'), at(D, 'a1')]).toEqual([['접시'], ['컵', '접시']]);
+    expect(D.m).toEqual({ 가: ['a0', 'a1'] });
+  });
+  it('등록한 뒤 DP 기록으로 옮기면 따라가고, 다른 상품을 더 등록해도 되돌아가지 않음', () => {
+    let D = save(D0, { bl: 'a0', add: [c('가', '컵')] }, 100);
+    const v4 = {
+      id: '9',
+      v: 4,
+      date: '2026-12-28',
+      at: 200,
+      loc: { bl: ['a0'] },
+      ch: [{ b: '가', k: 'out', items: [A.items[0]], to: { bl: ['b0'] } }],
+    };
+    D = { m: { 가: ['b0'] }, reg: D.reg, logs: [...D.logs, v4] };
+    expect(at(D, 'b0')).toEqual(['컵']);
+    D = save(D, { bl: 'a1', add: [c('가', '접시')] }, 300);
+    expect([at(D, 'b0'), at(D, 'a1'), at(D, 'a0')]).toEqual([['컵'], ['접시'], undefined]);
+  });
+  it('두 사람이 다른 블록을 같이 저장해도 둘 다 남음 (새로 읽은 값에 바뀐 것만)', () => {
+    const D = save(save(D0, { bl: 'a0', add: [c('가', '컵')] }, 100), { bl: 'a0', add: [c('나', '병')] }, 101);
+    expect(D.m).toEqual({ 가: ['a0'], 나: ['a0'] });
+  });
+  it('미등록 목록 · 진열 안 함 · 다시 미등록', () => {
+    const items = ['컵', '접시', '병'].map((n) => ({ id: 'p' + n, n, br: '가' })),
+      list = (D) => L.regList(items, D.logs, { m: D.m }, { m: D.reg }).map((r) => (r.no ? '안함' : r.bl.join()));
+    let D = save(D0, { bl: 'a0', add: [c('가', '컵')] }, 100);
+    expect(list(D)).toEqual(['a0', '', '']);
+    D = save(D, { no: [c('가', '접시')] }, 200);
+    expect(list(D)).toEqual(['a0', '안함', '']);
+    /* 진열 안 하는 상품은 위치 분석을 막지 않아요 */
+    expect(L.trackBrand(D.logs)[0].fx).toEqual(['a']);
+    expect(list(save(D, { back: [c('가', '접시')] }, 300))).toEqual(['a0', '', '']);
+    expect(list({ ...D0, logs: [{ ...A, lk: { at: 1, no: true } }] })).toEqual(['안함', '안함', '']);
+  });
+  it('저장할 값에 undefined 가 없어요 (Firestore 가 거절해요)', () => {
+    const r = L.regSave(
+      map,
+      null,
+      null,
+      [A, { ...A, id: '7', to: undefined, brand: '나' }],
+      { bl: 'a0', add: [c('가', '컵'), c('나', '컵')] },
+      'u',
+      1,
+    );
+    const bad = (o) => o === undefined || (o && typeof o === 'object' && Object.values(o).some(bad));
+    expect(bad(r)).toBe(false);
   });
 });
 
-describe('블록 → 브랜드 → 상품', () => {
-  const A = rec('1', '2026-11-01', '가', '1단', ['컵', '접시']);
-  const r = link({ m: {} }, A, ['a0', 'a1']),
-    A1 = after(A, r);
+describe('블록 → 브랜드 → 상품 (예전 방식으로 연결한 기록)', () => {
+  const A = rec('1', '2026-11-01', '가', '1단', ['컵', '접시']),
+    A1 = old(A, ['a0', 'a1'], 9e12);
   it('연결한 상품이 블록마다 · 배치에서 빠진 브랜드는 안 보임', () => {
-    expect(L.itemsAt([A1], { m: r.m }).a0.가.map((x) => x.n)).toEqual(['컵', '접시']);
+    expect(L.itemsAt([A1], { m: { 가: ['a0', 'a1'] } }).a0.가.map((x) => x.n)).toEqual(['컵', '접시']);
     expect(L.itemsAt([A1], { m: { 가: ['a1'] } }).a0).toBeUndefined();
   });
   it('자동 표시: 그 뒤 기록으로 옮긴 상품은 앞 기록의 블록에 안 보임 (연결한 순서와 상관없이)', () => {
-    const B = rec('2', '2026-11-05', '가', '2단', ['컵']),
-      rb = link({ m: r.m }, B, ['b0'], [A1], { auto: true }),
-      B1 = after(B, rb),
-      ra = link({ m: rb.m }, A, ['a0'], [B1], { auto: true }),
-      o = L.itemsAt([after(A, ra), B1], { m: ra.m });
-    expect(ra.rec.lk.auto).toBe(true);
+    const B1 = old(rec('2', '2026-11-05', '가', '2단', ['컵']), ['b0'], 100, { auto: true }),
+      o = L.itemsAt([old(A, ['a0'], 200, { auto: true }), B1], { m: { 가: ['a0', 'b0'] } });
     expect(o.a0.가.map((x) => x.n)).toEqual(['접시']);
     expect(o.b0.가.map((x) => x.n)).toEqual(['컵']);
   });

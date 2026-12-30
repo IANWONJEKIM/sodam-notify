@@ -155,7 +155,7 @@ function popTitle() {
 var SCK = '';
 /* 가로로 미는 칩 줄 (휴대폰 매장 도구 메뉴 · 필터 · 기간 등) */
 var HX =
-  '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick, #app .gt, #app .vkpick .pgwrap, #app .wkmap, #app .womap, #app .wozs, #app .wkpath, #app .bdday';
+  '#app .tchipbar, #app .ppchips, #app .stf, #app .chips, #app .hkpre, #app .cpick, #app .gt, #app .wkmap, #app .womap, #app .wozs, #app .wkpath, #app .bdday';
 /* 지금 보고 있는 칸 이름 (도구 탭은 메뉴를 바꿔도 vkey 가 같아서 · 머리 제목 + 고른 메뉴·칩) */
 function curLabel() {
   return Array.prototype.map

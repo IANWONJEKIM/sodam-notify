@@ -1,4 +1,4 @@
-/* VMD: 위치·DP 기록·매장 지도·블록 연결 */
+/* VMD: 위치·DP 기록·매장 지도·상품 등록 */
 /* ══ 🪟 VMD ══ */
 .vhint {
   flex-direction: row;
@@ -805,7 +805,7 @@ button.pgrow:hover {
     min-width: 44px;
   }
 }
-/* ── 🔗 블록 연결 (vmdlink.js · 원제님 2026-12-29) ── */
+/* ── 이전 구역 연결 줄 (walkold.js) ── */
 .vkbar {
   display: flex;
   align-items: center;
@@ -840,145 +840,6 @@ button.pgrow:hover {
   flex: none;
   width: 16px;
 }
-.vkcard {
-  display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.vkrec,
-.vkpick {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.vkrec {
-  position: sticky;
-  top: 0;
-}
-.vkrec h3,
-.vkcard .lbl {
-  margin: 0;
-}
-.vknav {
-  align-items: center;
-}
-.vknx .ic {
-  transform: scaleX(-1);
-}
-.vknav .ib {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-}
-.vknav .ib:disabled {
-  opacity: 0.3;
-}
-.vkold {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--soft);
-}
-.vkold small {
-  display: block;
-  color: var(--muted);
-}
-.vkph {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 6px;
-}
-.vkph a {
-  position: relative;
-}
-.vkph img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3/4;
-  object-fit: cover;
-  border-radius: 10px;
-}
-.vkph a:only-child {
-  grid-column: 1 / -1;
-}
-.vkph small {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.6);
-  color: #fff;
-}
-.vknoph {
-  margin: 0;
-}
-.vgg.vkf .pgbl.vkon {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.vgg.vkf .pgbl.vkon small,
-.vgg.vkf .pgbl.vkon em {
-  color: #fff;
-}
-.vgg.vkf .pgbl.vkon em {
-  background: rgb(255 255 255 / 0.25);
-}
-.vgg.vkf .pgbl b {
-  white-space: nowrap;
-}
-.pgkey.vkst {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  vertical-align: -2px;
-  border: 1px dashed var(--muted);
-  background: repeating-linear-gradient(135deg, var(--soft) 0 4px, var(--surface) 4px 8px);
-}
-.vgg.vkf .pgbl:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.vkadd {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.vkft {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  padding: 10px 0 12px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-}
-.stmain.ord:has(.vkcard) {
-  padding-bottom: 0;
-}
-/* 진열대가 화면에 들어오게 칸을 맞춤 (너무 좁아지면 옆으로 밀기) */
-.vkpick .pgwrap {
-  container-type: inline-size;
-}
-.vgg.front.vkf {
-  --cw: clamp(var(--min, 34px), calc((100cqw - 32px) / var(--cols) - 2px), 84px);
-  grid-template-rows: repeat(var(--rows), 34px);
-}
-.vkl {
-  display: flex;
-  flex-direction: column;
-}
-.vkrow {
-  align-items: center;
-}
 .vgbr.its {
   border-radius: 12px;
 }
@@ -986,33 +847,75 @@ button.pgrow:hover {
   display: block;
   color: var(--muted);
 }
+/* ── 📍 상품 등록 · 미등록 상품 (vmdreg.js · 원제님 2026-12-30) ── */
+.vrres {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vrres .vgpl {
+  flex: none;
+  max-height: none;
+}
+.vri {
+  padding-block: 6px;
+}
+.vrt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vrt small {
+  display: block;
+}
+.vrb {
+  align-items: center;
+}
+.vrft {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.vul {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.vur {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.vur:first-child {
+  border-top: 0;
+}
+.vur .btn {
+  flex: none;
+}
+.vurm {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
 @media (max-width: 767px) {
-  .vkcard {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .vkrec {
-    position: static;
-  }
-  .vkph {
-    display: flex;
-    overflow-x: auto;
-  }
-  .vkph a,
-  .vkph a:only-child {
-    flex: none;
-    width: 40%;
-  }
   .vkpg {
     display: none;
   }
-  .vgg.front.vkf {
-    --min: 46px;
-    grid-template-rows: repeat(var(--rows), 44px);
-  }
-  .vkcard .vits .chip,
-  .vkcard .ochs .chip,
-  .vkcard .vkft .btn {
+  .vur .btn,
+  .vrb .btn {
     min-height: 44px;
   }
 }

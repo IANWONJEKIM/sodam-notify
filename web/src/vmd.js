@@ -22,7 +22,7 @@ import { startMap, mapPage, mapLeave, mapData } from './vmdmap.js';
 import { newLoc, editLoc, atBlock, moveLoc, addIn, delLoc, blockLogs, blockTxt } from './vmddp.js';
 import { WMIN, walkHints } from '../../functions/walkrules.js';
 import { on } from './feat.js';
-import { linkHTML, linkOpen } from './vmdlink.js';
+import { regHTML, todoBtn, leftHTML } from './vmdreg.js';
 import { itemsAt } from '../../functions/vmdlinkrules.js';
 import { invItems, startStock } from './invdb.js';
 import {
@@ -47,7 +47,7 @@ import {
   fail,
   RDEF,
 } from './vmdcore.js';
-import { linkCtx, formHTML, setBrand, keepF, pickPh, saveF } from './vmdform.js';
+import { formHTML, setBrand, keepF, pickPh, saveF } from './vmdform.js';
 import { fixHTML, resHTML } from './vmdperf.js';
 import { logHTML, reqHTML } from './vmdlog.js';
 import { setHTML, saveCfg } from './vmdset.js';
@@ -67,7 +67,7 @@ function startVmd() {
   UN.push(function () {
     unlistenAll('vmd:');
     ON = false;
-    V.logs = V.req = V.cfg = null;
+    V.logs = V.req = V.cfg = V.reg = null;
     V.snaps = {};
   });
   startMap();
@@ -93,6 +93,17 @@ function startVmd() {
     function (s) {
       V.snaps = P.snapsOf(s.docs.map((d) => d.data()));
       V.ver = (V.ver || 0) + 1;
+      soon();
+    },
+    noop,
+  );
+  /* 상품마다 등록한 블록 (vmdreg.js) · 판매 계산과 상관없어서 V.ver 는 그대로 */
+  listen(
+    'vmd:items',
+    dref('vmd/items'),
+    function (d) {
+      V.reg = d.data() || { m: {} };
+      V.rver = (V.rver || 0) + 1;
       soon();
     },
     noop,
@@ -197,7 +208,7 @@ function vmdSide() {
     var n = m[0] === 'req' ? openReq : 0;
     return (
       '<button class="si' +
-      (on && (V.v === m[0] || (V.v === 'link' && m[0] === 'log')) ? ' on' : '') +
+      (on && (V.v === m[0] || (V.v === 'left' && m[0] === 'map')) ? ' on' : '') +
       '" data-act="vsub" data-v="' +
       m[0] +
       '"><span class="hash">' +
@@ -236,12 +247,9 @@ function vmdHTML() {
       '</div></div>'
     );
   if (V.v === 'map' || V.v === 'mapedit') return mapView();
-  if (V.v === 'link')
+  if (V.v === 'left')
     return (
-      top('블록 연결', '', true) +
-      '<div class="stwrap"><div class="stmain ord vgmain">' +
-      (V.logs && invItems() ? linkHTML(linkCtx()) : '<p class="muted stempty">불러오는 중…</p>') +
-      '</div></div>'
+      top('미등록 상품', '', true) + '<div class="stwrap"><div class="stmain ord vgmain">' + leftHTML() + '</div></div>'
     );
   var R = calc(),
     title = (MENU.concat([['set', '', '설정']]).filter((m) => m[0] === V.v)[0] || MENU[0])[2],
@@ -260,11 +268,11 @@ function vmdHTML() {
     '</div></div>'
   );
 }
-/* 블록 → 브랜드 → 상품 (DP 기록으로 아는 만큼) */
+/* 블록 → 브랜드 → 상품 (등록한 상품 + DP 기록으로 아는 만큼) */
 var IA = { k: '', o: {} };
 function blItems(id) {
-  var k = V.ver + '|' + mapData().ver;
-  if (IA.k !== k) IA = { k: k, o: itemsAt(V.logs || [], mapData().place) };
+  var k = [V.ver, V.rver, mapData().ver].join('|');
+  if (IA.k !== k) IA = { k: k, o: itemsAt(V.logs || [], mapData().place, V.reg) };
   return IA.o[id] || {};
 }
 /* 매장 지도·플라노그램 편집 (vmdmap.js) */
@@ -316,6 +324,8 @@ function mapView() {
           render();
         },
         items: blItems,
+        reg: regHTML,
+        todo: todoBtn(),
         /* 이 위치의 지난 DP 기록 (최근 5개) */
         dpLog: function (id) {
           var L = byDate(blockLogs(V.logs || [], id));
@@ -464,13 +474,6 @@ function vmdActs(a, b, id, v) {
     mapLeave();
     V.v = 'mapedit';
     V.f = null;
-    render();
-    return true;
-  }
-  if (a === 'vlinkgo' || a === 'vlinkof' || a === 'vlinkback') {
-    if (a === 'vlinkof' && !linkOpen(v, linkCtx())) return true;
-    V.f = null;
-    V.v = a === 'vlinkback' ? 'log' : 'link';
     render();
     return true;
   }

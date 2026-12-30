@@ -2,11 +2,9 @@
 import { pct, wonK, per10, dpSum, dpFind, locLb, rsLb } from '../../functions/vmdrules.js';
 import { esc, md, safeUrl, nn, dk } from './util.js';
 import { moveTxt, V, byDate } from './vmdcore.js';
-import { linkBar } from './vmdlink.js';
 import { oldTxt } from '../../functions/vmdlinkrules.js';
 import { who } from './opswho.js';
 import { invItems } from './invdb.js';
-import { linkCtx } from './vmdform.js';
 
 /* [큰 글, 작은 글] */
 function dpNum(o) {
@@ -85,7 +83,6 @@ function logHTML(R) {
     ),
   );
   var h =
-    (invItems() && !q ? linkBar(linkCtx()) : '') +
     '<input class="inp stq" id="v-q" type="search" placeholder="위치·브랜드·상품·메모 검색" autocomplete="off" value="' +
     esc(V.q || '') +
     '"><p class="small muted stcnt">' +

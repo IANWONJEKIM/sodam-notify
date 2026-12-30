@@ -116,6 +116,10 @@ function topGrid(edit) {
     '</div></div>'
   );
 }
+function nItems(id) {
+  var o = CTX.items(id);
+  return Object.keys(o).reduce((a, k) => a + o[k].length, 0);
+}
 function blTile(fx, fc, b, edit, bb) {
   var L = bb[b.id] || [],
     h = P.heightOf(fc, b);
@@ -134,7 +138,11 @@ function blTile(fx, fc, b, edit, bb) {
     (edit
       ? '<small>' + (h ? P.HT[h] : '') + '</small>'
       : L.length
-        ? '<small>' + esc(L.slice(0, 2).join(', ')) + (L.length > 2 ? ' +' + (L.length - 2) : '') + '</small>'
+        ? '<small>' +
+          esc(L.slice(0, 2).join(', ')) +
+          (L.length > 2 ? ' +' + (L.length - 2) : '') +
+          (b.t !== 'st' && CTX.items ? ' · ' + (nItems(b.id) ? '상품 ' + nItems(b.id) : '상품 미등록') : '') +
+          '</small>'
         : '<small class="muted">비어 있음</small>') +
     '</button>'
   );

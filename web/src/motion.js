@@ -63,6 +63,7 @@ var INNER = {
   vgtop: 1,
   vgbl: 2,
   vgup: 1,
+  vuback: 1,
   vsel: 1,
   bkset: 1,
   calmode: 1,
