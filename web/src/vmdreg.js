@@ -1,5 +1,5 @@
 /* 📍 블록에 상품 등록 (원제님 2026-12-30 "구역 순서로, 다음 블록은 작업자가 선택") — 매장 지도 → 구역 → 블록 → 상품 등록 · 계산·저장 모양 = functions/vmdlinkrules.js
-   저장하면 vmd/items(상품마다 있는 블록) + vmd/place(지도 배치) + 그 상품의 플라노그램 전 DP 기록을 한 트랜잭션으로
+   저장하면 vmd/items(상품마다 있는 블록) + vmd/place(지도 배치) + 그 상품의 플라노그램 전 DP 기록 + 이동 기록(자동)을 한 트랜잭션으로
    미등록 상품 = 재고가 있는데 어느 블록에도 없는 상품 (매장 지도 위 버튼) */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
@@ -222,13 +222,14 @@ function put(p, msg, ok) {
     logs = V.logs.slice(),
     ids = L.recsOf(logs, all),
     ref = (id) => dcol('dplog').doc(id),
-    at = Date.now();
+    at = Date.now(),
+    mv = Object.keys(all.reduce((o, c) => ((o[c.b] = 1), o), {})).map((b) => L.moveId(b, at));
   hold(
     'vreg',
     db.runTransaction(function (t) {
       return Promise.all(
         [t.get(dref('vmd/map')), t.get(dref('vmd/place')), t.get(dref('vmd/items'))].concat(
-          ids.map((id) => t.get(ref(id))),
+          ids.concat(mv).map((id) => t.get(ref(id))),
         ),
       ).then(function (D) {
         var m = P.normMap(D[0].data()),
@@ -256,6 +257,13 @@ function put(p, msg, ok) {
             o.lk = firebase.firestore.FieldValue.delete();
           }
           t.update(ref(id), o);
+        });
+        /* 다른 블록으로 이동한 날짜를 자동으로 (하루에 브랜드마다 한 건 · 같은 날 되돌리면 빈 기록) */
+        r.mv.forEach(function (x) {
+          var d = D[3 + ids.length + mv.indexOf(x.id)],
+            old = d.exists && d.data();
+          if (x.doc) t.set(ref(x.id), old ? Object.assign(x.doc, { by: old.by, at: old.at, updatedAt: at }) : x.doc);
+          else if (old) t.update(ref(x.id), { ch: [], updatedAt: at });
         });
       });
     }),

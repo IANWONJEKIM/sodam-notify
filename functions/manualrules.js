@@ -124,13 +124,20 @@ export function flat(P, g) {
   go('', 0);
   return out;
 }
-/* 목차에서 접어 둘 페이지를 뺀 것 · 고른 페이지(id)가 있는 가지만 펼쳐요 */
-export function shown(L, g, id) {
-  if (!FOLD.includes(g)) return L;
+/* 목차에서 펼쳐 둘 페이지 → Set(id) · 접는 묶음(FOLD)은 고른 페이지(id)가 있는 가지만, 나머지는 모두
+   fold {페이지 id: true 펼침|false 접음} = 화살표나 이름을 다시 눌러 직접 바꾼 것 (이것이 먼저 · 원제님 2026-12-31) */
+export function opened(L, g, id, fold = {}) {
   const by = new Map(L.map((x) => [x[0].id, x[0]])),
     open = new Set();
-  for (let p = by.get(id); p && !open.has(p.id); p = by.get(p.up)) open.add(p.id);
-  return L.filter((x) => !x[1] || open.has(x[0].up));
+  if (FOLD.includes(g)) for (let p = by.get(id); p && !open.has(p.id); p = by.get(p.up)) open.add(p.id);
+  else by.forEach((p, k) => open.add(k));
+  by.forEach((p, k) => k in fold && (fold[k] ? open.add(k) : open.delete(k)));
+  return open;
+}
+/* 목차에 보일 줄 = 위 페이지가 모두 펼쳐진 것 */
+export function shown(L, open) {
+  const see = new Set();
+  return L.filter(([p, d]) => (!d || (open.has(p.up) && see.has(p.up))) && see.add(p.id));
 }
 /* 'after 페이지 바로 다음' 자리의 순서 값 (after '' = 맨 앞) */
 export function ordAfter(L, after) {

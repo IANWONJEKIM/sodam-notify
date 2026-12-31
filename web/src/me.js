@@ -161,7 +161,7 @@ function loadDone() {
   var t = today(),
     f = [periodFrom(t, 'w'), periodFrom(t, 'm')].sort()[0],
     old = M.dn || {},
-    d = (M.dn = { busy: true, at: Date.now(), po: old.po, dp: old.dp }),
+    d = (M.dn = { busy: true, at: Date.now(), po: old.po, dp: old.dp, gal: old.gal }),
     J = [];
   if (featOn('rcv'))
     J.push(
@@ -175,7 +175,11 @@ function loadDone() {
       dcol('dplog')
         .where('date', '>=', f)
         .get()
-        .then((s) => (d.dp = rows(s).filter((x) => x.by === S.u.uid))),
+        .then((s) => (d.dp = rows(s).filter((x) => x.by === S.u.uid && (x.v !== 4 || (x.ch || []).length)))),
+      dcol('gal')
+        .where('date', '>=', f)
+        .get()
+        .then((s) => (d.gal = rows(s).filter((x) => x.by === S.u.uid))),
     );
   Promise.all(J.map((p) => p.catch(function () {}))).then(function () {
     d.busy = false;
@@ -430,11 +434,15 @@ function doneRows() {
     ((M.dn || {}).po || []).forEach(function (x) {
       if (x.chkAt >= f0) L.push({ g: '검수', at: x.chkAt, t: x.title || x.vendor || '발주서', act: 'mego', v: 'rcv' });
     });
-  if (featOn('vmd'))
+  if (featOn('vmd')) {
     ((M.dn || {}).dp || []).forEach(function (x) {
       if (x.date >= f)
-        L.push({ g: '진열 기록', at: pk(x.date).getTime(), t: (x.v === 4 ? locLb(x.loc) : x.brand) || 'DP 기록' });
+        L.push({ g: '진열 이동', at: pk(x.date).getTime(), t: (x.v === 4 ? locLb(x.loc) : x.brand) || '진열 이동' });
     });
+    ((M.dn || {}).gal || []).forEach(function (x) {
+      if (x.date >= f) L.push({ g: '진열 사진', at: pk(x.date).getTime(), t: (x.ch || []).map((c) => c.b).join(', ') });
+    });
+  }
   if (featOn('kudo'))
     (M.kudo || []).concat(M.kudos || []).forEach(function (x) {
       if (ms(x.at) >= f0)

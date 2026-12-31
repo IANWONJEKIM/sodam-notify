@@ -1,10 +1,8 @@
-/* 🗂 VMD DP 기록 목록·카드 · DP 요청 (vmd.js 에서 나눔) */
-import { pct, wonK, per10, dpSum, dpFind, locLb, rsLb } from '../../functions/vmdrules.js';
-import { esc, md, safeUrl, nn, dk } from './util.js';
-import { moveTxt, V, byDate } from './vmdcore.js';
-import { oldTxt } from '../../functions/vmdlinkrules.js';
+/* 🗂 VMD DP 전후 카드 · 블록의 이동 기록 · DP 요청 (vmd.js 에서 나눔) */
+import { pct, wonK, per10, dpSum, dpTxt } from '../../functions/vmdrules.js';
+import { esc, md, dk } from './util.js';
+import { moveTxt, V } from './vmdcore.js';
 import { who } from './opswho.js';
-import { invItems } from './invdb.js';
 
 /* [큰 글, 작은 글] */
 function dpNum(o) {
@@ -18,7 +16,7 @@ function dpCard(R, l) {
     b = R.brands[l.brand],
     lp = l.v === 4 && l.loc ? R.lperf[l.lid] : null;
   return (
-    '<button class="ocard vperf" data-act="vopen" data-v="' +
+    '<button class="ocard vperf" data-act="gaopen" data-v="' +
     (l.lid || l.id) +
     '"><span class="vbig"><b>' +
     c[0] +
@@ -60,78 +58,31 @@ function dpCard(R, l) {
     '</span></button>'
   );
 }
-function thumbs(l) {
-  var b = (l.bf || [])[0],
-    a = (l.af || [])[0];
-  if (!a && !b) return '';
-  return (
-    '<span class="vths">' +
-    (b ? '<img src="' + safeUrl(b.u) + '" alt="전" loading="lazy">' : '') +
-    (b && a ? '<i>→</i>' : '') +
-    (a ? '<img src="' + safeUrl(a.u) + '" alt="후" loading="lazy">' : '') +
-    '</span>'
-  );
+/* 매장 지도 블록 상세: 이 위치의 지난 기록 — 다른 위치를 바꾸면서 여기로 오거나 여기서 나간 브랜드도 */
+function blockLogs(L, id) {
+  return L.filter((l) => atLoc(l, id) || movedVia(l, id).length);
 }
-function logHTML(R) {
-  var q = String(V.q || '').trim(),
-    cur = {},
-    hit = {};
-  if (q) (invItems() || []).forEach((it) => it.id && (cur[it.id] = it.n));
-  var L = byDate(
-    (V.logs || []).filter(
-      (l) => (hit[l.id] = dpFind(l, q, nn, cur, l.v === 4 ? '' : moveTxt(l) + (l.lk ? ' ' + oldTxt(l) : ''))),
-    ),
-  );
-  var h =
-    '<input class="inp stq" id="v-q" type="search" placeholder="위치·브랜드·상품·메모 검색" autocomplete="off" value="' +
-    esc(V.q || '') +
-    '"><p class="small muted stcnt">' +
-    L.length +
-    '건</p>';
-  return (
-    h +
-    L.slice(0, V.more || 40)
-      .map(function (l) {
-        var v4 = l.v === 4,
-          /* 여러 브랜드가 바뀐 기록은 숫자를 하나로 못 줄여요 → 14일이 지나기 전 D+n 만 */
-          one1 = v4 && (l.ch || []).length === 1,
-          o = R.ok ? R.perf[v4 ? l.id + '|' + ((l.ch || [])[0] || {}).b : l.id] : null,
-          c = o && (!v4 || one1 || !o.fin) ? dpNum(o) : null,
-          ps = q ? hit[l.id] : [];
-        return (
-          '<button class="ocard vlog" data-act="vopen" data-v="' +
-          l.id +
-          '"><span class="ohd"><b class="small">' +
-          md(l.date) +
-          '</b>' +
-          (c && (o.rel != null || !o.fin) ? '<b class="pill">' + c[1] + ' ' + c[0] + '</b>' : '') +
-          (l.rs || []).map((r) => '<b class="pill">' + esc(rsLb(r)) + '</b>').join('') +
-          '<span class="otl">' +
-          esc(v4 ? locLb(l.loc) : l.brand || '(브랜드 없음)') +
-          '</span><span class="small muted">' +
-          esc(v4 ? dpSum(l) : moveTxt(l)) +
-          ' · ' +
-          esc(who(l.by, l.byN)) +
-          '</span></span>' +
-          thumbs(l) +
-          (ps.length
-            ? '<span class="small vdhit">상품 · ' +
-              esc(ps.slice(0, 3).join(', ')) +
-              (ps.length > 3 ? ' 외 ' + (ps.length - 3) + '개' : '') +
-              '</span>'
-            : '') +
-          (l.why ? '<span class="onote">' + esc(l.why) + '</span>' : '') +
-          '</button>'
-        );
-      })
-      .join('') +
-    (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
-  );
+function hasBl(s, id) {
+  return !!s && (s.bl || []).indexOf(id) >= 0;
+}
+function atLoc(l, id) {
+  return hasBl(l.v === 4 ? l.loc : l.v === 3 ? l.to : null, id);
+}
+function movedVia(l, id) {
+  return l.v === 4 ? (l.ch || []).filter((c) => hasBl(c.fr, id) || hasBl(c.to, id)) : [];
+}
+/* 그 블록에서 본 한 줄 */
+function blockTxt(l, id) {
+  return atLoc(l, id)
+    ? dpSum(l)
+    : movedVia(l, id)
+        .map((c) => c.b + ' ' + dpTxt(Object.assign({}, c, { loc: l.loc })))
+        .join(' · ');
 }
 function reqHTML() {
   var L = (V.req || []).filter((r) => (V.rqDone ? r.st === 'done' : r.st !== 'done'));
   var h =
-    '<p class="small muted rhelp">입고/검수에서 DP 요청한 발주가 모여요. 진열을 마치면 <b>진열 완료 · 기록하기</b>로 DP 기록을 남겨요.</p><div class="stf"><button class="chip" data-act="vrq" data-v="0" aria-pressed="' +
+    '<p class="small muted rhelp">입고/검수에서 DP 요청한 발주가 모여요. 진열을 마치면 <b>진열 완료 · 사진 추가</b>로 갤러리에 사진을 남겨요.</p><div class="stf"><button class="chip" data-act="vrq" data-v="0" aria-pressed="' +
     !V.rqDone +
     '">진열 대기 <b>' +
     (V.req || []).filter((r) => r.st !== 'done').length +
@@ -168,7 +119,7 @@ function reqHTML() {
             ? ''
             : '<div class="oact"><button class="btn sm" data-act="vreqdo" data-v="' +
               r.id +
-              '">진열 완료 · 기록하기</button></div>') +
+              '">진열 완료 · 사진 추가</button></div>') +
           '</div>'
         );
       })
@@ -176,4 +127,4 @@ function reqHTML() {
   );
 }
 
-export { logHTML, reqHTML, dpCard };
+export { reqHTML, dpCard, blockLogs, blockTxt };

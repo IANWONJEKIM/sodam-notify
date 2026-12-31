@@ -277,7 +277,7 @@ describe('진열 제안 (생각거리)', () => {
     });
     expect([R.fx.a.lv, R.fx.c.lv]).toEqual(['hi', 'lo']);
     const h = R.hints.find((x) => x.k === 'try');
-    expect([h.b, h.fx, h.mv]).toEqual(['상', 'c', { b: '상', to: 'a' }]);
+    expect([h.b, h.fx]).toEqual(['상', 'c']);
     expect(R.hints.every((x) => x.t && x.q && x.key && x.hd)).toBe(true);
   });
   it('잘 팔리는 자리에 판매 C 가 있으면 → 자리 밖 판매 A 를 놓아 볼까요 · 자리 지키는 브랜드는 안 건드림', () => {
@@ -291,9 +291,10 @@ describe('진열 제안 (생각거리)', () => {
     const R = run(base);
     expect(R.fx.a.lv).toBe('hi');
     const h = R.hints.find((x) => x.k === 'lift');
-    expect([h.b, h.fx, h.mv]).toEqual(['하', 'a', { b: '상', to: 'a' }]);
+    expect([h.b, h.fx]).toEqual(['하', 'a']);
+    expect(h.q).toContain('상(');
     const R2 = run({ ...base, logs: [{ id: 'k', brand: '상', date: day(-2), v: 2 }] });
-    expect(R2.hints.find((x) => x.k === 'lift').mv).toBe(null);
+    expect(R2.hints.find((x) => x.k === 'lift').q).not.toContain('상(');
     const R3 = run({ ...base, logs: [{ id: 'k', brand: '하', date: day(-2), v: 2 }] });
     expect(R3.hints.find((x) => x.k === 'lift')).toBeUndefined();
   });
@@ -355,25 +356,6 @@ describe('위치 기준 DP 기록 (v4)', () => {
   const loc = P.snapOf(m, ['a1']);
   const pl = (...ids) => ids.map((fx) => ({ fx, fl: '1F', name: fx }));
   const log = (d, ch, o) => ({ id: 'L', v: 4, date: day(d), at: 1, loc, ch, ...o });
-  it('배치: 고른 블록에서만 바뀌고 같은 브랜드의 다른 위치·적재는 그대로', () => {
-    const p = { m: { 가: ['a1', 'b1', 'a3'], 나: ['c1', 'd1'], 다: ['a1'], 라: ['a1'] } };
-    const M = P.dpPlace(
-      p,
-      ['a1'],
-      [
-        { b: '가', k: 'out', to: null },
-        { b: '나', k: 'in', fr: ['c1'] },
-        { b: '다', k: 'out', to: ['b1'] },
-        { b: '라', k: 'stay' },
-        { b: '마', k: 'in', fr: [] },
-      ],
-    );
-    expect(M).toEqual({ 가: ['b1', 'a3'], 나: ['d1', 'a1'], 다: ['b1'], 라: ['a1'], 마: ['a1'] });
-    expect(p.m.가).toEqual(['a1', 'b1', 'a3']);
-    expect(P.dpPlace({ m: { 가: ['a1'] } }, ['a1'], [{ b: '가', k: 'out' }])).toEqual({});
-    /* 이미 있는 곳으로 옮겨도 두 번 안 들어감 */
-    expect(P.dpPlace({ m: { 가: ['a1', 'b1'] } }, ['a1'], [{ b: '가', k: 'out', to: ['b1'] }])).toEqual({ 가: ['b1'] });
-  });
   it('브랜드마다 한 건으로 풀림 · 다른 곳에 남아 있으면 진열 제외가 아님 · 예전 기록은 그대로', () => {
     const E = dpEvents(
       log(-20, [
@@ -492,17 +474,7 @@ describe('위치 기준 DP 기록 (v4)', () => {
     expect(run((d) => (d < -15 ? { 나: ['a'] } : { 나: ['a'], 가: ['a'] }))).toBeCloseTo(0, 6);
     expect(run((d) => (d < -15 ? { 가: ['a'] } : { 가: ['a', 'b'] }))).toBeCloseTo(0, 6);
   });
-  it('일부 상품만 빼면 브랜드는 그 위치에 남음', () => {
-    const p = { m: { 가: ['a1'], 나: ['a1'] } };
-    const M = P.dpPlace(
-      p,
-      ['a1'],
-      [
-        { b: '가', k: 'out', to: ['c1'], rem: true },
-        { b: '나', k: 'out', to: null, rem: true },
-      ],
-    );
-    expect(M).toEqual({ 가: ['a1', 'c1'], 나: ['a1'] });
+  it('일부 상품만 뺀 기록', () => {
     /* 위치가 그대로인 '일부 뺌'은 이동으로 안 셈 · 다른 곳에도 놓았으면 셈 */
     const R = mk({
       brands: ['가', '나'],
@@ -517,16 +489,6 @@ describe('위치 기준 DP 기록 (v4)', () => {
     });
     expect(R.brands.가.keep.why).toBe('moved');
     expect(R.brands.나.keep).toBeUndefined();
-  });
-  it('잘못 남긴 기록 되돌리기: 그사이 바뀌었으면 안 되돌림', () => {
-    const ch = [
-      { b: '가', k: 'out', p0: ['a1', 'b1'], p1: ['b1'] },
-      { b: '나', k: 'in', p0: [], p1: ['a1'] },
-      { b: '다', k: 'stay', p0: ['a1'], p1: ['a1'] },
-    ];
-    expect(P.dpUndo({ m: { 가: ['b1'], 나: ['a1'], 라: ['c1'] } }, ch)).toEqual({ 가: ['a1', 'b1'], 라: ['c1'] });
-    expect(P.dpUndo({ m: { 가: ['b1', 'c1'], 나: ['a1'] } }, ch)).toBeNull();
-    expect(P.dpUndo({ m: {} }, [{ b: '가', k: 'out' }])).toBeNull();
   });
   it('며칠 뒤에 적은 기록: 그 사이 날은 새 위치로 셈', () => {
     const l = log(-10, [{ b: '가', k: 'in', pl: pl('b') }], { at: Date.parse(day(-5) + 'T03:00:00Z') });

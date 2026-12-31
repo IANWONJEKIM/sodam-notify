@@ -126,8 +126,8 @@ function fxForm() {
     (F.ob ? '' : ' checked') +
     '> 진열대</label><p class="small muted">' +
     (F.ob
-      ? '벽·계산대·계단·기둥 같은 구조물로 등록해요. 지도에만 보이고 DP 기록에는 안 나와요.'
-      : 'DP 기록에서 선택할 수 있는 구역이에요.') +
+      ? '벽·계산대·계단·기둥 같은 구조물로 등록해요. 지도에만 보이고 상품을 등록할 수 없어요.'
+      : '상품을 등록할 수 있는 구역이에요.') +
     '</p><p class="lbl">' +
     (F.ob ? '이름 (선택)' : '구역 기호') +
     '</p><input class="inp" id="vgnm" data-own maxlength="' +

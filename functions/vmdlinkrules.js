@@ -1,9 +1,10 @@
 /* 🔗 상품 ↔ 플라노그램 블록 (원제님 2026-12-30 구역 순서로 등록) — 화면 web/src/vmdreg.js · 테스트 tests/vmdlink.test.js
-   매장 지도에서 블록을 누르고 그 자리에 있는 상품을 골라요 → vmd/items {m{상품 열쇠: {b 브랜드, n, id, bl[블록 id], at, by, no 진열 안 함}}}
+   매장 지도에서 블록을 누르고 그 자리에 있는 상품을 골라요 → vmd/items {m{상품 열쇠: {b 브랜드, n, id, bl[블록 id], at, by, no 진열 안 함, f 처음 등록한 날, p{d 날짜, bl 그 전 블록}}}}
+   등록한 다음 날부터 블록이 바뀌면 이동 기록(dplog v4 · auto)을 앱이 남겨요 → movesOf (원제님 2026-12-31 '상품 등록과 진열 사진을 따로')
    그 상품의 마지막 DP 기록이 플라노그램 전 기록(v1·v2, 위치가 글 '로컬렉 3단 좌측')이면 기록에도 위치를 이어 줘요: v3 모양(to = 블록 사본) + lk
    lk {by, at, v0 원래 버전, to0·from0 원래 위치 글, it0 원래 상품, b0 원래 브랜드, im{상품: [구역 id]} 상품마다 있는 구역, nx[진열 안 하는 상품]}
    예전 방식(2026-12-29 기록을 하나씩 연결)으로 저장한 lk 는 im 이 없어요: to 가 모든 상품의 위치 · here 지금도 여기 있음 · auto 앱이 정함 · no 지도에 없는 위치 */
-import { findBl, snapOf } from './vmdmaprules.js';
+import { findBl, snapOf, placeIndex } from './vmdmaprules.js';
 
 const nn = (s) =>
   String(s || '')
@@ -102,7 +103,7 @@ function locs(logs, reg) {
     RM = (reg && reg.m) || {},
     ev = logs
       /* 등록으로 이어진 기록(im)은 vmd/items 가 알아요 */
-      .filter((l) => l.v === 4 || (l.v === 3 && !l.out && (!l.lk || (l.lk.here && !l.lk.im))))
+      .filter((l) => (l.v === 4 && !l.auto) || (l.v === 3 && !l.out && (!l.lk || (l.lk.here && !l.lk.im))))
       .map((l) => ({ l: l, t: l.lk ? l.lk.at : l.at || 0 }))
       .concat(Object.keys(RM).map((k) => ({ r: RM[k], t: RM[k].at || 0 })))
       .sort((a, b) => a.t - b.t),
@@ -208,22 +209,28 @@ export function lastRec(logs) {
     return f ? f.l : null;
   };
 }
-/* 이 상품들의 가장 최근 진열 사진이 있는 기록 (원제님 2026-12-31): 마지막 기록에 사진이 없거나 블록에 연결되지 않은 기록이어도 찾아요 · 제외한 기록은 뺌
+/* 이 상품들의 가장 최근 진열 사진 (원제님 2026-12-31) · logs = 갤러리 사진과 예전 DP 기록 · 상품이 적힌 것과 브랜드만 적힌 것 중 최근 · 제외한 기록은 뺌
    → 찾는 함수 ({브랜드: [상품]}) → [기록] 최근 순 */
 export function lastPhoto(logs) {
-  var P = logs.filter((l) => (l.af || [])[0] && !l.out),
-    last = lastRec(
-      P.map((l) => (l.v === 4 ? Object.assign({}, l, { ch: (l.ch || []).filter((c) => c.k !== 'out') }) : l)),
-    );
+  var P = logs.filter((l) => (l.af || [])[0] && !l.out).sort(newer);
   return function (by) {
     var ids = {};
     Object.keys(by).forEach((b) =>
-      [null].concat(by[b]).forEach(function (x) {
-        var l = last(b, x);
+      by[b].forEach(function (x) {
+        var l = P.find((q) =>
+          (q.v === 4 ? q.ch || [] : [{ b: q.brand, items: q.items }]).some(function (c) {
+            var it = c.items || [];
+            return (
+              c.k !== 'out' &&
+              ((c.b === b && !it.length) ||
+                it.some((y) => (y.id && y.id === x.id) || (c.b === b && nn(y.n) === nn(x.n))))
+            );
+          }),
+        );
         if (l) ids[l.id] = 1;
       }),
     );
-    return P.filter((l) => ids[l.id]).sort(newer);
+    return P.filter((l) => ids[l.id]);
   };
 }
 /* 상품마다 지금 상태 [{x(매장 상품), bl[블록 id], no 진열 안 함, l 마지막 기록이 플라노그램 전 기록이면 그 기록}] */
@@ -251,7 +258,71 @@ export function recsOf(logs, L) {
   L.forEach((c) => [last(c.b, c.x), last(c.b, null)].forEach((l) => l && linkable(l) && (o[l.id] = 1)));
   return Object.keys(o);
 }
-/* 블록 하나의 상품 바꾸기 → {m 새 배치, reg 새 vmd/items m, recs{기록 id: 덮을 값(off 면 lk 를 지움)}}
+/* ── 이동 기록 ──
+   처음 등록한 날(f)의 변경은 등록·정정으로 보고 세지 않아요. 다음 날부터는 그날 바뀌기 전 블록(p)과 비교해서 '빠진 블록과 새 블록이 모두 있으면' 이동
+   새 블록 추가와 기존 블록 해제를 다른 날에 해도, 순서가 반대여도 이어서 봐요 · 같은 날 되돌리면 없던 일 */
+const dayOf = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10);
+const out = (r) => (r.p ? r.p.bl.filter((id) => r.bl.indexOf(id) < 0) : []);
+const into = (r) => (r.p ? r.bl.filter((id) => r.p.bl.indexOf(id) < 0) : []);
+const moved = (r) => !!(out(r).length && into(r).length);
+function hist(old, bl, d) {
+  var f = old && (old.f || (old.bl.length ? dayOf(old.at) : ''));
+  if (!f) return bl.length ? { f: d } : {};
+  if (f === d) return { f: f };
+  return { f: f, p: { d: d, bl: old.p && (old.p.d === d || !moved(old)) ? old.p.bl : old.bl } };
+}
+export function moveId(b, t) {
+  return 'mv-' + dayOf(t) + '-' + b.replace(/\//g, '_');
+}
+/* 이번에 바꾼 브랜드의 오늘 이동 → [{id 기록 id, doc 이동 기록|null 이동 없음}] · 하루에 브랜드마다 한 건 */
+function movesOf(map, M, R, all, by, at) {
+  var d = dayOf(at),
+    show = placeIndex(map, { m: M }).show,
+    seen = {};
+  return all
+    .map((c) => c.b)
+    .filter((b) => !seen[b] && (seen[b] = 1))
+    .map(function (b) {
+      var fr = [],
+        to = [],
+        items = [];
+      Object.keys(R).forEach(function (k) {
+        var r = R[k];
+        if (r.b !== b || !r.p || r.p.d !== d || !moved(r)) return;
+        items.push({ n: r.n, b: '', id: r.id || '' });
+        out(r).forEach((id) => fr.indexOf(id) < 0 && fr.push(id));
+        into(r).forEach((id) => to.indexOf(id) < 0 && to.push(id));
+      });
+      var F = snapOf(map, fr),
+        T = snapOf(map, to),
+        pl = show[b] || {};
+      return {
+        id: moveId(b, at),
+        doc:
+          F && T
+            ? {
+                v: 4,
+                auto: true,
+                date: d,
+                loc: T,
+                ch: [
+                  {
+                    b: b,
+                    k: 'in',
+                    items: items,
+                    fr: F,
+                    to: null,
+                    pl: Object.keys(pl).map((id) => ({ fx: id, fl: pl[id].fl, name: pl[id].name })),
+                  },
+                ],
+                by: by,
+                at: at,
+              }
+            : null,
+      };
+    });
+}
+/* 블록 하나의 상품 바꾸기 → {m 새 배치, reg 새 vmd/items m, recs{기록 id: 덮을 값(off 면 lk 를 지움)}, mv 이동 기록(movesOf)}
    p {bl 블록 id, add[{b, x}], del[{b, x}], drop[브랜드] 상품 없이 브랜드만 있던 것, no[{b, x}] 진열 안 함, back[{b, x}] 다시 미등록} · 바뀐 것만 더하고 빼서 두 사람이 같이 해도 덮지 않아요 */
 export function regSave(map, place, reg, logs, p, by, at) {
   var M = {},
@@ -261,8 +332,10 @@ export function regSave(map, place, reg, logs, p, by, at) {
     all = (p.add || []).concat(p.del || [], p.no || [], p.back || []);
   Object.keys(PM).forEach((b) => (M[b] = PM[b].slice()));
   var put = function (c, bl, no) {
-      R[itemKey(c.b, c.x)] = Object.assign(
+      var k = itemKey(c.b, c.x);
+      R[k] = Object.assign(
         { b: c.b, n: c.x.n, id: c.x.id || '', bl: bl, at: at, by: by },
+        hist(R[k], bl, dayOf(at)),
         no ? { no: true } : {},
       );
     },
@@ -306,11 +379,11 @@ export function regSave(map, place, reg, logs, p, by, at) {
   });
   var A2 = locs(logs, { m: R }),
     recs = {};
-  L.forEach((l) => (recs[l.id] = relink(map, { m: M }, A2, last, logs, l, by, at)));
-  return { m: M, reg: R, recs: recs };
+  L.forEach((l) => (recs[l.id] = relink(map, { m: M }, A2, last, logs, l, by, at, R)));
+  return { m: M, reg: R, recs: recs, mv: movesOf(map, M, R, all, by, at) };
 }
 /* 플라노그램 전 기록에 상품들의 위치를 적기 · 위치를 아는 상품이 없으면 원래 기록으로 */
-function relink(map, place, A, last, logs, l, by, at) {
+function relink(map, place, A, last, logs, l, by, at, R) {
   var lk0 = l.lk && !l.lk.no ? l.lk : null,
     b = l.brand,
     im = {},
@@ -325,15 +398,30 @@ function relink(map, place, A, last, logs, l, by, at) {
         if (im[k].indexOf(f) < 0) im[k].push(f);
         if (ids.indexOf(id) < 0) ids.push(id);
       });
-    };
+    },
+    /* 그 뒤에 옮긴 상품 = 이 기록엔 그때 위치를 그대로 둬요 (없으면 false) */
+    keep = function (k) {
+      var L = lk0 && lk0.im && lk0.im[k];
+      if (!L) return false;
+      add(
+        k,
+        l.to.bl.filter((id) => findBl(map, id) && L.indexOf(findBl(map, id).fx.id) >= 0),
+      );
+      return true;
+    },
+    gone = (x) =>
+      Object.keys(R).some(function (k) {
+        var r = R[k];
+        return (x ? r.b === b && (x.id ? r.id === x.id : nn(r.n) === nn(x.n)) : r.b === b) && out(r).length;
+      });
   if ((l.items || []).length)
     l.items.forEach(function (x) {
-      if (last(b, x) !== l) return; /* 그 뒤에 옮긴 상품은 이때 어디였는지 몰라요 */
+      if ((last(b, x) !== l || gone(x)) && (keep(ik(x)) || last(b, x) !== l)) return;
       var w = whereIs(A, place, b, x);
       if (w.no) nx.push(ik(x));
       else add(ik(x), w.bl);
     });
-  else add('*', (place.m || {})[b] || []);
+  else if (!gone() || !keep('*')) add('*', (place.m || {})[b] || []);
   var f0 = lk0 ? lk0.from0 : l.from || null,
     k = f0 && f0.s ? placeKey(f0) : '',
     fr =

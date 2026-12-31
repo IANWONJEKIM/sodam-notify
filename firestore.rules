@@ -134,7 +134,19 @@ service cloud.firestore {
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;
       allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid);
     }
-    // VMD 설정(구역·제외·규칙) — 직원 누구나 고침(원제님 2026-12-20), 지우기는 관리자만
+    // 🖼 VMD 갤러리(원제님 2026-12-31, web/src/vmdgal.js): 직원 모두 보고 올리기 · 수정·삭제는 올린 사람·관리자
+    match /gal/{id} {
+      function galOk() {
+        let d = request.resource.data;
+        return d.ph is list && d.ph.size() >= 1 && d.ph.size() <= 10 && d.ch is list && d.ch.size() >= 1;
+      }
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid && galOk();
+      allow update: if isStaff() && request.resource.data.by == resource.data.by
+        && (isAdmin() || resource.data.by == request.auth.uid) && galOk();
+      allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid);
+    }
+    // VMD 설정(제외·규칙) — 직원 누구나 고침(원제님 2026-12-20), 지우기는 관리자만
     match /vmd/{doc} {
       allow read: if isStaff();
       allow create, update: if isStaff();

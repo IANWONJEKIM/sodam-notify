@@ -415,44 +415,6 @@ function relabel(logs, m) {
     (l.ch || []).forEach((c) => [c.fr, c.to].forEach(fix));
   });
 }
-/* 브랜드의 진열 블록 id · 적재 블록 id (지도에 있는 것만) */
-function brandIds(m, place, br) {
-  var B = {},
-    o = { show: [], st: [] };
-  allBlocks(m).forEach((x) => (B[x.id] = x));
-  (((place && place.m) || {})[br] || []).forEach(function (id) {
-    if (B[id]) (B[id].t === 'st' ? o.st : o.show).push(id);
-  });
-  return o;
-}
-/* 위치 기준 DP → 새 배치 m (원제님 2026-12-28): 고른 블록 ids 에서만 바꾸고, 같은 브랜드의 다른 위치·적재는 그대로
-   ch [{b 브랜드, k 'in'|'out'|'stay', fr 빠진 블록 id(옮겨 옴), to 옮겨 간 블록 id, rem 일부 상품만 빼서 브랜드는 여기 남음}] */
-function dpPlace(place, ids, ch) {
-  var M = Object.assign({}, (place && place.m) || {});
-  (ch || []).forEach(function (c) {
-    if (c.k !== 'in' && c.k !== 'out') return;
-    var add = (c.k === 'in' ? ids : c.to) || [],
-      del = (c.k === 'in' ? c.fr : c.rem ? [] : ids) || [],
-      L = (M[c.b] || []).filter((id) => del.indexOf(id) < 0);
-    add.forEach((id) => L.indexOf(id) < 0 && L.push(id));
-    if (L.length) M[c.b] = L;
-    else delete M[c.b];
-  });
-  return M;
-}
-/* 잘못 남긴 기록을 지울 때: 기록하기 전 배치로. 그사이 하나라도 바뀌었으면 null (남의 수정을 덮지 않게)
-   ch 의 p0 = 기록 전 블록 id · p1 = 기록 뒤 블록 id */
-function dpUndo(place, ch) {
-  var M = Object.assign({}, (place && place.m) || {}),
-    key = (L) => (L || []).slice().sort().join(),
-    C = (ch || []).filter((c) => c.k !== 'stay');
-  if (!C.length || !C.every((c) => c.p0 && c.p1 && key(M[c.b]) === key(c.p1))) return null;
-  C.forEach(function (c) {
-    if (c.p0.length) M[c.b] = c.p0.slice();
-    else delete M[c.b];
-  });
-  return M;
-}
 /* 지금 배치 → 브랜드마다 진열 자리 {구역 id: {fl, name, good(LED·눈높이 블록이 있나), lb[]}} · 적재 {브랜드: [이름표]} */
 function placeIndex(m, place) {
   var B = {},
@@ -530,9 +492,6 @@ export {
   snapDay,
   snapsOf,
   snapOf,
-  brandIds,
-  dpPlace,
-  dpUndo,
   placeIndex,
   allFx,
   FLOORS,

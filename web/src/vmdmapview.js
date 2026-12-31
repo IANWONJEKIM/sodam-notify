@@ -32,10 +32,7 @@ function viewHTML() {
       ' 지도</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
       '</b></div>' +
-      (fc.bl.length
-        ? frontGrid(fx, fc, false) +
-          '<p class="small muted">블록을 누르면 진열 중인 상품을 보고 등록해요. <span class="pgkey eye">눈</span> = 눈높이 줄</p>'
-        : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
+      (fc.bl.length ? frontGrid(fx, fc, false) : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
       '</div>'
     );
   }
@@ -172,17 +169,14 @@ function blockHTML() {
       : '<p class="small muted">등록된 브랜드가 없어요.</p>') +
     fxGradeHTML(x.fx.id) +
     '<div class="row">' +
-    (x.bl.t !== 'st' && CTX.dpTo
-      ? '<button class="btn" data-act="vgdp" data-v="' + x.bl.id + '">' + ic('plus') + ' DP 기록</button>'
-      : '') +
     (x.bl.t !== 'st' && CTX.reg
-      ? '<button class="btn ghost" data-act="vropen" data-v="' + x.bl.id + '">' + ic('edit') + ' 상품 등록</button>'
+      ? '<button class="btn" data-act="vropen" data-v="' + x.bl.id + '">' + ic('edit') + ' 상품 등록</button>'
       : '<button class="btn ghost" data-act="vgpick">' + ic('edit') + ' 배치 수정</button>') +
     '</div><p class="small muted">' +
     (x.bl.t === 'st'
-      ? '배치 수정에서 적재한 브랜드를 선택해요.'
-      : '상품 등록은 지금 진열된 상품을 처음 등록하거나 정정할 때, DP 기록은 진열을 변경했을 때 사용해요.') +
-    ' 그날 밤 배치 기록에 남아요.</p>' +
+      ? '배치 수정에서 적재한 브랜드를 선택해요. 그날 밤 배치 기록에 남아요.'
+      : '진열이 바뀌면 상품 등록에서 이동한 상품을 새 블록에 선택하고, 기존 블록에서 해제해 주세요. 이동 날짜는 자동으로 기록돼요.') +
+    '</p>' +
     (CTX.dpLog ? CTX.dpLog(x.bl.id) : '') +
     '</div>'
   );

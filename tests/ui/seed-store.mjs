@@ -271,6 +271,18 @@ export function store(put, { A, M, S }) {
     by: S,
     at: now - D,
   });
+  put('dpreq/d2', {
+    poId: 'p9',
+    title: '예시다원 입고',
+    vendor: '예시다원',
+    ch: '소담상회',
+    rcvAt: now - 2 * D,
+    lines: [{ n: I.find((x) => x.br === '예시다원').n, o: '', b: '', id: '', q: 6 }],
+    memo: '',
+    st: 'open',
+    by: S,
+    at: now - 2 * D,
+  });
   // 지도
   const bl = (id, no, x, y, w, h, t = 'n') => ({ id, no, x, y, w, h, t }),
     fx = (id, no, x, y, w, h, L, ob) => ({
@@ -325,6 +337,22 @@ export function store(put, { A, M, S }) {
     },
     P0 = { ...P1, 예시문구: ['c3'], 예시농장: ['a3'], 예시다원: ['a4', 'b1'], 예시비누: ['d4'], 예시도예: ['c4'] };
   put('vmd/place', { m: P1, ...by });
+  // 며칠 전에 블록에 등록한 상품 (다른 블록으로 옮기면 이동 기록이 남는지)
+  const reg = (n, bl) => {
+    const x = I.find((q) => q.n === n);
+    return [x.id, { b: x.br, n, id: x.id, bl: [bl], at: now - 5 * D, by: M, f: k(-5) }];
+  };
+  put('vmd/items', { m: Object.fromEntries([reg('예시 카라멜', 'a2'), reg('예시 향꽂이', 'd3')]), ...by });
+  // 갤러리
+  put('gal/g1', {
+    date: k(-2),
+    ch: [{ b: '예시뷰티', items: [] }],
+    ph: [1, 2].map(() => ({ u: 'http://127.0.0.1:5174/app/sodam-180.png' })),
+    memo: '컬러 순서로 정리했어요',
+    reqId: '',
+    by: M,
+    at: now - 2 * D,
+  });
   put('vmd/cfg', {});
   // 고객 동선
   const walk = (id, t, party, out, L, ago = 1, D = ago * 864e5) =>
@@ -478,7 +506,7 @@ export function store(put, { A, M, S }) {
       at: now - d * D,
     }),
   );
-  // 그 앞의 기록에만 사진이 있는 상품 (블록 상세 '이전 진열 사진')
+  // 그 앞의 기록에만 사진이 있는 상품 (블록 상세 '진열 사진')
   put('dplog/v2p', {
     v: 2,
     date: k(-60),

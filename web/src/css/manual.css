@@ -47,6 +47,50 @@
 .mnrow:first-child {
   border-top: 0;
 }
+/* 목차 줄 = 이름 + 접고 펼치는 화살표 */
+.mnrw {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+}
+.mnrw:first-child {
+  border-top: 0;
+}
+.mnrw .mnrow {
+  flex: 1;
+  min-width: 0;
+}
+.mnfo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.mnfo .ic {
+  width: 15px;
+  height: 15px;
+  transform: rotate(90deg);
+}
+.mnfo[aria-expanded='true'] .ic {
+  transform: rotate(-90deg);
+}
+.mnfo.mv .ic {
+  animation: mnTurn 0.2s var(--ease-out);
+}
+@keyframes mnTurn {
+  from {
+    transform: rotate(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mnfo.mv .ic {
+    animation: none;
+  }
+}
 .mnrow > span {
   flex: 1;
   min-width: 0;
@@ -104,6 +148,17 @@
     min-height: 34px;
     padding: 6px 10px;
     font-size: 14px;
+  }
+  .mntoc .mnrw {
+    border: 0;
+  }
+  .mnfo {
+    width: 32px;
+    min-height: 34px;
+    border-radius: 8px;
+  }
+  .mnfo:hover {
+    background: var(--soft);
   }
   .mntoc .mnrow.sub {
     padding-left: 24px;

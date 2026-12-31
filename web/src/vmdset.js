@@ -2,7 +2,7 @@
 import { narrow } from './state.js';
 import { esc } from './util.js';
 import { ic } from './ui/icons.js';
-import { cfg, hasMap, vItems, V, fail } from './vmdcore.js';
+import { cfg, vItems, V, fail } from './vmdcore.js';
 import { dref } from './store.js';
 
 function setHTML() {
@@ -12,39 +12,9 @@ function setHTML() {
       (narrow()
         ? '<p class="small" style="margin:0">편집은 PC에서 해요.</p>'
         : '<div class="row"><button class="btn" data-act="vgedit">플라노그램 편집</button></div>') +
-      '</div>' +
-      (hasMap()
-        ? '<div>'
-        : '<div class="ocard"><h3>구역 목록</h3><p class="small muted" style="margin:0">매장 지도를 만들기 전까지 DP 기록에서 선택하는 구역이에요.</p>');
-  (hasMap() ? [] : ['1F', '2F']).forEach(function (fl) {
-    h +=
-      '<p class="lbl">' +
-      fl +
-      '</p><div class="ochs">' +
-      c.zones[fl]
-        .map(
-          (z) =>
-            '<span class="chip vzc">' +
-            esc(z) +
-            '<button class="ib" data-act="vzrm" data-v="' +
-            esc(fl + '|' + z) +
-            '" aria-label="' +
-            esc(z) +
-            ' 삭제">' +
-            ic('x') +
-            '</button></span>',
-        )
-        .join('') +
-      '</div><div class="row"><input class="inp" id="vz-' +
-      fl +
-      '" maxlength="30" placeholder="' +
-      fl +
-      ' 구역 추가"><button class="btn sm" data-act="vzadd" data-v="' +
-      fl +
-      '">추가</button></div>';
-  });
+      '</div>';
   h +=
-    '</div><div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">제안·분석 계산에서 제외해요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
+    '<div class="ocard"><h3>VMD 제외</h3><p class="small muted" style="margin:0">제안·분석 계산에서 제외해요 (행사·팝업·VMD 담당이 아닌 브랜드).</p>';
   [
     ['c', '카테고리'],
     ['m', '브랜드'],

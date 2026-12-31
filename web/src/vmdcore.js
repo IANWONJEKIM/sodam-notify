@@ -1,5 +1,5 @@
 /* 🧭 VMD 의 밑바탕 (vmd.js 에서 나눔) — 상태 V · 데이터 듣기 · 위치 계산 부르기 · 같이 쓰는 그리기 조각
-   화면 파일(vmd·vmdperf·vmdlog·vmdform·vmdset)은 가져오지 않아요 */
+   화면 파일(vmd·vmdperf·vmdlog·vmdgal·vmdset)은 가져오지 않아요 */
 import { invItems, isStop, invVer, fixProds } from './invdb.js';
 import { toast, errMsg, addD, today, nn, esc } from './util.js';
 import { salesDays, salesReady, salesVer } from './salesdb.js';
@@ -17,36 +17,6 @@ function vItems() {
 }
 
 var V = { v: 'todo', pv: 'br', pspan: '30', snaps: {} };
-var ZDEF = {
-  '1F': [
-    'FANCY',
-    'LIVING',
-    '로컬렉',
-    '전통주 코너',
-    '냉장/냉동식품',
-    '소담잇츠',
-    '소담 스테이지',
-    '로컬팝업존',
-    '캐셔',
-    'AI스냅코인',
-    '인포메이션 DID',
-    'NFC MEDIA',
-  ],
-  '2F': [
-    '뷰티',
-    '프레그런스',
-    '퍼퓸',
-    '쥬얼리',
-    '라이프스타일',
-    '아일랜드',
-    'K-GOODS',
-    '로컬센트룸',
-    '벨리곰 굿즈',
-    '테라스',
-    'AI사주',
-    '인포메이션',
-  ],
-};
 var RDEF = { cool: 14, newd: 14, daily: 5 };
 function fail(e) {
   toast('저장하지 못했어요 · ' + errMsg(e));
@@ -54,7 +24,6 @@ function fail(e) {
 function cfg() {
   var c = V.cfg || {};
   return {
-    zones: c.zones && (c.zones['1F'] || c.zones['2F']) ? c.zones : ZDEF,
     ex: Object.assign({ c: [], m: [], n: [] }, c.ex || {}),
     rule: Object.assign({}, RDEF, c.rule || {}),
   };
@@ -246,12 +215,6 @@ function fxTxt(f) {
   return f.bd ? '브랜드 하나당 ' + per10(f.nd) + ' · ' + f.days + '일 · 브랜드 ' + f.nb + '개 기록' : '기록 0일';
 }
 
-/* ── DP 기록 양식 ── */
-/* 지도가 있으면 새 기록은 위치 기준 v4 (vmddp.js) · 없으면 예전 구역 목록으로 v2 */
-function hasMap() {
-  var d = mapData();
-  return !!(d.map && P.allFx(d.map).length);
-}
 function brandsAll() {
   var o = {};
   vItems().forEach((it) => it.br && (o[it.br] = (o[it.br] || 0) + 1));
@@ -261,32 +224,6 @@ function brandsAll() {
 function slim(x) {
   return { n: x.n, b: String(x.b || '').split(/[,\s]+/)[0] || '', id: x.id || '' };
 }
-function brandRes(q) {
-  q = String(q || '')
-    .trim()
-    .toLowerCase();
-  if (!q) return '<p class="small muted">브랜드명 일부를 입력해 주세요.</p>';
-  var o = brandsAll(),
-    L = Object.keys(o)
-      .filter((b) => b.toLowerCase().indexOf(q) >= 0)
-      .sort((a, b) => a.localeCompare(b, 'ko'))
-      .slice(0, 20);
-  return L.length
-    ? '<div class="opres">' +
-        L.map(
-          (b) =>
-            '<button class="str" data-act="vbpick" data-v="' +
-            esc(b) +
-            '"><span class="stn"><b>' +
-            esc(b) +
-            '</b></span><span class="sts">' +
-            o[b] +
-            '</span><span></span></button>',
-        ).join('') +
-        '</div>'
-    : '<p class="small muted">일치하는 브랜드가 없어요.</p>';
-}
-
 export {
   V,
   salesFrom,
@@ -303,9 +240,7 @@ export {
   fxSt,
   fxTxt,
   recHTML,
-  hasMap,
   slim,
-  brandRes,
   fail,
   RDEF,
 };

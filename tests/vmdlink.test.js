@@ -253,6 +253,64 @@ describe('날마다 있던 구역 (상품마다 따라감)', () => {
   });
 });
 
+describe('이동 기록 (상품 등록에서 블록이 바뀌면 자동)', () => {
+  const T = Date.parse('2026-12-20T03:00:00Z'),
+    day = (n) => T + n * 864e5,
+    cup = c('가', '컵'),
+    step = (D, p, t) => {
+      const r = L.regSave(map, { m: D.m }, { m: D.reg }, D.logs, p, 'u', t);
+      return { m: r.m, reg: r.reg, logs: D.logs.map((l) => ({ ...l, ...r.recs[l.id] })), mv: r.mv };
+    },
+    D0 = { m: {}, reg: {}, logs: [] },
+    first = step(D0, { bl: 'a0', add: [cup] }, day(0)),
+    show = (D) => D.mv.map((x) => x.doc && [x.doc.ch[0].fr.bl, x.doc.loc.bl]);
+  it('처음 등록한 날의 등록·정정은 이동이 아님', () => {
+    expect(show(first)).toEqual([null]);
+    let D = step(first, { bl: 'b0', add: [cup] }, day(0) + 1);
+    D = step(D, { bl: 'a0', del: [cup] }, day(0) + 2);
+    expect(show(D)).toEqual([null]);
+  });
+  it('새 블록 추가 → 기존 해제 · 순서를 바꾸거나 날이 달라도 이동 한 건', () => {
+    let D = step(first, { bl: 'b0', add: [cup] }, day(3));
+    expect(show(D)).toEqual([null]); /* 여러 곳 진열 */
+    D = step(D, { bl: 'a0', del: [cup] }, day(3) + 1);
+    expect(show(D)).toEqual([[['a0'], ['b0']]]);
+    expect(D.mv[0].id).toBe('mv-2026-12-23-가');
+    expect(D.mv[0].doc).toMatchObject({ v: 4, auto: true, date: '2026-12-23' });
+    expect(D.mv[0].doc.ch[0]).toMatchObject({ b: '가', k: 'in', items: [{ n: '컵' }], pl: [{ fx: 'b' }] });
+    let E = step(first, { bl: 'a0', del: [cup] }, day(3));
+    expect(show(E)).toEqual([null]);
+    E = step(E, { bl: 'b0', add: [cup] }, day(5));
+    expect([show(E), E.mv[0].doc.date]).toEqual([[[['a0'], ['b0']]], '2026-12-25']);
+    /* 이동이 끝난 뒤 다른 날 또 옮기면 그날의 위치부터 */
+    E = step(step(E, { bl: 'b0', del: [cup] }, day(9)), { bl: 'a1', add: [cup] }, day(9));
+    expect(show(E)).toEqual([[['b0'], ['a1']]]);
+  });
+  it('같은 날 되돌리면 이동이 없어짐 · 같은 날 여러 상품은 브랜드마다 한 건', () => {
+    let D = step(first, { bl: 'a0', add: [c('가', '접시')] }, day(0));
+    D = step(step(D, { bl: 'b0', add: [cup] }, day(2)), { bl: 'a0', del: [cup] }, day(2));
+    const p = c('가', '접시');
+    const two = step(step(D, { bl: 'b1', add: [p] }, day(2)), { bl: 'a0', del: [p] }, day(2));
+    expect(show(two)).toEqual([[['a0'], ['b0', 'b1']]]);
+    expect(two.mv[0].doc.ch[0].items.map((x) => x.n)).toEqual(['컵', '접시']);
+    D = step(step(D, { bl: 'a0', add: [cup] }, day(2)), { bl: 'b0', del: [cup] }, day(2));
+    expect(show(D)).toEqual([null]);
+  });
+  it('이동 기록은 블록의 상품을 바꾸지 않고(vmd/items 가 앎), 옛 기록엔 그때 위치가 남음', () => {
+    const A = rec('1', '2026-11-01', '가', '1단', ['컵']);
+    let D = step({ ...D0, logs: [A] }, { bl: 'a0', add: [cup] }, day(0));
+    D = step(step(D, { bl: 'b0', add: [cup] }, day(4)), { bl: 'a0', del: [cup] }, day(4));
+    expect(D.logs[0].lk.im.p컵).toContain('a');
+    const logs = [...D.logs, { id: D.mv[0].id, ...D.mv[0].doc }];
+    expect(at({ ...D, logs }, 'b0')).toEqual(['컵']);
+    /* 그 뒤 다른 상품을 등록해도 이동 기록이 있는 상품의 옛 기록은 그대로 */
+    const E = step({ ...D, logs }, { bl: 'a1', add: [c('가', '병')] }, day(6));
+    expect(E.logs[0].lk.im.p컵).toEqual(D.logs[0].lk.im.p컵);
+    const bad = (o) => o === undefined || (o && typeof o === 'object' && Object.values(o).some(bad));
+    expect(bad(D.mv)).toBe(false);
+  });
+});
+
 describe('이전 진열 사진', () => {
   const af = [{ u: 'https://x/1.jpg' }],
     x = (n) => ({ n, id: 'p' + n }),
@@ -273,5 +331,11 @@ describe('이전 진열 사진', () => {
       { id: '3', v: 4, date: '2026-12-08', at: 8, af, ch: [{ k: 'in', b: '나', items: [x('잼')] }] },
     ];
     expect(ids(logs, { 가: [x('컵')], 나: [x('잼')] })).toEqual(['3']);
+  });
+  it('갤러리: 브랜드만 적은 사진도 그 브랜드 상품의 사진 · 다른 상품의 더 새 사진에 가려지지 않음', () => {
+    const g = (id, date, items) => ({ id, v: 4, date, at: 1, af, ch: [{ b: '가', items }] }),
+      logs = [g('1', '2026-12-01', []), g('2', '2026-12-09', [x('접시')])];
+    expect(ids(logs, { 가: [x('컵')] })).toEqual(['1']);
+    expect(ids(logs, { 가: [x('접시')] })).toEqual(['2']);
   });
 });

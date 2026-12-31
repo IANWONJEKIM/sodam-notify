@@ -14,9 +14,10 @@ import { calm } from './motion.js';
 import { M, startManual, page, blocksHTML } from './manualcore.js';
 import { editHTML, editNew, editOpen } from './manualed.js';
 import { impHTML } from './manualimp.js';
-import { GROUPS, FOLD, flat, shown, kids, find, holders, plain } from '../../functions/manualrules.js';
+import { GROUPS, flat, opened, shown, kids, find, holders, plain } from '../../functions/manualrules.js';
 
-var OPN = ''; /* 접는 묶음에서 펼쳐 둔 페이지 (바뀐 때만 움직이게) */
+var OPN = null; /* 지난번에 펼쳐져 있던 페이지 {id: 1} (바뀐 때만 움직이게) */
+var FO = {}; /* 직접 접거나 펼친 페이지 {id: 펼침} */
 var GO = null; /* 그린 뒤 갈 자리 {id, i} */
 function manSideHTML() {
   if (!featOn('manual')) return '';
@@ -42,6 +43,22 @@ function dateTx(t) {
   var d = new Date(ms(t)),
     y = d.getFullYear();
   return (y !== new Date().getFullYear() ? y + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+}
+/* 아래로 펼칠 것(하위 페이지 · PC 는 소제목도)이 있는 페이지 → 이름 오른쪽에 화살표 */
+function secs(p) {
+  return !narrow() && (p.b || []).some((b) => b.t === 'h2' && !b.d);
+}
+function canFold(p) {
+  return kids(M.P, p.g, p.id).length > 0 || secs(p);
+}
+/* 소제목은 보고 있는 페이지에서만 펼쳐요 */
+function isOpen(p, open, on) {
+  return open.has(p.id) && (on || kids(M.P, p.g, p.id).length > 0);
+}
+function fold(p) {
+  var L = flat(M.P, p.g);
+  FO[p.id] = !isOpen(p, opened(L, p.g, curId(), FO), p.id === curId());
+  render();
 }
 /* 목차 (검색할 땐 이 안만 바꿔요: 한글 입력이 끊기지 않게) */
 function tocBody() {
@@ -69,28 +86,30 @@ function tocBody() {
         : '')
     );
   }
-  var id = curId();
+  var id = curId(),
+    old = OPN;
+  OPN = {};
   return GROUPS.map(function (g) {
-    var L = shown(flat(M.P, g[0]), g[0], id);
+    var A = flat(M.P, g[0]),
+      open = opened(A, g[0], id, FO),
+      L = shown(A, open);
     if (!L.length) return '';
-    var mv = '';
-    if (FOLD.indexOf(g[0]) >= 0) {
-      var o = L.filter((x) => x[1])[0];
-      o = o ? o[0].up : '';
-      if (o && o !== OPN) mv = ' mv-open';
-      OPN = o;
-    }
     return (
       '<h4>' +
       g[1] +
       '</h4><div class="mngr">' +
       L.map(function (x) {
         var p = x[0],
-          on = p.id === id;
+          on = p.id === id,
+          op = canFold(p) && isOpen(p, open, on),
+          mv = (k) => (old && !old[k] ? ' mv-open' : '');
+        if (op) OPN[p.id] = 1;
         return (
-          '<button class="mnrow' +
+          '<div class="mnrw' +
+          (x[1] ? mv(p.up) : '') +
+          '"><button class="mnrow' +
           (on ? ' on' : '') +
-          (x[1] ? ' sub' + mv : '') +
+          (x[1] ? ' sub' : '') +
           '" data-act="mnopen" data-id="' +
           esc(p.id) +
           '"' +
@@ -98,13 +117,30 @@ function tocBody() {
           '><span>' +
           esc(((p.ic || '') + ' ' + p.t).trim()) +
           '</span>' +
-          (narrow() ? ic('chev') : '') +
+          (narrow() && !canFold(p) ? ic('chev') : '') +
           '</button>' +
-          (on && !narrow()
+          (canFold(p)
+            ? '<button class="mnfo' +
+              (old && !!old[p.id] !== op ? ' mv' : '') +
+              '" data-act="mnfold" data-id="' +
+              esc(p.id) +
+              '" aria-expanded="' +
+              op +
+              '" aria-label="' +
+              esc(p.t) +
+              (op ? ' 접기' : ' 펼치기') +
+              '">' +
+              ic('chev') +
+              '</button>'
+            : '') +
+          '</div>' +
+          (on && op && !narrow()
             ? (p.b || [])
                 .map((b, i) =>
                   b.t === 'h2' && !b.d
-                    ? '<button class="mnrow h" data-act="mnsec" data-v="' +
+                    ? '<button class="mnrow h' +
+                      mv(p.id) +
+                      '" data-act="mnsec" data-v="' +
                       i +
                       '"><span>' +
                       esc(plain(b.x)) +
@@ -223,6 +259,7 @@ function openPage(id, i) {
     holders(p.b, i).forEach((j) => (M.open[id + ':' + j] = true));
     GO = { id: id, i: i };
   }
+  delete FO[id];
   stopConv();
   S.tab = 'home';
   S.calDay = false;
@@ -243,7 +280,18 @@ function manActs(a, b, id, v) {
     return true;
   }
   if (a === 'mnopen') {
-    openPage(id, v ? +v : -1);
+    var q = page(id);
+    /* 보고 있는 페이지를 목차에서 다시 누르면 접고 펼쳐요 (원제님 2026-12-31) */
+    if (q && !v && !narrow() && id === curId() && b.closest('.mntoc') && canFold(q)) fold(q);
+    else openPage(id, v ? +v : -1);
+    return true;
+  }
+  if (a === 'mnfold') {
+    var r = page(id);
+    if (!r) return true;
+    /* 소제목만 있는 다른 페이지 = 그 페이지를 열면서 펼쳐요 */
+    if (id !== curId() && !kids(M.P, r.g, id).length) openPage(id, -1);
+    else fold(r);
     return true;
   }
   if (a === 'mnsec') {

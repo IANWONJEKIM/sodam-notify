@@ -184,10 +184,6 @@ function toggle(list, v) {
   else list.push(v);
 }
 function mapActs(a, b, id, v) {
-  if (a === 'vgdp') {
-    if (CTX.dpTo) CTX.dpTo(v);
-    return true;
-  }
   if (a.slice(0, 2) !== 'vg') return false;
   var edit = M.edit;
   if (a !== 'vgdel') M.delx = '';

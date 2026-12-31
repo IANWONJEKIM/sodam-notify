@@ -541,7 +541,7 @@ export function fits(b, f, B) {
   var n = Object.keys(c).length;
   return !n || !!c[b.cat] || n >= 3;
 }
-/* 진열 제안 = 생각거리: {k, key, b, fx, t 근거, q 질문, mv{b, to}|log}
+/* 진열 제안 = 생각거리: {k, key, b, fx, t 근거, q 질문, log}
    종류를 번갈아 (lift 잘 팔리는 자리 · try 덜 팔리는 자리 · after 옮긴 뒤 · long 오래 같은 자리) */
 function hints(R, T) {
   var B = R.brands,
@@ -582,7 +582,6 @@ function hints(R, T) {
       q: strong
         ? '판매가 더 좋은 ' + strong.name + '(' + per10(strong.nd) + ')을 이 위치에 진열해 보면 어떨까요?'
         : '이 위치에 더 잘 맞는 브랜드가 있을까요?',
-      mv: strong ? { b: strong.name, to: f.id } : null,
     });
   });
   lo.forEach(function (f) {
@@ -601,7 +600,6 @@ function hints(R, T) {
       hd: b.name,
       t: '판매 우수 브랜드(' + per10(b.nd) + ')인데 판매 저조 위치 ' + N(f) + '에 있어요. ' + base(f),
       q: to ? N(to) + ' 같은 다른 위치에서는 어떨까요?' : '다른 위치에서는 어떨까요?',
-      mv: { b: b.name, to: to ? to.id : '' },
     });
   });
   Object.keys(B).forEach(function (bn) {
@@ -645,7 +643,6 @@ function hints(R, T) {
         w: (b.grade === 'B' ? 1e6 : 0) + b.n30 /* 중간쯤 팔리는 브랜드가 부담 없이 비교하기 좋아요 */,
         t: N(F[q.fx]) + '에만 ' + q.stay + '일째예요. ' + per10(b.nd),
         q: '다른 위치에서 2주만 비교해 보면 어떨까요?',
-        mv: { b: bn, to: '' },
       });
     });
   });

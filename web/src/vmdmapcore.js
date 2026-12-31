@@ -17,7 +17,7 @@ var M = {
   bt: 'n',
   front: false,
 };
-var CTX = { brands: {}, grade: null, fxg: null, dpTo: null };
+var CTX = { brands: {}, grade: null, fxg: null };
 
 /* ── 공통 그리기 ── */
 function flChips() {
@@ -128,7 +128,7 @@ function blTile(fx, fc, b, edit, bb) {
     b.t +
     (M.bl === b.id ? ' on' : '') +
     '" style="' +
-    area(b, 1) +
+    area(b, edit ? 1 : 0) +
     '" data-act="vgbl" data-v="' +
     b.id +
     '"><b>' +
@@ -143,36 +143,32 @@ function blTile(fx, fc, b, edit, bb) {
           (L.length > 2 ? ' +' + (L.length - 2) : '') +
           (b.t !== 'st' && CTX.items ? ' · ' + (nItems(b.id) ? '상품 ' + nItems(b.id) : '상품 미등록') : '') +
           '</small>'
-        : '<small class="muted">비어 있음</small>') +
+        : b.t === 'n'
+          ? '<small class="muted">비어 있음</small>'
+          : '') +
     '</button>'
   );
 }
+/* 눈높이 줄 표시(왼쪽 줄 번호)는 편집에서만 (원제님 2026-12-31) */
 function frontGrid(fx, fc, edit) {
   var bb = P.byBlock(M.place),
     rows = '';
-  for (var y = 0; y < fc.h; y++) {
+  for (var y = 0; edit && y < fc.h; y++) {
     var eye = fc.eye.indexOf(y) >= 0;
-    rows += edit
-      ? '<button class="pgrow' +
-        (eye ? ' eye' : '') +
-        '" style="grid-column:1;grid-row:' +
-        (y + 1) +
-        '" data-act="vgeye" data-v="' +
-        y +
-        '" aria-label="' +
-        (fc.h - y) +
-        '번째 줄 눈높이 ' +
-        (eye ? '제외' : '표시') +
-        '">' +
-        (eye ? '눈' : fc.h - y) /* 블록 번호처럼 맨 아래 줄이 1 */ +
-        '</button>'
-      : '<span class="pgrow' +
-        (eye ? ' eye' : '') +
-        '" style="grid-column:1;grid-row:' +
-        (y + 1) +
-        '">' +
-        (eye ? '눈' : '') +
-        '</span>';
+    rows +=
+      '<button class="pgrow' +
+      (eye ? ' eye' : '') +
+      '" style="grid-column:1;grid-row:' +
+      (y + 1) +
+      '" data-act="vgeye" data-v="' +
+      y +
+      '" aria-label="' +
+      (fc.h - y) +
+      '번째 줄 눈높이 ' +
+      (eye ? '제외' : '표시') +
+      '">' +
+      (eye ? '눈' : fc.h - y) /* 블록 번호처럼 맨 아래 줄이 1 */ +
+      '</button>';
   }
   return (
     '<div class="pgwrap"><div class="vgg front' +
@@ -183,7 +179,7 @@ function frontGrid(fx, fc, edit) {
     fc.h +
     '">' +
     rows +
-    (edit ? cells(fc.w, fc.h, 1) : '<i class="pgbg" style="grid-column:2 / -1;grid-row:1 / -1"></i>') +
+    (edit ? cells(fc.w, fc.h, 1) : '<i class="pgbg" style="grid-column:1 / -1;grid-row:1 / -1"></i>') +
     fc.bl.map((b) => blTile(fx, fc, b, edit, bb)).join('') +
     '</div></div>'
   );

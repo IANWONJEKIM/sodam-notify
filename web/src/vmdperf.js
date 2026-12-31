@@ -269,7 +269,7 @@ function dpHTML(R) {
       ? L.slice(0, V.more || 40)
           .map((l) => dpCard(R, l))
           .join('')
-      : '<p class="muted stempty">이 기간에 DP 기록이 없어요.</p>') +
+      : '<p class="muted stempty">이 기간에 이동 기록이 없어요.</p>') +
     (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
   );
 }

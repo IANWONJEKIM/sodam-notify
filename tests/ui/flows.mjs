@@ -162,11 +162,24 @@ export const FLOWS = [
       await side(a, '매뉴얼');
       await row('mn4').waitFor();
       if (await row('mn5').count()) bad.push('A to Z 하위 페이지가 처음부터 펼쳐져 있어요');
+      /* 화살표로 펼치고 접기 */
+      const arrow = (id, on) => a.locator(`.mnfo[data-id="${id}"][aria-expanded="${on}"]`);
+      await arrow('mn4', false).click();
+      await row('mn5').waitFor();
+      await arrow('mn4', true).click();
+      await row('mn5').waitFor({ state: 'detached' });
       await row('mn4').click();
       if (size === 'phone') {
         await a.locator('.mnpg [data-id="mn5"]').waitFor();
         await act(a, 'mnback').click();
-      } else await row('mn5').waitFor();
+      } else {
+        /* 보고 있는 대주제를 다시 누르면 접히고, 또 누르면 펼쳐요 */
+        await row('mn5').waitFor();
+        await row('mn4').click();
+        await row('mn5').waitFor({ state: 'detached' });
+        await row('mn4').click();
+        await row('mn5').waitFor();
+      }
       await row('mn3').click();
       await act(a, 'mngo', 'order').click();
       await a.locator('.mnpg').waitFor({ state: 'detached' });
@@ -416,6 +429,115 @@ export const FLOWS = [
       await left.locator('[data-act="vuyes"]').click();
       await act(a, 'vutab', 'todo').click();
       await left.waitFor();
+      return bad;
+    },
+  },
+  {
+    name: '진열 이동 자동 기록',
+    async run(open, size) {
+      const a = await open(size, staff(size)),
+        [n, from, to] = size === 'pc' ? ['예시 카라멜', 'a2', 'a4'] : ['예시 향꽂이', 'd3', 'd4'],
+        bad = [];
+      await tab(a, 'vmd');
+      await menu(a, '매장 지도');
+      await act(a, 'vgfx', 'x' + from[0]).click();
+      const set = async (bl, on) => {
+        await act(a, 'vgbl', bl).click();
+        await act(a, 'vropen', bl).click();
+        await a.locator('#vr-q').fill(n);
+        const r = a.locator('.vri', { hasText: n }).locator('visible=true').first();
+        if (((await r.getAttribute('aria-pressed')) === 'true') === on) bad.push(bl + '의 처음 상태가 달라요');
+        await r.click();
+        await act(a, 'vrsave').click();
+        await a.locator('#vr-q').waitFor({ state: 'detached' });
+      };
+      const log = a.locator('.vdlog').filter({ hasText: '→' }).locator('visible=true');
+      await set(to, true);
+      await set(from, false);
+      if (size !== 'pc') await act(a, 'vgbl', from).click();
+      await log.first().waitFor();
+      bad.push(...(await look(a, '이동 기록')));
+      await log.first().click();
+      await see(a, '자동 기록');
+      bad.push(...(await look(a, '이동 기록 상세')));
+      await act(a, 'gaback').click();
+      if (size !== 'pc') await act(a, 'vgbl', '').click(); /* 정면으로 */
+      /* 같은 날 되돌리면 이동이 없던 일이 돼요 */
+      await set(from, true);
+      await set(to, false);
+      if (size !== 'pc') await act(a, 'vgbl', to).click();
+      await log.first().waitFor({ state: 'detached' });
+      return bad;
+    },
+  },
+  {
+    name: '갤러리 사진 추가·검색·DP 요청 완료',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
+        t = tag(),
+        bad = [],
+        photo = {
+          name: 'a.png',
+          mimeType: 'image/png',
+          buffer: fs.readFileSync('web/public/sodam-180.png'),
+        };
+      /* 사진 저장소는 직원 명단을 물어보는 규칙이 에뮬레이터에서 환경을 타요 → 올라간 것처럼 답해요 (규칙은 storage.rules.test.js) */
+      await a.route('**/v0/b/**', (r) =>
+        r.fulfill(
+          r.request().url().includes('alt=media')
+            ? { contentType: 'image/png', body: photo.buffer }
+            : { json: { name: 'stock/dp/a.jpg', bucket: 'x', downloadTokens: 't', contentType: 'image/jpeg' } },
+        ),
+      );
+      const add = async () => {
+        const pick = a.waitForEvent('filechooser');
+        await act(a, 'gaph').click();
+        await (await pick).setFiles(photo);
+        await a.locator('.rphi img').locator('visible=true').first().waitFor();
+      };
+      await tab(a, 'vmd');
+      await menu(a, '갤러리');
+      await act(a, 'ganew').click();
+      await add();
+      await a.locator('#ga-pq').fill('예시도예 화병');
+      await a.locator('[data-act="gatg"][data-n="예시 화병"]').click();
+      await a.locator('#ga-pq').fill('예시비누');
+      await a.locator('[data-act="gatg"][data-v="예시비누"][data-n=""]').click();
+      if ((await a.locator('.gax').count()) !== 2) bad.push('선택한 브랜드·상품이 두 개가 아니에요');
+      await a.locator('#ga-memo').fill(t);
+      bad.push(...(await look(a, '사진 추가')));
+      await act(a, 'gasave').click();
+      await a.locator('#ga-memo').waitFor({ state: 'detached' });
+      /* 다른 직원: 상품 이름으로 찾아서 열기 */
+      await tab(b, 'vmd');
+      await menu(b, '갤러리');
+      await b.locator('#ga-q').fill('화병');
+      await b.locator('.gat').locator('visible=true').first().waitFor();
+      bad.push(...(await look(b, '검색')));
+      await b.locator('.gat').locator('visible=true').first().click();
+      await see(b, t);
+      bad.push(...(await look(b, '사진 상세')));
+      /* 예전 DP 기록의 사진도 그대로 · 최근 사진부터 */
+      await act(b, 'gaback').click();
+      await b.locator('#ga-q').fill('예시비누');
+      await b.locator('.gat[data-v="v2p"]').waitFor();
+      if ((await b.locator('.gat').first().getAttribute('data-v')) === 'v2p') bad.push('최근 사진이 먼저가 아니에요');
+      /* DP 요청: 사진을 올리면 완료 */
+      if (size === 'pc') {
+        await menu(a, 'DP 요청');
+        await act(a, 'vreqdo', 'd2').click();
+        if ((await a.locator('.gax').count()) !== 1) bad.push('요청한 상품이 선택돼 있지 않아요');
+        await add();
+        await act(a, 'gasave').click();
+        await act(a, 'vreqdo', 'd2').waitFor({ state: 'detached' });
+      }
+      /* 올린 사람만 삭제 (두 번 눌러요) */
+      await menu(a, '갤러리');
+      await a.locator('#ga-q').fill(t);
+      await a.locator('.gat').locator('visible=true').first().click();
+      await act(a, 'gadel').click();
+      await act(a, 'gadel').click();
+      await see(a, '일치하는 사진이 없어요');
       return bad;
     },
   },

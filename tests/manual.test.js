@@ -109,11 +109,20 @@ describe('매뉴얼 (manualrules)', () => {
         { id: 'z2', g: 'az', ord: 2, t: '다' },
         { id: 'z2a', g: 'az', up: 'z2', ord: 1, t: '라' },
       ],
-      ids = (id) => R.shown(R.flat(Z, 'az'), 'az', id).map((x) => x[0].id);
+      ids = (id, fold) => {
+        const L = R.flat(Z, 'az');
+        return R.shown(L, R.opened(L, 'az', id, fold)).map((x) => x[0].id);
+      };
     expect(ids('')).toEqual(['z1', 'z2']);
     expect(ids('z1')).toEqual(['z1', 'z1a', 'z2']);
     expect(ids('z2a')).toEqual(['z1', 'z2', 'z2a']);
-    expect(R.shown(R.flat(P, 'shop'), 'shop', '').length).toBe(R.flat(P, 'shop').length);
+    /* 이름을 다시 누르거나 화살표로 접고 펼친 것이 먼저 */
+    expect(ids('z1', { z1: false })).toEqual(['z1', 'z2']);
+    expect(ids('z1', { z2: true })).toEqual(['z1', 'z1a', 'z2', 'z2a']);
+    const S = R.flat(P, 'shop'),
+      up = S.find((x) => x[1])[0].up;
+    expect(R.shown(S, R.opened(S, 'shop', '')).length).toBe(S.length);
+    expect(R.shown(S, R.opened(S, 'shop', '', { [up]: false })).some((x) => x[0].up === up)).toBe(false);
   });
   it('앱 화면 링크: 이동할 곳이 모두 있고, 검색 글에는 이름만 남아요', () => {
     const src = fs.readFileSync('web/src/manualgo.js', 'utf8');

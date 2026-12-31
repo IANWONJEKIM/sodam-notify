@@ -17,7 +17,7 @@
 | 마이페이지·평가·면담·칭찬·직원 카드·OKR | `docs/guide/people.md` |
 | 매뉴얼(매장 매뉴얼·앱 사용설명서) | `docs/guide/manual.md` |
 | OPS 상품·발주·입고·로스/이동 | `docs/guide/ops.md` |
-| VMD·매장 지도·DP 기록·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
+| VMD·매장 지도·갤러리·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
 | BOARD 매출·고객 분석·KPI | `docs/guide/board.md` |
 | 정산 | `docs/guide/settle.md` |
 | 토스 API·포스 플러그인·시트 연동 | `docs/guide/data.md` |
@@ -45,7 +45,7 @@
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `offadd.js` 관리자 휴무 등록 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)
 - 마이페이지·PEOPLE: `me.js` `peopletab.js` `ppcore.js` `ppokr.js` `ppokrdt.js` 상세 · `ppokred.js` 양식·체크인 · `ppeval.js` `ppoo.js` `pphr.js`
 - OPS: `invdb.js`(상품·재고 데이터) `opswho.js`(공통) `stock.js` · 발주 `order.js` `ordercore.js` `orderview.js` `orderxls.js`(엑셀) `orderlink.js`(발주서 상품 연결) · 입고 `rcv.js` `rcvcore.js` `rcvdet.js` `rcvform.js` `rcviss.js`(이슈·로스) · `move.js` `walk.js` `walkold.js` `settle.js`(화면은 `web/public/settle.html`)
-- VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치·성과 분석 · `vmdform.js` `vmdlog.js` DP 기록 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmddp.js` `vmdreg.js` 블록에 상품 등록 · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardday.js` 브랜드 일별 성과표 `boardprod.js` 상품 성과표 `boarddisc.js` 할인 `boardwalk.js` `salesdb.js` · 엑셀 `boardxls.js`(고르기·받기) `xlskit.js`(도구) `xlssales.js` `xlsbrand.js` `xlsdisc.js` `xlsraw.js`(원본)
+- VMD: `vmd.js` `vmdcore.js` `vmdperf.js` 위치·성과 분석 · `vmdgal.js` 갤러리(진열 사진) · `vmdlog.js` DP 전후 카드·이동 기록·DP 요청 · `vmdset.js` · 지도 `vmdmap.js` `vmdmapcore.js` `vmdmapview.js` `vmdmapedit.js` · `vmdreg.js` 블록에 상품 등록 · BOARD: `boardcore.js`(공통) `board.js` `boardhome.js` `boardsales.js` `boardbrand.js`(고객 분석도) `boardkpi.js` `boardday.js` 브랜드 일별 성과표 `boardprod.js` 상품 성과표 `boarddisc.js` 할인 `boardwalk.js` `salesdb.js` · 엑셀 `boardxls.js`(고르기·받기) `xlskit.js`(도구) `xlssales.js` `xlsbrand.js` `xlsdisc.js` `xlsraw.js`(원본)
 - 공통 장치: `redraw.js` `listen.js` `acts.js` `once.js` `formkeep.js` `store.js` `motion.js` `feat.js` `featgate.js` `badges.js` `newver.js` `splash.js` · 휴대폰 `gesture.js` `vv.js` · PC `resize.js` `pop.js`
 - 관리자: `admintab.js` `admin.js` `featpage.js` `wf.js` `hooks.js` `bizn.js` `health.js` `conn.js` `toss.js` `stockplug.js` `dayout.js` `pname.js` `settleadm.js`
 

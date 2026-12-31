@@ -68,7 +68,8 @@ var INNER = {
   bkset: 1,
   calmode: 1,
   oclose: 2,
-  vfclose: 2,
+  gaback: 3,
+  gaclose: 4,
   mvclose: 2,
   rfclose: 2,
   mnback: 1,
@@ -76,7 +77,7 @@ var INNER = {
   mnimpx: 1,
 };
 /* 적는 양식의 '돌아가기' (적은 것이 있으면 밀어서 닫지 않아요) */
-var FORMS = ['oclose', 'vfclose', 'mvclose', 'rfclose', 'mncancel'];
+var FORMS = ['oclose', 'gaclose', 'mvclose', 'rfclose', 'mncancel'];
 var TYPED = ''; /* 지금 화면에서 글을 적었으면 그 화면 이름 */
 document.addEventListener(
   'input',

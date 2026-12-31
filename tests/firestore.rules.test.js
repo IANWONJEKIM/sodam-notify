@@ -764,6 +764,23 @@ describe('VMD', () => {
     await assertSucceeds(updateDoc(doc(as(P.b), 'dplog', 'd1'), { result: '효과 있음' }));
     await assertFails(deleteDoc(doc(as(P.b), 'dplog', 'd1')));
     await assertSucceeds(deleteDoc(doc(as(P.boss), 'dplog', 'd1')));
+  });
+  it('갤러리: 직원 모두 올리고, 수정·삭제는 올린 사람과 관리자만 · 사진과 브랜드가 있어야 저장', async () => {
+    const g = { by: P.a.uid, ph: [{ u: 'x' }], ch: [{ b: '가', items: [] }] },
+      at = (p) => doc(as(p), 'gal', 'g1');
+    await assertFails(setDoc(at(P.b), g));
+    await assertFails(setDoc(at(P.a), { ...g, ph: [] }));
+    await assertFails(setDoc(at(P.a), { ...g, ch: [] }));
+    await assertSucceeds(setDoc(at(P.a), g));
+    await assertSucceeds(getDoc(at(P.b)));
+    await assertFails(getDoc(at(P.gone)));
+    await assertFails(updateDoc(at(P.b), { memo: 'x' }));
+    await assertSucceeds(updateDoc(at(P.a), { memo: 'x' }));
+    await assertFails(updateDoc(at(P.a), { by: P.b.uid }));
+    await assertFails(deleteDoc(at(P.b)));
+    await assertSucceeds(deleteDoc(at(P.boss)));
+  });
+  it('VMD 설정', async () => {
     await assertSucceeds(getDoc(doc(as(P.a), 'vmd', 'cfg')));
     await assertSucceeds(setDoc(doc(as(P.a), 'vmd', 'cfg'), { zones: {} }));
     await assertSucceeds(setDoc(doc(as(P.boss), 'vmd', 'cfg'), { zones: {} }));
