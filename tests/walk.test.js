@@ -145,6 +145,11 @@ describe('모아 보기 (고객 분석·발길)', () => {
         ]),
       );
     expect(W.walkAgg(mk(29), Z).zs.every((z) => !z.lv)).toBe(true);
+    /* 새로 만든 구역: 만들기 전에 다녀간 팀은 분모에서 뺌 */
+    const late = 'xzzzzzzzzabcd',
+      N = (z) => W.walkAgg(mk(40), Z.concat({ id: z, n: '새', fl: '1F' })).zs.find((q) => q.id === z);
+    expect([N(late).N, N(late).lv]).toEqual([0, '']);
+    expect(N('x00000000abcd').N).toBe(40);
     const R = W.walkAgg(mk(40), Z),
       lv = Object.fromEntries(R.zs.map((z) => [z.id, z.lv]));
     /* 다섯 팀 중 한 팀만 잠깐 멈춘 b 는 팀당 체류시간이 평균보다 뚜렷하게 짧음 */

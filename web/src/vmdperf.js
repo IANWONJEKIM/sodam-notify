@@ -122,7 +122,7 @@ function fixHTML(R) {
         open: V.pfx === f.id,
         cls: !st ? f.lv : l ? GCLS[l.g] : '',
         num: !st ? (f.rel == null || !f.enough ? '—' : pct(f.rel)) : l ? l.g : '—',
-        unit: !st ? '다른 위치보다' : l ? '종합 레벨' : '수집 중',
+        unit: !st ? '다른 위치보다' : l ? '종합 레벨' : f.days >= DMIN && !f.lv ? '비교 전' : '수집 중',
         ttl: esc(f.fl + ' ' + f.name) + (l ? ' · ' + l.n : ''),
         sub: lvTxt(saleTxt(f)) + (st ? ' · ' + lvTxt(st) : ''),
         body: () => fixDetail(f),
@@ -132,7 +132,7 @@ function fixHTML(R) {
   return (
     one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
-      '<p class="small muted rhelp"><b>판매</b>는 같은 카테고리 브랜드가 다른 위치에 있을 때와, <b>체류</b>는 같은 층의 다른 위치와 비교해요. 종합 레벨(A~D)은 판매를 체류보다 2배 중요하게 반영하고, 두 데이터가 모두 쌓이면 표시돼요. 우연히 생길 수 있는 차이는 보통으로 봐요.</p><div class="stf">' +
+      '<p class="small muted rhelp"><b>판매</b>는 같은 카테고리 브랜드가 다른 위치에 있을 때와, <b>체류</b>는 같은 층의 다른 위치와 비교해요. 종합 레벨(A~D)은 판매를 체류보다 2배 중요하게 반영하고, 두 데이터가 모두 쌓이면 표시돼요. 우연히 생길 수 있는 차이는 보통으로 봐요. 상품이 모두 품절이던 날은 제외하고, 넓은 구역은 체류가 길게 나올 수 있어요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
       (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')

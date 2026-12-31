@@ -1,6 +1,6 @@
 /* 🧱 위치 분석 → 구역 상세의 판매추이 (원제님 2026-12-31): 구역 합계 막대 + 블록마다 한 줄, 누르면 그동안 진열한 상품 — 계산·기록 모양 functions/vmdblkrules.js
    상태 V.blk = 기록(처음 구역을 펼칠 때부터 구독) · V.bu 'w' 주 | 'm' 월 · V.bk = 펼친 블록 */
-import { V, chips, vSales, cfg } from './vmdcore.js';
+import { V, chips, vSales, cfg, live } from './vmdcore.js';
 import { listen, listening } from './listen.js';
 import { onActs } from './acts.js';
 import { dcol } from './store.js';
@@ -69,7 +69,7 @@ function bars(L, top, big) {
         '<span>' +
         (big ? '<small>' + (x.q ? q1(x.q) : '') + '</small>' : '') +
         '<i style="height:' +
-        (x.q ? Math.max(6, Math.round(((big ? 66 : 100) * x.q) / top)) : 0) +
+        (x.q > 0 ? Math.max(6, Math.round(((big ? 66 : 100) * x.q) / top)) : 0) +
         '%"></i>' +
         (big ? '<small class="muted">' + lbOf(x.k) + '</small>' : '') +
         '</span>',
@@ -77,14 +77,22 @@ function bars(L, top, big) {
     '</span>'
   );
 }
-function itemRow(x, last) {
+/* 지금 진열 (오늘 등록한 것도 바로 · 기록은 밤에 남아요) → [이름] */
+function nowOf(id) {
+  var L = live();
+  return (L.bb[id] || []).flatMap(function (br) {
+    var I = (L.it[id] || {})[br] || [];
+    return I.length ? I.map((x) => x.n) : [br];
+  });
+}
+function itemRow(x, last, now) {
   return (
     '<div class="vkr"><b>' +
     esc(x.n || x.br + ' 전체') +
     '</b><span class="small muted">' +
     mdS(x.a) +
     '~' +
-    (x.z === last ? '지금' : mdS(x.z)) +
+    (x.z === last && now.indexOf(x.n || x.br) >= 0 ? '지금' : mdS(x.z)) +
     (x.n ? '' : ' · 상품 미등록') +
     (x.k > 1 ? ' · ' + x.k + '곳 나눠 계산' : '') +
     '</span><span class="small">' +
@@ -95,8 +103,7 @@ function itemRow(x, last) {
 function blockRow(b, u, top, last) {
   var L = b.bars,
     on = V.bk === b.id,
-    now = b.its.filter((x) => x.z === last),
-    nm = now.map((x) => x.n || x.br);
+    nm = nowOf(b.id);
   return (
     '<button class="vbr' +
     (on ? ' on' : '') +
@@ -132,7 +139,7 @@ function blockRow(b, u, top, last) {
         (b.its.length
           ? b.its
               .slice(0, 30)
-              .map((x) => itemRow(x, last))
+              .map((x) => itemRow(x, last, nm))
               .join('')
           : '<p class="small muted">진열 기록이 없어요.</p>') +
         '</div>'
@@ -185,7 +192,7 @@ function trendHTML(f) {
       : '<p class="small muted" style="margin:0">기록한 다음 날부터 판매가 표시돼요.</p>') +
     '<p class="lbl">블록별 판매추이</p><div class="vbl">' +
     Z.map((b) => blockRow(b, u, top, last)).join('') +
-    '</div><p class="small muted" style="margin:0">블록 합계가 구역 판매량이에요. 여러 블록에 있는 상품은 블록 수로 나눠 계산해요.' +
+    '</div><p class="small muted" style="margin:0">블록 합계가 구역 판매량이에요. 여러 블록에 있는 상품은 블록 수로 나눠 계산해요. 진열을 변경한 날의 판매는 변경한 위치로 계산해요.' +
     (R.un[0]
       ? ' 매장 전체 ' + q1(R.all[0]) + '개 중 ' + q1(R.un[0]) + '개는 진열 위치가 등록되지 않아 제외했어요.'
       : '') +

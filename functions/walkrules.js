@@ -112,6 +112,9 @@ export function whoTxt(w) {
 /* ── 모아 보기 (BOARD 고객 분석 · VMD 발길) ── */
 /* 이만큼은 모여야 구역끼리 비교해요 */
 export const WMIN = 30;
+/* 체류는 판매보다 구역마다 차이가 훨씬 커서 폭을 넓게: 평균의 1.5배부터 많음, 절반부터 적음 (0.7~1.3배면 절반 넘는 구역이 '적음'이 돼요 · 2026-12-31 점검) */
+export const WHI = 1.5;
+export const WLO = 0.5;
 function mid(L) {
   var a = L.slice().sort((x, y) => x - y),
     n = a.length;
@@ -140,13 +143,19 @@ function spread(D) {
     n = a.length;
   return n < 4 ? (n ? a[n - 1] - a[0] : 0) : (a[Math.floor((3 * n) / 4)] - a[Math.floor(n / 4)]) / 1.35;
 }
+/* 구역을 만든 때(ms) — 구역 id = 'x' + 만든 시각(36진수) + 네 글자 (vmdmap.js), 다른 모양이면 0 */
+function bornAt(id) {
+  var m = /^x([0-9a-z]{8})[0-9a-z]{4}$/.exec(id);
+  return m ? parseInt(m[1], 36) : 0;
+}
 /* L 기록들 · Z = stopsOf(지금 지도). '놓침'은 끝을 몰라서 빼요
    비율은 모두 '팀' 기준: 구역 = 그 층에 간 팀 중 한 번이라도 멈춘 팀 · 시간은 중앙값(끝내기를 잊은 기록 하나에 흔들리지 않게)
    pt = 팀당 체류시간(멈춘 비율 × 체류시간, 안 멈춘 팀까지 나눈 값 · 원제님 2026-12-31)
    lv = 팀당 체류시간이 같은 층 진열대 평균보다 긴가(hi)·짧은가(lo), 우연일 수 있는 차이면 'mid', WMIN 팀이 안 되면 ''
    lk = 이전 구역 연결(vmd/wkold.m) — 이전 기록(w.old)의 구역 id 를 지금 구역으로 바꿔 세요
      · 이전 구역 하나가 지금 n곳이면 어디였는지 몰라서 1/n 씩 나눠 세고 sp = n
-     · 이전 구역과 이어지지 않은 지금 구역은 그때 볼 수 없던 곳이라 이전 기록을 분모(N)에서도 빼요(0팀으로 세면 '적음'이 돼요) */
+     · 이전 구역과 이어지지 않은 지금 구역은 그때 볼 수 없던 곳이라 이전 기록을 분모(N)에서도 빼요(0팀으로 세면 '적음'이 돼요)
+     · 새로 만든 구역도 만들기 전 기록은 같은 이유로 분모에서 빼요 */
 export function walkAgg(L, Z, lk) {
   var G = L.filter((w) => w.out !== 'lost'),
     M = {},
@@ -155,6 +164,7 @@ export function walkAgg(L, Z, lk) {
     fl = { '1F': G.length, '2F': 0 },
     of = { '1F': 0, '2F': 0 } /* 그중 이전 기록 */,
     seen = {},
+    NS = { '1F': [], '2F': [] } /* 새 기록이 시작된 때 */,
     buy = 0,
     none = 0;
   Z.forEach((z) => (M[z.id] = { id: z.id, n: z.n, fl: z.fl, ob: z.ob, t: 0, d: [], sp: 1 }));
@@ -173,6 +183,9 @@ export function walkAgg(L, Z, lk) {
     if (w.old) {
       of['1F']++;
       if (up) of['2F']++;
+    } else {
+      NS['1F'].push(w.start);
+      if (up) NS['2F'].push(w.start);
     }
     S.forEach(function (s) {
       if (s.t !== 'z') return;
@@ -204,7 +217,11 @@ export function walkAgg(L, Z, lk) {
   var zs = Object.keys(M).map(function (k) {
     var z = M[k],
       f = z.fl,
-      N = z.gone ? (z.old ? of[f] : fl[f] - of[f]) : fl[f] - (lk && !seen[z.id] ? of[f] : 0),
+      N = z.gone
+        ? z.old
+          ? of[f]
+          : fl[f] - of[f]
+        : fl[f] - (lk && !seen[z.id] ? of[f] : 0) - NS[f].filter((s) => s < bornAt(z.id)).length,
       t = Math.round(z.t * 100) / 100;
     return {
       id: z.id,
@@ -235,7 +252,7 @@ export function walkAgg(L, Z, lk) {
       var k = Math.max(z.t, 1),
         e = z.pt * Math.sqrt(Math.max(0, 1 - z.r) / k + (z.ms ? Math.pow((1.25 * z.dv) / z.ms, 2) / k : 0)),
         sure = Math.abs(z.pt - p) >= 1.64 * e;
-      z.lv = !sure ? 'mid' : z.pt >= p * 1.3 && z.t >= 5 ? 'hi' : z.pt <= p * 0.7 ? 'lo' : 'mid';
+      z.lv = !sure ? 'mid' : z.pt >= p * WHI && z.t >= 5 ? 'hi' : z.pt <= p * WLO ? 'lo' : 'mid';
     });
   });
   var nm = (k) => (k === 'in' ? null : PN[k]);

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import * as K from '../functions/vmdblkrules.js';
 import * as P from '../functions/vmdmaprules.js';
 import { vmdCalc } from '../functions/vmdrules.js';
+import { outAt } from '../functions/vmdlinkrules.js';
 import { levelOf } from '../functions/vmdlevel.js';
 import { walkMix } from '../functions/walkrules.js';
 import { addDay } from '../functions/calrules.js';
@@ -183,6 +184,44 @@ describe('브랜드가 여러 구역에 있을 때 상품으로 나눔', () => {
       ],
     });
     expect(P.daySnap(map(), { m: { 가: ['a1', 'a2'] } }, it0).p).toBeUndefined();
+  });
+});
+
+describe('품절', () => {
+  const inv = [
+      { br: '가', n: '컵', id: '1', out: true },
+      { br: '가', n: '접시', id: '2', out: false },
+      { br: '나', n: '잼', id: '3', out: true },
+      { br: '다', n: '초', id: '4', out: true },
+      { br: '다', n: '향', id: '5', out: false },
+    ],
+    it0 = { a1: { 가: [q('컵', '1')] }, a2: { 가: [q('접시', '2')] }, b1: { 가: [q('컵', '1')] } };
+  it('밤 기록에 거기 있는 상품이 모두 품절인 구역 · 브랜드만 등록했으면 그 브랜드가 모두 품절일 때', () => {
+    const pl = { m: { 가: ['a1', 'a2', 'b1'], 나: ['a1'], 다: ['b1'] } };
+    expect(P.daySnap(map(), pl, it0, outAt(inv)).z).toEqual({ 가: ['b'], 나: ['a'] });
+    expect(P.daySnap(map(), pl, it0).z).toBeUndefined();
+  });
+  it('하루 종일 품절이던 날만 뺌 · 품절된 날 팔렸으면 셈', () => {
+    const T = '2026-12-20',
+      sd = {},
+      snaps = {};
+    for (let i = 1; i < 11; i++) {
+      const d = addDay(T, -i);
+      sd[d] = { t: 1, p: i > 5 ? { 컵: [10, 1] } : i === 5 ? { 컵: [10, 1] } : {} };
+      snaps[d] = { b: { 가: ['a'] }, fx: {}, ...(i <= 5 ? { z: { 가: ['a'] } } : {}) };
+    }
+    const f = vmdCalc({
+      cfg: { ex: { c: [], m: [], n: [] } },
+      items: [{ id: '1', n: '컵', nn: '컵', br: '가', c: '잡화', m: true, q: 0 }],
+      sd,
+      logs: [],
+      today: T,
+      nn,
+      map: map(),
+      place: { m: { 가: ['a1'] } },
+      snaps,
+    }).fx.a;
+    expect([f.days, f.n]).toEqual([6, 6]);
   });
 });
 

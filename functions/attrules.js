@@ -144,10 +144,6 @@ export function geoCheck(geo, p) {
   const d = distM(geo, p);
   return d <= r ? { ok: true, d, why: '' } : { ok: false, d, why: 'far' };
 }
-/* 고치기 요청 시각 확인 'HH:MM' 또는 '' */
-export function okHM(s) {
-  return s === '' || (typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s));
-}
 /* 고친 시각 → ms (그 날짜 한국 시각) */
 export function hmToMs(k, s) {
   if (!s) return 0;

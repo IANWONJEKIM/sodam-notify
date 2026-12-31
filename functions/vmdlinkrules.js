@@ -214,6 +214,17 @@ export function liveAt(at, map, place, inv) {
   Object.keys(bb).forEach((id) => bb[id].forEach((b) => (m[b] = m[b] || []).push(id)));
   return { it: it, bb: bb, place: { m: m } };
 }
+/* 품절인가 → 찾는 함수 (브랜드, 상품 | null = 브랜드만 등록한 블록은 그 브랜드 상품이 모두) · inv = liveAt 과 같은 것 + out */
+export function outAt(inv) {
+  var I = {},
+    B = {};
+  inv.forEach(function (x) {
+    if (x.stop) return;
+    I[itemKey(x.br, x)] = I[x.br + '|' + nn(x.n)] = !!x.out;
+    B[x.br] = B[x.br] !== false && !!x.out;
+  });
+  return (b, x) => (x ? !!(I[itemKey(b, x)] ?? I[b + '|' + nn(x.n)]) : !!B[b]);
+}
 /* 상품마다 마지막으로 적힌 기록 → 찾는 함수 (브랜드, 상품) → 기록|null · 상품을 안 적은 기록은 (브랜드, null) = 그 브랜드의 마지막 기록일 때만 */
 export function lastRec(logs) {
   var I = {},

@@ -1,5 +1,5 @@
 /* 📸 하루 배치 기록 (원제님 2026-12-23, docs/plan-vmd-simple.md) — 매일 밤 11시 50분 그날 진열 배치를 한 장 남겨요 (tick 안에서)
-   vmdday/{YYYY-MM} {d{날짜: JSON {b{브랜드:[구역 id]}, fx{구역 id:{fl,name,led,eye}}}}} · 직원 읽기, 서버만 쓰기
+   vmdday/{YYYY-MM} {d{날짜: JSON {b{브랜드:[구역 id]}, fx{구역 id:{fl,name,led,eye}}, p·z}}} (모양은 vmdmaprules.daySnap) · 직원 읽기, 서버만 쓰기
    vmdblk/{YYYY-MM} = 그날 밤 블록마다 있던 상품 (블록별 판매추이, 모양은 vmdblkrules.js)
    '어느 자리에서 며칠 동안 얼마나 팔렸나'를 세는 재료예요. 지도나 배치가 없으면 안 남겨요. 모양은 vmdmaprules.daySnap */
 import { getFirestore } from 'firebase-admin/firestore';
@@ -7,7 +7,7 @@ import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
 import { addDay } from './calrules.js';
 import { normMap, daySnap, snapDay } from './vmdmaprules.js';
-import { itemsAt, liveAt } from './vmdlinkrules.js';
+import { itemsAt, liveAt, outAt } from './vmdlinkrules.js';
 import { blkSnap, blkPut } from './vmdblkrules.js';
 import { invItems, stockxAll, stopList } from './invread.js';
 
@@ -34,8 +34,10 @@ export async function vmdDayDue(ms, force) {
   let s = null;
   if (m.exists) {
     const map = normMap(m.data());
-    const L = await liveNow(db, map, p.data() || {}, await invItems(), await stockxAll());
-    s = daySnap(map, L.place, L.it);
+    const items = await invItems(),
+      xs = await stockxAll(),
+      L = await liveNow(db, map, p.data() || {}, items, xs);
+    s = daySnap(map, L.place, L.it, outAt(stopList(items, xs)));
     const bl = blkSnap(map, L);
     /* 구역 기록과 블록 기록을 같이 (한쪽만 남지 않게) */
     if (s) {

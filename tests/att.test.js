@@ -9,7 +9,6 @@ import {
   dayMark,
   distM,
   geoCheck,
-  okHM,
   hmToMs,
   outToMs,
   kstMin,
@@ -109,10 +108,6 @@ describe('출퇴근 규칙', () => {
     expect(far.d).toBeGreaterThan(300);
   });
   it('고치기 시각', () => {
-    expect(okHM('09:05')).toBe(true);
-    expect(okHM('')).toBe(true);
-    expect(okHM('24:00')).toBe(false);
-    expect(okHM('9:05')).toBe(false);
     expect(kstMin(hmToMs('2026-12-20', '19:30'))).toBe(1170);
   });
   it('퇴근 시각 수정: 새벽 6시 전은 다음 날 (예전엔 출근보다 앞이라 0시간·조퇴로 셌음)', () => {

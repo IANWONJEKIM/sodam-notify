@@ -377,11 +377,15 @@ function places(R, I, LOGS, days, BD, SP) {
     if (p && ((p.b || {})[bn] || []).slice().sort().join() !== L.slice().sort().join()) return [];
     return L;
   };
+  var outOn = (bn, d, id) => (((snaps[d] || {}).z || {})[bn] || []).indexOf(id) >= 0;
   days.forEach(function (d) {
     Object.keys(B).forEach(function (bn) {
       var W = whereWas(bn, d),
         v = BD[d][bn] || Z0,
-        c = B[bn].cat;
+        c = B[bn].cat,
+        /* 하루 종일 품절이던 구역은 빼요: 팔 것이 없던 날을 '안 팔리는 위치'로 세지 않게 (전날 밤과 그날 밤 모두 품절 · 2026-12-31 점검) */
+        S = W.filter((id) => !(outOn(bn, d, id) && outOn(bn, addDay(d, -1), id)));
+      if (S.length || !v[2]) W = S;
       if (!W.length) return;
       rec[d] = 1;
       var ca = (catAll[c] = catAll[c] || [0, 0]);

@@ -3,7 +3,7 @@
 import { invItems, isStop, invVer, fixProds } from './invdb.js';
 import { toast, errMsg, addD, today, nn, esc } from './util.js';
 import { salesDays, salesReady, salesVer } from './salesdb.js';
-import { vmdCalc, DMIN, dpTxt, per10 } from '../../functions/vmdrules.js';
+import { vmdCalc, DMIN, BRMIN, dpTxt, per10 } from '../../functions/vmdrules.js';
 import { mapData } from './vmdmap.js';
 import { walkSum, walkBase } from './walk.js';
 import { on } from './feat.js';
@@ -236,7 +236,14 @@ function fxSt(f) {
           : !f.cmp
             ? ['', '비교할 같은 카테고리 위치가 없어요']
             : !f.enough
-              ? ['', '데이터 수집 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
+              ? [
+                  '',
+                  f.days < DMIN
+                    ? '데이터 수집 중 ' + f.days + '/' + DMIN + '일'
+                    : f.nb < BRMIN
+                      ? '브랜드가 하나뿐이라 위치 비교 어려움'
+                      : '판매 건수가 더 필요해요',
+                ]
               : Math.abs(f.rel) >= 0.2
                 ? ['', '차이가 있지만 아직 우연일 수 있어요']
                 : ['', '다른 위치와 비슷해요'];

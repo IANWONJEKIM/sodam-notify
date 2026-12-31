@@ -31,6 +31,8 @@ export async function stockxAll() {
 }
 /* 판매 중단인가 (앱 invdb.isStop 과 같게) */
 export const isStop = (xs, it) => !!(xs[xid(it.id || 'n_' + it.n)] || {}).stop;
-/* 진열 계산(vmdlinkrules.liveAt)에 넣는 모양 */
+/* 진열 계산(vmdlinkrules.liveAt·outAt)에 넣는 모양 · out = 품절(재고를 세는 상품만) */
 export const stopList = (items, xs) =>
-  items.filter((x) => x.br && x.n).map((x) => ({ br: x.br, n: x.n, id: x.id || '', stop: isStop(xs, x) }));
+  items
+    .filter((x) => x.br && x.n)
+    .map((x) => ({ br: x.br, n: x.n, id: x.id || '', stop: isStop(xs, x), out: !!x.m && !(+x.q > 0) }));

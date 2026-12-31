@@ -431,8 +431,9 @@ function placeIndex(m, place) {
   });
   return { show: show, st: st };
 }
-/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [구역 id]}, fx{구역 id: {fl, name, led, eye}}, p{여러 구역에 있는 브랜드: [[상품 id, 이름, [구역 id]]]}} (it = liveAt 의 블록별 상품, 있을 때만) · 적재는 뺌 · 구역이 없으면 null */
-function daySnap(m, place, it) {
+/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [구역 id]}, fx{구역 id: {fl, name, led, eye}}, p{여러 구역에 있는 브랜드: [[상품 id, 이름, [구역 id]]]}} (it = liveAt 의 블록별 상품, 있을 때만)
+   , z{브랜드: [구역 id]} 거기 있는 상품이 모두 품절인 구역 (out = vmdlinkrules.outAt, 있을 때만)} · 적재는 뺌 · 구역이 없으면 null */
+function daySnap(m, place, it, out) {
   var o = { b: {}, fx: {} },
     show = placeIndex(m, place).show;
   Object.keys(show).forEach((br) => (o.b[br] = Object.keys(show[br]).sort()));
@@ -453,6 +454,20 @@ function daySnap(m, place, it) {
         if (r[2].indexOf(x.fx.id) < 0) r[2].push(x.fx.id);
       });
     });
+  });
+  if (!out || !it) return o;
+  var bb = byBlock(place),
+    sell = {}; /* 브랜드|구역 → 팔 것이 남아 있음 */
+  allBlocks(m).forEach(function (x) {
+    if (x.t === 'st') return;
+    (bb[x.id] || []).forEach(function (br) {
+      var L = (it[x.id] || {})[br] || [null];
+      if (L.some((q) => !out(br, q))) sell[br + '|' + x.fx.id] = 1;
+    });
+  });
+  Object.keys(o.b).forEach(function (br) {
+    var Z = o.b[br].filter((id) => !sell[br + '|' + id]);
+    if (Z.length) (o.z = o.z || {})[br] = Z;
   });
   return o;
 }
