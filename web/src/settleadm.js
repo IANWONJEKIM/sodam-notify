@@ -9,7 +9,8 @@ import { render } from './redraw.js';
 
 var ON = false,
   META = { pin: null, mail: null },
-  BUSY = '';
+  BUSY = '',
+  TYPED = {}; /* 버튼을 누른 때 입력돼 있던 메일 칸 (다시 그려도 처음 값으로 돌아가지 않게) */
 function start() {
   if (ON || !S.u || !isAdmin()) return;
   ON = true;
@@ -27,6 +28,7 @@ function start() {
   UN.push(function () {
     unlistenAll('adm:st:');
     ON = false;
+    TYPED = {};
   });
 }
 function when(ms) {
@@ -63,15 +65,15 @@ function settleAdminHTML() {
         '</p>'
       : '<p class="small" style="margin:0"><b>아직 연결 안 됨</b></p>') +
     '<div class="row"><input class="inp" id="sm-from" type="email" autocomplete="off" placeholder="보내는 사람 주소" value="' +
-    esc((m && m.from) || 'semd@omin.co.kr') +
+    esc(TYPED.from != null ? TYPED.from : (m && m.from) || 'semd@omin.co.kr') +
     '" aria-label="받는 분께 보일 보내는 사람 주소" style="flex:1 1 180px"><input class="inp" id="sm-name" maxlength="40" placeholder="보내는 사람 이름" value="' +
-    esc(m && m.name != null ? m.name : '소담상회') +
+    esc(TYPED.name != null ? TYPED.name : m && m.name != null ? m.name : '소담상회') +
     '" aria-label="보내는 사람 이름" style="flex:1 1 140px"></div>' +
     '<p class="small muted" style="margin:0">보내는 사람 주소는 ominbpt Gmail 설정 → 계정 및 가져오기 → <b>다른 주소에서 메일 보내기</b>에 등록된 주소여야 그대로 보여요(아니면 ominbpt@gmail.com 으로 바뀌어요).</p>' +
     '<div class="row"><input class="inp" id="sm-pass" type="password" autocomplete="new-password" placeholder="' +
     (m ? '앱 비밀번호 (바꿀 때만)' : '앱 비밀번호 16자리') +
     '" aria-label="앱 비밀번호" style="flex:1 1 180px"><input class="inp" id="sm-test" type="email" autocomplete="email" placeholder="테스트 메일 받을 주소" value="' +
-    esc((S.u && S.u.email) || '') +
+    esc(TYPED.test != null ? TYPED.test : (S.u && S.u.email) || '') +
     '" aria-label="테스트 메일 받을 주소" style="flex:1 1 180px"><button class="btn" data-act="smsave"' +
     (BUSY === 'mail' ? ' disabled' : '') +
     '>' +
@@ -90,6 +92,8 @@ function call(name, data, k, okMsg) {
       function (r) {
         var d = r.data || {};
         toast(d.err ? d.err : okMsg);
+        /* 저장됐으면 보내는 사람은 저장된 값으로, 테스트 받을 주소는 그대로 */
+        if (k === 'mail' && !d.err) TYPED = { test: TYPED.test };
       },
       function (e) {
         toast('처리하지 못했어요 · ' + ((e && e.message) || ''));
@@ -123,17 +127,12 @@ document.addEventListener('click', function (ev) {
       p.value = '';
       p.blur();
     }
-    return call(
-      'settleMailKey',
-      {
-        pass: pass,
-        test: t ? t.value.trim() : '',
-        from: fr ? fr.value.trim() : '',
-        name: nm ? nm.value.trim() : '',
-      },
-      'mail',
-      '연결했어요 · 테스트 메일을 확인해 주세요',
-    );
+    TYPED = {
+      test: t ? t.value.trim() : '',
+      from: fr ? fr.value.trim() : '',
+      name: nm ? nm.value.trim() : '',
+    };
+    return call('settleMailKey', { pass: pass, ...TYPED }, 'mail', '연결했어요 · 테스트 메일을 확인해 주세요');
   }
   if (a === 'smdel') {
     if (b.getAttribute('data-sure') !== '1') {

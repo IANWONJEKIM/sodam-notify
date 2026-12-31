@@ -849,6 +849,44 @@ export const FLOWS = [
     },
   },
   {
+    name: '정산 메일 테스트 주소',
+    async run(open, size) {
+      const a = await open(size, ADMIN),
+        bad = [],
+        sent = [];
+      let re = { err: '검사용 오류' };
+      await a.route('**/settleMailKey', (r) => {
+        if (r.request().method() === 'POST') sent.push(r.request().postDataJSON().data);
+        return r.fulfill({
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+          body: JSON.stringify({ result: re }),
+        });
+      });
+      await admin(a, '정산');
+      const val = (id) => a.locator('#sm-' + id).inputValue();
+      const save = async (msg) => {
+        await a.locator('#sm-pass').fill('abcdabcdabcdabcd');
+        await act(a, 'smsave').click();
+        await a.getByText(msg).first().waitFor();
+        await a.waitForFunction(() => !document.querySelector('[data-act="smsave"]').disabled);
+      };
+      /* 로그인한 주소가 아닌 곳으로 보내도, 누른 뒤 입력한 주소가 그대로 보여야 해요 */
+      await a.locator('#sm-test').fill('other@example.com');
+      await a.locator('#sm-name').fill('다른 이름');
+      await save('검사용 오류');
+      if ((await val('test')) !== 'other@example.com') bad.push('실패한 뒤 테스트 주소가 바뀌었어요');
+      if ((await val('name')) !== '다른 이름') bad.push('실패한 뒤 보내는 사람 이름이 바뀌었어요');
+      if (await val('pass')) bad.push('비밀번호 칸이 비워지지 않았어요');
+      re = { ok: true };
+      await a.locator('#sm-test').fill('next@example.com');
+      await save('테스트 메일을 확인해 주세요');
+      if ((await val('test')) !== 'next@example.com') bad.push('보낸 뒤 테스트 주소가 바뀌었어요');
+      if (sent.map((x) => x.test).join() !== 'other@example.com,next@example.com') bad.push('다른 주소로 보냈어요');
+      return [...bad, ...(await look(a, '정산 메일'))];
+    },
+  },
+  {
     name: '할 일',
     async run(open, size) {
       const a = await open(size, staff(size)),
