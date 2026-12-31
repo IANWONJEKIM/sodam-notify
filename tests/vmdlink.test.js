@@ -1,7 +1,7 @@
 /* 상품 ↔ 블록 등록 · 플라노그램 전 DP 기록 잇기 (functions/vmdlinkrules.js) */
 import { describe, it, expect } from 'vitest';
 import * as L from '../functions/vmdlinkrules.js';
-import { normMap, snapOf } from '../functions/vmdmaprules.js';
+import { normMap, snapOf, daySnap } from '../functions/vmdmaprules.js';
 
 const fx = (id, no, x) => ({
   id,
@@ -325,11 +325,21 @@ describe('판매 중단 · 사진 없는 상품', () => {
     ]);
     expect(o.it.a0.가.map((x) => x.n)).toEqual(['접시']);
     expect(o.bb).toEqual({ a0: ['가', '나', '다'], a1: ['가'] });
+    expect(o.place.m).toEqual({ 가: ['a0', 'a1'], 나: ['a0'], 다: ['a0'] });
     o = L.liveAt(at0, map, place, [inv('가', '컵받침'), inv('가', '접시'), inv('나', '잼병', 1), inv('다', '쿠키', 1)]);
     expect(o.bb.a0).toEqual(['가']);
     expect(o.it.a0.나).toBeUndefined();
     /* 다시 판매하면 그대로 · 재고 목록에 없는 상품(정보 없음)은 숨기지 않음 */
     expect(L.liveAt(at0, map, place, []).bb.a0).toEqual(['가', '나', '다']);
+  });
+  it('두 곳 중 한 곳의 상품이 모두 중단되면 위치 계산도 한 곳으로 (둘로 나눠 세지 않음)', () => {
+    const at1 = { a0: { 가: [it0('가', '접시')] }, b0: { 가: [it0('가', '컵받침')] } },
+      p = { m: { 가: ['a0', 'b0'] } };
+    expect(L.liveAt(at1, map, p, [inv('가', '접시'), inv('가', '컵받침')]).place).toEqual(p);
+    const o = L.liveAt(at1, map, p, [inv('가', '접시'), inv('가', '컵받침', 1)]);
+    expect(o.place.m).toEqual({ 가: ['a0'] });
+    expect(daySnap(map, p).b.가.length).toBe(2);
+    expect(daySnap(map, o.place).b.가.length).toBe(1);
   });
   it('이름이 같은 다른 상품(중단)이 있어도 판매 중인 상품은 남음', () => {
     const o = L.liveAt({ a0: { 가: [{ n: '컵', b: '', id: '2' }] } }, map, { m: { 가: ['a0'] } }, [

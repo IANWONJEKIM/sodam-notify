@@ -8,6 +8,7 @@ import { mapData } from './vmdmap.js';
 import { walkSum, walkBase } from './walk.js';
 import { on } from './feat.js';
 import { dur } from '../../functions/walkrules.js';
+import { itemsAt, liveAt } from '../../functions/vmdlinkrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { narrow } from './state.js';
 
@@ -62,6 +63,24 @@ function vSales() {
   return D;
 }
 
+/* 지도·위치 분석에 쓰는 지금 진열 (판매 중단은 뺌) → 블록 → 브랜드 → 상품 (등록한 상품 + 예전 기록으로 아는 만큼) · 블록 → 브랜드 */
+var IA = { k: '', o: null };
+function live() {
+  var D = mapData(),
+    k = [V.ver, V.rver, D.ver, invVer()].join('|');
+  if (!D.map) return { it: {}, bb: {}, place: D.place };
+  if (IA.k !== k)
+    IA = {
+      k: k,
+      o: liveAt(
+        itemsAt(V.logs || [], D.place, V.reg),
+        D.map,
+        D.place,
+        (invItems() || []).filter((x) => x.br).map((x) => ({ br: x.br, n: x.n, id: x.id, stop: isStop(x) })),
+      ),
+    };
+  return IA.o;
+}
 /* ── 계산 ── */
 var CALC = null,
   CVER = '';
@@ -69,7 +88,7 @@ function calc() {
   var c = cfg(),
     items = vItems(),
     md0 = mapData(),
-    key = [V.ver, salesVer(), items.length, invVer(), today(), JSON.stringify(c), md0.ver].join(
+    key = [V.ver, salesVer(), items.length, invVer(), today(), JSON.stringify(c), md0.ver, V.rver].join(
       '|',
     ); /* 재고 수량만 바뀌어도 다시 계산 */
   if (CALC && CVER === key) return CALC;
@@ -82,7 +101,7 @@ function calc() {
     today: today(),
     nn: nn,
     map: md0.map,
-    place: md0.place,
+    place: live().place,
     snaps: V.snaps,
   });
   return CALC;
@@ -115,7 +134,7 @@ function walkTxt(id) {
 /* 자리 기록이 얼마나 쌓였나 (지도·배치가 없으면 무엇부터 할지) */
 function recHTML(R) {
   var md0 = mapData(),
-    st = R.hasMap ? P.placeStats(md0.map, md0.place) : null,
+    st = R.hasMap ? P.placeStats(md0.map, md0.place, live().bb) : null,
     h = '<div class="ocard vrec"><div class="vrecb"><b>';
   if (!R.hasMap)
     h +=
@@ -231,6 +250,7 @@ export {
   cfg,
   calc,
   vItems,
+  live,
   brandsAll,
   walkZ,
   walkTxt,

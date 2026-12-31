@@ -164,12 +164,6 @@ describe('배치', () => {
     expect(r.m).toEqual({ 가: ['b2'], 다: ['b3'] });
     expect(r.gone).toBe(1);
   });
-  it('브랜드 자리 = 진열 · 적재 따로', () => {
-    const m = mk();
-    P.addBlock(m, 'a', 'f', { x: 0, y: 0, w: 1, h: 1 }, 'n', 'b1');
-    P.addBlock(m, 'a', 'f', { x: 1, y: 0, w: 1, h: 1 }, 'st', 'b2');
-    expect(P.brandLoc(m, place, '가')).toEqual({ show: ['A-1-1'], st: ['A-1-2'] });
-  });
   it('저장 문서를 같은 모양으로 (빈 칸·이상한 종류)', () => {
     const n = P.normMap({ fl: { '1F': { fx: [{ id: 'q', faces: [{ id: 'f', bl: [{ id: 'z', t: '??' }] }] }] } } });
     expect(n.fl['2F'].fx).toEqual([]);

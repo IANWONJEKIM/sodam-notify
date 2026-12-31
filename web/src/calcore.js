@@ -654,7 +654,6 @@ export {
   lvMine,
   lvLeft,
   ALARMS,
-  halfMap,
   OFF_KINDS,
   crewOn,
   crewById,

@@ -46,35 +46,6 @@ export function per10(v) {
 function mdS(k) {
   return +k.slice(5, 7) + '/' + +k.slice(8, 10);
 }
-/* 예전 기록(v1)의 자유 글 위치 → 구역 */
-export function guessZone(zone, spot) {
-  var t = String(spot || '') + ' ' + String(zone || ''),
-    fl = /2F/.test(zone || '') ? '2F' : '1F';
-  var M = [
-    [/로컬렉/, '1F', '로컬렉'],
-    [/주류|전통주/, '1F', '전통주 코너'],
-    [/냉장|냉동/, '1F', '냉장/냉동식품'],
-    [/리빙/, '1F', 'LIVING'],
-    [/팬시/, '1F', 'FANCY'],
-    [/스테이지/, '1F', '소담 스테이지'],
-    [/캐셔/, '1F', '캐셔'],
-    [/로컬존|로컬팝업/, '1F', '로컬팝업존'],
-    [/아일랜드/, '2F', '아일랜드'],
-    [/뷰티|클렌징|기초/, '2F', '뷰티'],
-    [/향수|바디미스트|비디미스트|프레그런스/, '2F', '프레그런스'],
-    [/라이프\s*스타일/, '2F', '라이프스타일'],
-    [/악세|쥬얼리/, '2F', '쥬얼리'],
-  ];
-  for (var i = 0; i < M.length; i++) if (M[i][0].test(t)) return { fl: M[i][1], z: M[i][2] };
-  return fl && zone ? { fl: fl, z: '' } : null;
-}
-export function locOf(l) {
-  if (l.out) return null;
-  if (l.v === 3) return l.to && l.to.fx ? { fl: l.to.fl, z: l.to.name, fx: l.to.fx } : null;
-  if (l.to && l.to.z) return l.to;
-  if (l.v !== 2) return guessZone(l.zone, l.spot);
-  return null;
-}
 /* ── DP 기록 v4 = 위치 기준 (원제님 2026-12-28) ──
    dplog {v:4, loc 그 위치 사본(vmdmaprules.snapOf), ch[{b 브랜드, k 'in' 넣음|'out' 뺌|'stay' 그대로(진열 정리), items[{n,b,id}], fr 옮겨 온 곳|null, to 옮겨 간 곳|null, pl[{fx,fl,name}] 바꾼 뒤 그 브랜드가 있는 구역 모두}]}
    계산은 브랜드마다 한 건으로 풀어서 (예전 기록은 그대로 한 건) */

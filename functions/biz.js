@@ -8,6 +8,7 @@ import { logger } from 'firebase-functions/v2';
 import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
 import { BIZ, DAILY_AT, bizCh, weekFirst, stockAlerts, dailyText, dailyCard } from './bizrules.js';
+import { invItems, stockxAll } from './invread.js';
 import { vmdWeek } from './vmdweek.js';
 
 const db = () => getFirestore();
@@ -47,27 +48,6 @@ export async function bizPost(k, text, ch, card) {
   }
 }
 
-/* 재고 목록 (서버 buildInv 가 만든 inv/meta) */
-async function invItems() {
-  const m = (await db().doc(dataPath('inv/meta')).get()).data();
-  if (!m) return [];
-  let rows = [];
-  for (let i = 0; i < (m.chunks || 0); i++) {
-    const d = (
-      await db()
-        .doc(dataPath('inv/meta/rows/' + i))
-        .get()
-    ).data();
-    if (d) rows = rows.concat(JSON.parse(d.j));
-  }
-  const cols = m.cols || [];
-  return rows.map((r) => {
-    const o = {};
-    cols.forEach((c, i) => (o[c] = r[i]));
-    return o;
-  });
-}
-
 /* 1분마다 불려요: 서울 11시가 지났고 오늘 아직 안 보냈으면 한 번 */
 /* 오늘 것을 이미 끝냈으면 1분마다 다시 읽지 않아요 (이 서버가 켜져 있는 동안 기억) */
 let dayDone = '';
@@ -94,8 +74,7 @@ export async function runBizDaily(ms) {
   let xs = null,
     items = null;
   if (vw || want.some((k) => k === 'out' || k === 'low' || k === 'exp')) {
-    xs = {};
-    (await db().collection(dataPath('stockx')).get()).docs.forEach((x) => (xs[x.id] = x.data()));
+    xs = await stockxAll();
     items = await invItems();
   }
   if (want.some((k) => k === 'out' || k === 'low' || k === 'exp')) Object.assign(d, stockAlerts(items, xs, now.date));

@@ -1,18 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  vmdCalc,
-  dayProds,
-  guessZone,
-  locOf,
-  wonK,
-  pct,
-  qty1,
-  per10,
-  dpEvents,
-  dpTxt,
-  dpSum,
-  dpFind,
-} from '../functions/vmdrules.js';
+import { vmdCalc, dayProds, wonK, pct, qty1, per10, dpEvents, dpTxt, dpSum, dpFind } from '../functions/vmdrules.js';
 import { addDay } from '../functions/calrules.js';
 import * as P from '../functions/vmdmaprules.js';
 
@@ -328,13 +315,6 @@ describe('진열 제안 (생각거리)', () => {
 });
 
 describe('작은 도우미', () => {
-  it('예전 기록(v1) 글 위치 → 구역', () => {
-    expect(guessZone('2F', '향수 앞')).toEqual({ fl: '2F', z: '프레그런스' });
-    expect(guessZone('1F 어딘가', '')).toEqual({ fl: '1F', z: '' });
-    expect(guessZone('', '')).toBe(null);
-    expect(locOf({ out: true, to: { fl: '1F', z: 'Z1' } })).toBe(null);
-    expect(locOf({ v: 2, to: { fl: '1F', z: 'Z1' } })).toEqual({ fl: '1F', z: 'Z1' });
-  });
   it('금액·퍼센트·하루 평균 글', () => {
     expect(wonK(123456)).toBe('12.3만원');
     expect(wonK(9500)).toBe('9,500원');

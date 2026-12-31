@@ -361,18 +361,6 @@ function brandsOn(place, ids) {
   ids.forEach((id) => (bb[id] || []).forEach((b) => (o[b] = 1)));
   return Object.keys(o).length;
 }
-/* 브랜드 자리: 진열 블록 · 적재 블록 이름표 */
-function brandLoc(m, place, br) {
-  var ids = ((place && place.m) || {})[br] || [],
-    B = {},
-    o = { show: [], st: [] };
-  allBlocks(m).forEach((x) => (B[x.id] = x));
-  ids.forEach(function (id) {
-    var x = B[id];
-    if (x) (x.t === 'st' ? o.st : o.show).push(x.label);
-  });
-  return o;
-}
 
 /* ── 3단계 연결 (DP 기록 v3 · 자리 효과) ── */
 var HRANK = { eye: 3, up: 2, down: 1, '': 0 };
@@ -528,5 +516,4 @@ export {
   setBlockBrands,
   dropBlocks,
   brandsOn,
-  brandLoc,
 };

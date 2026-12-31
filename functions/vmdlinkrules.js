@@ -185,7 +185,8 @@ export function itemsAt(logs, place, reg) {
   return o;
 }
 /* 매장 지도에 보일 지금 진열 = 판매 중단 상품은 뺌 (원제님 2026-12-31) · 등록한 위치는 그대로 남아서 판매를 다시 시작하면 원래 블록에 나와요
-   at = itemsAt 결과 · inv = [{br, n, id, stop}] → {it{블록: {브랜드: [상품]}}, bb{블록: [브랜드]}}
+   at = itemsAt 결과 · inv = [{br, n, id, stop}] → {it{블록: {브랜드: [상품]}}, bb{블록: [브랜드]}, place{m} vmd/place 모양}
+   지도·위치 분석·밤마다 남기는 하루 배치가 모두 이것을 써요 (중단된 상품만 있는 곳까지 나눠 세지 않게)
    브랜드는 그 블록의 상품이 모두 중단됐거나, 상품 등록 없이 브랜드만 있는데 브랜드의 상품이 모두 중단됐으면 뺌 · 적재 블록은 그대로(남은 재고 위치) */
 export function liveAt(at, map, place, inv) {
   var on = {},
@@ -209,7 +210,9 @@ export function liveAt(at, map, place, inv) {
       return !(A[b] || []).length && !(off['b|' + b] && !on['b|' + b]);
     });
   });
-  return { it: it, bb: bb };
+  var m = {};
+  Object.keys(bb).forEach((id) => bb[id].forEach((b) => (m[b] = m[b] || []).push(id)));
+  return { it: it, bb: bb, place: { m: m } };
 }
 /* 상품마다 마지막으로 적힌 기록 → 찾는 함수 (브랜드, 상품) → 기록|null · 상품을 안 적은 기록은 (브랜드, null) = 그 브랜드의 마지막 기록일 때만 */
 export function lastRec(logs) {

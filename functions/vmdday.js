@@ -6,6 +6,18 @@ import { dataPath } from './sheets.js';
 import { seoulNow } from './wfrules.js';
 import { addDay } from './calrules.js';
 import { normMap, daySnap, snapDay } from './vmdmaprules.js';
+import { itemsAt, liveAt } from './vmdlinkrules.js';
+import { invItems, stockxAll, stopList } from './invread.js';
+
+/* 지금 진열 배치 (판매 중단 상품만 있는 곳은 뺌 · 앱 매장 지도와 같게) · logs 를 이미 읽었으면 같이 */
+export async function livePlace(db, map, place, items, xs, logs) {
+  const [reg, L] = await Promise.all([
+    db.doc(dataPath('vmd/items')).get(),
+    logs || db.collection(dataPath('dplog')).get().then(rowsOf),
+  ]);
+  return liveAt(itemsAt(L, place, reg.data()), map, place, stopList(items, xs)).place;
+}
+export const rowsOf = (s) => s.docs.map((d) => Object.assign({}, d.data(), { id: d.id }));
 
 let done = ''; /* 이 서버가 이미 남긴 날 (매분 다시 읽지 않게) */
 export async function vmdDayDue(ms, force) {
@@ -17,7 +29,11 @@ export async function vmdDayDue(ms, force) {
     cur = (await ref.get()).data();
   if (cur && cur.d && cur.d[day] && !force) return ((done = day), 0);
   const [m, p] = await db.getAll(db.doc(dataPath('vmd/map')), db.doc(dataPath('vmd/place')));
-  const s = m.exists ? daySnap(normMap(m.data()), p.data() || {}) : null;
+  let s = null;
+  if (m.exists) {
+    const map = normMap(m.data());
+    s = daySnap(map, await livePlace(db, map, p.data() || {}, await invItems(), await stockxAll()));
+  }
   if (s) await ref.set({ d: { [day]: JSON.stringify(s) } }, { merge: true });
   done = day;
   return s ? 1 : 0;

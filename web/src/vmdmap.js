@@ -449,4 +449,4 @@ function mapData() {
   return { map: M.map, place: M.place, ver: VER, fl: M.fl };
 }
 onActs('vmdmap', 79, mapActs);
-export { startMap, resetMap, mapPage, mapLeave, mapData };
+export { startMap, mapPage, mapLeave, mapData };

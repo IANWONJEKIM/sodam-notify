@@ -12,8 +12,8 @@ import { db, firebase } from './firebase.js';
 import { render } from './redraw.js';
 import { ic } from './ui/icons.js';
 import { play } from './motion.js';
-import { invVer, invItems, isStop } from './invdb.js';
-import { V, vItems, cfg, slim } from './vmdcore.js';
+import { invVer } from './invdb.js';
+import { V, vItems, cfg, slim, live } from './vmdcore.js';
 import { M } from './vmdmapcore.js';
 import { mapData } from './vmdmap.js';
 
@@ -56,23 +56,6 @@ function data() {
 }
 function ready() {
   return !!(V.logs && V.reg && mapData().map && mapData().place && vItems().length);
-}
-/* 지도에 보일 지금 진열 (판매 중단은 뺌) → 블록 → 브랜드 → 상품 (등록한 상품 + 예전 기록으로 아는 만큼) · 블록 → 브랜드 */
-var IA = { k: '', o: null };
-function live() {
-  var D = mapData(),
-    k = [V.ver, V.rver, D.ver, invVer()].join('|');
-  if (IA.k !== k)
-    IA = {
-      k: k,
-      o: L.liveAt(
-        L.itemsAt(V.logs || [], D.place, V.reg),
-        D.map,
-        D.place,
-        (invItems() || []).filter((x) => x.br).map((x) => ({ br: x.br, n: x.n, id: x.id, stop: isStop(x) })),
-      ),
-    };
-  return IA.o;
 }
 function blItems(id) {
   return live().it[id] || {};
