@@ -5,6 +5,7 @@
 import { schedListHTML } from '../sched.js';
 import { ckDue } from '../peopletab.js';
 import { toolBadges } from '../badges.js';
+import { actLive } from '../../../functions/badgerules.js';
 import { ic } from './icons.js';
 import { esc, ms, hm, dayKey, dayLabel } from '../util.js';
 import { nameOf, dmOthers, dmName, joined, chan, dm, vis, isAdmin, S } from '../state.js';
@@ -50,9 +51,7 @@ function actNew() {
 }
 /* 프로젝트를 꺼 두면 프로젝트에서 온 활동은 숨겨요 (기록은 그대로) */
 function actOk(a) {
-  if (a.t === 'kudo') return featOn('kudo');
-  if (featOn('proj')) return true;
-  return a.t !== 'proj' && a.t !== 'tk' && !(a.k === 'c' && (chan(a.cid) || {}).kind === 'proj');
+  return actLive(a, featOn, (cid) => (chan(cid) || {}).kind === 'proj');
 }
 function savedOpen() {
   return S.saved.filter(function (s) {

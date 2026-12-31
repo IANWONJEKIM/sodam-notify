@@ -8,6 +8,7 @@ import { shouldNotify } from './decide.js';
 import { findUrls, fetchPreview } from './preview.js';
 import { defineSecret } from 'firebase-functions/params';
 import { OWNER } from './owner.js';
+import { badgeCounts } from './badge.js';
 initializeApp();
 setGlobalOptions({ region: 'asia-northeast3', maxInstances: 5, memory: '256MiB' });
 const db = getFirestore();
@@ -106,7 +107,7 @@ async function deliver(users, info, link, title, body, tag) {
   const now = Date.now();
   const to = Object.keys(users).filter((uid) =>
     shouldNotify(
-      { prefs: users[uid].prefs, mute: !!((users[uid].side || {}).mute || {})[info.key] },
+      { prefs: users[uid].prefs, mute: ((users[uid].side || {}).mute || []).indexOf(info.key) >= 0 },
       {
         kind: info.kind,
         men: info.men,
@@ -119,7 +120,7 @@ async function deliver(users, info, link, title, body, tag) {
       now,
     ),
   );
-  return sendTo(to, title, body, link, tag);
+  return sendTo(to, title, body, link, tag, info.now);
 }
 /* 알림 링크에 받는 사람 표시(?u=uid): 한 기기에 여러 계정이 있으면 앱이 그 계정으로 바꿔 열어요 (accounts.js) */
 function forUser(link, uid) {
@@ -129,24 +130,31 @@ function forUser(link, uid) {
   return a + (a.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(uid) + h;
 }
 /* 이 사람들의 기기로 바로 보내요 (알림 시간 판단은 부르는 쪽에서) */
-async function sendTo(to, title, body, link, tag) {
+async function sendTo(to, title, body, link, tag, now) {
   if (!to.length) return 0;
   const toks = [];
   await Promise.all(
     to.map(async (uid) => {
       const s = await db.collection('users/' + uid + '/tokens').get();
-      s.forEach((d) => d.data().t && toks.push({ t: d.data().t, ref: d.ref, uid }));
+      s.forEach((d) => d.data().t && toks.push({ t: d.data().t, ref: d.ref, uid, ios: d.data().dev === '아이폰' }));
     }),
   );
   if (!toks.length) return 0;
+  const cnt = await badgeCounts([...new Set(toks.filter((x) => x.ios).map((x) => x.uid))], now);
   if (EMU) {
-    logger.info('[에뮬레이터] 알림 보낼 곳', { to, n: toks.length, title, body, link });
+    logger.info('[에뮬레이터] 알림 보낼 곳', { to, n: toks.length, title, body, link, cnt });
     return toks.length;
   }
   const res = await getMessaging().sendEach(
     toks.map((x) => ({
       token: x.t,
-      data: { title, body, link: forUser(link, x.uid), tag },
+      data: {
+        title,
+        body,
+        link: forUser(link, x.uid),
+        tag,
+        ...(x.ios && cnt[x.uid] != null ? { n: String(cnt[x.uid]), uid: x.uid } : {}),
+      },
       webpush: { headers: { Urgency: 'high', TTL: '86400' }, fcmOptions: { link: forUser(link, x.uid) } },
       android: { priority: 'high' },
     })),

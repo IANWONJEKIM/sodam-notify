@@ -24,6 +24,7 @@ import { featGuard } from '../featgate.js';
 import { toolSideHTML, toolChipsHTML, isTool, toolHTML } from './tools.js';
 import { grow } from './grow.js';
 import { calDayHTML } from '../calday.js';
+import { iconBadge } from '../appbadge.js';
 
 /* PC 맨 위 가운데 검색창 (휴대폰은 홈 위쪽 🔍) */
 function topHTML() {
@@ -51,6 +52,7 @@ function render() {
   if (S.view && S.view.k === 'admin') keepSf();
   if ((S.view && S.view.k === 'cset') || S.sp === 'cset') keepCf();
   beforeRender();
+  iconBadge();
   var app = document.getElementById('app'),
     kf = keepFields(),
     keep = snapComposer();

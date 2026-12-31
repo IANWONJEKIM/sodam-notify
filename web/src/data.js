@@ -213,12 +213,14 @@ function start() {
         o.id = d.id;
         return o;
       });
+      S.loaded.act = true;
       threadsFromActs();
       soon();
     },
     function () {},
   );
   listen('app:reads', db.collection('users').doc(S.u.uid).collection('reads'), function (s) {
+    S.loaded.reads = true;
     S.reads = {};
     s.forEach(function (d) {
       S.reads[d.id] = d.data({

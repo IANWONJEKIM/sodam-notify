@@ -91,10 +91,12 @@ export function people(put, { A, M, S, J }) {
     rc: 0,
     ru: [],
   });
-  const d2 = [S, M].sort().join('_');
-  put('dms/' + d2, { m: [S, M].sort(), last: '고마워요!', lastAt: ago(300) });
-  put(`dms/${d2}/msgs/d1`, { uid: S, text: '고마워요!', at: ago(300), men: [], re: {}, rc: 0, ru: [] });
-  put(`users/${M}/reads/d_${d2}`, { at: new Date() });
+  for (const u of [M, J]) {
+    const d2 = [S, u].sort().join('_');
+    put('dms/' + d2, { m: [S, u].sort(), last: '고마워요!', lastAt: ago(300) });
+    put(`dms/${d2}/msgs/d1`, { uid: S, text: '고마워요!', at: ago(300), men: [], re: {}, rc: 0, ru: [] });
+    put(`users/${u}/reads/d_${d2}`, { at: new Date() });
+  }
   for (const c of ['c1', 'c3', 'c4']) put(`users/${M}/reads/c_${c}`, { at: new Date() });
   // 활동
   const act = (id, o) => put(`users/${M}/act/${id}`, { k: 'c', cid: 'c2', mid: 'm3', rid: '', emo: '', ...o });

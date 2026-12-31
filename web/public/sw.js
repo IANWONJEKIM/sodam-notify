@@ -4,13 +4,14 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 importScripts('../config.js');
+importScripts('badge.js');
 
 firebase.initializeApp(self.SODAM_CFG.firebase);
 var messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function (p) {
   var d = (p && p.data) || {};
-  return self.registration.showNotification(d.title || '소담', {
+  var shown = self.registration.showNotification(d.title || '소담', {
     body: d.body || '',
     icon: 'sodam-192.png',
     badge: 'sodam-192.png',
@@ -18,6 +19,8 @@ messaging.onBackgroundMessage(function (p) {
     renotify: !!d.tag,
     data: { link: d.link || './' },
   });
+  /* 아이콘 숫자 (서버가 센 확인할 것 수 · badge.js) */
+  return d.uid && d.n != null ? Promise.all([shown, iconBadge(d.uid, d.n)]) : shown;
 });
 
 self.addEventListener('notificationclick', function (e) {

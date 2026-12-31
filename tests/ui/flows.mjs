@@ -81,6 +81,37 @@ export const FLOWS = [
     },
   },
   {
+    name: '아이콘 배지',
+    async run(open, size) {
+      const me = staff(size),
+        [a, b] = await Promise.all([open(size, me), open('pc', SUA)]),
+        t = tag();
+      /* 알림을 켠 아이폰인 척 · 아이콘에 보내는 숫자를 모아요 (진짜 표시는 tests/badge.test.js) */
+      await a.evaluate(() => {
+        window.__n = [];
+        Object.defineProperty(navigator, 'userAgent', { get: () => 'iPhone', configurable: true });
+        navigator.serviceWorker.getRegistration = async () => ({
+          active: { postMessage: (m) => m.type === 'badge' && window.__n.push(m.n) },
+        });
+        localStorage.setItem('sodam.push.[DEFAULT]', 'x');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const is = (n) => a.waitForFunction((x) => window.__n.at(-1) === x, n);
+      await a.waitForFunction(() => window.__n.length);
+      await a.waitForTimeout(1500);
+      const n0 = await a.evaluate(() => window.__n.at(-1));
+      await side(b, me === MINA ? '김민아' : '박준');
+      await b.locator('#ta').fill(t);
+      await act(b, 'send', 'ta').click();
+      await is(n0 + 1);
+      /* 채널의 일반 대화는 세지 않아요 · DM 을 읽으면 줄어요 */
+      await side(a, '이수아');
+      await see(a, t);
+      await is(n0);
+      return look(a, '읽은 뒤');
+    },
+  },
+  {
     name: '언급 목록',
     async run(open, size) {
       const a = await open(size, MINA),

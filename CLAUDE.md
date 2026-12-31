@@ -39,7 +39,7 @@
 ### 파일 지도 (`web/src/`)
 - 뼈대: `main.js` 시작 · `firebase.js` · `state.js` 상태 S · `data.js` 기본 구독 · `events.js` 클릭·키(+ `evcore.js` `evmsg.js` 메시지 · `evside.js` 사람·왼쪽 목록 · `evdrag.js` 끌기·길게 누르기) · `util.js` 날짜·이름·금액 도우미 · `ui/render.js` 그리기 · `ui/layout.js` · `ui/tabs.js` 탭 줄·활동 · `ui/tools.js` 매장 도구 탭 · `ui/overlay.js` 메뉴·창 · `ui/sidemenu.js` 대화 메뉴 · `ui/common.js` 공통 조각 · `ui/emoji.js` 이모지 · `ui/notify.js` 알림 설정 · `style.css`(부르는 순서만) + `css/` 기능별 디자인 · `tabinfo.js` ⓘ 설명
 - 대화: `convcore.js`(공통) `conv.js` `messages.js` `msgact.js` `saved.js` `actlog.js` `threads.js` `mention.js` `unread.js` `side.js` `chmem.js` `search.js` `sched.js` `canvas.js` `poll.js` `slash.js` `files.js` `push.js` + `ui/messages.js` `ui/compose.js` `ui/grow.js` `ui/convtitle.js` `ui/rich.js` `ui/files.js`
-- 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js`
+- 계정·사람: `auth.js` `accounts.js` `pin.js` `people.js` `pic.js` `ui/profile.js` · 아이콘 배지 `appbadge.js`(+ `web/public/badge.js`, 서버 `badge.js`)
 - 프로젝트: `taskcore.js`(공통) `tasks.js` `pjhome.js` `ui/board.js` `ui/pjviews.js`
 - 매뉴얼: `manualcore.js`(공통) `manual.js` 목차·페이지 · `manualed.js` 수정 · `manualimp.js` 가져오기 · `manualauto.js` 사용설명서 자동 수정 · `manualgo.js` 앱 화면으로 이동
 - 캘린더·근무: `cal.js` `calcore.js` `calgrid.js` `calday.js` 날짜 상세 · `caloff.js` 신청 양식 · `offadd.js` 관리자 휴무 등록 · `calgcal.js` `work.js`(관리자) · 출퇴근 `att.js` `attcore.js` `attadm.js`(관리자)

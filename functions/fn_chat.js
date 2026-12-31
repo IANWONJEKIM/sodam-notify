@@ -37,7 +37,7 @@ export const onChannelMsg = onDocumentCreated('channels/{cid}/msgs/{mid}', async
   const who = m.bot ? (m.bot.k === 'hook' ? '🔗 ' : m.bot.k === 'biz' ? '' : '⚡ ') + m.bot.n : await nameOf(m.uid);
   const n = await deliver(
     users,
-    { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text },
+    { key: 'c_' + cid, kind: 'c', men: m.men, from: m.uid, text: m.text, now: { k: 'c', cid, mid, men: m.men } },
     APP + '#m/c/' + cid + '/' + mid,
     (c.kind === 'proj' ? '▦ ' : '# ') + c.name,
     who + ': ' + preview(m),
@@ -58,7 +58,15 @@ export const onDmMsg = onDocumentCreated('dms/{did}/msgs/{mid}', async (ev) => {
   const who = await nameOf(m.uid);
   const n = await deliver(
     users,
-    { key: 'd_' + did, kind: 'd', men: m.men, urg: !!m.urg, from: m.uid, text: m.text },
+    {
+      key: 'd_' + did,
+      kind: 'd',
+      men: m.men,
+      urg: !!m.urg,
+      from: m.uid,
+      text: m.text,
+      now: { k: 'd', cid: did, mid, men: m.men },
+    },
     APP + '#m/d/' + did + '/' + mid,
     d.g ? who + ' (그룹 DM)' : who,
     (d.g ? who + ': ' : '') + preview(m),
@@ -86,6 +94,7 @@ async function onReply(k, cid, mid, rid, m, ref) {
       from: m.uid,
       mine: [root.uid].concat(root.ru || []),
       text: m.text,
+      now: { k, cid, mid, rid, men: m.men, root: root.uid },
     },
     APP + '#m/' + k + '/' + cid + '/' + mid + '/' + rid,
     where + ' · 스레드',

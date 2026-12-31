@@ -107,8 +107,23 @@ function enablePush(quiet) {
       return false;
     });
 }
+/* 🔴 아이콘 배지 (appbadge.js): 이 계정으로 알림을 켠 아이폰인지 · 숫자를 알림 받는 파일(sw.js)에 보내기 */
+function badgeOk() {
+  return devName() === '아이폰' && 'serviceWorker' in navigator && !!pkGet();
+}
+function tellBadge(n) {
+  if (devName() !== '아이폰' || !('serviceWorker' in navigator) || !S.u) return;
+  var m = { type: 'badge', uid: S.u.uid, n: n };
+  navigator.serviceWorker
+    .getRegistration('./')
+    .then(function (r) {
+      if (r && r.active) r.active.postMessage(m);
+    })
+    .catch(function () {});
+}
 /* 이 기기에서 알림 끄기: 토큰 지우기 */
 function disablePush() {
+  tellBadge(0);
   var id = (S.pushTok ? hash(S.pushTok) : null) || pkGet();
   try {
     localStorage.removeItem(PK);
@@ -159,6 +174,7 @@ function foreground(msg, reg) {
   FG = true;
   msg.onMessage(function (p) {
     var d = (p && p.data) || {};
+    /* 아이콘 숫자는 열려 있는 앱이 직접 맞춰요 (appbadge.js) */
     if (document.hasFocus() && !document.hidden && sameConv(d.link)) return;
     reg.showNotification(d.title || '소담', {
       body: d.body || '',
@@ -171,4 +187,4 @@ function foreground(msg, reg) {
   });
 }
 
-export { pushState, enablePush, disablePush, refreshPush };
+export { badgeOk, tellBadge, pushState, enablePush, disablePush, refreshPush };
