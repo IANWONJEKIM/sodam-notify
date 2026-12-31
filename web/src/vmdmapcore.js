@@ -1,4 +1,4 @@
-/* 🗺 매장 지도의 밑바탕 (vmdmap.js 에서 나눔) — 상태 M · 구역·블록 그리기 (보기와 편집이 같이 써요) */
+/* 🗺 플라노그램의 밑바탕 (vmdmap.js 에서 나눔) — 상태 M · 구역·블록 그리기 (보기와 편집이 같이 써요) */
 import * as P from '../../functions/vmdmaprules.js';
 import { esc } from './util.js';
 

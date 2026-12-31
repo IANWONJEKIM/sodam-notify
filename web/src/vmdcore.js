@@ -147,13 +147,13 @@ function recHTML(R) {
     h = '<div class="ocard vrec"><div class="vrecb"><b>';
   if (!R.hasMap)
     h +=
-      '배치 기록이 아직 없어요</b><small class="muted">매장 지도를 만들고 블록마다 브랜드를 등록하면, 그날부터 매일 밤 배치가 기록돼요.' +
-      (narrow() ? ' 지도는 PC에서 만들어요.' : '') +
+      '배치 기록이 아직 없어요</b><small class="muted">플라노그램을 만들고 블록마다 브랜드를 등록하면, 그날부터 매일 밤 배치가 기록돼요.' +
+      (narrow() ? ' 플라노그램은 PC에서 만들어요.' : '') +
       '</small></div>' +
-      (narrow() ? '' : '<button class="btn sm" data-act="vgedit">매장 지도 만들기</button>');
+      (narrow() ? '' : '<button class="btn sm" data-act="vgedit">플라노그램 만들기</button>');
   else if (!st.done)
     h +=
-      '지도에 브랜드를 배치해 주세요</b><small class="muted">배치를 등록한 날부터 어느 위치에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
+      '플라노그램에 브랜드를 배치해 주세요</b><small class="muted">배치를 등록한 날부터 어느 위치에서 얼마나 팔리는지 쌓여요.</small></div><button class="btn sm" data-act="vsub" data-v="map">배치 넣기</button>';
   else
     h +=
       '배치 기록 ' +

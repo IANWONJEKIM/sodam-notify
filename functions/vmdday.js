@@ -11,7 +11,7 @@ import { itemsAt, liveAt, outAt } from './vmdlinkrules.js';
 import { blkSnap, blkPut } from './vmdblkrules.js';
 import { invItems, stockxAll, stopList } from './invread.js';
 
-/* 지금 진열 {it, bb, place} (판매 중단 상품만 있는 곳은 뺌 · 앱 매장 지도와 같게) · logs 를 이미 읽었으면 같이 */
+/* 지금 진열 {it, bb, place} (판매 중단 상품만 있는 곳은 뺌 · 앱 플라노그램과 같게) · logs 를 이미 읽었으면 같이 */
 export async function liveNow(db, map, place, items, xs, logs) {
   const [reg, L] = await Promise.all([
     db.doc(dataPath('vmd/items')).get(),

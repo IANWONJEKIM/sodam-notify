@@ -1,6 +1,6 @@
-/* 📍 블록에 상품 등록 (원제님 2026-12-30 "구역 순서로, 다음 블록은 작업자가 선택") — 매장 지도 → 구역 → 블록 → 상품 등록 · 계산·저장 모양 = functions/vmdlinkrules.js
+/* 📍 블록에 상품 등록 (원제님 2026-12-30 "구역 순서로, 다음 블록은 작업자가 선택") — 플라노그램 → 구역 → 블록 → 상품 등록 · 계산·저장 모양 = functions/vmdlinkrules.js
    저장하면 vmd/items(상품마다 있는 블록) + vmd/place(지도 배치) + 그 상품의 플라노그램 전 DP 기록 + 이동 기록(자동)을 한 트랜잭션으로
-   미등록 상품 = 재고가 있는데 어느 블록에도 없는 상품 (매장 지도 위 버튼) */
+   미등록 상품 = 재고가 있는데 어느 블록에도 없는 상품 (플라노그램 위 버튼) */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
 import * as L from '../../functions/vmdlinkrules.js';
@@ -67,7 +67,7 @@ function blBrands() {
 function regDone() {
   return ready() ? data().at : null;
 }
-/* 매장 지도 위 버튼 */
+/* 플라노그램 위 버튼 */
 function todoBtn() {
   if (!ready()) return '';
   var n = data().todo.length;
@@ -318,7 +318,7 @@ function leftHTML() {
   return (
     '<div class="stf"><button class="btn ghost sm vpback" data-act="vuback">' +
     ic('back') +
-    ' 매장 지도</button>' +
+    ' 플라노그램</button>' +
     [
       ['todo', '미등록'],
       ['no', '진열 안 함'],

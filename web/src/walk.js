@@ -1,5 +1,5 @@
 /* 👣 고객 동선 기록 (원제님 2026-12-29) — OPS → 동선 기록(처음엔 VMD, 같은 날 옮김) · 계산 functions/walkrules.js
-   모아 보기 walkSum(시작, 끝) = VMD 발길(매장 지도·인사이트)·BOARD 고객 분석(boardwalk.js)이 같이 써요
+   모아 보기 walkSum(시작, 끝) = VMD 발길(플라노그램·인사이트)·BOARD 고객 분석(boardwalk.js)이 같이 써요
    인원 → 입장 → 멈춘 구역 누르기(다시 누르면 해제) → 층 이동(내려올 때 상품/빈손) → 퇴장(상품/빈손/모름)
    - 쓰는 중인 기록은 이 기기에만(localStorage sodam_walk_{uid}) → 화면을 닫거나 잠가도 이어서 (시각은 누른 때로 계산)
    - 퇴장하면 바로 다음 손님을 받을 수 있게 저장 대기(q)에 넣고 보내요. 문서 이름을 미리 정해서 다시 보내도 하나만 생겨요
@@ -177,7 +177,7 @@ function walkOn() {
 }
 function startHTML(w, map) {
   if (!P.allFx(map).length)
-    return '<p class="muted stempty">아직 매장 지도가 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 구역을 먼저 만들어 주세요.</p>';
+    return '<p class="muted stempty">아직 플라노그램이 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 구역을 먼저 만들어 주세요.</p>';
   var h = '<div class="vgview wkst" data-k="wkst">';
   if (w) {
     var old = W.isStale(w, Date.now());

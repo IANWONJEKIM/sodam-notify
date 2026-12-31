@@ -1,4 +1,4 @@
-/* ✏ 매장 지도 편집 화면 (vmdmap.js 에서 나눔, PC) */
+/* ✏ 플라노그램 편집 화면 (vmdmap.js 에서 나눔, PC) */
 import { narrow } from './state.js';
 import { esc, md } from './util.js';
 import { ic } from './ui/icons.js';
@@ -8,7 +8,7 @@ import { M, flChips, topGrid, frontGrid } from './vmdmapcore.js';
 /* ── 편집 (PC) ── */
 function editHTML() {
   if (narrow())
-    return '<p class="muted stempty">플라노그램 편집은 PC에서 해요.<br>휴대폰에서는 매장 지도를 보고 배치를 수정할 수 있어요.</p>';
+    return '<p class="muted stempty">플라노그램 편집은 PC에서 해요.<br>휴대폰에서는 플라노그램을 보고 배치를 수정할 수 있어요.</p>';
   if (!M.map) return '<p class="muted stempty">불러오는 중…</p>';
   var f = M.front && M.fx && P.findFx(M.map, M.fx);
   if (f) {

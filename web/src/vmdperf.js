@@ -289,7 +289,7 @@ function brandDetail(R, b) {
             qty1(x.nd * 10) + '건',
           ]),
         )
-      : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 지도에 배치를 등록한 날부터 쌓여요.</p>') +
+      : '<p class="small muted" style="margin:0">아직 배치 기록이 없어요. 플라노그램에 배치를 등록한 날부터 쌓여요.</p>') +
     (b.st && b.st.length ? '<p class="small muted" style="margin:0">적재 ' + esc(b.st.join(', ')) + '</p>' : '') +
     '<p class="lbl">상품별 최근 30일</p>' +
     table(

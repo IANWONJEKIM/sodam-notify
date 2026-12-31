@@ -388,7 +388,7 @@ export const FLOWS = [
         bad = [];
       const go = async (p) => {
         await tab(p, 'vmd');
-        await menu(p, '매장 지도');
+        await menu(p, '플라노그램');
         await act(p, 'vgfx', 'x' + bl[0]).click();
         await act(p, 'vgbl', bl).click();
       };
@@ -439,7 +439,7 @@ export const FLOWS = [
         [n, from, to] = size === 'pc' ? ['예시 카라멜', 'a2', 'a4'] : ['예시 향꽂이', 'd3', 'd4'],
         bad = [];
       await tab(a, 'vmd');
-      await menu(a, '매장 지도');
+      await menu(a, '플라노그램');
       await act(a, 'vgfx', 'x' + from[0]).click();
       const set = async (bl, on) => {
         await act(a, 'vgbl', bl).click();

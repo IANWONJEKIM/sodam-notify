@@ -58,7 +58,7 @@ function dpCard(R, l) {
     '</span></button>'
   );
 }
-/* 매장 지도 블록 상세: 이 위치의 지난 기록 — 다른 위치를 바꾸면서 여기로 오거나 여기서 나간 브랜드도 */
+/* 플라노그램 블록 상세: 이 위치의 지난 기록 — 다른 위치를 바꾸면서 여기로 오거나 여기서 나간 브랜드도 */
 function blockLogs(L, id) {
   return L.filter((l) => atLoc(l, id) || movedVia(l, id).length);
 }

@@ -194,7 +194,7 @@ export function dailyCard(k, d) {
           ['위치·브랜드', '지금까지의 데이터로 보면'],
           'll',
           L,
-          (d.vmd.nrec ? '배치 기록 ' + d.vmd.nrec + '일째' : '배치 기록은 매장 지도에 배치를 등록하면 쌓여요') +
+          (d.vmd.nrec ? '배치 기록 ' + d.vmd.nrec + '일째' : '배치 기록은 플라노그램에 배치를 등록하면 쌓여요') +
             ' · VMD → 진열 제안에서 보기',
         )
       : null;

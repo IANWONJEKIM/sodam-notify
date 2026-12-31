@@ -1,4 +1,4 @@
-/* 🗺 VMD 매장 지도·플라노그램 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
+/* 🗺 VMD 플라노그램 (원제님 2026-12-21 · 계획 docs/plan-vmd-planogram.md 2단계)
    - 보기(직원 모두, PC·휴대폰): 층 → 탑뷰(구역) → 정면(면마다 블록) → 블록 상세(PC 오른쪽 칸 · 휴대폰 한 화면) → 배치 수정
    - 편집(직원 모두, PC만 · VMD 설정 → 플라노그램 편집): 칸을 끌어 골라 합치기 = 구역 · 정면 칸 합치기 = 블록(일반·LED·적재) · 줄 번호 = 눈높이
    - 계산은 functions/vmdmaprules.js(테스트 tests/vmdmap.test.js)

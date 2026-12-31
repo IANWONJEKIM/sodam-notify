@@ -9,7 +9,7 @@
 .mv-fade > :not(.bot):not(.rsz):not(.gz) {
   animation: mvFade 0.18s ease-out var(--md, 0ms);
 }
-/* PC: 칸 안에서 한 단계 들어가기·나오기 (매장 지도) */
+/* PC: 칸 안에서 한 단계 들어가기·나오기 (플라노그램) */
 .mv-in > * {
   animation: mvIn 0.24s var(--ease-out);
 }

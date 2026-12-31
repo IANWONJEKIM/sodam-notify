@@ -1,4 +1,4 @@
-/* 화면 검사용 가짜 데이터 ② 상품·매출·발주·입고·로스·매장 지도·OKR (상품·브랜드는 모두 '예시') */
+/* 화면 검사용 가짜 데이터 ② 상품·매출·발주·입고·로스·플라노그램·OKR (상품·브랜드는 모두 '예시') */
 import * as MR from '../../functions/vmdmaprules.js';
 import * as BK from '../../functions/vmdblkrules.js';
 import { ADMIN, MINA } from './who.mjs';

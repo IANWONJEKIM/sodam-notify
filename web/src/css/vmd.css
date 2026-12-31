@@ -1,4 +1,4 @@
-/* VMD: 위치·DP 기록·매장 지도·상품 등록 */
+/* VMD: 위치·DP 기록·플라노그램·상품 등록 */
 /* ══ 🪟 VMD ══ */
 .vhint {
   flex-direction: row;
@@ -244,7 +244,7 @@
   place-items: center;
   color: var(--muted);
 }
-/* 🗺 VMD 매장 지도·플라노그램 (원제님 2026-12-21, vmdmap.js) */
+/* 🗺 VMD 플라노그램 (원제님 2026-12-21, vmdmap.js) */
 .vgview {
   display: flex;
   flex-direction: column;

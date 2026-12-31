@@ -17,7 +17,7 @@
 | 마이페이지·평가·면담·칭찬·직원 카드·OKR | `docs/guide/people.md` |
 | 매뉴얼(매장 매뉴얼·앱 사용설명서) | `docs/guide/manual.md` |
 | OPS 상품·발주·입고·로스/이동 | `docs/guide/ops.md` |
-| VMD·매장 지도·갤러리·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
+| VMD·플라노그램·갤러리·고객 동선 | `docs/guide/vmd.md` + `docs/vmd-formulas.md` |
 | BOARD 매출·고객 분석·KPI | `docs/guide/board.md` |
 | 정산 | `docs/guide/settle.md` |
 | 토스 API·포스 플러그인·시트 연동 | `docs/guide/data.md` |

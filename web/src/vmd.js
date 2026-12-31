@@ -1,5 +1,5 @@
 /* 🪟 VMD — 어느 자리가 잘 팔리는지 알고 진열에 참고 (단순하게 다시 만듦 · 원제님 2026-12-23, 계획 docs/plan-vmd-simple.md · 공식 docs/vmd-formulas.md)
-   - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 매장 지도(vmdmap.js · 상품 등록 vmdreg.js) · DP 요청 · 갤러리(vmdgal.js) · 위치 분석 · 성과 분석 · 설정
+   - 지시·판정 대신 근거와 생각거리: 진열 제안(todo) · 플라노그램(vmdmap.js · 상품 등록 vmdreg.js) · DP 요청 · 갤러리(vmdgal.js) · 위치 분석 · 성과 분석 · 설정
    - 계산은 functions/vmdrules.js (주간 알림 functions/vmdweek.js 도 같은 계산)
    - 자리 기록 = vmdday/{YYYY-MM} {d{날짜: JSON 배치}} (서버가 매일 밤, functions/vmdday.js · 앱은 읽기만)
    - 진열 사진 = gal(vmdgal.js) · 이동 기록 = dplog v4 auto (상품 등록에서 블록이 바뀌면 자동, functions/vmdlinkrules.js movesOf · 모양 functions/vmdrules.js dpEvents)
@@ -165,7 +165,7 @@ function walkTips(R) {
   var W = walks();
   return W && R.hasMap ? walkHints(W, R.fx, (b) => ((R.brands[b] || {}).locs || []).length) : [];
 }
-/* 매장 지도 색: 판매 | 발길 */
+/* 플라노그램 색: 판매 | 발길 */
 function mapMode() {
   return on('walk') && V.mm === 'walk' ? 'walk' : 'sale';
 }
@@ -198,7 +198,7 @@ function hintList(R) {
 /* ── 그리기 ── */
 var MENU = [
   ['todo', 'layout', '진열 제안'],
-  ['map', 'layout', '매장 지도'],
+  ['map', 'layout', '플라노그램'],
   ['req', 'box', 'DP 요청'],
   ['gal', 'image', '갤러리'],
   ['perf', 'pin', '위치 분석'],
@@ -303,14 +303,14 @@ function dpRows(L, txt) {
     '</div>'
   );
 }
-/* 매장 지도·플라노그램 편집 (vmdmap.js) */
+/* 플라노그램 편집 (vmdmap.js) */
 function mapView() {
   var R = calc(),
     edit = V.v === 'mapedit',
     walk = mapMode() === 'walk';
   return (
     top(
-      edit ? '플라노그램 편집' : '매장 지도',
+      edit ? '플라노그램 편집' : '플라노그램',
       edit ? '<button class="btn sm" data-act="vsub" data-v="set">완료</button>' : '',
       !edit,
     ) +

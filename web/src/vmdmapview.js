@@ -1,4 +1,4 @@
-/* 🗺 매장 지도 보기 (vmdmap.js 에서 나눔) — 구역·블록 상세 · 찾기 */
+/* 🗺 플라노그램 보기 (vmdmap.js 에서 나눔) — 구역·블록 상세 · 찾기 */
 import { narrow } from './state.js';
 import { esc } from './util.js';
 import { ic } from './ui/icons.js';
@@ -7,11 +7,11 @@ import { M, CTX, brandsAt, flChips, fitOn, topGrid, frontGrid } from './vmdmapco
 
 /* ── 보기 ── */
 function viewHTML() {
-  if (!M.map) return '<p class="muted stempty">매장 지도를 불러오는 중…</p>';
+  if (!M.map) return '<p class="muted stempty">플라노그램을 불러오는 중…</p>';
   var nfx = P.FLOORS.reduce((a, f) => a + M.map.fl[f].fx.length, 0);
   if (!nfx)
     return (
-      '<p class="muted stempty">아직 매장 지도가 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 구역을 만들어요.</p>' +
+      '<p class="muted stempty">아직 플라노그램이 없어요.<br>VMD 설정 → 플라노그램 편집(PC)에서 구역을 만들어요.</p>' +
       (narrow()
         ? ''
         : '<p style="text-align:center"><button class="btn" data-act="vgedit">플라노그램 편집</button></p>')
@@ -29,7 +29,7 @@ function viewHTML() {
       ic('back') +
       ' ' +
       M.fl +
-      ' 지도</button><b class="vgttl">' +
+      ' 플라노그램</button><b class="vgttl">' +
       esc(P.fxName(fx)) +
       '</b></div>' +
       (fc.bl.length ? frontGrid(fx, fc, false) : '<p class="muted stempty">이 구역에는 아직 블록이 없어요.</p>') +
