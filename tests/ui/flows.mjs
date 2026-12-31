@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import { act, look, ready } from './page.mjs';
 import { PIN } from './site.mjs';
 import { ADMIN, MINA, SUA, JUN } from './who.mjs';
+import { putAll } from './emu.mjs';
+import { oldGuide } from './seed-store.mjs';
 
 const tag = () => '검사' + Math.random().toString(36).slice(2, 8);
 const main = (page) => page.locator('#app .main');
@@ -156,10 +158,11 @@ export const FLOWS = [
   {
     name: '사용설명서 자동 수정·직접 수정·원래 내용으로',
     async run(open, size) {
-      const [a, b] = await Promise.all([open(size, ADMIN), open(size, staff(size))]),
-        id = size === 'phone' ? 'app-5' : 'app-1',
+      const id = size === 'phone' ? 'app-5' : 'app-1',
         t = tag(),
         bad = [];
+      await putAll({ ['manual/' + id]: oldGuide(id) });
+      const [a, b] = await Promise.all([open(size, ADMIN), open(size, staff(size))]);
       for (const p of [a, b]) {
         await side(p, '매뉴얼');
         await p.locator(`.mntoc .mnrow[data-id="${id}"]`).click();
@@ -171,14 +174,19 @@ export const FLOWS = [
       await act(a, 'mnafresh').click();
       await act(a, 'mnafresh').click();
       await b.locator('.mnpg').getByText('직접 수정한 글').waitFor({ state: 'detached' });
-      const pic = b.locator('.mnpg figure img').first();
-      const shown = async (w) => {
-        await pic.scrollIntoViewIfNeeded();
-        const ok = await pic.evaluate(async (e) => (await e.decode().catch(() => {}), e.naturalWidth > 0));
+      /* 다시 그리면 사진 칸이 새것으로 바뀌어서, 볼 때마다 지금 있는 것을 찾아요 */
+      const shown = async (w, src) => {
+        const ok = await b
+          .waitForFunction((s) => {
+            const e = [...document.querySelectorAll('.mnpg figure img')].find((x) => x.offsetParent);
+            if (!e || !e.src.includes(s)) return false;
+            e.scrollIntoView();
+            return e.complete && e.naturalWidth > 0;
+          }, src)
+          .catch(() => null);
         if (!ok) bad.push(w + ' 사진이 안 보여요');
-        return pic.getAttribute('src');
       };
-      if (!/\/manual\/[\w-]+\.jpg$/.test(await shown('설명서'))) bad.push('앱과 함께 온 사진이 아니에요');
+      await shown('앱과 함께 온 설명서', '/app/manual/');
       /* 직접 수정하면 그 내용이 보이고 사진도 따로 담겨요 */
       await act(a, 'mnedit').click();
       await a
@@ -191,7 +199,7 @@ export const FLOWS = [
         .locator('.mnpg')
         .getByText(t + ' 고친 글')
         .waitFor();
-      if (!/firebasestorage|\/v0\/b\//.test(await shown('직접 수정한 뒤'))) bad.push('사진이 따로 저장되지 않았어요');
+      await shown('직접 수정한 뒤 따로 담은', '/v0/b/');
       await act(a, 'mnedit').click();
       await act(a, 'mndel').click();
       await act(a, 'mndel').click();

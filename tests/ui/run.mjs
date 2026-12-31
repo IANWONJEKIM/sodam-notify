@@ -91,7 +91,7 @@ async function worker() {
       if (!r.bad.length) {
         shaky++;
         console.log(`⚠️  ${j.name} · 다시 하니 괜찮았어요\n     처음: ${first.join('\n           ')}`);
-      }
+      } else r.bad.push(...first.map((x) => '(처음) ' + x));
     }
     console.log(`${r.bad.length ? '❌' : '✅'} ${j.name} ${r.note} · ${sec(t)}`);
     if (r.bad.length) {
