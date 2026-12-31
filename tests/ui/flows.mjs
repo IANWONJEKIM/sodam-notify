@@ -551,6 +551,30 @@ export const FLOWS = [
     },
   },
   {
+    name: '위치 평가·블록별 판매추이',
+    async run(open, size) {
+      const a = await open(size, staff(size)),
+        bad = [],
+        num = (t) => parseFloat(t.replace(/[^0-9.]/g, ''));
+      await tab(a, 'vmd');
+      await menu(a, '위치 분석');
+      await see(a, '종합 레벨');
+      await act(a, 'vpfx', 'xa').click();
+      for (const u of ['w', 'm']) {
+        await act(a, 'vbu', u).click();
+        const all = num((await a.locator('.vbsum b').innerText()).trim()),
+          L = (await a.locator('.vbq').allInnerTexts()).map(num);
+        /* 줄마다 소수 한 자리로 보여서 그만큼은 달라요 */
+        if (!(all > 0) || Math.abs(L.reduce((x, y) => x + y, 0) - all) > 0.05 * L.length + 0.05)
+          bad.push('블록 합계가 구역 판매량과 달라요 ' + L + ' / ' + all);
+      }
+      /* 지금은 빈 블록도 예전 판매와 그때 상품이 남아 있어요 */
+      await act(a, 'vbk', 'a3').click();
+      await a.locator('.vbd', { hasText: '예시 사과칩' }).waitFor();
+      return [...bad, ...(await look(a, '블록별 판매추이'))];
+    },
+  },
+  {
     name: '동선 기록',
     async run(open, size) {
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]);

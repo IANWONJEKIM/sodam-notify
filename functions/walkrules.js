@@ -134,9 +134,16 @@ function wmid(D) {
   for (var i = 0; i < a.length; i++) if ((c += a[i][1]) >= half) return a[i][0];
   return null;
 }
+/* 표준편차 대신 가운데 절반의 폭으로 (끝내기를 잊은 긴 기록 하나에 흔들리지 않게) */
+function spread(D) {
+  var a = D.map((d) => d[0]).sort((x, y) => x - y),
+    n = a.length;
+  return n < 4 ? (n ? a[n - 1] - a[0] : 0) : (a[Math.floor((3 * n) / 4)] - a[Math.floor(n / 4)]) / 1.35;
+}
 /* L 기록들 · Z = stopsOf(지금 지도). '놓침'은 끝을 몰라서 빼요
    비율은 모두 '팀' 기준: 구역 = 그 층에 간 팀 중 한 번이라도 멈춘 팀 · 시간은 중앙값(끝내기를 잊은 기록 하나에 흔들리지 않게)
-   lv = 같은 층 진열대 평균보다 많이(hi)·적게(lo) 멈춤, WMIN 팀이 안 되거나 우연일 수 있는 차이면 ''
+   pt = 팀당 체류시간(멈춘 비율 × 체류시간, 안 멈춘 팀까지 나눈 값 · 원제님 2026-12-31)
+   lv = 팀당 체류시간이 같은 층 진열대 평균보다 긴가(hi)·짧은가(lo), 우연일 수 있는 차이면 'mid', WMIN 팀이 안 되면 ''
    lk = 이전 구역 연결(vmd/wkold.m) — 이전 기록(w.old)의 구역 id 를 지금 구역으로 바꿔 세요
      · 이전 구역 하나가 지금 n곳이면 어디였는지 몰라서 1/n 씩 나눠 세고 sp = n
      · 이전 구역과 이어지지 않은 지금 구역은 그때 볼 수 없던 곳이라 이전 기록을 분모(N)에서도 빼요(0팀으로 세면 '적음'이 돼요) */
@@ -209,19 +216,26 @@ export function walkAgg(L, Z, lk) {
       N: N || 0,
       r: N ? t / N : null,
       ms: wmid(z.d),
+      pt: N ? (t / N) * (wmid(z.d) || 0) : null,
+      dv: spread(z.d) /* 체류시간이 들쭉날쭉한 정도 */,
       sp: z.sp,
       lv: '',
     };
   });
-  var avg = {};
+  var avg = {},
+    avp = {};
   Object.keys(fl).forEach(function (f) {
     var A = zs.filter((z) => z.fl === f && !z.ob && !z.gone && z.N),
       m = A.length ? A.reduce((a, z) => a + z.r, 0) / A.length : 0;
     avg[f] = m;
+    var p = (avp[f] = A.length ? A.reduce((a, z) => a + z.pt, 0) / A.length : 0);
     A.forEach(function (z) {
-      if (z.N < WMIN || !m) return;
-      var sure = Math.abs(z.t - z.N * m) >= 1.64 * Math.sqrt(z.N * m * (1 - m));
-      z.lv = !sure ? 'mid' : z.r >= m * 1.3 ? 'hi' : z.r <= m * 0.7 ? 'lo' : 'mid';
+      if (z.N < WMIN || !p) return;
+      /* 오차 = 멈춘 팀 수의 우연 + 체류시간(가운데 값)의 들쭉날쭉 */
+      var k = Math.max(z.t, 1),
+        e = z.pt * Math.sqrt(Math.max(0, 1 - z.r) / k + (z.ms ? Math.pow((1.25 * z.dv) / z.ms, 2) / k : 0)),
+        sure = Math.abs(z.pt - p) >= 1.64 * e;
+      z.lv = !sure ? 'mid' : z.pt >= p * 1.3 && z.t >= 5 ? 'hi' : z.pt <= p * 0.7 ? 'lo' : 'mid';
     });
   });
   var nm = (k) => (k === 'in' ? null : PN[k]);
@@ -237,6 +251,8 @@ export function walkAgg(L, Z, lk) {
     none: none,
     empty: buy + none ? none / (buy + none) : null,
     avg: avg,
+    avp: avp,
+    of: of,
     zs: zs.sort((a, b) => b.t - a.t || (b.ms || 0) - (a.ms || 0) || (a.n < b.n ? -1 : 1)),
     paths: Object.keys(E)
       .map((k) => ({ a: nm(E[k].a), b: nm(E[k].b), n: E[k].n }))
@@ -332,6 +348,18 @@ export function walkDiff(X, Y) {
     return { k: r[0], u: r[1], dir: r[3] || 1, a: a, b: b, d: ok ? a - b : null, p: null };
   });
 }
+/* 위치 평가에 쓰는 체류: 층마다 새 기록이 WMIN 팀을 넘으면 새 기록만, 아니면 이전 관찰 기록까지 (이전 기록은 예전 진열 때의 반응이라)
+   all·neu = walkAgg 결과 → {n, zs, fl{층: 팀}, avg, avp, of{층: 그중 이전 기록 팀}} */
+export function walkMix(all, neu) {
+  if (!all || !neu) return all;
+  var o = { n: all.n, zs: [], fl: {}, avg: {}, avp: {}, of: {} };
+  Object.keys(all.fl).forEach(function (f) {
+    var W = neu.fl[f] >= WMIN ? neu : all;
+    ['fl', 'avg', 'avp', 'of'].forEach((k) => (o[k][f] = W[k][f]));
+    o.zs = o.zs.concat(W.zs.filter((z) => z.fl === f));
+  });
+  return o;
+}
 /* VMD 인사이트: 많이 멈추는데 판매는 적은 구역. 발길은 판매 점수에 섞지 않고 따로 견줘요
    F = 위치 분석의 구역들(vmdrules fx) · split(브랜드) = 지금 몇 곳에 놓였나 (어디서 팔렸는지 몰라 나눠 계산한 브랜드) */
 export function walkHints(W, F, split) {
@@ -353,8 +381,10 @@ export function walkHints(W, F, split) {
           Math.round(z.t) +
           '팀(' +
           P(z.r) +
-          ')이 체류했어요. 이 층 평균은 ' +
-          P(W.avg[z.fl]) +
+          ')이 멈췄고, 팀당 체류는 ' +
+          dur(z.pt) +
+          '예요. 이 층 평균은 ' +
+          dur(W.avp[z.fl]) +
           '예요. 판매는 같은 카테고리 다른 위치보다 ' +
           Math.round(Math.abs(f.rel) * 100) +
           '% 적어요.' +

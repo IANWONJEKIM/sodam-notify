@@ -5,7 +5,7 @@ import { dataPath } from './sheets.js';
 import { normName } from './sheetparse.js';
 import { addDay } from './calrules.js';
 import { isStop } from './invread.js';
-import { livePlace, rowsOf } from './vmdday.js';
+import { liveNow, rowsOf } from './vmdday.js';
 import { normMap, snapsOf } from './vmdmaprules.js';
 import { vmdCalc, dayProds } from './vmdrules.js';
 
@@ -41,7 +41,7 @@ export async function vmdWeek(items, xs, today) {
     today,
     nn: normName,
     map: mp,
-    place: await livePlace(db, mp, place, items, xs, logs),
+    place: (await liveNow(db, mp, place, items, xs, logs)).place,
     snaps: snapsOf(snaps.docs.map((d) => d.data())),
   });
 }

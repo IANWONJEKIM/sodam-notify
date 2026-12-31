@@ -881,3 +881,98 @@ button.pgrow:hover {
 .gano .otl {
   flex: 1;
 }
+/* 구역 상세: 블록별 판매추이 */
+.vlwhy {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.vbk {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 72px;
+  height: 24px;
+  flex: none;
+}
+.vbk > span {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  max-width: 40px;
+  min-width: 0;
+}
+.vbk i {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  flex: none;
+}
+.vbk.big {
+  width: 100%;
+  height: auto;
+  gap: 4px;
+}
+.vbk.big > span {
+  height: 104px;
+}
+.vbk.big small {
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vbl {
+  display: flex;
+  flex-direction: column;
+}
+.vbr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.vbsum {
+  align-self: center;
+}
+.vbr > b {
+  flex: none;
+  min-width: 58px;
+}
+.vbn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vbq {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.vbr.on .vpch {
+  transform: rotate(-90deg);
+}
+.vbd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 14px;
+}
+.vbd p {
+  margin: 0;
+}

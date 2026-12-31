@@ -824,6 +824,9 @@ describe('VMD', () => {
     await assertFails(getDoc(doc(as(P.gone), 'vmdday', '2026-12')));
     await assertFails(setDoc(doc(as(P.a), 'vmdday', '2026-12'), { d: {} }));
     await assertFails(setDoc(doc(as(P.boss), 'vmdday', '2026-12'), { d: {} }));
+    await assertSucceeds(getDoc(doc(as(P.a), 'vmdblk', '2026-12')));
+    await assertFails(getDoc(doc(as(P.gone), 'vmdblk', '2026-12')));
+    await assertFails(setDoc(doc(as(P.boss), 'vmdblk', '2026-12'), { d: {} }));
   });
 });
 

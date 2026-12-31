@@ -20,7 +20,7 @@ import { ic } from './ui/icons.js';
 import { play } from './motion.js';
 import { needSales } from './salesdb.js';
 import { startMap, mapPage, mapLeave, mapData } from './vmdmap.js';
-import { WMIN, walkHints } from '../../functions/walkrules.js';
+import { WMIN, walkHints, dur } from '../../functions/walkrules.js';
 import { on } from './feat.js';
 import { regHTML, todoBtn, leftHTML, blItems, blBrands } from './vmdreg.js';
 import { lastPhoto } from '../../functions/vmdlinkrules.js';
@@ -64,6 +64,7 @@ function startVmd() {
     ON = false;
     V.logs = V.gal = V.req = V.cfg = V.reg = null;
     V.snaps = {};
+    V.blk = null;
   });
   startMap();
   listen(
@@ -175,11 +176,11 @@ function walkKey() {
   if (!W) return '동선 기록을 불러오는 중…';
   if (!n) return '최근 90일 동안 이 층의 동선 기록이 없어요. OPS → 동선 기록에서 남겨요.';
   return (
-    '% = 최근 90일 동안 ' +
+    '시간 = 팀당 체류시간(멈추지 않은 팀 포함) · 최근 90일 ' +
     who +
     n +
-    '팀 중 멈춘 팀' +
-    (W.old ? ' · 이전 관찰 기록 ' + W.old + '팀 포함' : '') +
+    '팀' +
+    (W.of[mapData().fl] ? ' · 이전 관찰 기록 ' + W.of[mapData().fl] + '팀 포함' : '') +
     (n < WMIN
       ? ' · ' + WMIN + '팀부터 많고 적음을 색으로 비교해요'
       : '<br>색이 진할수록 체류가 많은 구역 <span class="pgkey lv-lo"></span> 적음 <span class="pgkey lv-mid"></span> 비슷 <span class="pgkey lv-hi"></span> 많음')
@@ -333,7 +334,7 @@ function mapView() {
         fxg: function (id) {
           if (walk) {
             var z = walkZ(id);
-            return z && z.N ? { lv: z.lv, rel: Math.round(z.r * 100) + '%' } : {};
+            return z && z.N ? { lv: z.lv, rel: dur(z.pt) } : {};
           }
           var f = R.ok && R.fx[id];
           return f ? { lv: f.lv, rel: f.enough ? pct(f.rel) : '' } : {};

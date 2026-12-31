@@ -1,9 +1,11 @@
 /* 📈 VMD 위치 분석(구역·진열대의 성과만) · 성과 분석(브랜드 · DP 전후) */
-import { V, chips, fxSt, fxTxt, recHTML, walkTxt, byDate } from './vmdcore.js';
+import { V, chips, fxSt, fxTxt, recHTML, walkTxt, stayTxt, byDate } from './vmdcore.js';
+import { trendHTML } from './vmdblk.js';
+import { levelOf } from '../../functions/vmdlevel.js';
 import { esc, nn, md, mdS, addD, today } from './util.js';
 import { ic } from './ui/icons.js';
 import { narrow } from './state.js';
-import { pct, qty1, wonK } from '../../functions/vmdrules.js';
+import { pct, qty1, wonK, DMIN } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { dpCard } from './vmdlog.js';
 
@@ -80,6 +82,23 @@ function table(th, rows) {
     '</tbody></table></div>'
   );
 }
+/* ── 위치 평가: 판매 · 체류 · 종합 레벨 (원제님 2026-12-31, 계산 functions/vmdlevel.js) ── */
+var GCLS = { A: 'hi', B: '', C: 'lo', D: 'lo' };
+function level(f) {
+  var s = stayTxt(f.id);
+  return s && levelOf(f.lv, s[0]);
+}
+function gr(f) {
+  return (level(f) || { g: 'Z' }).g;
+}
+function saleTxt(f) {
+  /* 보통 = 비슷하거나 아직 우연일 수 있는 차이라 숫자는 펼친 뒤에만 */
+  if (f.lv) return [f.lv, f.lv === 'mid' ? '판매 보통' : (f.lv === 'hi' ? '판매 우수 ' : '판매 저조 ') + pct(f.rel)];
+  return ['', !f.bd ? '판매 기록 없음' : f.days < DMIN ? '판매 수집 중 ' + f.days + '/' + DMIN + '일' : fxSt(f)[1]];
+}
+function lvTxt(x) {
+  return '<b class="vlv' + (x[0] ? ' ' + x[0] : '') + '">' + esc(x[1]) + '</b>';
+}
 function fixHTML(R) {
   if (!R.hasMap) return recHTML(R);
   var fl = V.pfl || '',
@@ -87,18 +106,25 @@ function fixHTML(R) {
     L = Object.keys(R.fx)
       .map((k) => R.fx[k])
       .filter((f) => !fl || f.fl === fl)
-      .sort((a, b) => b.enough - a.enough || (a.enough ? b.rel - a.rel : (b.nd || 0) - (a.nd || 0)));
+      .sort(
+        (a, b) =>
+          (gr(a) < gr(b) ? -1 : gr(a) > gr(b) ? 1 : 0) ||
+          b.enough - a.enough ||
+          (a.enough ? b.rel - a.rel : (b.nd || 0) - (a.nd || 0)),
+      );
   L.forEach(function (f) {
     rows[f.id] = function () {
+      var l = level(f),
+        st = stayTxt(f.id);
       return openRow({
         act: 'vpfx',
         v: f.id,
         open: V.pfx === f.id,
-        cls: f.lv,
-        num: f.rel == null || !f.enough ? '—' : pct(f.rel),
-        unit: '다른 위치보다',
-        ttl: esc(f.fl + ' ' + f.name),
-        sub: '<b class="' + (f.lv ? 'vlv ' + f.lv : 'vlv') + '">' + fxSt(f)[1] + '</b> · ' + fxTxt(f),
+        cls: !st ? f.lv : l ? GCLS[l.g] : '',
+        num: !st ? (f.rel == null || !f.enough ? '—' : pct(f.rel)) : l ? l.g : '—',
+        unit: !st ? '다른 위치보다' : l ? '종합 레벨' : '수집 중',
+        ttl: esc(f.fl + ' ' + f.name) + (l ? ' · ' + l.n : ''),
+        sub: lvTxt(saleTxt(f)) + (st ? ' · ' + lvTxt(st) : ''),
         body: () => fixDetail(f),
       });
     };
@@ -106,7 +132,7 @@ function fixHTML(R) {
   return (
     one('vpfx', '구역', rows, V.pfx) ||
     recHTML(R) +
-      '<p class="small muted rhelp">같은 카테고리 브랜드가 <b>다른 위치</b>에 있을 때보다 얼마나 팔렸는지 비교해요. 진열한 브랜드의 영향도 포함된 수치이므로, 줄을 펼쳐 브랜드를 함께 확인해 주세요. 우연히 생길 수 있는 차이는 우수·저조로 표시하지 않아요. 여러 구역에 나뉘어 진열한 브랜드는 어디서 팔렸는지 알 수 없어서, 판매를 구역 수로 나눠 계산해요.</p><div class="stf">' +
+      '<p class="small muted rhelp"><b>판매</b>는 같은 카테고리 브랜드가 다른 위치에 있을 때와, <b>체류</b>는 같은 층의 다른 위치와 비교해요. 종합 레벨(A~D)은 판매를 체류보다 2배 중요하게 반영하고, 두 데이터가 모두 쌓이면 표시돼요. 우연히 생길 수 있는 차이는 보통으로 봐요.</p><div class="stf">' +
       chips('vpfl', [['', '전체']].concat(P.FLOORS.map((x) => [x, x])), fl) +
       '</div>' +
       (L.length ? L.map((f) => rows[f.id]()).join('') : '<p class="muted stempty">이 층에는 구역이 없어요.</p>')
@@ -120,8 +146,14 @@ function num1(n) {
   return Math.round(n * 10) / 10;
 }
 function fixDetail(f) {
-  var w = walkTxt(f.id);
+  var w = walkTxt(f.id),
+    l = level(f);
   return (
+    (l ? '<p class="small vlwhy"><b>' + l.g + ' · ' + l.n + '</b> ' + esc(l.t) + '</p>' : '') +
+    trendHTML(f) +
+    '<p class="lbl">판매 비교</p><p class="small" style="margin:0">' +
+    esc((f.enough ? '다른 위치보다 ' + pct(f.rel) + ' · ' : '') + fxSt(f)[1] + ' · ' + fxTxt(f)) +
+    '</p>' +
     (w ? '<p class="small" style="margin:0">' + esc(w) + '</p>' : '') +
     '<p class="small" style="margin:0">' +
     (f.same
@@ -214,6 +246,26 @@ function brandHTML(R) {
       (L.length > (V.more || 40) ? '<button class="btn ghost stmore" data-act="vmore">더 보기</button>' : '')
   );
 }
+/* 브랜드의 힘: 자리를 옮겨도 꾸준한가 (원제님 2026-12-31 "어느 자리로 가던 잘 팔리는 브랜드") */
+function powHTML(b) {
+  var p = b.pw;
+  return (
+    '<p class="small" style="margin:0"><b>브랜드 판매력</b> · ' +
+    (!p
+      ? '<span class="muted">한 구역에 7일 이상 진열한 기록이 쌓이면 표시돼요.</span>'
+      : '같은 카테고리의 다른 브랜드보다 ' +
+        pct(p.rel) +
+        ' · ' +
+        (p.n < 2
+          ? '다른 위치에도 진열해 보면 위치의 영향인지 알 수 있어요'
+          : p.n +
+            '개 구역 중 ' +
+            p.up +
+            '곳에서 평균 이상' +
+            (p.up === p.n ? ' · 위치가 바뀌어도 꾸준히 판매돼요' : p.up ? ' · 위치에 따라 차이가 있어요' : ''))) +
+    '</p>'
+  );
+}
 function brandDetail(R, b) {
   var logs = byDate(R.evs.filter((l) => l.brand === b.name)),
     ps = b.prods.slice(0, 15);
@@ -225,6 +277,7 @@ function brandDetail(R, b) {
         md(b.keep.until) +
         '까지 그대로 두면 데이터가 쌓여요.</p>'
       : '') +
+    powHTML(b) +
     '<p class="lbl">위치 이력</p>' +
     (b.path && b.path.length
       ? table(

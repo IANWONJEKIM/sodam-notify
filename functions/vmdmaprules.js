@@ -431,8 +431,8 @@ function placeIndex(m, place) {
   });
   return { show: show, st: st };
 }
-/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [구역 id]}, fx{구역 id: {fl, name, led, eye}}} · 적재는 뺌 · 구역이 없으면 null */
-function daySnap(m, place) {
+/* 하루 배치 한 장 (vmdday, 서버가 밤마다) = {b{브랜드: [구역 id]}, fx{구역 id: {fl, name, led, eye}}, p{여러 구역에 있는 브랜드: [[상품 id, 이름, [구역 id]]]}} (it = liveAt 의 블록별 상품, 있을 때만) · 적재는 뺌 · 구역이 없으면 null */
+function daySnap(m, place, it) {
   var o = { b: {}, fx: {} },
     show = placeIndex(m, place).show;
   Object.keys(show).forEach((br) => (o.b[br] = Object.keys(show[br]).sort()));
@@ -443,6 +443,16 @@ function daySnap(m, place) {
   allBlocks(m).forEach(function (x) {
     if (x.t === 'led') o.fx[x.fx.id].led = true;
     if (x.t !== 'st' && x.h === 'eye') o.fx[x.fx.id].eye = true;
+    if (x.t === 'st' || !it) return;
+    Object.keys(it[x.id] || {}).forEach(function (br) {
+      if ((o.b[br] || []).length < 2) return;
+      var L = ((o.p = o.p || {})[br] = o.p[br] || []);
+      it[x.id][br].forEach(function (q) {
+        var r = L.filter((y) => (q.id ? y[0] === q.id : y[1] === q.n))[0];
+        if (!r) L.push((r = [q.id || '', q.n, []]));
+        if (r[2].indexOf(x.fx.id) < 0) r[2].push(x.fx.id);
+      });
+    });
   });
   return o;
 }

@@ -173,6 +173,11 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if false;
     }
+    // 🧱 블록마다 있던 상품 기록(서버가 밤마다, functions/vmdday.js · 원제님 2026-12-31) — 직원 읽기, 앱에선 못 씀
+    match /vmdblk/{mon} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
     // BOARD: 월 KPI 목표·설정(정기 휴무·공휴일) — 직원 읽기, 관리자 쓰기
     match /kpi/{mon} {
       allow read: if isStaff();

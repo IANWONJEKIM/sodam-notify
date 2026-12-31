@@ -191,11 +191,13 @@ export function vmdCalc(I) {
     fromS = addDay(T, -SPAN),
     BD = {},
     BC = {},
-    CN = {};
+    CN = {},
+    SP = {}; /* 날짜 → 브랜드 → 그날 팔린 상품들 */
   days.forEach(function (d) {
     var o = (BD[d] = {}),
       oc = (BC[d] = {}),
-      cn = (CN[d] = {});
+      cn = (CN[d] = {}),
+      sp = (SP[d] = {});
     Object.keys(I.sd[d].p).forEach(function (n) {
       var w = n2[n]; /* 옛 이름 매출은 부르는 쪽이 이미 지금 이름으로 합쳐 둠 */
       if (!w) return;
@@ -208,6 +210,7 @@ export function vmdCalc(I) {
         kk = w.b + SEP + w.c;
       ((x[0] += a), (x[1] += k), (x[2] += one));
       oc[kk] = (oc[kk] || 0) + one;
+      if (one) (sp[w.b] = sp[w.b] || []).push(n);
       cn[w.c] = (cn[w.c] || 0) + one;
       if (d >= fromS) b.cq[w.c] = (b.cq[w.c] || 0) + k;
       if (one && !b.first) b.first = d;
@@ -274,6 +277,7 @@ export function vmdCalc(I) {
       LOGS,
       days.filter((d) => d >= fromS),
       BD,
+      SP,
     );
   R.hints = hints(R, T);
   return R;
@@ -316,7 +320,7 @@ export function perfOf(a) {
   return o;
 }
 /* 자리: 구역마다 판매 밀도(브랜드 하나당 하루 건수)와 같은 카테고리 다른 자리와의 비교 · 브랜드마다 지나온 자리 */
-function places(R, I, LOGS, days, BD) {
+function places(R, I, LOGS, days, BD, SP) {
   var B = R.brands,
     F = R.fx,
     NM = {},
@@ -325,7 +329,9 @@ function places(R, I, LOGS, days, BD) {
     FD = {} /* 구역|날짜 → [그날 건수, 브랜드 수] (나눈 값) */,
     catAll = {} /* 카테고리 → [브랜드·날, 건수] (여러 자리에 있어도 하루 한 번) */,
     rec = {},
-    snaps = I.snaps || {};
+    snaps = I.snaps || {},
+    ID = {};
+  I.items.forEach((it) => it.id && (ID[it.id] = it.nn));
   allFx(I.map).forEach(function (q) {
     F[q.fx.id] = {
       id: q.fx.id,
@@ -382,13 +388,16 @@ function places(R, I, LOGS, days, BD) {
       (ca[0]++, (ca[1] += v[2]));
       /* 여러 구역에 나뉘어 있으면 어디서 팔렸는지 몰라요 → 건수도 날도 구역 수로 똑같이 나눔 (원제님 2026-12-28)
          날까지 나눠야 '여러 곳에 있는 브랜드가 놓인 구역'이 괜히 좋아 보이거나 나빠 보이지 않아요 */
-      var w = 1 / W.length,
-        n = v[2] * w;
+      /* 상품이 어느 구역에 있는지 알면 상품대로, 모르면 구역 수로 똑같이 */
+      var sp = splitDay(((snaps[d] || {}).p || {})[bn], W, SP[d][bn] || [], (x) => ID[x[0]] || I.nn(x[1]));
       W.forEach(function (id) {
+        var w = sp ? sp.w[id] : 1 / W.length,
+          n = sp ? sp.n[id] : v[2] * w,
+          nk = sp ? sp.k[id] : W.length;
         var k = bn + SEP + id,
           x = cell[k] || (cell[k] = { b: bn, fx: id, days: 0, n: 0, w: 0, k: 1, sd: 0, sn: 0, a: d }),
           f = F[id];
-        (x.days++, (x.n += n), (x.w += w), (x.k = Math.max(x.k, W.length)), (x.z = d));
+        (x.days++, (x.n += n), (x.w += w), (x.k = Math.max(x.k, nk)), (x.z = d));
         if (W.length === 1) (x.sd++, (x.sn += n));
         var fd = (FD[id + SEP + d] = FD[id + SEP + d] || [0, 0]);
         ((fd[0] += n), (fd[1] += w));
@@ -424,6 +433,7 @@ function places(R, I, LOGS, days, BD) {
     (b.path = b.path || []).push(x);
   });
   Object.keys(B).forEach((bn) => (B[bn].path || []).sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0)));
+  Object.keys(B).forEach((bn) => (B[bn].pw = power(B[bn], catAll[B[bn].cat])));
   /* 지금 자리 = 배치 (적재는 따로) */
   var PI = placeIndex(I.map, I.place);
   Object.keys(B).forEach(function (bn) {
@@ -497,12 +507,52 @@ function places(R, I, LOGS, days, BD) {
       sv += sq(me.sd / e.days) * e.n;
     });
     f.same = sn && se > 0 ? { n: sn, rel: sa / se - 1, sure: Math.abs(sa - se) >= 2.5 * Math.sqrt(sa + sv) } : null;
+    /* 같은 브랜드끼리 비교하면 반대라면 = 자리가 아니라 브랜드 때문일 수 있어서 우수·저조를 붙이지 않아요 (원제님 2026-12-31) */
+    if (f.same && f.same.n >= BRMIN && ((f.lv === 'hi' && f.same.rel < 0) || (f.lv === 'lo' && f.same.rel > 0))) {
+      f.lv = 'mid';
+      f.brx = true;
+    }
     f.brs = Object.keys(f.bset)
       .map((bn) => cell[bn + SEP + id])
       .sort((x, y) => y.nd - x.nd);
     delete f.dset;
     delete f.bset;
   });
+}
+/* 여러 구역에 있는 브랜드의 하루를 상품으로 나눔 · P = 그날 배치의 [[상품 id, 이름, [구역]]] (daySnap 의 p) · W 구역들 · sold 그날 팔린 상품들
+   → {w{구역: 날의 몫 = 거기 있던 상품의 비율}, n{구역: 건수}, k{구역: 가장 많이 나뉜 곳 수}} · 상품이 등록 안 된 구역이 하나라도 있으면 null(똑같이 나눔) */
+function splitDay(P, W, sold, key) {
+  if (!P || W.length < 2) return null;
+  var o = { w: {}, n: {}, k: {} },
+    at = {},
+    tot = 0;
+  W.forEach((z) => ((o.w[z] = o.n[z] = 0), (o.k[z] = 1)));
+  P.forEach(function (x) {
+    var Z = x[2].filter((z) => o.k[z]);
+    if (!Z.length) return;
+    tot++;
+    at[key(x)] = Z;
+    Z.forEach((z) => ((o.w[z] += 1 / Z.length), (o.k[z] = Math.max(o.k[z], Z.length))));
+  });
+  if (!W.every((z) => o.w[z] > 0)) return null;
+  W.forEach((z) => (o.w[z] /= tot));
+  sold.forEach(function (n) {
+    var Z = at[n];
+    (Z || W).forEach((z) => (o.n[z] += Z ? 1 / Z.length : o.w[z]));
+  });
+  return o;
+}
+/* 브랜드의 힘: 한 곳에만 있던 날로, 7일 이상 있던 구역마다 같은 카테고리의 다른 브랜드 평균과 견줌
+   → {n 구역 수, up 평균 이상이던 구역 수, rel 전체 차이} | null(견줄 만한 구역이 없음) */
+function power(b, all) {
+  var me = (b.path || []).reduce((o, x) => [o[0] + x.w, o[1] + x.n], [0, 0]),
+    od = all ? all[0] - Math.max(me[0], 0) : 0,
+    r = od >= DMIN ? (all[1] - me[1]) / od : 0,
+    L = (b.path || []).filter((x) => x.sd >= 7),
+    sd = L.reduce((a, x) => a + x.sd, 0),
+    sn = L.reduce((a, x) => a + x.sn, 0);
+  if (!(r > 0) || !L.length || sn + sd * r < 10) return null;
+  return { n: L.length, up: L.filter((x) => x.sn / x.sd >= r).length, rel: sn / sd / r - 1 };
 }
 /* 그 구역에 두자고 제안할 만한가: 구역엔 카테고리를 정하지 않으니 지금 놓인 브랜드로 짐작해요
    같은 카테고리 브랜드가 있거나 · 비었거나 · 세 카테고리 넘게 섞인 구역 (직원이 고를 땐 어느 구역이든 돼요) */

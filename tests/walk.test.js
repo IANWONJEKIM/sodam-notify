@@ -147,7 +147,9 @@ describe('모아 보기 (고객 분석·발길)', () => {
     expect(W.walkAgg(mk(29), Z).zs.every((z) => !z.lv)).toBe(true);
     const R = W.walkAgg(mk(40), Z),
       lv = Object.fromEntries(R.zs.map((z) => [z.id, z.lv]));
-    expect(lv).toMatchObject({ a: 'hi', b: 'mid', d: 'lo', f: '' });
+    /* 다섯 팀 중 한 팀만 잠깐 멈춘 b 는 팀당 체류시간이 평균보다 뚜렷하게 짧음 */
+    expect(lv).toMatchObject({ a: 'hi', b: 'lo', d: 'lo', f: '' });
+    expect(R.zs.find((z) => z.id === 'b').pt).toBeCloseTo((8 / 40) * 11000, 6);
     const f = (lv) => ({ a: { lv, rel: -0.4, now: ['가', '나'] } });
     expect(W.walkHints(R, f(''), () => 1)).toEqual([]);
     const H = W.walkHints(R, f('lo'), (b) => (b === '나' ? 3 : 1));

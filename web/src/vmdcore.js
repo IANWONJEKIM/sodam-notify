@@ -7,7 +7,7 @@ import { vmdCalc, DMIN, dpTxt, per10 } from '../../functions/vmdrules.js';
 import { mapData } from './vmdmap.js';
 import { walkSum, walkBase } from './walk.js';
 import { on } from './feat.js';
-import { dur } from '../../functions/walkrules.js';
+import { dur, walkMix, WMIN } from '../../functions/walkrules.js';
 import { itemsAt, liveAt } from '../../functions/vmdlinkrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { narrow } from './state.js';
@@ -108,7 +108,7 @@ function calc() {
 }
 /* 👣 발길 = OPS 동선 기록 최근 90일 (판매 점수와 섞지 않아요) · 꺼져 있거나 불러오는 중이면 null */
 function walks() {
-  return on('walk') ? walkSum(walkBase(), today()) : null;
+  return on('walk') ? walkMix(walkSum(walkBase(), today()), walkSum(walkBase(), today(), 'new')) : null;
 }
 function walkZ(id) {
   var W = walks();
@@ -127,9 +127,18 @@ function walkTxt(id) {
     '팀(' +
     Math.round(z.r * 100) +
     '%)' +
-    (z.t ? ' · ' + dur(z.ms) : '') +
+    (z.t ? ' · ' + dur(z.ms) + ' · 팀당 ' + dur(z.pt) : '') +
     (z.sp > 1 ? ' · 이전 기록은 ' + z.sp + '곳으로 나눠 계산' : '')
   );
+}
+/* 체류 평가 한 줄 [lv, 글] · 기능을 껐거나 불러오는 중이면 null */
+function stayTxt(id) {
+  var W = walks(),
+    z = walkZ(id);
+  if (!W) return null;
+  if (!z || !z.N) return ['', '체류 기록 없음'];
+  if (!z.lv) return ['', '체류 수집 중 ' + Math.round(z.N) + '/' + WMIN + '팀'];
+  return [z.lv, '체류 ' + { hi: '많음', mid: '보통', lo: '적음' }[z.lv] + ' 팀당 ' + dur(z.pt)];
 }
 /* 자리 기록이 얼마나 쌓였나 (지도·배치가 없으면 무엇부터 할지) */
 function recHTML(R) {
@@ -222,13 +231,15 @@ function fxSt(f) {
       ? ['ok', '판매 우수 위치']
       : f.lv === 'lo'
         ? ['warn', '판매 저조 위치']
-        : !f.cmp
-          ? ['', '비교할 같은 카테고리 위치가 없어요']
-          : !f.enough
-            ? ['', '데이터 수집 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
-            : Math.abs(f.rel) >= 0.2
-              ? ['', '차이가 있지만 아직 우연일 수 있어요']
-              : ['', '다른 위치와 비슷해요'];
+        : f.brx
+          ? ['', '브랜드 영향일 수 있어요']
+          : !f.cmp
+            ? ['', '비교할 같은 카테고리 위치가 없어요']
+            : !f.enough
+              ? ['', '데이터 수집 중' + (f.days < DMIN ? ' ' + f.days + '/' + DMIN + '일' : '')]
+              : Math.abs(f.rel) >= 0.2
+                ? ['', '차이가 있지만 아직 우연일 수 있어요']
+                : ['', '다른 위치와 비슷해요'];
 }
 function fxTxt(f) {
   return f.bd ? '브랜드 하나당 ' + per10(f.nd) + ' · ' + f.days + '일 · 브랜드 ' + f.nb + '개 기록' : '기록 0일';
@@ -254,6 +265,8 @@ export {
   brandsAll,
   walkZ,
   walkTxt,
+  stayTxt,
+  vSales,
   byDate,
   moveTxt,
   chips,

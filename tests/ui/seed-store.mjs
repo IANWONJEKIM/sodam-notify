@@ -1,5 +1,6 @@
 /* 화면 검사용 가짜 데이터 ② 상품·매출·발주·입고·로스·매장 지도·OKR (상품·브랜드는 모두 '예시') */
 import * as MR from '../../functions/vmdmaprules.js';
+import * as BK from '../../functions/vmdblkrules.js';
 import { ADMIN, MINA } from './who.mjs';
 import * as SP from '../../functions/sheetparse.js';
 
@@ -448,6 +449,25 @@ export function store(put, { A, M, S }) {
     (days[m] = days[m] || {})[day] = JSON.stringify(MR.daySnap(MR.normMap(map), { m: d > 20 ? P0 : P1 }));
   }
   for (const m in days) put('vmdday/' + m, { d: days[m] });
+  // 블록마다 있던 상품 (45일 전부터 · 20일 전에 진열을 바꿈)
+  const blk = {};
+  for (let d = 45; d > 0; d--) {
+    const day = k(-d),
+      m = day.slice(0, 7),
+      bb = {},
+      it = {},
+      PM = d > 20 ? P0 : P1;
+    Object.keys(PM).forEach((br) =>
+      PM[br].forEach(function (id, i) {
+        (bb[id] = bb[id] || []).push(br);
+        const L = I.filter((x) => x.br === br && br !== '예시제지').filter((_, j) => j % PM[br].length === i);
+        if (L.length) (it[id] = it[id] || {})[br] = L.map((x) => ({ n: x.n, id: x.id }));
+      }),
+    );
+    const s = BK.blkSnap(MR.normMap(map), { bb, it });
+    if (s) blk[m] = BK.blkPut(blk[m], day, s);
+  }
+  for (const m in blk) put('vmdblk/' + m, blk[m]);
   const sn = (id, no, b) => ({
     fx: id,
     fl: '1F',
