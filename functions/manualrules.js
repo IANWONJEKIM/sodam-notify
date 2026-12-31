@@ -225,6 +225,35 @@ export function clean(L) {
     })
     .filter((o) => (o.t === 'hr' ? true : o.t === 'tb' ? o.r.length : o.t === 'im' || o.t === 'fl' ? o.u : o.x));
 }
+/* 앱과 함께 배포되는 사용설명서(web/public/manual/app.json)의 내용 표시: 글·사진이 바뀌면 달라져요 */
+export function mark(p) {
+  const s = JSON.stringify([p.t, p.ic || '', p.b]);
+  let a = 5381,
+    c = 52711;
+  for (let i = 0; i < s.length; i++) {
+    a = (a * 33) ^ s.charCodeAt(i);
+    c = (c * 31) ^ s.charCodeAt(i);
+  }
+  return 'g' + (a >>> 0).toString(36) + (c >>> 0).toString(36);
+}
+/* 저장된 페이지 D + 앱과 함께 온 사용설명서 G(mk = mark) → 보일 페이지 (원제님 2026-12-31 '자동 수정')
+   앱에서 직접 수정한 페이지(ed)는 그대로 두고, 그 뒤 설명서가 바뀌었으면 stale(관리자에게 알림)
+   auto 페이지 = 자동으로 바뀌는 것 · 예전에 가져온 사용설명서는 새 설명서가 대신해요 */
+export function withGuide(D, G) {
+  if (!G || !G.length) return D;
+  const g = new Map(G.map((p) => [p.id, p])),
+    d = new Map(D.map((p) => [p.id, p]));
+  return D.filter((p) => p.ed || (!g.has(p.id) && !(p.g === 'app' && p.imp)))
+    .map((p) => (g.has(p.id) ? { ...p, auto: true, mk: g.get(p.id).mk, stale: p.imp !== g.get(p.id).mk } : p))
+    .concat(
+      G.filter((p) => !(d.get(p.id) || {}).ed).map((p) => ({
+        ...p,
+        auto: true,
+        imp: p.mk,
+        rev: (d.get(p.id) || {}).rev || '',
+      })),
+    );
+}
 /* 이 페이지가 쓰는 올린 파일 경로 */
 export function paths(L) {
   return (L || []).map((b) => b.p).filter(Boolean);

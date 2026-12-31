@@ -3,3 +3,4 @@ dist
 .emu
 web/index.html
 web/public/settle.html
+web/public/manual/app.json

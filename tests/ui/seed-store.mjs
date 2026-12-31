@@ -644,6 +644,17 @@ export function store(put, { A, M, S }) {
       { t: 'p', x: '[OPS → 발주](a:order)에서 요청을 보내요' },
     ],
   });
+  /* 직접 수정한 사용설명서: 그 뒤 설명서가 새로 나온 상태 */
+  ['app-1', 'app-5'].forEach((id, i) =>
+    man(id, {
+      g: 'app',
+      ord: 70 + i,
+      t: '예시 수정 페이지 ' + id,
+      b: [{ t: 'p', x: '직접 수정한 글' }],
+      ed: true,
+      imp: 'old',
+    }),
+  );
   man('mn4', { g: 'az', ord: 10, t: '예시 A to Z', b: [{ t: 'p', x: '예시 기본 지식이에요' }] });
   man('mn5', { g: 'az', up: 'mn4', ord: 10, t: '예시 첫걸음', b: [{ t: 'p', x: '예시 첫걸음 글이에요' }] });
 }

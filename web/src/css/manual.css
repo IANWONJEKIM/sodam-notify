@@ -538,3 +538,20 @@
 .mned > * {
   flex: none;
 }
+/* 🔄 앱 사용설명서 자동 수정 안내 (manualauto.js) */
+.mnauto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+.mnauto > div {
+  display: flex;
+  gap: 8px;
+}

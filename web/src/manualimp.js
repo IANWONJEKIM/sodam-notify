@@ -12,7 +12,12 @@ import { ic } from './ui/icons.js';
 import { M, page, putFile, dropFiles } from './manualcore.js';
 import { GROUPS, clean, paths, impState, impBad } from '../../functions/manualrules.js';
 
-var ST = { new: '새 페이지', chg: '변경됨', same: '변경 없음', ed: '앱에서 수정함' };
+var ST = { new: '새 페이지', chg: '변경됨', same: '변경 없음', ed: '앱에서 수정함', auto: '자동 수정' };
+/* 사용설명서는 앱과 함께 배포돼서 가져오지 않아요 (manualauto.js) */
+function stateOf(p) {
+  var c = page(p.id);
+  return c && c.auto ? 'auto' : impState(c, p);
+}
 function pick() {
   if (!M.ok) return toast('매뉴얼을 불러오는 중이에요 · 잠시 후 다시 눌러 주세요');
   var inp = document.createElement('input');
@@ -32,7 +37,7 @@ function pick() {
         var bad = impBad(o);
         if (bad) return toast(bad);
         var on = {};
-        o.pages.forEach((p) => (on[p.id] = /^(new|chg)$/.test(impState(page(p.id), p))));
+        o.pages.forEach((p) => (on[p.id] = /^(new|chg)$/.test(stateOf(p))));
         M.imp = { o: o, on: on, run: '', fail: [] };
         render();
       })
@@ -60,8 +65,8 @@ function impHTML() {
             g[1] +
             '</h4><div class="mngr">' +
             L.map(function (p) {
-              var st = impState(page(p.id), p),
-                off = st === 'same' || !!I.run;
+              var st = stateOf(p),
+                off = st === 'same' || st === 'auto' || !!I.run;
               return (
                 '<label class="mnrow mnimp' +
                 (p.up ? ' sub' : '') +

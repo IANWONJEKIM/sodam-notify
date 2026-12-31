@@ -11,20 +11,62 @@ import { ic } from './ui/icons.js';
 import { regPics } from './ui/files.js';
 import { sizeLabel } from './files.js';
 import { on as featOn } from './feat.js';
-import { tree, SCREENS } from '../../functions/manualrules.js';
+import { tree, mark, withGuide, SCREENS } from '../../functions/manualrules.js';
 
-/* P 페이지들 · ok 다 읽음 · err 못 읽음 · open 펼친 칸 {'페이지:블록': true} · ed 수정 중 · imp 가져오는 중 · back 링크로 앱 화면에 가기 전에 보던 페이지 */
-var M = { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' };
+/* P 보이는 페이지들 = D 저장된 페이지 + G 앱과 함께 배포된 사용설명서(null 아직 · [] 못 읽음) · ok 다 읽음 · err 못 읽음 · open 펼친 칸 {'페이지:블록': true} · ed 수정 중 · imp 가져오는 중 · back 링크로 앱 화면에 가기 전에 보던 페이지 */
+var M = { P: [], D: null, G: null, ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' };
+function join() {
+  M.P = withGuide(M.D || [], M.G);
+  M.ok = !!(M.D && M.G);
+  if (S.view && S.view.k === 'man') render();
+}
+/* 사용설명서 = web/public/manual/app.json + 사진. 배포할 때 같이 나가서 앱과 늘 맞아요. 못 읽으면 저장된 페이지만 */
+var GBASE = new URL('manual/', document.baseURI).href,
+  gload = null;
+function loadGuide() {
+  if (gload || (M.G && M.G.length)) return;
+  gload = fetch(GBASE + 'app.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+    .then((o) =>
+      o.pages.map((p) =>
+        Object.assign({ g: 'app', up: '' }, p, {
+          mk: mark(p),
+          at: new Date(p.at + 'T12:00').getTime(),
+          b: p.b.map((b) => (b.f ? Object.assign({}, b, { u: GBASE + b.f }) : b)),
+        }),
+      ),
+    )
+    .catch(function (e) {
+      console.warn('사용설명서', e);
+      return [];
+    })
+    .then(function (L) {
+      gload = null;
+      M.G = L;
+      join();
+    });
+}
+/* 사용설명서 사진을 쓰는 페이지를 직접 저장할 땐 사진도 따로 담아요 (다음 배포에서 사진이 바뀌어도 남게) */
+function keepPics(id, L) {
+  return Promise.all(
+    L.filter((b) => b.u && !b.p && b.u.indexOf(GBASE) === 0).map((b) =>
+      fetch(b.u)
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('사진을 읽지 못했어요'))))
+        .then((f) => putFile(id, f, 'image/jpeg', b.u.slice(GBASE.length)))
+        .then((o) => Object.assign(b, o)),
+    ),
+  );
+}
 function startManual() {
   if (listening('manual:pages')) return;
   if (M.err) M.err = false;
+  loadGuide();
   listen(
     'manual:pages',
     dcol('manual'),
     function (s) {
-      M.P = s.docs.map((d) => Object.assign({}, d.data({ serverTimestamps: 'estimate' }), { id: d.id }));
-      M.ok = true;
-      if (S.view && S.view.k === 'man') render();
+      M.D = s.docs.map((d) => Object.assign({}, d.data({ serverTimestamps: 'estimate' }), { id: d.id }));
+      join();
     },
     function () {
       M.err = true;
@@ -34,7 +76,7 @@ function startManual() {
   );
   UN.push(function () {
     unlistenAll('manual:');
-    Object.assign(M, { P: [], ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' });
+    Object.assign(M, { P: [], D: null, ok: false, err: false, open: {}, ed: null, imp: null, q: '', back: '' });
   });
 }
 function page(id) {
@@ -206,4 +248,4 @@ function dropFiles(L) {
       .catch(() => {}),
   );
 }
-export { M, startManual, page, inline, blocksHTML, putFile, newName, dropFiles };
+export { M, startManual, join, loadGuide, keepPics, page, inline, blocksHTML, putFile, newName, dropFiles };

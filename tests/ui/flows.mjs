@@ -154,6 +154,55 @@ export const FLOWS = [
     },
   },
   {
+    name: '사용설명서 자동 수정·직접 수정·원래 내용으로',
+    async run(open, size) {
+      const [a, b] = await Promise.all([open(size, ADMIN), open(size, staff(size))]),
+        id = size === 'phone' ? 'app-5' : 'app-1',
+        t = tag(),
+        bad = [];
+      for (const p of [a, b]) {
+        await side(p, '매뉴얼');
+        await p.locator(`.mntoc .mnrow[data-id="${id}"]`).click();
+        await p.locator('.mnpg').getByText('직접 수정한 글').waitFor();
+      }
+      /* 새 내용 안내는 관리자에게만 */
+      if (await b.locator('.mnauto').count()) bad.push('직원에게 자동 수정 안내가 보여요');
+      bad.push(...(await look(a, '새 내용 안내')));
+      await act(a, 'mnafresh').click();
+      await act(a, 'mnafresh').click();
+      await b.locator('.mnpg').getByText('직접 수정한 글').waitFor({ state: 'detached' });
+      const pic = b.locator('.mnpg figure img').first();
+      const shown = async (w) => {
+        await pic.scrollIntoViewIfNeeded();
+        const ok = await pic.evaluate(async (e) => (await e.decode().catch(() => {}), e.naturalWidth > 0));
+        if (!ok) bad.push(w + ' 사진이 안 보여요');
+        return pic.getAttribute('src');
+      };
+      if (!/\/manual\/[\w-]+\.jpg$/.test(await shown('설명서'))) bad.push('앱과 함께 온 사진이 아니에요');
+      /* 직접 수정하면 그 내용이 보이고 사진도 따로 담겨요 */
+      await act(a, 'mnedit').click();
+      await a
+        .locator('.mned textarea')
+        .first()
+        .fill(t + ' 고친 글');
+      bad.push(...(await look(a, '설명서 수정')));
+      await act(a, 'mnsave').click();
+      await b
+        .locator('.mnpg')
+        .getByText(t + ' 고친 글')
+        .waitFor();
+      if (!/firebasestorage|\/v0\/b\//.test(await shown('직접 수정한 뒤'))) bad.push('사진이 따로 저장되지 않았어요');
+      await act(a, 'mnedit').click();
+      await act(a, 'mndel').click();
+      await act(a, 'mndel').click();
+      await b
+        .locator('.mnpg')
+        .getByText(t + ' 고친 글')
+        .waitFor({ state: 'detached' });
+      return bad;
+    },
+  },
+  {
     name: '매뉴얼 링크로 이동·돌아오기·A to Z 접기',
     async run(open, size) {
       const a = await open(size, staff(size)),

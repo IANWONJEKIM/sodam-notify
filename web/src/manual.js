@@ -2,7 +2,7 @@
    안 = [매장 매뉴얼] · [소담 앱 사용설명서] · [A to Z](고른 것만 펼침). 전 직원이 읽고, 수정은 관리자만
    PC = 왼쪽 목차(검색·소제목) + 오른쪽 내용 · 휴대폰 = 목차 → 내용 한 화면씩
    보고 있는 페이지 = S.view {k:'man', t: 페이지id} (t 로 두면 PC 에서 페이지를 바꿔도 목차 자리가 그대로예요)
-   수정 = manualed.js · 가져오기 = manualimp.js (서로 부르지 않고 여기서 골라 그려요) */
+   수정 = manualed.js · 가져오기 = manualimp.js · 사용설명서 자동 수정 = manualauto.js (서로 부르지 않고 여기서 골라 그려요) */
 import { onActs } from './acts.js';
 import { S, isAdmin, narrow, nameOf } from './state.js';
 import { esc, ms } from './util.js';
@@ -11,7 +11,8 @@ import { ic } from './ui/icons.js';
 import { on as featOn } from './feat.js';
 import { stopConv } from './conv.js';
 import { calm } from './motion.js';
-import { M, startManual, page, blocksHTML } from './manualcore.js';
+import { M, startManual, loadGuide, page, blocksHTML } from './manualcore.js';
+import { autoNote } from './manualauto.js';
 import { editHTML, editNew, editOpen } from './manualed.js';
 import { impHTML } from './manualimp.js';
 import { GROUPS, flat, opened, shown, kids, find, holders, plain } from '../../functions/manualrules.js';
@@ -174,6 +175,7 @@ function pageHTML(p) {
     '</h1><p class="mnby">' +
     esc([p.by ? nameOf(p.by) : '', p.at ? dateTx(p.at) + ' 수정' : ''].filter(Boolean).join(' · ')) +
     '</p>' +
+    autoNote(p) +
     blocksHTML(p) +
     (sub.length
       ? '<div class="mngr mnsubs">' +
@@ -276,6 +278,7 @@ function manActs(a, b, id, v) {
     M.back = '';
     S.pane = 'conv';
     if (M.err) M.ok = false;
+    else if (M.D) loadGuide(); /* 지난번에 설명서를 못 읽었으면 다시 */
     render();
     return true;
   }

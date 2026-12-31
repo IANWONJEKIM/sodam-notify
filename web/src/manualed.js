@@ -10,7 +10,8 @@ import { render } from './redraw.js';
 import { held, hold } from './once.js';
 import { ic } from './ui/icons.js';
 import { shrink, sizeLabel } from './files.js';
-import { M, page, putFile, newName, dropFiles } from './manualcore.js';
+import { M, page, join, keepPics, putFile, newName, dropFiles } from './manualcore.js';
+import { toGuide } from './manualauto.js';
 import { GROUPS, KINDS, kids, ordAfter, toEdit, fromEdit, paths } from '../../functions/manualrules.js';
 
 var SEQ = 0;
@@ -60,6 +61,9 @@ function editOpen(p) {
     t: p.t || '',
     b: toEdit(p.b).map(blk),
     base: p.rev || '',
+    imp: p.imp || '',
+    auto: !!p.auto,
+    own: !!p.ed,
   });
 }
 function sibs(g, up, id) {
@@ -182,14 +186,23 @@ function editHTML() {
     '</label><label>순서' +
     sel('after', [['', '맨 앞']].concat(sibs(E.g, E.up, E.id).map((p) => [p.id, p.t + ' 다음'])), E.after, '순서') +
     '</label></div><p class="small muted mnhelp">**글자**는 굵게, [글자](주소)는 링크로 보여요.</p>' +
+    (E.auto && !E.own
+      ? '<p class="mnauto">앱이 업데이트될 때 자동으로 수정되는 페이지예요. 직접 저장하면 이 페이지는 자동으로 수정되지 않아요.</p>'
+      : '') +
     E.b.map((b, i) => blockHTML(b, i, E.b.length)).join('') +
     '<button class="btn ghost" data-act="mnbadd" data-v="">' +
     ic('plus') +
     ' 블록 추가</button>' +
-    (E.isNew
+    (E.isNew || (E.auto && !E.own)
       ? ''
       : '<button class="btn ghost mndel" data-act="mndel">' +
-        (E.sure === 'del' ? '한 번 더 누르면 삭제돼요' : '페이지 삭제') +
+        (E.auto
+          ? E.sure === 'del'
+            ? '한 번 더 누르면 직접 수정한 내용이 삭제돼요'
+            : '설명서 원래 내용으로 변경'
+          : E.sure === 'del'
+            ? '한 번 더 누르면 삭제돼요'
+            : '페이지 삭제') +
         '</button>') +
     '</div>'
   );
@@ -215,31 +228,33 @@ function save() {
     old = [];
   hold(
     'mansave',
-    db.runTransaction(function (tx) {
-      return tx.get(ref).then(function (s) {
-        var c = s.exists ? s.data() : null;
-        if (!E.isNew && !c) throw new Error('다른 사람이 이 페이지를 삭제했어요');
-        if (c && (c.rev || '') !== E.base && E.sure !== 'over') {
-          E.sure = 'over';
-          throw new Error((nameOf(c.by) || '다른 사람') + '님이 먼저 수정했어요 · 한 번 더 누르면 덮어써요');
-        }
-        old = paths(c && c.b);
-        var o = {
-          g: E.g,
-          up: E.up,
-          ord: same && c ? c.ord : ordAfter(sibs(E.g, E.up, E.id), E.after),
-          ic: E.ic.trim(),
-          t: t,
-          b: b,
-          by: S.u.uid,
-          at: FV.serverTimestamp(),
-          ed: true,
-          rev: newName('r') /* 그사이 다른 사람이 수정했는지 보는 표시 */,
-        };
-        if (c && c.imp) o.imp = c.imp;
-        tx.set(ref, o);
-      });
-    }),
+    keepPics(E.id, b).then(() =>
+      db.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          var c = s.exists ? s.data() : null;
+          if (!E.isNew && !c && !E.auto) throw new Error('다른 사람이 이 페이지를 삭제했어요');
+          if (c && (c.rev || '') !== E.base && E.sure !== 'over') {
+            E.sure = 'over';
+            throw new Error((nameOf(c.by) || '다른 사람') + '님이 먼저 수정했어요 · 한 번 더 누르면 덮어써요');
+          }
+          old = paths(c && c.b);
+          var o = {
+            g: E.g,
+            up: E.up,
+            ord: same ? (page(E.id) || c || {}).ord || 0 : ordAfter(sibs(E.g, E.up, E.id), E.after),
+            ic: E.ic.trim(),
+            t: t,
+            b: b,
+            by: S.u.uid,
+            at: FV.serverTimestamp(),
+            ed: true,
+            rev: newName('r') /* 그사이 다른 사람이 수정했는지 보는 표시 */,
+          };
+          if (E.imp) o.imp = E.imp;
+          tx.set(ref, o);
+        });
+      }),
+    ),
   ).then(
     function () {
       var now = paths(b);
@@ -259,12 +274,19 @@ function del() {
     E.sure = 'del';
     return render();
   }
+  if (E.auto)
+    return toGuide(E.id).then(function (ok) {
+      if (!ok) return;
+      dropFiles(E.fresh);
+      if (M.ed === E) close(E.id, E.up);
+    });
   if (held('mansave')) return;
   var c = page(E.id);
   hold('mansave', dref('manual/' + E.id).delete()).then(
     function () {
       dropFiles(paths(c && c.b).concat(E.fresh));
-      M.P = M.P.filter((p) => p.id !== E.id);
+      M.D = M.D.filter((p) => p.id !== E.id);
+      join();
       toast('페이지를 삭제했어요');
       if (M.ed === E) close('');
     },
