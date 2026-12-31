@@ -55,12 +55,21 @@ describe('매뉴얼 (manualrules)', () => {
     expect(R.ordAfter(L, 'b')).toBe(30);
     expect(R.ordAfter([], '')).toBe(10);
   });
-  it('두 묶음을 함께 검색해요 (제목 먼저 · 꾸밈 기호는 빼고 · 표 안도)', () => {
+  it('두 묶음을 함께 검색해요 (목차 순서대로 · 꾸밈 기호는 빼고 · 표 안도)', () => {
     expect(R.find(P, '유니폼을').map((r) => [r.p.id, r.i])).toEqual([['a', 0]]);
     expect(R.find(P, '여권 스캔').map((r) => [r.p.id, r.i])).toEqual([['b', 1]]);
     expect(R.find(P, '요청').map((r) => r.p.id)).toEqual(['c']);
     expect(R.find(P, 'ops')[0].i).toBe(-1);
     expect(R.find(P, '캐셔 여권')[0].p.id).toBe('b');
+    /* 제목에 있는 A to Z 보다 매장·앱 매뉴얼이 먼저 */
+    const Q = [
+      { id: 'z', g: 'az', ord: 1, t: '플라노그램', b: [] },
+      { id: 'v', g: 'app', ord: 20, t: '플라노그램 보기', b: [] },
+      { id: 'u', g: 'app', ord: 10, t: 'VMD', b: [{ t: 'p', x: '플라노그램' }] },
+      { id: 's2', g: 'shop', up: 's', ord: 1, t: '하위', b: [{ t: 'p', x: '플라노그램' }] },
+      { id: 's', g: 'shop', ord: 1, t: 'VMD', b: [{ t: 'p', x: '플라노그램' }] },
+    ];
+    expect(R.find(Q, '플라노그램').map((r) => r.p.id)).toEqual(['s', 's2', 'u', 'v', 'z']);
     expect(R.find(P, '없는말')).toEqual([]);
     expect(R.find(P, '  ')).toEqual([]);
   });

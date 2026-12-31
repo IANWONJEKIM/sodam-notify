@@ -147,34 +147,33 @@ export function ordAfter(L, after) {
   if (!a) return L.length ? (+L[0].ord || 0) - 10 : 10;
   return n ? ((+a.ord || 0) + (+n.ord || 0)) / 2 : (+a.ord || 0) + 10;
 }
-/* 검색: 띄어 쓴 낱말이 모두 있는 페이지 → 제목 먼저, 그다음 글 [{p, i 블록(-1 제목), s 앞뒤 글}] */
+/* 검색: 띄어 쓴 낱말이 모두 있는 페이지 → 목차와 같은 순서로 (매장 → 앱 → A to Z · 원제님 2026-12-31) [{p, i 블록(-1 제목), s 앞뒤 글}] */
 export function find(P, q) {
   const W = String(q || '')
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
   if (!W.length) return [];
-  const T = [],
-    B = [];
-  P.forEach((p) => {
+  const out = [];
+  GROUPS.flatMap((g) => flat(P, g[0])).forEach(([p]) => {
     const t = String(p.t || '').toLowerCase(),
       X = (p.b || []).map(blockText),
       all = [t, ...X].join('\n').toLowerCase();
     if (!W.every((w) => all.includes(w))) return;
-    if (W.every((w) => t.includes(w))) return T.push({ p, i: -1, s: '' });
+    if (W.every((w) => t.includes(w))) return out.push({ p, i: -1, s: '' });
     let best = -1,
       n = 0;
     X.forEach((x, i) => {
       const c = W.filter((w) => x.toLowerCase().includes(w)).length;
       if (c > n) ((n = c), (best = i));
     });
-    if (best < 0) return T.push({ p, i: -1, s: '' });
+    if (best < 0) return out.push({ p, i: -1, s: '' });
     const s = X[best].replace(/\s+/g, ' '),
       at = Math.max(0, ...W.map((w) => s.toLowerCase().indexOf(w)).filter((k) => k >= 0)),
       from = Math.max(0, at - 24);
-    B.push({ p, i: best, s: (from ? '…' : '') + s.slice(from, from + 90) + (s.length > from + 90 ? '…' : '') });
+    out.push({ p, i: best, s: (from ? '…' : '') + s.slice(from, from + 90) + (s.length > from + 90 ? '…' : '') });
   });
-  return T.concat(B);
+  return out;
 }
 /* 표 ↔ 적는 글 (한 줄 = 한 행 · 칸은 | 로 나눠요) */
 export function rowsText(r) {

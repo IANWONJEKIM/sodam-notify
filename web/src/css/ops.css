@@ -79,7 +79,7 @@
 .sth,
 .str {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 52px 84px;
+  grid-template-columns: minmax(0, 1fr) 64px 42px 74px 70px;
   gap: 8px;
   align-items: center;
 }
@@ -300,8 +300,8 @@
   }
   .sth,
   .str {
-    grid-template-columns: minmax(0, 1fr) 58px 36px 70px;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 54px 34px 66px 62px;
+    gap: 5px;
   }
   .stn {
     flex-direction: row;
@@ -1045,34 +1045,35 @@ details.rhelp[open] {
   background: var(--bg);
   display: none;
 }
-/* STOCK 유통기한 필터: 상태 칸에 적힌 유통기한 모두 · PC 는 옆으로, 좁으면 아래로 (원제님 2026-12-08·24) */
-.stexl {
-  display: contents;
-}
-.stexl .sth,
-.stexl .str {
-  grid-template-columns: minmax(0, 1fr) 72px 52px minmax(122px, 38%);
-}
-.stexl .stst {
+/* 상품 목록의 유통기한 칸: 날짜 아래 남은 날·수량 (원제님 2026-12-31 모든 필터 같은 칸) */
+.stx {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 2px 14px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
 }
-@media (max-width: 899px) {
-  .stexl .sth,
-  .stexl .str {
-    grid-template-columns: minmax(0, 1fr) 58px 32px 118px;
-  }
-}
-.stl.stexp {
-  font-weight: 600;
+.stxd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   white-space: nowrap;
+  line-height: 1.25;
 }
-.stl.stexp.bad {
+.stxd b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.stxd small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.stxd.bad,
+.stxd.bad small {
   color: var(--bad);
 }
-.stl.stexp.warn {
+.stxd.warn,
+.stxd.warn small {
   color: var(--warn);
 }
 /* 🔀 OPS 로스/이동 · 재고 이동 (move.js) */
