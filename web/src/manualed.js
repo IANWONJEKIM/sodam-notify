@@ -269,7 +269,7 @@ function save() {
 }
 function del() {
   var E = M.ed;
-  if (M.P.some((p) => p.up === E.id)) return toast('하위 페이지를 먼저 삭제하거나 옮겨 주세요');
+  if (!E.auto && M.P.some((p) => p.up === E.id)) return toast('하위 페이지를 먼저 삭제하거나 옮겨 주세요');
   if (E.sure !== 'del') {
     E.sure = 'del';
     return render();

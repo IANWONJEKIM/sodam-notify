@@ -4,18 +4,21 @@
 import { onActs } from './acts.js';
 import { isAdmin } from './state.js';
 import { esc, toast, errMsg } from './util.js';
+import { render } from './redraw.js';
 import { dref } from './store.js';
 import { held, hold } from './once.js';
 import { M, page, join, dropFiles } from './manualcore.js';
 import { paths } from '../../functions/manualrules.js';
 
+var SURE = ''; /* 한 번 누른 페이지 (다른 페이지로 가면 처음부터) */
 function autoNote(p) {
+  if (SURE !== p.id) SURE = '';
   if (!p.stale || !isAdmin()) return '';
   var B = (a, t, c) =>
     '<button class="btn sm' + c + '" data-act="' + a + '" data-id="' + esc(p.id) + '">' + t + '</button>';
   return (
-    '<div class="mnauto"><span>직접 수정한 페이지예요. 그 뒤 설명서 내용이 새로 나왔어요.</span><div>' +
-    B('mnafresh', '새 내용으로 변경', '') +
+    '<div class="mnauto"><span>직접 수정한 페이지예요. 그 뒤 설명서 내용이 새로 나왔어요. 변경하면 직접 수정한 내용은 삭제돼요.</span><div>' +
+    B('mnafresh', SURE ? '한 번 더 누르면 변경' : '새 내용으로 변경', '') +
     B('mnakeep', '지금 내용 유지', ' ghost') +
     '</div></div>'
   );
@@ -38,7 +41,6 @@ function toGuide(id) {
     },
   );
 }
-var SURE = '';
 onActs('manualauto', 78, function (a, b, id) {
   if ((a !== 'mnafresh' && a !== 'mnakeep') || !isAdmin()) return false;
   var p = page(id);
@@ -46,7 +48,7 @@ onActs('manualauto', 78, function (a, b, id) {
   if (a === 'mnafresh') {
     if (SURE !== id) {
       SURE = id;
-      toast('직접 수정한 내용은 삭제돼요 · 한 번 더 누르면 변경해요');
+      render();
       return true;
     }
     SURE = '';
