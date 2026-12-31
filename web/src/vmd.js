@@ -22,8 +22,8 @@ import { needSales } from './salesdb.js';
 import { startMap, mapPage, mapLeave, mapData } from './vmdmap.js';
 import { WMIN, walkHints } from '../../functions/walkrules.js';
 import { on } from './feat.js';
-import { regHTML, todoBtn, leftHTML } from './vmdreg.js';
-import { itemsAt, lastPhoto } from '../../functions/vmdlinkrules.js';
+import { regHTML, todoBtn, leftHTML, blItems, blBrands } from './vmdreg.js';
+import { lastPhoto } from '../../functions/vmdlinkrules.js';
 import { startStock } from './invdb.js';
 import {
   V,
@@ -271,13 +271,6 @@ function vmdHTML() {
     '</div></div>'
   );
 }
-/* 블록 → 브랜드 → 상품 (등록한 상품 + 예전 기록으로 아는 만큼) */
-var IA = { k: '', o: {} };
-function blItems(id) {
-  var k = [V.ver, V.rver, mapData().ver].join('|');
-  if (IA.k !== k) IA = { k: k, o: itemsAt(V.logs || [], mapData().place, V.reg) };
-  return IA.o[id] || {};
-}
 /* 블록에 있는 상품의 최근 진열 사진 (갤러리 + 예전 기록) */
 var PH = { L: null, f: null };
 function blPhotos(id) {
@@ -354,6 +347,7 @@ function mapView() {
           ].filter(Boolean);
         },
         items: blItems,
+        bb: blBrands,
         reg: regHTML,
         todo: todoBtn(),
         /* 여기 상품의 최근 진열 사진 · 이 위치의 지난 이동 기록 (최근 5개씩) */

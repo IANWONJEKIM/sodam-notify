@@ -98,9 +98,13 @@ function fxTile(fx, edit, bb) {
     '</button>'
   );
 }
+/* 블록 → 브랜드: 보기는 판매 중단을 뺀 지금 진열, 편집은 배치 그대로 */
+function brandsAt(edit) {
+  return !edit && CTX.bb ? CTX.bb() : P.byBlock(M.place);
+}
 function topGrid(edit) {
   var F = M.map.fl[M.fl],
-    bb = P.byBlock(M.place);
+    bb = brandsAt(edit);
   return (
     '<div class="pgwrap' +
     (!edit && fitOn() ? ' fit' : '') +
@@ -151,7 +155,7 @@ function blTile(fx, fc, b, edit, bb) {
 }
 /* 눈높이 줄 표시(왼쪽 줄 번호)는 편집에서만 (원제님 2026-12-31) */
 function frontGrid(fx, fc, edit) {
-  var bb = P.byBlock(M.place),
+  var bb = brandsAt(edit),
     rows = '';
   for (var y = 0; edit && y < fc.h; y++) {
     var eye = fc.eye.indexOf(y) >= 0;
@@ -190,4 +194,4 @@ function setCtx(c) {
   CTX = c;
 }
 
-export { M, CTX, flChips, fitOn, topGrid, frontGrid, setCtx };
+export { M, CTX, brandsAt, flChips, fitOn, topGrid, frontGrid, setCtx };

@@ -313,9 +313,9 @@ function byBlock(place) {
   return o;
 }
 /* 처음 배치 진행: 브랜드가 하나라도 들어간 블록 / 전체 블록 */
-function placeStats(m, place) {
+function placeStats(m, place, now) {
   var B = allBlocks(m),
-    bb = byBlock(place),
+    bb = now || byBlock(place),
     done = B.filter((x) => (bb[x.id] || []).length).length;
   return { total: B.length, done: done };
 }

@@ -4,7 +4,7 @@
    그 상품의 마지막 DP 기록이 플라노그램 전 기록(v1·v2, 위치가 글 '로컬렉 3단 좌측')이면 기록에도 위치를 이어 줘요: v3 모양(to = 블록 사본) + lk
    lk {by, at, v0 원래 버전, to0·from0 원래 위치 글, it0 원래 상품, b0 원래 브랜드, im{상품: [구역 id]} 상품마다 있는 구역, nx[진열 안 하는 상품]}
    예전 방식(2026-12-29 기록을 하나씩 연결)으로 저장한 lk 는 im 이 없어요: to 가 모든 상품의 위치 · here 지금도 여기 있음 · auto 앱이 정함 · no 지도에 없는 위치 */
-import { findBl, snapOf, placeIndex } from './vmdmaprules.js';
+import { findBl, snapOf, placeIndex, byBlock } from './vmdmaprules.js';
 
 const nn = (s) =>
   String(s || '')
@@ -184,6 +184,33 @@ export function itemsAt(logs, place, reg) {
   });
   return o;
 }
+/* 매장 지도에 보일 지금 진열 = 판매 중단 상품은 뺌 (원제님 2026-12-31) · 등록한 위치는 그대로 남아서 판매를 다시 시작하면 원래 블록에 나와요
+   at = itemsAt 결과 · inv = [{br, n, id, stop}] → {it{블록: {브랜드: [상품]}}, bb{블록: [브랜드]}}
+   브랜드는 그 블록의 상품이 모두 중단됐거나, 상품 등록 없이 브랜드만 있는데 브랜드의 상품이 모두 중단됐으면 뺌 · 적재 블록은 그대로(남은 재고 위치) */
+export function liveAt(at, map, place, inv) {
+  var on = {},
+    off = {},
+    it = {},
+    bb = byBlock(place);
+  inv.forEach(function (x) {
+    var o = x.stop ? off : on;
+    o[itemKey(x.br, x)] = o[x.br + '|' + nn(x.n)] = o['b|' + x.br] = 1;
+  });
+  var has = (o, b, x) => o[itemKey(b, x)] || (!(x.id && (on[x.id] || off[x.id])) && o[b + '|' + nn(x.n)]),
+    dead = (b, x) => has(off, b, x) && !has(on, b, x);
+  Object.keys(bb).forEach(function (id) {
+    var A = at[id] || {},
+      f = findBl(map, id);
+    it[id] = {};
+    bb[id] = bb[id].filter(function (b) {
+      var L = (A[b] || []).filter((x) => !dead(b, x));
+      if (L.length) it[id][b] = L;
+      if (L.length || (f && f.bl.t === 'st')) return true;
+      return !(A[b] || []).length && !(off['b|' + b] && !on['b|' + b]);
+    });
+  });
+  return { it: it, bb: bb };
+}
 /* 상품마다 마지막으로 적힌 기록 → 찾는 함수 (브랜드, 상품) → 기록|null · 상품을 안 적은 기록은 (브랜드, null) = 그 브랜드의 마지막 기록일 때만 */
 export function lastRec(logs) {
   var I = {},
@@ -232,6 +259,35 @@ export function lastPhoto(logs) {
     );
     return P.filter((l) => ids[l.id]);
   };
+}
+/* 사진 없는 상품 (원제님 2026-12-31 · 갤러리 팀이 보는 목록): 블록에 등록된 상품 중 사진이 한 번도 없거나, 위치를 옮긴 뒤 새 사진이 없는 것
+   L = regList 결과 · 브랜드만 적은 사진은 그 브랜드 상품 모두의 사진으로 봐요 · 옮긴 날 올린 사진은 새 사진 → [{r, mv 옮긴 날 | ''}] */
+export function noPhoto(photos, logs, L) {
+  var ph = {},
+    mv = {},
+    see = function (o, b, items, d) {
+      (items.length ? items.flatMap((x) => [x.id, b + '|' + nn(x.n)]) : ['b|' + b]).forEach(function (k) {
+        if (k && !(o[k] >= d)) o[k] = d;
+      });
+    },
+    at = (o, x) => [o[x.id], o[x.br + '|' + nn(x.n)], o['b|' + x.br]].reduce((a, d) => (d && d > a ? d : a), '');
+  photos.forEach(function (l) {
+    if ((l.af || [])[0] && !l.out)
+      (l.v === 4 ? l.ch || [] : [{ b: l.brand, items: l.items }]).forEach(
+        (c) => c.k !== 'out' && see(ph, c.b, c.items || [], l.date),
+      );
+  });
+  logs.forEach(function (l) {
+    if (l.v === 4) (l.ch || []).forEach((c) => (c.k === 'in' ? c.fr : c.to) && see(mv, c.b, c.items || [], l.date));
+    else if (l.v === 3 && !l.lk && !l.out && l.from && l.to) see(mv, l.brand, l.items || [], l.date);
+  });
+  return L.filter((r) => r.bl.length)
+    .map(function (r) {
+      var p = at(ph, r.x),
+        m = at(mv, r.x);
+      return !p ? { r: r, mv: '' } : m > p ? { r: r, mv: m } : null;
+    })
+    .filter(Boolean);
 }
 /* 상품마다 지금 상태 [{x(매장 상품), bl[블록 id], no 진열 안 함, l 마지막 기록이 플라노그램 전 기록이면 그 기록}] */
 export function regList(items, logs, place, reg) {

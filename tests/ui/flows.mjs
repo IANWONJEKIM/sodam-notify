@@ -531,6 +531,15 @@ export const FLOWS = [
         await act(a, 'gasave').click();
         await act(a, 'vreqdo', 'd2').waitFor({ state: 'detached' });
       }
+      /* 사진 없는 상품: 블록째 선택된 양식이 열려요 */
+      await menu(b, '갤러리');
+      await act(b, 'gatab', 'no').click();
+      await b.locator('#ga-q').fill('카라멜');
+      await b.locator('.gano', { hasText: '예시 카라멜' }).waitFor();
+      bad.push(...(await look(b, '사진 없는 상품')));
+      await act(b, 'ganob').click();
+      if ((await b.locator('.gax').count()) !== 1) bad.push('사진 없는 상품이 선택돼 있지 않아요');
+      await act(b, 'gaclose').click();
       /* 올린 사람만 삭제 (두 번 눌러요) */
       await menu(a, '갤러리');
       await a.locator('#ga-q').fill(t);

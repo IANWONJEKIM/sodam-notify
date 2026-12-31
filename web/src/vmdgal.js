@@ -1,7 +1,8 @@
 /* 🖼 VMD 갤러리 (원제님 2026-12-31 "플라노그램엔 브랜드/상품만 연결하고, 갤러리에는 사진만") — 진열 사진 격자 · 브랜드/상품 검색 · 추가·수정
    gal/{id} {date, ch[{b 브랜드, items[{n,b,id}](비면 브랜드 전체)}], ph[{u,p}], memo, reqId DP 요청, by, at}
    예전 DP 기록(dplog)의 사진도 같이 보여요: 다시 올리지 않고, 누르면 그때 입력한 내용까지 (보기·삭제만)
-   상태 V.f = 추가·수정 양식 {id, br{브랜드: [상품]}, ph, memo, q, up, reqId} · V.o = 보고 있는 사진 기록 id */
+   사진 없는 상품 = 갤러리 팀이 보는 목록 (등록 과정은 플라노그램과 분리 · 원제님 2026-12-31): 등록된 상품 중 사진이 없거나 옮긴 뒤 새 사진이 없는 것, 블록 순서
+   상태 V.gt 'ph' 사진 | 'no' 사진 없는 상품 · V.f = 추가·수정 양식 {id, br{브랜드: [상품]}, ph, memo, q, up, reqId} · V.o = 보고 있는 사진 기록 id */
 import { held, hold } from './once.js';
 import { onActs } from './acts.js';
 import { S, isAdmin } from './state.js';
@@ -14,8 +15,11 @@ import { upStockPhotos, upProg } from './files.js';
 import { invItems } from './invdb.js';
 import { who } from './opswho.js';
 import { dpFind, dpSum, locLb, rsLb } from '../../functions/vmdrules.js';
-import { oldTxt } from '../../functions/vmdlinkrules.js';
-import { V, vItems, byDate, moveTxt, slim, fail } from './vmdcore.js';
+import { oldTxt, noPhoto } from '../../functions/vmdlinkrules.js';
+import { findBl, blLabel } from '../../functions/vmdmaprules.js';
+import { V, vItems, byDate, moveTxt, slim, fail, chips } from './vmdcore.js';
+import { mapData } from './vmdmap.js';
+import { regDone } from './vmdreg.js';
 
 var MAXPH = 10,
   PAGE = 60;
@@ -85,12 +89,96 @@ function galRes() {
     (L.length > n ? '<button class="btn ghost stmore" data-act="gamore">더 보기</button>' : '')
   );
 }
-function galHTML() {
+/* ── 사진 없는 상품 ── */
+var N = { p: null, d: null, L: null };
+function noList() {
+  var P = V.gal && photoLogs(),
+    D = P && regDone();
+  if (!D) return null;
+  if (N.p !== P || N.d !== D) N = { p: P, d: D, L: noPhoto(P, V.logs, D) };
+  return N.L;
+}
+/* 첫 블록끼리 묶어서 지도 번호 순서로 (여러 곳에 있는 상품은 한 번만) */
+function noGroups() {
+  var W = String(V.gq || '')
+      .split(/\s+/)
+      .map(nn)
+      .filter(Boolean),
+    G = {};
+  noList().forEach(function (o) {
+    var f = o.r.bl.map((id) => findBl(mapData().map, id)).filter(Boolean)[0],
+      t = f ? f.fl + ' ' + blLabel(f.fx, f.bl) : '',
+      s = nn(o.r.x.br) + '\n' + nn(o.r.x.n) + '\n' + nn(t);
+    if (t && W.every((w) => s.indexOf(w) >= 0)) (G[t] = G[t] || []).push(o);
+  });
+  return Object.keys(G)
+    .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))
+    .map((t) => [t, G[t]]);
+}
+function noRes() {
+  if (!noList()) return '<p class="muted stempty">상품을 불러오는 중…</p>';
+  var G = noGroups(),
+    n = V.more || PAGE;
+  if (!G.length)
+    return (
+      '<p class="muted stempty">' +
+      (V.gq
+        ? '일치하는 상품이 없어요.'
+        : regDone().length
+          ? '등록된 상품에 모두 사진이 있어요.'
+          : '아직 블록에 등록된 상품이 없어요.') +
+      '</p>'
+    );
   return (
+    G.slice(0, n)
+      .map(
+        (g) =>
+          '<div class="ocard gano"><div class="ohd"><b class="otl">' +
+          esc(g[0]) +
+          '</b><button class="btn sm ghost" data-act="ganob" data-v="' +
+          esc(g[0]) +
+          '">' +
+          ic('plus') +
+          ' 사진 추가</button></div>' +
+          g[1]
+            .map(
+              (o) =>
+                '<p>' +
+                esc(o.r.x.n) +
+                ' <small class="muted">' +
+                esc(o.r.x.br) +
+                (o.mv ? ' · ' + md(o.mv) + ' 이동 후 사진 없음' : '') +
+                '</small></p>',
+            )
+            .join('') +
+          '</div>',
+      )
+      .join('') + (G.length > n ? '<button class="btn ghost stmore" data-act="gamore">더 보기</button>' : '')
+  );
+}
+function res() {
+  return V.gt === 'no' ? noRes() : galRes();
+}
+function galHTML() {
+  var L = noList();
+  return (
+    '<div class="ochs">' +
+    chips(
+      'gatab',
+      [
+        ['ph', '사진'],
+        ['no', '사진 없는 상품' + (L ? ' ' + L.length : '')],
+      ],
+      V.gt || 'ph',
+    ) +
+    '</div>' +
+    (V.gt === 'no'
+      ? '<p class="small muted rhelp">블록에 등록된 상품 중 사진이 없거나, 위치를 옮긴 뒤 새 사진이 없는 상품이에요. 사진을 추가하면 목록에서 빠져요.</p>'
+      : '') +
     '<input class="inp stq" id="ga-q" type="search" placeholder="브랜드·상품 검색" autocomplete="off" value="' +
     esc(V.gq || '') +
     '"><div id="ga-res">' +
-    galRes() +
+    res() +
     '</div>'
   );
 }
@@ -126,7 +214,9 @@ function mine(l) {
 function openHTML() {
   var l = findRec(V.o),
     back =
-      '<div class="stf gahd"><button class="btn ghost sm vpback" data-act="gaback">' + ic('back') + ' 돌아가기</button>';
+      '<div class="stf gahd"><button class="btn ghost sm vpback" data-act="gaback">' +
+      ic('back') +
+      ' 돌아가기</button>';
   if (!l) return back + '</div><p class="muted stempty">삭제된 기록이에요.</p>';
   var loc = l.gal ? '' : l.v === 4 ? locLb(l.loc) + ' · ' + dpSum(l) : moveTxt(l) || oldTxt(l),
     rs = (l.rs || []).map(rsLb).join(' · ');
@@ -406,12 +496,13 @@ function reqForm(r) {
 /* ── 클릭 ── */
 function goBrand(b) {
   V.v = 'gal';
+  V.gt = 'ph';
   V.o = '';
   V.gq = b;
   V.more = 0;
 }
 function galActs(a, b, id, v) {
-  if (!/^ga(open|back|new|edit|close|del|br|more|tg|tgx|ph|phx|save)$/.test(a)) return false;
+  if (!/^ga(open|back|new|nob|tab|edit|close|del|br|more|tg|tgx|ph|phx|save)$/.test(a)) return false;
   if (a === 'gasave') return (save(b), true);
   if (a === 'gaph') return (pickPh(), true);
   if (a === 'gatg' || a === 'gatgx') {
@@ -437,7 +528,15 @@ function galActs(a, b, id, v) {
   if (a === 'gaopen') V.o = v;
   else if (a === 'gaback') V.o = '';
   else if (a === 'ganew') open({});
-  else if (a === 'gaclose') V.f = null;
+  else if (a === 'ganob') {
+    var g = noGroups().filter((x) => x[0] === v)[0],
+      pre = {};
+    if (g) g[1].forEach((o) => (pre[o.r.x.br] = pre[o.r.x.br] || []).push(slim(o.r.x)));
+    open({ br: pre });
+  } else if (a === 'gatab') {
+    V.gt = v;
+    V.more = 0;
+  } else if (a === 'gaclose') V.f = null;
   else if (a === 'gabr') goBrand(v);
   else if (a === 'gamore') V.more = (V.more || PAGE) + PAGE;
   else if (a === 'gaphx') V.f.ph.splice(+v, 1);
@@ -456,7 +555,7 @@ document.addEventListener('input', function (ev) {
     V.gq = t.value;
     V.more = 0;
     var e = document.getElementById('ga-res');
-    if (e) e.innerHTML = galRes();
+    if (e) e.innerHTML = res();
   } else if (V.f && t.id === 'ga-memo') V.f.memo = t.value;
   else if (V.f && t.id === 'ga-pq') {
     V.f.q = t.value;

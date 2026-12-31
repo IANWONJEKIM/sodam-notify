@@ -3,7 +3,7 @@ import { narrow } from './state.js';
 import { esc } from './util.js';
 import { ic } from './ui/icons.js';
 import * as P from '../../functions/vmdmaprules.js';
-import { M, CTX, flChips, fitOn, topGrid, frontGrid } from './vmdmapcore.js';
+import { M, CTX, brandsAt, flChips, fitOn, topGrid, frontGrid } from './vmdmapcore.js';
 
 /* ── 보기 ── */
 function viewHTML() {
@@ -36,7 +36,7 @@ function viewHTML() {
       '</div>'
     );
   }
-  var st = P.placeStats(M.map, M.place);
+  var st = P.placeStats(M.map, M.place, brandsAt());
   return (
     '<div class="vgview" data-k="top"><div class="stf">' +
     flChips() +
@@ -70,7 +70,7 @@ function asideHTML() {
   return '<p class="small muted stsel0">구역을 누르면 정면을, 블록을 누르면 진열 중인 브랜드를 여기서 봐요.</p>';
 }
 function fxInfo(fx) {
-  var bb = P.byBlock(M.place),
+  var bb = brandsAt(),
     nb = 0,
     nf = 0,
     brs = {};
@@ -126,7 +126,7 @@ function blockScreen() {
 function blockHTML() {
   var x = P.findBl(M.map, M.bl);
   if (!x) return '';
-  var L = P.byBlock(M.place)[x.bl.id] || [],
+  var L = brandsAt()[x.bl.id] || [],
     IT = (CTX.items && CTX.items(x.bl.id)) || {},
     h = P.heightOf(x.face, x.bl),
     head =

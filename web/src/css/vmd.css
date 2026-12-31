@@ -870,3 +870,14 @@ button.pgrow:hover {
 .gahd {
   align-items: center;
 }
+.gano p {
+  margin: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.gano + .gano {
+  margin-top: 8px;
+}
+.gano .otl {
+  flex: 1;
+}

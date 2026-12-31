@@ -311,6 +311,62 @@ describe('이동 기록 (상품 등록에서 블록이 바뀌면 자동)', () =>
   });
 });
 
+describe('판매 중단 · 사진 없는 상품', () => {
+  const inv = (br, n, stop) => ({ br, n, id: n.length > 1 ? 'i' + n : '', stop: !!stop }),
+    it0 = (br, n) => ({ n, b: '', id: n.length > 1 ? 'i' + n : '' }),
+    place = { m: { 가: ['a0', 'a1'], 나: ['a0'], 다: ['a0'] } },
+    at0 = { a0: { 가: [it0('가', '컵받침'), it0('가', '접시')], 나: [it0('나', '잼병')] } };
+  it('판매 중단한 상품만 지도에서 빠지고, 남은 상품이 없는 브랜드도 빠짐', () => {
+    let o = L.liveAt(at0, map, place, [
+      inv('가', '컵받침', 1),
+      inv('가', '접시'),
+      inv('나', '잼병'),
+      inv('다', '쿠키'),
+    ]);
+    expect(o.it.a0.가.map((x) => x.n)).toEqual(['접시']);
+    expect(o.bb).toEqual({ a0: ['가', '나', '다'], a1: ['가'] });
+    o = L.liveAt(at0, map, place, [inv('가', '컵받침'), inv('가', '접시'), inv('나', '잼병', 1), inv('다', '쿠키', 1)]);
+    expect(o.bb.a0).toEqual(['가']);
+    expect(o.it.a0.나).toBeUndefined();
+    /* 다시 판매하면 그대로 · 재고 목록에 없는 상품(정보 없음)은 숨기지 않음 */
+    expect(L.liveAt(at0, map, place, []).bb.a0).toEqual(['가', '나', '다']);
+  });
+  it('이름이 같은 다른 상품(중단)이 있어도 판매 중인 상품은 남음', () => {
+    const o = L.liveAt({ a0: { 가: [{ n: '컵', b: '', id: '2' }] } }, map, { m: { 가: ['a0'] } }, [
+      { br: '가', n: '컵', id: '1', stop: true },
+      { br: '가', n: '컵', id: '2', stop: false },
+    ]);
+    expect(o.it.a0.가.length).toBe(1);
+  });
+  it('적재 블록의 브랜드는 그대로', () => {
+    expect(L.liveAt({}, map, { m: { 가: ['a0', 'a3'] } }, [inv('가', '접시', 1)]).bb).toEqual({ a0: [], a3: ['가'] });
+  });
+  it('사진 없는 상품: 사진이 없거나 옮긴 뒤 새 사진이 없는 것 · 브랜드만 적은 사진도 셈', () => {
+    const r = (b, n, bl = ['a0']) => ({ x: { br: b, n, id: '' }, bl }),
+      ph = (date, b, items, o) => ({ id: date + b, v: 4, date, at: 1, af: [{ u: 'u' }], ch: [{ b, items }], ...o }),
+      mv = (date, b, n) => ({
+        id: 'm' + date,
+        v: 4,
+        auto: true,
+        date,
+        ch: [{ b, k: 'in', items: [{ n }], fr: { bl: ['a1'] } }],
+      }),
+      got = (photos, logs, rows) => L.noPhoto(photos, logs, rows).map((o) => [o.r.x.n, o.mv]);
+    const rows = [r('가', '컵'), r('가', '접시'), r('나', '잼'), r('다', '쿠키', [])];
+    expect(got([], [], rows)).toEqual([
+      ['컵', ''],
+      ['접시', ''],
+      ['잼', ''],
+    ]);
+    const P1 = [ph('2026-12-05', '가', []), ph('2026-12-06', '나', [{ n: '잼' }])];
+    expect(got(P1, [], rows)).toEqual([]);
+    expect(got(P1, [mv('2026-12-08', '가', '컵')], rows)).toEqual([['컵', '2026-12-08']]);
+    /* 옮긴 날 올린 사진은 새 사진 · 되돌린 이동(ch 비움)은 안 셈 */
+    expect(got([...P1, ph('2026-12-08', '가', [{ n: '컵' }])], [mv('2026-12-08', '가', '컵')], rows)).toEqual([]);
+    expect(got(P1, [{ id: 'm', v: 4, auto: true, date: '2026-12-08', ch: [] }], rows)).toEqual([]);
+  });
+});
+
 describe('이전 진열 사진', () => {
   const af = [{ u: 'https://x/1.jpg' }],
     x = (n) => ({ n, id: 'p' + n }),
