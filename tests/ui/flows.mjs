@@ -185,6 +185,16 @@ export const FLOWS = [
       const [a, b] = await Promise.all([open(size, staff(size)), open(size, ADMIN)]),
         t = tag();
       await side(a, '캘린더');
+      /* 직원 이름 버튼은 관리자만 */
+      await side(b, '캘린더');
+      for (const p of [a, b]) {
+        if (size !== 'pc') await act(p, 'calvis').click();
+        await p.locator(size === 'pc' ? '.calme' : '.cdrawer .cvgc').waitFor();
+        const n = await p.locator('[data-act="calpick"]').locator('visible=true').count();
+        if (!!n !== (p === b)) return [(p === b ? '관리자' : '직원') + ' 화면의 직원 이름 버튼이 이상해요: ' + n];
+        if (size !== 'pc') await p.locator('.cdrawer [data-act="calvis"]').click();
+      }
+      if (size !== 'pc') await b.locator('.top .back').locator('visible=true').first().click();
       await act(a, 'calmode', 'off').click();
       /* 신청 기준이 보이고, 접으면 접힌 채로 남아요 */
       const guide = a.locator('.offgb');
@@ -387,6 +397,8 @@ export const FLOWS = [
       if (size !== 'pc') await a.locator('.vgg.front').locator('visible=true').waitFor();
       await go(b);
       await b.locator('.vgbr.its', { hasText: n }).locator('visible=true').first().waitFor();
+      /* 마지막 기록에 사진이 없어도 그 앞의 사진이 보여요 */
+      if (size !== 'pc') await b.locator('.vdlog[data-v="v2p"] img').locator('visible=true').waitFor();
       bad.push(...(await look(b, '지도의 블록')));
       if (size !== 'pc') await act(a, 'vgbl', bl).click();
       await act(a, 'vropen', bl).click();

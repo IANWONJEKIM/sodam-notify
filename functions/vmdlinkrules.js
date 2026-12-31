@@ -208,6 +208,24 @@ export function lastRec(logs) {
     return f ? f.l : null;
   };
 }
+/* 이 상품들의 가장 최근 진열 사진이 있는 기록 (원제님 2026-12-31): 마지막 기록에 사진이 없거나 블록에 연결되지 않은 기록이어도 찾아요 · 제외한 기록은 뺌
+   → 찾는 함수 ({브랜드: [상품]}) → [기록] 최근 순 */
+export function lastPhoto(logs) {
+  var P = logs.filter((l) => (l.af || [])[0] && !l.out),
+    last = lastRec(
+      P.map((l) => (l.v === 4 ? Object.assign({}, l, { ch: (l.ch || []).filter((c) => c.k !== 'out') }) : l)),
+    );
+  return function (by) {
+    var ids = {};
+    Object.keys(by).forEach((b) =>
+      [null].concat(by[b]).forEach(function (x) {
+        var l = last(b, x);
+        if (l) ids[l.id] = 1;
+      }),
+    );
+    return P.filter((l) => ids[l.id]).sort(newer);
+  };
+}
 /* 상품마다 지금 상태 [{x(매장 상품), bl[블록 id], no 진열 안 함, l 마지막 기록이 플라노그램 전 기록이면 그 기록}] */
 export function regList(items, logs, place, reg) {
   var A = locs(logs, reg),
@@ -318,11 +336,14 @@ function relink(map, place, A, last, logs, l, by, at) {
   else add('*', (place.m || {})[b] || []);
   var f0 = lk0 ? lk0.from0 : l.from || null,
     k = f0 && f0.s ? placeKey(f0) : '',
-    fr = k && logs.filter((x) => x.id !== l.id && linkState(x) === 'done' && x.to && x.to.bl && placeKey(oldLoc(x)) === k)[0],
+    fr =
+      k &&
+      logs.filter((x) => x.id !== l.id && linkState(x) === 'done' && x.to && x.to.bl && placeKey(oldLoc(x)) === k)[0],
     to = snapOf(map, ids),
     v0 = lk0 ? lk0.v0 : l.v || 1,
     to0 = lk0 ? lk0.to0 : l.to || null;
-  if (!to && !nx.length) return lk0 ? { v: v0, to: to0, from: f0, updatedAt: at, off: true } : { updatedAt: at, off: true };
+  if (!to && !nx.length)
+    return lk0 ? { v: v0, to: to0, from: f0, updatedAt: at, off: true } : { updatedAt: at, off: true };
   return {
     v: to ? 3 : v0,
     to: to || to0,

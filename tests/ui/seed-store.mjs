@@ -478,6 +478,24 @@ export function store(put, { A, M, S }) {
       at: now - d * D,
     }),
   );
+  // 그 앞의 기록에만 사진이 있는 상품 (블록 상세 '이전 진열 사진')
+  put('dplog/v2p', {
+    v: 2,
+    date: k(-60),
+    brand: '예시비누',
+    items: [{ n: '예시 비누', b: '', id: '' }],
+    from: null,
+    fromNew: true,
+    to: { fl: '1F', z: 'E', s: 'E 2단' },
+    out: false,
+    rs: [],
+    why: '',
+    bf: [],
+    af: [{ u: 'http://127.0.0.1:5174/app/sodam-180.png' }],
+    byN: '김민아',
+    by: M,
+    at: now - 60 * D,
+  });
   // OKR
   const wk = (() => {
       const t = new Date(now + 9 * 36e5),

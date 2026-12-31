@@ -870,13 +870,9 @@ button.pgrow:hover {
 .vrb {
   align-items: center;
 }
+/* 화면 아래에 고정하지 않음: 휴대폰 키보드가 올라오면 같이 따라와 목록을 가려요 (원제님 2026-12-31) */
 .vrft {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
   padding: 10px 0 12px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
 }
 .vul {
   border: 1px solid var(--line);

@@ -252,3 +252,26 @@ describe('날마다 있던 구역 (상품마다 따라감)', () => {
     expect(t[1].fx).toEqual(['a', 'c']);
   });
 });
+
+describe('이전 진열 사진', () => {
+  const af = [{ u: 'https://x/1.jpg' }],
+    x = (n) => ({ n, id: 'p' + n }),
+    ids = (logs, by) => L.lastPhoto(logs)(by).map((l) => l.id);
+  it('마지막 기록에 사진이 없으면 그 앞의 사진 기록', () => {
+    const logs = [
+      rec('1', '2026-12-01', '가', '1단', ['컵'], { af }),
+      rec('2', '2026-12-05', '가', '2단', ['컵', '접시'], { af }),
+      rec('3', '2026-12-08', '가', '3단', ['컵'], { af: [] }),
+    ];
+    expect(ids(logs, { 가: [x('컵')] })).toEqual(['2']);
+    expect(ids(logs, { 가: [x('없음')] })).toEqual([]);
+  });
+  it('제외한 기록의 사진은 안 나옴', () => {
+    const logs = [
+      rec('1', '2026-12-01', '가', '1단', ['컵'], { af, out: true }),
+      { id: '2', v: 4, date: '2026-12-09', at: 9, af, ch: [{ k: 'out', b: '가', items: [x('컵')] }] },
+      { id: '3', v: 4, date: '2026-12-08', at: 8, af, ch: [{ k: 'in', b: '나', items: [x('잼')] }] },
+    ];
+    expect(ids(logs, { 가: [x('컵')], 나: [x('잼')] })).toEqual(['3']);
+  });
+});

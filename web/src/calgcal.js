@@ -4,7 +4,7 @@ import { esc, toast, errMsg } from './util.js';
 import { S } from './state.js';
 import { render, renderOverlay } from './redraw.js';
 import { ic } from './ui/icons.js';
-import { C, vis, visL, pjScope, crewAll, pickHTML } from './calcore.js';
+import { C, vis, visL, pjScope, pickHTML } from './calcore.js';
 /* 휴대폰: 보기(캘린더 켜고 끄기) 창 */
 /* ── 📅 구글 캘린더에 연결 (선택) ──
    내 전용 구독 주소(.ics)를 구글 캘린더 '다른 캘린더 + → URL로 추가'에 넣으면, 내 근무·승인된 휴무·내 일정·매장 일정가 구글 캘린더에 보여요.
@@ -195,7 +195,8 @@ function ginCall(d) {
     });
 }
 function calVisSheet() {
-  var V = vis();
+  var V = vis(),
+    pick = pickHTML('sh'); /* 관리자만 */
   return (
     '<div class="ovbg" data-act="calvis"></div><div class="cdrawer" role="dialog" aria-label="표시할 캘린더"><div class="cdr-h"><b>캘린더</b><button class="ib" data-act="calvis" aria-label="닫기">' +
     ic('x') +
@@ -220,7 +221,7 @@ function calVisSheet() {
     '<button class="cvgc" data-act="gcal">' +
     ic('link') +
     ' 구글 캘린더 연결</button>' +
-    (crewAll().length ? '<p class="lbl">근무자 선택</p>' + pickHTML('sh') : '') +
+    (pick ? '<p class="lbl">근무자 선택</p>' + pick : '') +
     '</div>'
   );
 }

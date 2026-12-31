@@ -366,8 +366,9 @@ function given(c) {
     }).length;
   return dup ? n : g;
 }
-/* 사람 골라 강조: C.pick = 근무 명단 id ('' = 전체) · 이 기기에서만 */
+/* 사람 골라 강조: C.pick = 근무 명단 id ('' = 전체) · 관리자만 (원제님 2026-12-31, 직원은 본인 근무 일수만) */
 function pickHTML(cls) {
+  if (!isAdmin()) return '';
   var L = crewAll()
     .filter(function (c) {
       return !c.gone;

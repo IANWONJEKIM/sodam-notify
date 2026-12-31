@@ -113,8 +113,8 @@ function calHTML() {
     '</div>';
   h += '<div class="calbar">' + navHTML() + '</div>';
   if (V.shift && !narrow()) h += pickHTML('dk');
-  /* 고른 사람이 있으면 그 사람, 없으면 나의 그달 근무 일수 (원제님 2026-12-28) */
-  var pc = V.shift && C.pick ? crewById(C.pick) : null,
+  /* 관리자가 고른 사람이 있으면 그 사람, 없으면 나의 그달 근무 일수 (원제님 2026-12-28 · 고르기는 관리자만 2026-12-31) */
+  var pc = V.shift && adm && C.pick ? crewById(C.pick) : null,
     who = pc && !pc.gone ? pc : me;
   if (who)
     h +=
@@ -587,6 +587,7 @@ function calActs(a, b, id, v) {
     return true;
   }
   if (a === 'calpick') {
+    if (!isAdmin()) return true;
     C.pick = C.pick === v ? '' : v;
     render();
     var mg = document.querySelector('.calmain .mgrid');

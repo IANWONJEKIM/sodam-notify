@@ -8,7 +8,7 @@
    - vmd/cfg {zones{'1F':[], '2F':[]}(지도 전 구역), ex{c[],m[],n[]}, rule{cool 자리 지키기, newd 신상 기간, daily 제안 수}} · dpreq (입고에서 넘어옴) */
 import { listen, unlistenAll } from './listen.js';
 import { onActs } from './acts.js';
-import { pct, guessZone } from '../../functions/vmdrules.js';
+import { pct, guessZone, dpSum } from '../../functions/vmdrules.js';
 import * as P from '../../functions/vmdmaprules.js';
 import { S, UN, narrow } from './state.js';
 import { topCls, esc, safeUrl, toast, addD, today, md, nn } from './util.js';
@@ -23,7 +23,7 @@ import { newLoc, editLoc, atBlock, moveLoc, addIn, delLoc, blockLogs, blockTxt }
 import { WMIN, walkHints } from '../../functions/walkrules.js';
 import { on } from './feat.js';
 import { regHTML, todoBtn, leftHTML } from './vmdreg.js';
-import { itemsAt } from '../../functions/vmdlinkrules.js';
+import { itemsAt, lastPhoto } from '../../functions/vmdlinkrules.js';
 import { invItems, startStock } from './invdb.js';
 import {
   V,
@@ -275,6 +275,34 @@ function blItems(id) {
   if (IA.k !== k) IA = { k: k, o: itemsAt(V.logs || [], mapData().place, V.reg) };
   return IA.o[id] || {};
 }
+/* 블록에 있는 상품의 최근 진열 사진 기록 */
+var PH = { k: '', f: null };
+function blPhotos(id) {
+  var k = String(V.ver);
+  if (PH.k !== k) PH = { k: k, f: lastPhoto(V.logs || []) };
+  return PH.f(blItems(id));
+}
+/* 블록 상세의 기록 줄 (최근 5개) · txt 가 비면 '브랜드 위치' */
+function dpRows(L, txt) {
+  return (
+    '<div class="vdlogs">' +
+    L.slice(0, 5)
+      .map(
+        (l) =>
+          '<button class="vdlog" data-act="vopen" data-v="' +
+          l.id +
+          '"><b>' +
+          md(l.date) +
+          '</b><span>' +
+          esc(txt(l) || l.brand + ' ' + moveTxt(l)) +
+          '</span>' +
+          ((l.af || [])[0] ? '<img src="' + safeUrl(l.af[0].u) + '" alt="" loading="lazy">' : '') +
+          '</button>',
+      )
+      .join('') +
+    '</div>'
+  );
+}
 /* 매장 지도·플라노그램 편집 (vmdmap.js) */
 function mapView() {
   var R = calc(),
@@ -328,27 +356,15 @@ function mapView() {
         todo: todoBtn(),
         /* 이 위치의 지난 DP 기록 (최근 5개) */
         dpLog: function (id) {
-          var L = byDate(blockLogs(V.logs || [], id));
-          return L.length
-            ? '<p class="lbl">DP 기록 ' +
-                L.length +
-                '</p><div class="vdlogs">' +
-                L.slice(0, 5)
-                  .map(
-                    (l) =>
-                      '<button class="vdlog" data-act="vopen" data-v="' +
-                      l.id +
-                      '"><b>' +
-                      md(l.date) +
-                      '</b><span>' +
-                      esc(l.v === 4 ? blockTxt(l, id) : l.brand + ' ' + moveTxt(l)) +
-                      '</span>' +
-                      ((l.af || [])[0] ? '<img src="' + safeUrl(l.af[0].u) + '" alt="" loading="lazy">' : '') +
-                      '</button>',
-                  )
-                  .join('') +
-                '</div>'
-            : '';
+          var L = byDate(blockLogs(V.logs || [], id)),
+            /* 여기 상품의 최근 사진이 다른 기록에 있으면 따로 (연결 안 된 기록·사진 없는 마지막 기록) */
+            ph = blPhotos(id).filter((l) => L.indexOf(l) < 0);
+          return (
+            (L.length
+              ? '<p class="lbl">DP 기록 ' + L.length + '</p>' + dpRows(L, (l) => (l.v === 4 ? blockTxt(l, id) : ''))
+              : '') +
+            (ph.length ? '<p class="lbl">이전 진열 사진</p>' + dpRows(ph, (l) => (l.v === 4 ? dpSum(l) : '')) : '')
+          );
         },
       },
       edit,
