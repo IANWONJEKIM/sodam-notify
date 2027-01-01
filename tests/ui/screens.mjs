@@ -10,7 +10,7 @@ const CHIPS =
 /* 누르면 상세·양식·창이 열리기만 하는 버튼 (저장·삭제처럼 데이터를 바꾸는 것은 넣지 않아요 → 그건 flows.mjs 에서)
    새 화면을 만들면 여는 버튼 이름을 여기에 한 줄 */
 const OPEN = (
-  'thread cvopen cinfo cset convmenu prof pollnew schopen emopick open pjhome calday calmode caladd gcal ' +
+  'thread cvopen cinfo cset convmenu prof pollnew schopen emopick cplus open pjhome calday calmode caladd gcal ' +
   'stsel onew oup ochg orej ropen rlsnew rlsopen ' +
   'ganew gaopen gatab vbrgo vgfx vpfx vbk vpbr vgedit vreqdo vuopen vropen wkopen wogo ' +
   'bcmp bfold bkset ppokrnew ppopen ppckgo ' +

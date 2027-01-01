@@ -3,30 +3,11 @@
    적는 글마다 표시(tag)를 붙여 다른 검사·다시 하기와 섞이지 않게 해요 */
 import fs from 'node:fs';
 import { act, look, ready } from './page.mjs';
-import { PIN } from './site.mjs';
-import { ADMIN, MINA, SUA, JUN } from './who.mjs';
+import { tag, main, see, tab, side, menu, staff, admin } from './flowkit.mjs';
+import { ADMIN, MINA, SUA } from './who.mjs';
+import { CHAT } from './flows-chat.mjs';
 import { putAll } from './emu.mjs';
 import { oldGuide } from './seed-store.mjs';
-
-const tag = () => '검사' + Math.random().toString(36).slice(2, 8);
-const main = (page) => page.locator('#app .main');
-/* 글이 보일 때까지 (안 보이면 멈춤) */
-const see = (page, text) => page.locator('#app').getByText(text).locator('visible=true').first().waitFor();
-const tab = (page, t) => act(page, 'tabgo', t).click();
-const side = (page, name) =>
-  page.locator('#app .side .slist .si', { hasText: name }).locator('visible=true').first().click();
-/* 도구 탭의 메뉴 (PC 왼쪽 목록 · 휴대폰 위 칩) */
-const menu = (page, name) =>
-  page.locator('#app :is(.side .slist, .tchipbar) .si', { hasText: name }).locator('visible=true').first().click();
-/* 같은 일을 PC·휴대폰 검사가 동시에 해도 서로 안 겹치게 직원을 나눠요 */
-const staff = (size) => (size === 'pc' ? MINA : JUN);
-
-async function admin(page, name) {
-  await tab(page, 'admin');
-  await page.locator('#adm-pin').locator('visible=true').pressSequentially(PIN);
-  await page.waitForFunction(() => !document.querySelector('#adm-pin'));
-  await menu(page, name);
-}
 
 /* 엑셀 읽기 도구는 바깥 인터넷에서 받아요 → 검사에선 쉼표로 나눈 글(csv)만 읽는 작은 것으로 바꿔요 */
 async function upload(page, name, rows) {
@@ -62,94 +43,7 @@ async function fakeXls(page) {
 }
 
 export const FLOWS = [
-  {
-    name: '메시지·답글',
-    async run(open, size) {
-      const [a, b] = await Promise.all([open(size, staff(size)), open('pc', SUA)]),
-        t = tag();
-      await Promise.all([side(a, '매장-운영'), side(b, '매장-운영')]);
-      await a.locator('#ta').fill(t + ' 안녕하세요');
-      await act(a, 'send', 'ta').click();
-      await see(a, t + ' 안녕하세요');
-      await see(b, t + ' 안녕하세요');
-      /* 답글: 답글이 이미 달린 메시지의 스레드를 열어요 */
-      for (const p of [a, b]) await p.locator('.trl[data-id="m3"]').locator('visible=true').click();
-      await b.locator('#tta').fill(t + ' 답글이에요');
-      await act(b, 'send', 'tta').click();
-      await see(a, t + ' 답글이에요');
-      return [...(await look(a, '보낸 뒤')), ...(await look(b, '받은 쪽'))];
-    },
-  },
-  {
-    name: '아이콘 배지',
-    async run(open, size) {
-      const me = staff(size),
-        [a, b] = await Promise.all([open(size, me), open('pc', SUA)]),
-        t = tag();
-      /* 알림을 켠 아이폰인 척 · 아이콘에 보내는 숫자를 모아요 (진짜 표시는 tests/badge.test.js) */
-      await a.evaluate(() => {
-        window.__n = [];
-        Object.defineProperty(navigator, 'userAgent', { get: () => 'iPhone', configurable: true });
-        navigator.serviceWorker.getRegistration = async () => ({
-          active: { postMessage: (m) => m.type === 'badge' && window.__n.push(m.n) },
-        });
-        localStorage.setItem('sodam.push.[DEFAULT]', 'x');
-        document.dispatchEvent(new Event('visibilitychange'));
-      });
-      /* 다른 검사가 같은 채널에 글을 쓸 수 있어서, 채널을 먼저 읽어 두고 '이만큼 늘고 · 읽으면 돌아오는지'를 봐요 */
-      const up = (n) => a.waitForFunction((x) => window.__n.at(-1) >= x, n),
-        down = (n) => a.waitForFunction((x) => window.__n.at(-1) <= x, n);
-      const read = async (room) => {
-        await side(a, room);
-        await a.locator('#ta').waitFor();
-      };
-      const leave = async () => {
-        if (size === 'phone') await act(a, 'back').click();
-        else await side(a, '마이페이지');
-      };
-      await read('매장-운영');
-      await leave();
-      await a.waitForFunction(() => window.__n.length);
-      await a.waitForTimeout(2500);
-      const n0 = await a.evaluate(() => window.__n.at(-1));
-      for (const [from, room] of [
-        ['매장-운영', '매장-운영'],
-        [me === MINA ? '김민아' : '박준', '이수아'],
-      ]) {
-        await side(b, from);
-        await b.locator('#ta').fill(t + from);
-        await act(b, 'send', 'ta').click();
-        await up(n0 + 1);
-        await read(room);
-        await see(a, t + from);
-        await down(n0);
-        await leave();
-      }
-      return look(a, '읽은 뒤');
-    },
-  },
-  {
-    name: '언급 목록',
-    async run(open, size) {
-      const a = await open(size, MINA),
-        bad = [];
-      /* 그 대화에 있는 사람만: 채널 = 모두 · 1:1 DM = 상대 한 명 */
-      for (const [room, want] of [
-        ['매장-운영', ['김하늘', '박준', '이수아', '전체']],
-        ['김하늘', ['김하늘']],
-      ]) {
-        await side(a, room);
-        await a.locator('#ta').pressSequentially('@');
-        await a.locator('#ta-pop button').first().waitFor();
-        const got = await a.locator('#ta-pop button b').allInnerTexts();
-        if (got.join() !== want.join()) bad.push(room + ' 언급 목록이 달라요: ' + got.join());
-        bad.push(...(await look(a, room + ' 언급 목록')));
-        await a.locator('#ta').fill('');
-        if (size === 'phone') await act(a, 'back').click();
-      }
-      return bad;
-    },
-  },
+  ...CHAT,
   {
     name: '매뉴얼 추가·검색·수정',
     async run(open, size) {

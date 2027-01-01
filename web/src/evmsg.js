@@ -131,14 +131,21 @@ function msgActs(a, b, id, rid, v) {
     renderOverlay();
     return true;
   }
+  if (a === 'cplus') {
+    /* 키보드를 내려야 아래 메뉴가 가려지지 않아요 */
+    if (document.activeElement) document.activeElement.blur();
+    S.sheet = { plus: v };
+    renderOverlay();
+    return true;
+  }
   if (a === 'fbar') {
-    /* 다시 그리지 않고 막대만 열고 닫아요 (키보드가 내려가지 않게) */
+    /* 다시 그리지 않고 막대만 열고 닫아요 · 바로 이어서 쓰게 입력창으로 */
     S.fbar = !S.fbar;
-    var cp = b.closest('.comp'),
-      fb = cp && cp.querySelector('.fbar');
-    if (fb) fb.hidden = !S.fbar;
-    b.classList.toggle('on', !!S.fbar);
-    b.setAttribute('aria-pressed', !!S.fbar);
+    var ft = document.getElementById(v);
+    if (ft) {
+      ft.closest('.comp').querySelector('.fbar').hidden = !S.fbar;
+      ft.focus({ preventScroll: true });
+    }
     return true;
   }
   if (a === 'fmt') {

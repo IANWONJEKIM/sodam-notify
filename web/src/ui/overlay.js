@@ -2,6 +2,7 @@
 import { snapFields, picking } from '../formkeep.js';
 import { setOverlay } from '../redraw.js';
 import { tpHTML } from '../sched.js';
+import { plusHTML } from './compose.js';
 import { ic } from './icons.js';
 import { esc, EMO } from '../util.js';
 import { nameOf, typingIn, redoLater, S } from '../state.js';
@@ -114,7 +115,7 @@ function renderOverlay() {
   else if (S.wfp || S.wff) h = wfSheetHTML();
   else if (S.pmk || S.pvw) h = pollSheetHTML();
   else if (S.rxw) h = rxwHTML();
-  else if (S.sheet) h = sheetHTML();
+  else if (S.sheet) h = S.sheet.plus ? plusHTML(S.sheet.plus) : sheetHTML();
   var pop =
     !!h &&
     !phoneUI() &&

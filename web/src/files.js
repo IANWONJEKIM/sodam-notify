@@ -290,7 +290,8 @@ function fileOf(x) {
 /* 파일 고르기 칸: 화면을 다시 그려도 사라지지 않게 #app 밖에 하나만 둬요
    (휴대폰은 사진첩을 여는 동안 앱이 가려졌다 돌아오면서 화면을 다시 그려서, 안에 두면 고른 사진을 놓쳐요) */
 var PK = { el: null, w: null };
-function openPicker(w) {
+/* kind = 고를 종류 ('image/*' = 사진만, 없으면 모두) */
+function openPicker(w, kind) {
   if (!PK.el) {
     var i = document.createElement('input');
     i.type = 'file';
@@ -306,6 +307,7 @@ function openPicker(w) {
     PK.el = i;
   }
   PK.w = w;
+  PK.el.accept = kind || '';
   PK.el.click();
 }
 function removePend(w, id) {

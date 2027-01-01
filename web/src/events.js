@@ -35,7 +35,7 @@ import { LP } from './evdrag.js';
 
 /* 서식 막대·이모지·보내기 버튼을 눌러도 입력창 커서(고른 글)가 그대로 있게
    (휴대폰: 보내기를 눌러도 키보드가 내려가지 않아 바로 이어서 보낼 수 있어요) */
-var KEEPF = '.fbar button, [data-act="emopick"], [data-act="fbar"], .send';
+var KEEPF = '.fbar button, [data-act="emopick"], .send';
 function keepFocus(ev) {
   if (ev.target.closest && ev.target.closest(KEEPF)) ev.preventDefault();
 }
@@ -658,7 +658,7 @@ document.addEventListener('click', function (ev) {
     return;
   }
   if (a === 'attach') {
-    openPicker(v);
+    openPicker(v, b.getAttribute('data-k'));
     return;
   }
   if (a === 'pfx') return removePend(v, id);

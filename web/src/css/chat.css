@@ -423,10 +423,6 @@
   background: var(--soft);
   color: var(--ink);
 }
-.cbox .cbt[data-act='fbar'] {
-  font-size: 14px;
-  font-weight: 700;
-}
 /* 반응 더하기 */
 .rx .rxadd {
   opacity: 0;
@@ -839,7 +835,22 @@
   }
   .cbox {
     gap: 2px;
-    padding-left: 4px;
+    padding: 2px;
+    border-radius: 25px;
+  }
+  /* 누르는 곳은 44px, 보이는 동그라미는 36px */
+  .cbox .cplus,
+  .cbox .send {
+    padding: 4px;
+    border-radius: 50%;
+    background-clip: content-box;
+    display: grid;
+    place-items: center;
+  }
+  .cbox .cplus,
+  .cbox .cplus:hover {
+    background-color: var(--soft);
+    color: var(--ink);
   }
   /* 한 줄일 때 버튼(44px)과 글자 줄이 같은 높이 → 위아래 가운데 */
   .cbox textarea {

@@ -57,7 +57,7 @@
 - `npm run seed` — 에뮬레이터를 비우고 시험 직원 넣기. 앱 개발자 도구에서 `__as('mina@sodam.test')` 로 계정 바꾸기.
 - `npm run lint` · `npm run build` · `npm run format` · `npm run test:rules`(규칙 테스트까지 전부). 규칙 테스트는 에뮬레이터 데이터를 지워요 → 뒤에 `npm run seed`.
 - `npm run test:ui` — 🖥 화면 자동 검사(PC·휴대폰, 관리자·직원, 약 3분). 일부만 = `UI_ONLY='board PC' npm run test:ui` · 실패 사진 = `dist/ui-shots`.
-  - **새 화면·양식을 만들면** 여는 버튼 이름을 `tests/ui/screens.mjs` OPEN 에 한 줄, 새 데이터는 `seed-*.mjs` 에(지어낸 이름만), 중요한 저장이면 `flows.mjs` 에 한 가지. 검사를 통과시키려고 줄이거나 끄지 않기.
+  - **새 화면·양식을 만들면** 여는 버튼 이름을 `tests/ui/screens.mjs` OPEN 에 한 줄, 새 데이터는 `seed-*.mjs` 에(지어낸 이름만), 중요한 저장이면 `flows.mjs`(대화는 `flows-chat.mjs`) 에 한 가지. 검사를 통과시키려고 줄이거나 끄지 않기.
   - 못 보는 것: 서버 함수(출근·투표·알림 발송)·토스·메일·포스·정산 화면.
 
 ## 배포 (원제님이 배포하라고 할 때만)

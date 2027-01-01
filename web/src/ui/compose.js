@@ -6,7 +6,7 @@ import { esc } from '../util.js';
 import { prefs } from '../people.js';
 import { narrow, roProj, S } from '../state.js';
 
-/* 서식 막대: PC는 늘 보이고, 휴대폰은 Aa를 누를 때만 (키보드 위 공간 아끼기) */
+/* 서식 막대: PC는 늘 보이고, 휴대폰은 + 메뉴에서 켤 때만 (키보드 위 공간 아끼기) */
 var FB = [
   ['b', '<b>B</b>', '굵게 (*글*)'],
   ['i', '<i>I</i>', '기울임 (_글_)'],
@@ -55,29 +55,32 @@ function compHTML(id, ph) {
     '-pend" hidden></div>' +
     '<div class="cbox">' +
     (narrow()
-      ? '<button class="cbt' +
-        (S.fbar ? ' on' : '') +
-        '" data-act="fbar" aria-label="서식" aria-pressed="' +
-        !!S.fbar +
-        '">Aa</button>'
-      : '') +
-    '<button class="cbt" data-act="attach" data-v="' +
-    id +
-    '" aria-label="사진·파일 올리기" title="사진·파일">' +
-    ic('clip') +
-    '</button>' +
-    (id === 'ta' && featOn('poll')
-      ? '<button class="cbt" data-act="pollnew" aria-label="투표 만들기" title="투표">' + ic('poll') + '</button>'
-      : '') +
+      ? '<button class="cbt cplus" data-act="cplus" data-v="' +
+        id +
+        '" aria-label="추가 메뉴">' +
+        ic('plus') +
+        '</button>'
+      : '<button class="cbt" data-act="attach" data-v="' +
+        id +
+        '" aria-label="사진·파일 올리기" title="사진·파일">' +
+        ic('clip') +
+        '</button>' +
+        (canPoll(id)
+          ? '<button class="cbt" data-act="pollnew" aria-label="투표 만들기" title="투표">' + ic('poll') + '</button>'
+          : '')) +
     '<textarea id="' +
     id +
     '" rows="1" placeholder="' +
     esc(ph) +
-    '" enterkeyhint="send"></textarea><button class="cbt" data-act="emopick" data-v="' +
-    id +
-    '" aria-label="이모지 추가" title="이모지">' +
-    ic('smile') +
-    '</button><button class="send" data-act="send" data-v="' +
+    '" enterkeyhint="send"></textarea>' +
+    (narrow()
+      ? ''
+      : '<button class="cbt" data-act="emopick" data-v="' +
+        id +
+        '" aria-label="이모지 추가" title="이모지">' +
+        ic('smile') +
+        '</button>') +
+    '<button class="send" data-act="send" data-v="' +
     id +
     '" aria-label="보내기" disabled>' +
     ic('send') +
@@ -96,6 +99,31 @@ function compHTML(id, ph) {
         (prefs().enter === 'newline' ? 'Ctrl+Enter 보내기 · Enter 줄 바꿈' : 'Enter 보내기 · Shift+Enter 줄 바꿈') +
         ' · @이름으로 멘션 · *굵게* _기울임_ - 목록</p>') +
     '</div>'
+  );
+}
+const canPoll = (id) => id === 'ta' && featOn('poll');
+/* 휴대폰 + 메뉴 (원제님 2027-01-01, 카카오톡 참고): 입력창이 넓어지게 왼쪽 버튼을 아래에서 올라오는 메뉴 하나로 · 이모지는 휴대폰 키보드로 */
+function plusHTML(id) {
+  const row = (act, icon, name, x) =>
+    '<button data-act="' +
+    act +
+    '" data-v="' +
+    id +
+    '"' +
+    (x || '') +
+    '><span>' +
+    ic(icon) +
+    '</span>' +
+    name +
+    '</button>';
+  return (
+    '<div class="ovbg" data-act="ovclose"></div><div class="sheet" role="dialog" aria-label="추가 메뉴"><div class="grab"></div><div class="sheet-list">' +
+    row('attach', 'image', '사진', ' data-k="image/*"') +
+    row('attach', 'file', '파일') +
+    (canPoll(id) ? row('pollnew', 'poll', '투표') : '') +
+    (id === 'tkc' ? '' : row('schopen', 'clock', '예약 메시지')) +
+    row('fbar', 'edit', S.fbar ? '서식 도구 닫기' : '서식 도구') +
+    '</div><button class="btn ghost sheet-x" data-act="ovclose">닫기</button></div>'
   );
 }
 /* 고른 글을 기호로 감싸거나, 줄 앞에 목록·인용 기호를 붙여요 */
@@ -142,4 +170,4 @@ function insertAt(ta, text, pos) {
   ta.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-export { compHTML, applyFmt, insertAt };
+export { compHTML, plusHTML, applyFmt, insertAt };
