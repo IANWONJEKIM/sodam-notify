@@ -96,18 +96,35 @@ export const FLOWS = [
         localStorage.setItem('sodam.push.[DEFAULT]', 'x');
         document.dispatchEvent(new Event('visibilitychange'));
       });
-      const is = (n) => a.waitForFunction((x) => window.__n.at(-1) === x, n);
+      /* 다른 검사가 같은 채널에 글을 쓸 수 있어서, 채널을 먼저 읽어 두고 '이만큼 늘고 · 읽으면 돌아오는지'를 봐요 */
+      const up = (n) => a.waitForFunction((x) => window.__n.at(-1) >= x, n),
+        down = (n) => a.waitForFunction((x) => window.__n.at(-1) <= x, n);
+      const read = async (room) => {
+        await side(a, room);
+        await a.locator('#ta').waitFor();
+      };
+      const leave = async () => {
+        if (size === 'phone') await act(a, 'back').click();
+        else await side(a, '마이페이지');
+      };
+      await read('매장-운영');
+      await leave();
       await a.waitForFunction(() => window.__n.length);
-      await a.waitForTimeout(1500);
+      await a.waitForTimeout(2500);
       const n0 = await a.evaluate(() => window.__n.at(-1));
-      await side(b, me === MINA ? '김민아' : '박준');
-      await b.locator('#ta').fill(t);
-      await act(b, 'send', 'ta').click();
-      await is(n0 + 1);
-      /* 채널의 일반 대화는 세지 않아요 · DM 을 읽으면 줄어요 */
-      await side(a, '이수아');
-      await see(a, t);
-      await is(n0);
+      for (const [from, room] of [
+        ['매장-운영', '매장-운영'],
+        [me === MINA ? '김민아' : '박준', '이수아'],
+      ]) {
+        await side(b, from);
+        await b.locator('#ta').fill(t + from);
+        await act(b, 'send', 'ta').click();
+        await up(n0 + 1);
+        await read(room);
+        await see(a, t + from);
+        await down(n0);
+        await leave();
+      }
       return look(a, '읽은 뒤');
     },
   },

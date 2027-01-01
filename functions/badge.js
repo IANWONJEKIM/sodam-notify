@@ -4,37 +4,38 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { featOn } from './feats.js';
-import { badgeActs, dmNew, othersN } from './badgerules.js';
+import { badgeActs, chLive, convNew, othersN } from './badgerules.js';
 
 const MAX = 100;
 const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
 
 /* now = 지금 알리는 메시지 {k, cid, mid, rid, men, root}
-   DM 의 '마지막 메시지'와 활동 기록은 보낸 사람의 앱이 메시지 바로 뒤에 남겨서, 서버가 먼저 셀 수 있어요 → 없으면 더해요 */
+   대화의 '마지막 메시지'와 활동 기록은 보낸 사람의 앱이 메시지 바로 뒤에 남겨서, 서버가 먼저 셀 수 있어요 → 없으면 더해요 */
 async function count(uid, now, F) {
   const db = getFirestore(),
     me = db.doc('users/' + uid);
-  const [u, dms, sr] = await Promise.all([
-    me.get(),
+  const u = (await me.get()).data() || {};
+  const [dms, chs, sr] = await Promise.all([
     db.collection('dms').where('m', 'array-contains', uid).get(),
+    db
+      .collection('channels')
+      .where('mem', 'array-contains', String(u.email || ''))
+      .get(),
     me.collection('reads').doc('act').get(),
   ]);
-  const mute = ((u.data() || {}).side || {}).mute || [],
-    muted = (k) => mute.indexOf(k) >= 0,
-    seen = ms((sr.data() || {}).at);
-  const nDm = async (d) => {
-    const x = d.data(),
-      this1 = now.k === 'd' && now.cid === d.id && !now.rid;
-    if (muted('d_' + d.id) || !(this1 || (x.lastAt && !(x.last && x.last.by === uid)))) return 0;
-    const rd = (
-      (
-        await me
-          .collection('reads')
-          .doc('d_' + d.id)
-          .get()
-      ).data() || {}
-    ).at;
-    const isNew = dmNew({ last: x.last, lastMs: ms(x.lastAt) }, ms(rd), uid);
+  const mute = (u.side || {}).mute || [],
+    seen = ms((sr.data() || {}).at),
+    conv = {}; /* 안 읽은 메시지를 세는 대화 */
+  dms.forEach((d) => (conv['d_' + d.id] = d));
+  chs.forEach((d) => chLive(d.data(), F.proj) && (conv['c_' + d.id] = d));
+  mute.forEach((k) => delete conv[k]);
+  const nNew = async (key) => {
+    const d = conv[key],
+      x = d.data(),
+      this1 = now.k + '_' + now.cid === key && !now.rid;
+    if (!this1 && !(x.lastAt && !(x.last && x.last.by === uid))) return 0;
+    const rd = ((await me.collection('reads').doc(key).get()).data() || {}).at;
+    const isNew = convNew({ last: x.last, lastMs: ms(x.lastAt) }, ms(rd), uid);
     if (!this1 && !isNew) return 0;
     const M = d.ref.collection('msgs');
     const s = await (rd ? M.where('at', '>', rd).orderBy('at') : M.orderBy('at', 'desc'))
@@ -64,9 +65,9 @@ async function count(uid, now, F) {
           proj[c] = ((await db.doc('channels/' + c).get()).data() || {}).kind === 'proj';
         }),
       );
-    return badgeActs(L, seen, { on: (k) => F[k], isProj: (c) => !!proj[c], muted });
+    return badgeActs(L, seen, { on: (k) => F[k], isProj: (c) => !!proj[c], counted: (k) => !!conv[k] });
   };
-  const N = await Promise.all([acts(), ...dms.docs.map(nDm)]);
+  const N = await Promise.all([acts(), ...Object.keys(conv).map(nNew)]);
   return N.reduce((a, b) => a + b, 0);
 }
 /* 받을 사람들의 배지 숫자 {uid: 수} (기능을 껐거나 아이폰이 없으면 빈 것) */

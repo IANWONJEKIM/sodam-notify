@@ -2,19 +2,29 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import vm from 'node:vm';
-import { actLive, badgeActs, dmNew, othersN } from '../functions/badgerules.js';
+import { actLive, badgeActs, chLive, convNew, othersN } from '../functions/badgerules.js';
 
-const O = { on: () => true, isProj: () => false, muted: () => false };
+const O = { on: () => true, isProj: () => false, counted: () => false };
 const A = (t, x = {}) => ({ t, k: 'c', cid: 'a', rid: '', ms: 100, ...x });
 describe('아이콘 배지 숫자', () => {
   it('마지막으로 본 뒤의 활동만', () => {
     expect(badgeActs([A('men'), A('rp', { ms: 50 }), A('re', { ms: 51 })], 50, O)).toBe(2);
   });
-  it('DM에서 나를 부른 메시지는 DM으로 한 번만 (스레드 답글·음소거한 DM은 활동으로)', () => {
-    const m = A('men', { k: 'd', cid: 'x' });
-    expect(badgeActs([m], 0, O)).toBe(0);
-    expect(badgeActs([{ ...m, rid: 'r' }], 0, O)).toBe(1);
-    expect(badgeActs([m], 0, { ...O, muted: (k) => k === 'd_x' })).toBe(1);
+  it('안 읽은 메시지를 세는 대화에서 나를 부르면 한 번만 (스레드 답글·음소거한 대화는 활동으로)', () => {
+    const o = { ...O, counted: (k) => k === 'd_x' || k === 'c_x' };
+    for (const k of ['c', 'd']) {
+      const m = A('men', { k, cid: 'x' });
+      expect(badgeActs([m], 0, o)).toBe(0);
+      expect(badgeActs([{ ...m, rid: 'r' }], 0, o)).toBe(1);
+      expect(badgeActs([{ ...m, cid: 'y' }], 0, o)).toBe(1);
+      expect(badgeActs([{ ...m, t: 're' }], 0, o)).toBe(1);
+    }
+  });
+  it('채널은 모두, 꺼 둔·완료된 프로젝트는 빼요', () => {
+    expect(chLive({}, false)).toBe(true);
+    expect(chLive({ kind: 'proj' }, true)).toBe(true);
+    expect(chLive({ kind: 'proj' }, false)).toBe(false);
+    expect(chLive({ kind: 'proj', done: true }, true)).toBe(false);
   });
   it('꺼 둔 기능에서 온 활동은 빼요', () => {
     const off = (k) => (x) => x !== k;
@@ -23,10 +33,10 @@ describe('아이콘 배지 숫자', () => {
     expect(actLive(A('men'), off('proj'), () => true)).toBe(false);
     expect(actLive(A('men'), off('proj'), () => false)).toBe(true);
   });
-  it('안 읽은 DM: 내가 마지막에 보냈거나 이미 읽었으면 아니에요', () => {
-    expect(dmNew({ last: { by: 'me' }, lastMs: 9 }, 0, 'me')).toBe(false);
-    expect(dmNew({ last: { by: 'you' }, lastMs: 9 }, 9, 'me')).toBe(false);
-    expect(dmNew({ last: { by: 'you' }, lastMs: 9 }, 8, 'me')).toBe(true);
+  it('안 읽은 대화: 내가 마지막에 보냈거나 이미 읽었으면 아니에요', () => {
+    expect(convNew({ last: { by: 'me' }, lastMs: 9 }, 0, 'me')).toBe(false);
+    expect(convNew({ last: { by: 'you' }, lastMs: 9 }, 9, 'me')).toBe(false);
+    expect(convNew({ last: { by: 'you' }, lastMs: 9 }, 8, 'me')).toBe(true);
     expect(othersN([{ uid: 'me' }, { uid: 'you' }, { uid: 'you', del: true }], 'me')).toBe(1);
   });
 });
